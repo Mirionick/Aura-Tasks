@@ -35,6 +35,7 @@
   let current = null; // che cosa dice la striscia in questa apertura: 'intro', 'evening' o null
   let pending = null; // il momento di questa apertura che non si è ancora visto: 'intro', 'evening', 'greet' o null
   let quiet = false;  // in questa apertura Aura si è presentata: la sera aspetta la prossima
+  let since = null;   // il giorno in cui è cominciata la frase di `current` ('AAAA-MM-GG')
 
   /* ---------- Il volto: stati a tempo ---------- */
 
@@ -98,19 +99,30 @@
     pending = AV.moment({ avatar: avatarPrefs(), active: active(), now: Date.now() });
     current = pending === 'intro' || pending === 'evening' ? pending : null;
     quiet = pending === 'intro';
+    since = utils.todayISO();
+  }
+
+  /** Dopo mezzanotte, con l'app rimasta aperta, la domanda della sera di ieri non vale più (né quella non ancora vista). */
+  function expire(now) {
+    if (!AV.overrideStale(current, since, now)) return false;
+    current = null;
+    if (pending === 'evening') pending = null;
+    return true;
   }
 
   /**
    * La riga di Focus potrebbe essersi appena vista (app.js la chiama a ogni disegno e alla chiusura di un foglio, questo
-   * modulo al ritorno nella pagina). La prima volta che si vede davvero, il momento dell'apertura si salva e il volto
+   * modulo al ritorno nella pagina, e ogni minuto con Focus aperta: così la sera arriva anche alle 18 a pagina ferma). La prima volta che si vede davvero, il momento dell'apertura si salva e il volto
    * saluta. Più tardi nella stessa apertura può arrivare la sera: la prima volta che la riga si vede dopo le 18.
    */
   function shown() {
-    if (!stripVisible()) return;
     const now = Date.now();
+    if (expire(now)) assistant().renderStrip();
+    if (!stripVisible()) return;
     if (!pending && !current && !quiet && AV.eveningDue({ avatar: avatarPrefs(), active: active(), now })) {
       pending = 'evening';
       current = 'evening';
+      since = utils.todayISO(now);
       assistant().renderStrip();
     }
     if (!pending) return;
@@ -121,6 +133,7 @@
 
   /** Che cosa dice la striscia invece della proposta: la presentazione, oppure la sera (se l'assistente e la sera sono accesi). */
   function stripOverride() {
+    expire(Date.now());
     if (current === 'intro') return { kind: 'intro', ...AV.STRIP.intro };
     if (current === 'evening' && active() && avatarPrefs().evening) return { kind: 'evening', ...AV.STRIP.evening };
     return null;

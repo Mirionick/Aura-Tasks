@@ -64,6 +64,13 @@
     assertEqual(AV.markShown(seen, 'intro', now).introAt, 7, 'la prima presentazione non si riscrive');
   });
 
+  test('volto: la domanda della sera scade a mezzanotte, la presentazione no', () => {
+    assertEqual(AV.overrideStale('evening', '2026-12-07', at('2026-12-07', 23, 59)), false);
+    assertEqual(AV.overrideStale('evening', '2026-12-07', at('2026-12-08', 0, 1)), true);
+    assertEqual(AV.overrideStale('intro', '2026-12-07', at('2026-12-09', 9)), false);
+    assertEqual(AV.overrideStale(null, '2026-12-07', at('2026-12-09', 9)), false);
+  });
+
   test('volto: il tour ha al massimo 4 schermate, più il consenso solo se serve', () => {
     assertEqual(AV.tourSteps({ consent: false }), ['focus', 'agenda', 'motivation', 'me']);
     assertEqual(AV.tourSteps({ consent: true }), ['focus', 'agenda', 'motivation', 'me', 'consent']);

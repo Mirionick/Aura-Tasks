@@ -99,6 +99,14 @@
     return next;
   }
 
+  /**
+   * Se la frase di Aura nella striscia è scaduta: la domanda della sera vale solo il giorno in cui è comparsa (`since`,
+   * 'AAAA-MM-GG'); dopo mezzanotte, con l'app rimasta aperta, torna la proposta. La presentazione resta finché non la tocchi.
+   */
+  function overrideStale(kind, since, now) {
+    return kind === 'evening' && since !== utils.todayISO(now);
+  }
+
   /** Le schermate del tour, in ordine; il consenso in fondo solo se serve (c'è il server e l'assistente è spento). */
   function tourSteps({ consent }) {
     return consent ? TOUR.concat('consent') : TOUR.slice();
@@ -139,6 +147,6 @@
 
   Aura.avatar = {
     AVATAR, STRIP, TEXTS, MOODS, REPLIES,
-    sanitize, eveningDue, moment, markShown, tourSteps, eveningReply, syllables, duration, canReplace
+    sanitize, eveningDue, moment, markShown, overrideStale, tourSteps, eveningReply, syllables, duration, canReplace
   };
 })(window.Aura = window.Aura || {});

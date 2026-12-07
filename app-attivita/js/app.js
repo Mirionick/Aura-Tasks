@@ -2678,6 +2678,7 @@
       els.greeting.textContent = utils.greeting(now);
       if (agendaCtl) agendaCtl.tick(now); // la linea dell'ora in «Con orario», se il giorno scelto è oggi
       if (challengesCtl) challengesCtl.tick(now); // «Hai tempo fino alle 18» diventa «Entro le 18»
+      if (avatarCtl && activeTab === 'focus') avatarCtl.shown(); // alle 18 la domanda della sera, anche senza un disegno
     }
   }, 60 * 1000);
 

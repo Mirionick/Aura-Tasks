@@ -54,7 +54,7 @@ Foglio «Ti mostro Aura», con il volto grande in alto. «Salta» sta sempre in 
 
 ## La sera
 - **Quando**: dalle 18 alla mezzanotte, una volta al giorno, solo con l'assistente acceso e con l'interruttore della sera acceso. Mai insieme alla presentazione, che ha la precedenza.
-- **Nella riga**: il volto saluta, la striscia dice «Buonasera!» e «Com'è andata oggi?». Il giorno conta come fatto appena la domanda si vede; resta nella striscia finché non la tocchi o fino alla prossima apertura. La domanda compare a una nuova apertura o la prima volta che la riga si ridisegna dopo le 18.
+- **Nella riga**: il volto saluta, la striscia dice «Buonasera!» e «Com'è andata oggi?». Il giorno conta come fatto appena la domanda si vede; resta nella striscia finché non la tocchi o fino alla prossima apertura. La domanda compare a una nuova apertura, la prima volta che la riga si ridisegna dopo le 18 o, con Focus aperta e la pagina ferma, entro un minuto dalle 18. Dopo mezzanotte, con l'app rimasta aperta, la domanda di ieri sparisce e torna la proposta.
 - **Toccando la striscia** si apre il foglio «Aura» con «Com'è andata oggi?» e tre risposte: «Bene», «Così così», «Faticosa». Sotto, il foglio resta quello di sempre, con la proposta.
 - **La risposta di Aura** è fissa, scritta dall'app e mai dal modello, gentile e senza accenni a ciò che non è stato fatto; ce ne sono tre per ogni risposta e il giorno sceglie quale (`eveningReply`). Poi: «Se vuoi, dimmi cosa fare domani.», con il campo pronto. Ciò che scrivi passa dall'assistente come ogni messaggio, con i permessi e «Annulla».
 - La risposta non va al server e non si salva: resta solo il giorno della domanda.
@@ -74,7 +74,7 @@ Foglio «Ti mostro Aura», con il volto grande in alto. «Salta» sta sempre in 
 - Il saluto e il parlare non hanno suono: la frase è scritta, e nel foglio «Aura» la legge il lettore di schermo (`role="status"`).
 
 ## Prove
-- Test della logica e delle preferenze in `tests/avatar.test.js` (quando si presenta, il saluto del giorno, la sera, il tour, le risposte della sera, le sillabe, le durate e le precedenze degli stati, il campo `avatar` di `aura-tasks:prefs`); i valori di partenza di tutte le preferenze in `tests/core.test.js`.
+- Test della logica e delle preferenze in `tests/avatar.test.js` (quando si presenta, il saluto del giorno, la sera e la sua scadenza a mezzanotte, il tour, le risposte della sera, le sillabe, le durate e le precedenze degli stati, il campo `avatar` di `aura-tasks:prefs`); i valori di partenza di tutte le preferenze in `tests/core.test.js`.
 - Nel browser, come su un iPhone 13 (390×664 e 320 px, temi chiaro e scuro, testo a 28 px): l'intestazione di Focus resta sotto i 220 px con 4 card visibili; le due aree di tocco non si sovrappongono; ogni animazione finisce da sola; con «Riduci movimento» niente si muove; da `file://` nessun messaggio della CSP; i fotogrammi persi prima e dopo.
 - Gli esiti delle prove del 7 dicembre 2026 sono in [decisioni.md](../../docs/decisioni.md), sezione 4.
 - **Da verificare sull'iPhone**: il volto e il saluto alla prima apertura; il tour fino al consenso; la domanda della sera dopo le 18; che le animazioni si fermino da sole; «Riduci movimento».
