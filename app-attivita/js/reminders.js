@@ -21,6 +21,33 @@
   const FOCUS_TITLE = 'Tempo finito: ';
   /** Gli id che il server accetta (ITEM_ID in server/src/index.js): con uno solo diverso rifiuta tutto l'elenco. */
   const SERVER_ID = /^[A-Za-z0-9_-]{1,64}$/;
+  /** Promemoria di un'attività con un id che non si può mandare così com'è: «x-» e l'impronta dell'id (reminderId). */
+  const HASH_PREFIX = 'x-';
+
+  /** FNV-1a a 32 bit di un testo, con il seme dato. */
+  function fnv1a(text, seed) {
+    let hash = seed;
+    for (let i = 0; i < text.length; i++) {
+      hash ^= text.charCodeAt(i);
+      hash = Math.imul(hash, 0x01000193) >>> 0;
+    }
+    return hash;
+  }
+
+  /**
+   * Id del promemoria di un'attività. Di solito è l'id dell'attività. Diventa «x-» e 16 cifre esadecimali, sempre le stesse
+   * per lo stesso id, quando l'id (per esempio di un backup scritto a mano):
+   * - il server non lo accetterebbe, e rifiuterebbe tutto l'elenco;
+   * - comincia con «focus-», che è della fine del focus (tag «aura-focus-» nel service worker);
+   * - comincia con «x-», così un id passato com'è non è mai uguale all'impronta di un altro.
+   * Il tocco sulla notifica ritrova l'attività anche dall'impronta (showTask in app.js).
+   */
+  function reminderId(taskId) {
+    const id = String(taskId);
+    if (SERVER_ID.test(id) && !id.startsWith(FOCUS_PREFIX) && !id.startsWith(HASH_PREFIX)) return id;
+    const hex = seed => fnv1a(id, seed).toString(16).padStart(8, '0');
+    return HASH_PREFIX + hex(0x811c9dc5) + hex(0x050c5d1f);
+  }
 
   /** Istante (ms) di un'attività con giorno e ora, in ora locale; null se manca uno dei due. */
   function taskMoment(task) {
@@ -35,6 +62,7 @@
 
   /**
    * Elenco per il server: attività non completate, con giorno e ora, ancora da venire.
+   * - `id`: reminderId dell'attività, che il server accetta sempre e che non comincia mai con «focus-».
    * - `at`: ora dell'attività; `fireAt`: quando avvisare, cioè `at` meno l'anticipo (in ms).
    * - Se l'avviso cade nel passato (attività aggiunta a ridosso dell'ora), il server avvisa al giro successivo.
    * - Ordinato per avviso, al massimo MAX_REMINDERS.
@@ -49,7 +77,7 @@
       .filter(task => !task.done)
       .map(task => ({ task, at: taskMoment(task) }))
       .filter(item => item.at !== null && item.at > nowMs)
-      .map(({ task, at }) => ({ id: task.id, at, fireAt: at - leadMs, title: task.title.slice(0, TITLE_MAX), time: task.time }))
+      .map(({ task, at }) => ({ id: reminderId(task.id), at, fireAt: at - leadMs, title: task.title.slice(0, TITLE_MAX), time: task.time }))
       .sort(byFireAt)
       .slice(0, MAX_REMINDERS);
     const end = focusReminder(focus, tasks, nowMs);
@@ -76,13 +104,7 @@
 
   /** Impronta breve di un elenco: se non cambia, non serve rimandarlo al server. */
   function listKey(list) {
-    const text = JSON.stringify(list);
-    let hash = 0x811c9dc5; // FNV-1a a 32 bit
-    for (let i = 0; i < text.length; i++) {
-      hash ^= text.charCodeAt(i);
-      hash = Math.imul(hash, 0x01000193) >>> 0;
-    }
-    return list.length + ':' + hash.toString(16);
+    return list.length + ':' + fnv1a(JSON.stringify(list), 0x811c9dc5).toString(16);
   }
 
   /** 0 → "all'ora esatta", 10 → "10 minuti prima", 60 → "un'ora prima". */
@@ -92,5 +114,5 @@
     return lead + ' minuti prima';
   }
 
-  Aura.reminders = { LEADS, DEFAULT_LEAD, MAX_REMINDERS, FOCUS_PREFIX, taskMoment, buildReminders, focusReminder, listKey, leadLabel };
+  Aura.reminders = { LEADS, DEFAULT_LEAD, MAX_REMINDERS, FOCUS_PREFIX, taskMoment, reminderId, buildReminders, focusReminder, listKey, leadLabel };
 })(window.Aura = window.Aura || {});

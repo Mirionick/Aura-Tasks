@@ -2282,15 +2282,16 @@
    * Dalla notifica di un promemoria (o da «Mostra»): apre la scheda in cui l'attività si vede, la evidenzia e la porta
    * in vista. Se si vede già nella scheda aperta resta lì; altrimenti in ritardo, oggi e senza data → Focus;
    * un giorno futuro → Agenda; completata → Motivazione.
+   * L'id della notifica è quello del promemoria (RM.reminderId): di solito è l'id dell'attività, a volte la sua impronta.
    */
   function showTask(id) {
-    const task = id ? state.tasks.find(item => item.id === id) : null;
+    const task = id ? state.tasks.find(item => item.id === id) || state.tasks.find(item => RM.reminderId(item.id) === id) : null;
     if (!task) return;
     const today = utils.todayISO();
     if (!isVisibleIn(task, activeTab, today)) showTab(T.tabOf(task, today), { animate: false });
-    highlightId = id;
+    highlightId = task.id;
     render();
-    revealTask(id);
+    revealTask(task.id);
   }
 
   /* ---------- Fascia sotto la barra di stato (iPhone, app installata) ---------- */

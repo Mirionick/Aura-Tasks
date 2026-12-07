@@ -145,6 +145,8 @@ function withTimeout(promise, ms) {
 // Fine del focus (tre modalità, fase 2b): l'app manda al server un promemoria con id «focus-<id dell'attività>», e il
 // server dà alla notifica il tag «aura-» + id, come agli altri. Dal server la riga sotto il titolo arriva come
 // «Adesso, alle 10:25»: qui diventa questa. Il tocco apre Aura senza ?task=, perché il focus si riapre da solo.
+// Il tag è solo della fine del focus: il promemoria di un'attività non ha mai un id che comincia con «focus-»
+// (reminderId in js/reminders.js), nemmeno se l'attività viene da un backup con un id così.
 const FOCUS_TAG = 'aura-focus-';
 const FOCUS_BODY = 'Tocca per completarla o per aggiungere 5 minuti.';
 

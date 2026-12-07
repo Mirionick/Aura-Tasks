@@ -385,6 +385,30 @@ test('fine del focus (tre modalità, fase 2b): l\'elemento «focus-<id>» passa 
   assert.deepEqual(s.rows('SELECT task_id FROM reminders').map(row => row.task_id), ['t1']);
 });
 
+test('fine del focus: i 15 minuti di LIMITS.late contano dalla fine, non dall\'inizio, con il confine esatto', async () => {
+  // Focus iniziato alle 9:00, fine alle 9:25: per il server l'elemento ha solo `at`, cioè la fine
+  const id = 'focus-t1';
+  const end = reminder(id, 25, { lead: 0, title: 'Tempo finito: Relazione' });
+
+  // Alle 9:40:00 in punto (15 minuti dopo la fine, 40 dopo l'inizio): parte ancora, con il TTL minimo
+  const s = setup();
+  const subscription = await device(s, CODE_A, { reminders: [end] });
+  s.deps.now = NOW + 40 * MINUTE;
+  await s.tick();
+  assert.equal(s.pushes.length, 1);
+  assert.equal(s.pushes[0].init.headers.TTL, '60');
+  assert.deepEqual(JSON.parse(await decryptPayload(s.pushes[0].init.body, subscription)),
+    { title: 'Tempo finito: Relazione', body: 'Adesso, alle 09:25', tag: 'aura-focus-t1', url: './?task=focus-t1' });
+
+  // Un secondo dopo il confine: non parte più e il server lo cancella
+  const late = setup();
+  await device(late, CODE_A, { reminders: [end] });
+  late.deps.now = NOW + 40 * MINUTE + 1000;
+  await late.tick();
+  assert.equal(late.pushes.length, 0);
+  assert.deepEqual(late.rows('SELECT task_id FROM reminders'), []);
+});
+
 test('Cron: sottoscrizione scaduta (410) → via sottoscrizione e promemoria di quel dispositivo', async () => {
   const s = setup();
   await device(s, CODE_A, { reminders: [reminder('a1', 10), reminder('a2', 90)] });

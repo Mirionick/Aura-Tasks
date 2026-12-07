@@ -168,6 +168,43 @@
     assert(RM.listKey(RM.buildReminders(tasks, { lead: 10, now: NOW_MS + 6 * 60000, focus: resumed })) !== key, 'ripreso: un minuto dopo');
   });
 
+  const SERVER_ID = /^[A-Za-z0-9_-]{1,64}$/; // ITEM_ID di server/src/index.js
+
+  test('promemoria: un id che non si può mandare così com\'è diventa la sua impronta, sempre la stessa', () => {
+    // Gli id che fa Aura (crypto.randomUUID, oppure tempo e caso in base 36) restano com'erano
+    ['t1', '0f8fad5b-d9cb-469f-a165-70867728950e', 'mbx3k9q2-4f7a', 'a'.repeat(64)].forEach(id => assertEqual(RM.reminderId(id), id));
+    // Da un backup scritto a mano: «focus-» è della fine del focus, «x-» delle impronte, gli altri il server li rifiuta
+    ['focus-a1', 'x-abc', 'id con spazi', 'a'.repeat(65), 'perché', ''].forEach(id => {
+      const hashed = RM.reminderId(id);
+      assert(/^x-[0-9a-f]{16}$/.test(hashed), JSON.stringify(id) + ' → ' + hashed);
+      assert(SERVER_ID.test(hashed), 'il server la accetta: ' + hashed);
+      assertEqual(RM.reminderId(id), hashed, 'sempre la stessa per ' + JSON.stringify(id));
+    });
+    assert(RM.reminderId('focus-a1') !== RM.reminderId('focus-a2'), 'id diversi, impronte diverse');
+    // Un id che sembra già un'impronta non resta com'è: non può essere uguale all'impronta di un altro
+    const look = RM.reminderId('focus-a1');
+    assert(RM.reminderId(look) !== look);
+    // Nell'elenco: tutte accettate dal server, nessun doppione, e con lo stesso giorno e la stessa ora di prima
+    const tasks = [task('ok', { date: '2026-10-29', time: '10:00' }), task('id con spazi', { date: '2026-10-29', time: '10:30' })];
+    const list = RM.buildReminders(tasks, { lead: 10, now: NOW });
+    assertEqual(list.map(r => r.id), ['ok', RM.reminderId('id con spazi')]);
+    assertEqual(list[1].at, moment(2026, 10, 29, 10, 30));
+    assertEqual(list[1].title, 'Attività id con spazi');
+  });
+
+  test('fine del focus: «focus-» solo per la fine, anche con un\'attività importata «focus-t1»', () => {
+    // Con un id gemello passato com'è, i due elementi avrebbero lo stesso id: il server tiene il primo e perde l'altro,
+    // e la notifica dell'attività prenderebbe il tag e il testo della fine del focus
+    const imported = task('focus-t1', { title: 'Importata', date: '2026-10-29', time: '10:00' });
+    const list = RM.buildReminders([relazione, imported], { lead: 10, now: NOW, focus: running });
+    const focusItems = list.filter(r => r.id.indexOf(RM.FOCUS_PREFIX) === 0);
+    assertEqual(focusItems.map(r => r.id), ['focus-t1']);
+    assert(focusItems[0].title.indexOf('Tempo finito: ') === 0, focusItems[0].title);
+    assert(list.some(r => r.id === RM.reminderId('focus-t1') && r.title === 'Importata'), 'l\'importata c\'è, con la sua impronta');
+    assertEqual(new Set(list.map(r => r.id)).size, list.length, 'nessun id doppio');
+    assert(list.every(r => SERVER_ID.test(r.id)), 'tutti accettati dal server');
+  });
+
   test('promemoria: etichette dell\'anticipo', () => {
     assertEqual([0, 5, 10, 60].map(RM.leadLabel), ['all\'ora esatta', '5 minuti prima', '10 minuti prima', 'un\'ora prima']);
   });

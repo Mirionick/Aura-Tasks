@@ -33,7 +33,7 @@ Lo scheletro di un file:
 
 ## Proposte presenti
 
-- [P-002 v2 — Finire l'app del telefono](P-002.md)
+- [P-002 v3 — Finire l'app del telefono](P-002.md)
 - [P-003 v3 — Agenda a calendario, Motivazione che motiva, animazioni](P-003.md)
 - [P-004 v3 — Negozio e musica nel focus](P-004.md)
 - [P-005 v3 — Attività che si ripetono e scorrimento sulle card](P-005.md)
