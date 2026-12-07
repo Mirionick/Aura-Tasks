@@ -2185,13 +2185,40 @@
 
   async function sendReminders(force) {
     if (!remote.reminders.enabled || !remote.code || R.availability() !== 'ok' || navigator.onLine === false) return;
-    const list = RM.buildReminders(state.tasks, { lead: remote.reminders.lead, now: Date.now() });
+    // Con il focus in corso c'è anche la sua fine (fase 2b delle tre modalità)
+    const focus = focusCtl ? focusCtl.getSession() : null;
+    const list = RM.buildReminders(state.tasks, { lead: remote.reminders.lead, now: Date.now(), focus });
     const key = RM.listKey(list);
     if (!force && key === remote.sent.key) return;
     const result = await withDevice(code => R.api.putReminders(code, list));
     if (result.ok) {
       remote.sent.key = key;
       saveRemote();
+    }
+  }
+
+  /**
+   * Il focus è cambiato (js/ui-focus.js): iniziato, in pausa, ripreso, «+5 min», chiuso, oppure il tempo è finito con
+   * Aura davanti. L'elenco va subito al server, con la fine nuova o senza; le notifiche della fine già arrivate si tolgono,
+   * perché adesso il focus si vede nell'app.
+   */
+  function onFocusChange() {
+    syncReminders(false); // con i promemoria spenti non fa nulla
+    closeFocusNotices();
+  }
+
+  const FOCUS_TAG = 'aura-' + RM.FOCUS_PREFIX; // il tag che il server dà alla notifica della fine (server/src/index.js)
+
+  async function closeFocusNotices() {
+    if (!('serviceWorker' in navigator) || !('Notification' in window) || Notification.permission !== 'granted') return;
+    try {
+      const reg = await navigator.serviceWorker.getRegistration();
+      if (!reg || typeof reg.getNotifications !== 'function') return;
+      (await reg.getNotifications()).forEach(notice => {
+        if (typeof notice.tag === 'string' && notice.tag.startsWith(FOCUS_TAG)) notice.close();
+      });
+    } catch (err) {
+      // Restano nel Centro Notifiche: si tolgono a mano, come le altre.
     }
   }
 
@@ -2252,7 +2279,7 @@
   }
 
   /**
-   * Dalla notifica di un promemoria (o da «Mostra»): apre la scheda in cui l'attività si vede, la evidenzia e la porta
+   * Da «Mostra» (o dalla notifica, con showReminder): apre la scheda in cui l'attività si vede, la evidenzia e la porta
    * in vista. Se si vede già nella scheda aperta resta lì; altrimenti in ritardo, oggi e senza data → Focus;
    * un giorno futuro → Agenda; completata → Motivazione.
    */
@@ -2261,9 +2288,18 @@
     if (!task) return;
     const today = utils.todayISO();
     if (!isVisibleIn(task, activeTab, today)) showTab(T.tabOf(task, today), { animate: false });
-    highlightId = id;
+    highlightId = task.id;
     render();
-    revealTask(id);
+    revealTask(task.id);
+  }
+
+  /**
+   * Dalla notifica di un promemoria (`?task=` o messaggio `open-task`): l'id è quello del promemoria (RM.reminderId),
+   * di solito l'id dell'attività, a volte la sua impronta. RM.taskOfReminder ritrova l'attività.
+   */
+  function showReminder(id) {
+    const task = RM.taskOfReminder(state.tasks, id);
+    if (task) showTask(task.id);
   }
 
   /* ---------- Fascia sotto la barra di stato (iPhone, app installata) ---------- */
@@ -2343,7 +2379,7 @@
     } catch (err) {
       // Da file:// alcuni browser non permettono di cambiare l'indirizzo: il foglio si apre lo stesso.
     }
-    if (taskId) showTask(taskId);
+    if (taskId) showReminder(taskId);
     if (text !== null) openAddSheet(text.trim());
   }
 
@@ -2592,7 +2628,7 @@
   if ('serviceWorker' in navigator) {
     navigator.serviceWorker.addEventListener('message', event => {
       const data = event.data || {};
-      if (data.type === 'open-task') showTask(data.id);
+      if (data.type === 'open-task') showReminder(data.id);
     });
   }
   // Tornata la connessione: frasi di Siri e promemoria rimasti in sospeso.
@@ -2705,7 +2741,8 @@
     onRunning: running => { if (soundCtl) soundCtl.sync(running); },
     beforeAudio: () => { if (soundCtl) soundCtl.beforeAudio(); },
     onAudioUnlocked: () => { if (soundCtl) soundCtl.refresh(); },
-    onCancel: () => Boolean(soundCtl) && soundCtl.closeMenu()
+    onCancel: () => Boolean(soundCtl) && soundCtl.closeMenu(),
+    onFocusChange // con i promemoria attivi, la fine del focus va al server (fase 2b)
   });
   assistantCtl = AssistantUI.init({
     focusCtl,

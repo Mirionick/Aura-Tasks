@@ -371,6 +371,17 @@
     assertEqual([kept.length, kept[0]], [405, day(-404)], 'tutti i giorni validi: quali tenere oltre i 30 lo decide refresh()');
   });
 
+  test('sanitize: un istante che Date non sa rappresentare non vale, e i suoi punti escono dal totale', () => {
+    const item = (kind, target, done) => (done === undefined ? { kind, target } : { kind, target, done });
+    const entry = { at: NOW, items: [item('count', 2, 1e100), item('focus', 10, 8.64e15), item('any', 1)] };
+    const clean = C.sanitize({ [TODAY]: entry, [day(-2)]: { ...entry, at: 1e100 } });
+    assertEqual(Object.keys(clean), [TODAY], 'un giorno con `at` fuori misura si scarta');
+    assertEqual(clean[TODAY].items, [item('count', 2), item('focus', 10, 8.64e15), item('any', 1)], 'il limite di Date vale ancora');
+    const stats = storage.sanitizeStats({ ...statsWith({ 0: 2 }), totalPoints: 20 + 20, challenges: { [TODAY]: entry } });
+    assertEqual(stats.totalPoints, 20 + 10, 'la sfida tolta lascia anche il totale');
+    assertEqual(C.describe(stats.challenges[TODAY].items[1], TODAY, stats, [], NOW).note.includes('NaN'), false);
+  });
+
   test('sanitizeStats: le sfide passano dalla pulizia, e il totale mancante conta anche i loro punti', () => {
     const entry = { at: NOW, items: [{ kind: 'count', target: 2, done: NOW }, { kind: 'focus', target: 10, done: NOW }, { kind: 'any', target: 1, done: NOW }] };
     const stats = storage.sanitizeStats({ ...statsWith({ 0: 2 }), totalPoints: 'rotto', challenges: { [TODAY]: entry, rotto: 1 } });
