@@ -29,13 +29,12 @@ jobs:
           fetch-depth: 0
 
       # Passo 0a di P-002. Su una PR: segreti, percorsi locali ed email nelle righe aggiunte e nei messaggi dei commit,
-      # firme noreply, versione della cache; sempre: niente innerHTML nell'app. PRIVACY_TERMS è un segreto facoltativo
-      # del repository (per esempio il nome reale): senza, quel controllo non c'è.
+      # firme noreply, versione della cache; sempre: niente innerHTML nell'app. Nessun segreto: su una PR il controllo
+      # è codice della PR, che potrebbe scriverlo nel registro pubblico. PRIVACY_TERMS si usa solo in locale.
       - name: Controlli di conformità
         env:
           BASE_SHA: ${{ github.event.pull_request.base.sha }}
           HEAD_SHA: ${{ github.event.pull_request.head.sha }}
-          PRIVACY_TERMS: ${{ secrets.PRIVACY_TERMS }}
         run: python3 -B .github/scripts/check-compliance.py
 
       - name: Configura Node.js 22

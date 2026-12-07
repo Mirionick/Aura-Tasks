@@ -3,15 +3,16 @@
 
 Su ogni Pull Request, con BASE_SHA e HEAD_SHA (gli estremi della PR):
   (a) nelle righe aggiunte dalla PR e nei messaggi dei suoi commit niente segreti, percorsi locali né email
-      personali; i commit firmati solo con l'identità noreply di GitHub (AGENTS.md, regola 1). Con il segreto
-      facoltativo PRIVACY_TERMS (parole separate da virgole o a capo, per esempio il nome reale) cerca anche quelle;
+      personali; i commit firmati solo con un'identità noreply di GitHub (AGENTS.md, regola 1). Con la variabile
+      PRIVACY_TERMS (parole separate da virgole o a capo, per esempio il nome reale) cerca anche quelle: solo in
+      locale, mai come segreto della CI, dove questo file è codice che la PR può cambiare;
   (c) se cambiano i file dell'app, cambia anche CACHE_VERSION di app-attivita/sw.js, con un numero più alto di
       quello della base.
 Sempre, anche sui push su main:
   (b) nel codice dell'app niente innerHTML né altri modi di scrivere HTML costruito a mano (AGENTS.md, regola 3).
 
 Dice solo dove e che cosa ha trovato, mai il valore (il modello delle PR, «Controllo privacy»).
-Dalla cartella del repository: BASE_SHA=… HEAD_SHA=… python3 -B .github/scripts/check-compliance.py
+Dalla cartella del repository: PRIVACY_TERMS=… BASE_SHA=… HEAD_SHA=… python3 -B .github/scripts/check-compliance.py
 """
 from __future__ import annotations
 
@@ -46,8 +47,9 @@ PATHS = [
     ("nome breve di Windows con la tilde", re.compile(r"\b[A-Z0-9]{1,6}~[0-9]\b")),
 ]
 EMAIL = re.compile(r"[A-Za-z0-9._%+-]+@[A-Za-z0-9-]+(?:\.[A-Za-z0-9-]+)*\.[A-Za-z]{2,}")
-# Identità noreply di GitHub (anche quella dei commit fatti dal sito), di Claude nei «Co-Authored-By» e indirizzi d'esempio
-NOREPLY = re.compile(r"^(?:[0-9]+\+)?[A-Za-z0-9-]+@users\.noreply\.github\.com$|^noreply@github\.com$", re.IGNORECASE)
+# Identità noreply di GitHub (anche dei bot e dei commit fatti dal sito), di Claude nei «Co-Authored-By» e indirizzi d'esempio
+NOREPLY = re.compile(r"^(?:[0-9]+\+)?[A-Za-z0-9-]+(?:\[bot\])?@users\.noreply\.github\.com$|^noreply@github\.com$",
+                     re.IGNORECASE)
 EMAIL_OK = re.compile(r"^noreply@anthropic\.com$|@example\.(?:com|org|net)$", re.IGNORECASE)
 
 # (b) Il codice dell'app: niente HTML scritto a mano (i test hanno le loro pagine e restano fuori)

@@ -404,11 +404,11 @@ Note per i controlli automatici con Edge headless:
 
 **Controlli di conformità della CI** (passo 0a di P-002, `.github/scripts/check-compliance.py`, con i suoi test in `test_check_compliance.py`). Girano prima dei test, e dicono solo dove hanno trovato qualcosa, mai il valore.
 - Su ogni PR, nelle righe che aggiunge (contate da dove parte, così ciò che cambia intanto su `main` non conta) e nei messaggi dei suoi commit: niente segreti (chiavi private, token e chiavi dei servizi più noti, valori assegnati a nomi come `password` o `secret`), percorsi locali (con la lettera del disco, cartelle personali, cartelle temporanee o di un disco montato, anche con la tilde o nel nome breve di Windows) né email, a parte quelle noreply di GitHub e di Claude e gli indirizzi d'esempio.
-- I commit della PR firmati solo con l'identità noreply di GitHub.
-- Con il segreto facoltativo `PRIVACY_TERMS` del repository (parole separate da virgole, per esempio il nome reale) cercano anche quelle parole, intere e senza badare alle maiuscole, pure nel nome della firma. Il segreto lo mette il Product Owner su GitHub, in Settings › Secrets and variables › Actions: nessun altro lo legge.
+- I commit della PR firmati solo con un'identità noreply di GitHub, anche quella di un bot (`<id>+nome[bot]@users.noreply.github.com`).
+- In locale, con la variabile d'ambiente `PRIVACY_TERMS` (parole separate da virgole, per esempio il nome reale), cercano anche quelle parole, intere e senza badare alle maiuscole, pure nel nome della firma. Non è un segreto della CI, apposta: su una PR il controllo è codice della PR, che potrebbe leggerlo e scriverlo nel registro, che qui è pubblico (nota di Codex sulla PR 28). Un test controlla che il passo della CI non riceva segreti.
 - Se cambiano i file dell'app (tutto `app-attivita/` tranne `docs/`, `tests/` e i file `.md`), `CACHE_VERSION` di `sw.js` deve avere un numero più alto di quello da cui parte la PR e di quello di `main` adesso.
 - Sempre, anche sui push su `main`: nel codice dell'app (`index.html` senza i commenti, `sw.js`, `js/`, `prove/`) niente `innerHTML`, `outerHTML`, `insertAdjacentHTML`, `document.write`, `createContextualFragment` né `parseFromString`. Anche in un commento di JavaScript: lì si scrive il nome senza il punto davanti.
-- Da terminale, dalla cartella del repository: `BASE_SHA=<commit di main> HEAD_SHA=<commit della PR> python3 -B .github/scripts/check-compliance.py`; senza i due commit fa solo il controllo di `innerHTML`.
+- Da terminale, dalla cartella del repository: `PRIVACY_TERMS=<parole> BASE_SHA=<commit di main> HEAD_SHA=<commit della PR> python3 -B .github/scripts/check-compliance.py` (`PRIVACY_TERMS` si può lasciare fuori); senza i due commit fa solo il controllo di `innerHTML`.
 
 **I client MCP ufficiali** si provano con `server/scripts/prova-connettore.mjs`, fuori da `npm test`: vedi `server/README.md`.
 

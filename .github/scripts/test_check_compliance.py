@@ -14,6 +14,7 @@ import importlib.util
 import io
 import os
 import pathlib
+import re
 import subprocess
 import tempfile
 import unittest
@@ -195,6 +196,17 @@ class Commits(GitRepo):
         head = self.commit("Cambia a\n\nCo-Authored-By: Claude <noreply@anthropic.com>")
         self.assertEqual(cc.check_commits(self.repo, base, head, [TERM]), [])
 
+    def test_anche_l_identita_noreply_di_un_bot_passa(self) -> None:
+        self.write("a.txt", "uno\n")
+        base = self.commit("base")
+        self.write("a.txt", "due\n")
+        head = self.commit("Dal bot", name="github-actions[bot]",
+                           email="41898282+github-actions[bot]" + "@users.noreply.github.com")
+        self.assertEqual(cc.check_commits(self.repo, base, head, []), [])
+        self.write("a.txt", "tre\n")
+        head = self.commit("Non è noreply", name="bot", email="bot[bot]" + "@example.org")
+        self.assertEqual(len(cc.check_commits(self.repo, base, head, [])), 1)
+
     def test_firma_personale_percorso_nel_messaggio_e_nome_reale(self) -> None:
         self.write("a.txt", "uno\n")
         base = self.commit("base")
@@ -331,6 +343,16 @@ class InnerHtml(unittest.TestCase):
 
     def test_l_app_vera_passa(self) -> None:
         self.assertEqual(cc.check_inner_html(cc.REPO / cc.APP), [])
+
+
+class Workflow(unittest.TestCase):
+    def test_il_controllo_della_ci_non_riceve_segreti(self) -> None:
+        """Su una PR il controllo è codice della PR: un segreto passato lì potrebbe finire nel registro pubblico."""
+        text = (cc.REPO / ".github" / "workflows" / "ci.yml").read_text(encoding="utf-8")
+        steps = [part for part in re.split(r"\n\s*- name: ", text) if part.startswith("Controlli di conformità")]
+        self.assertEqual(len(steps), 1)
+        self.assertIn("check-compliance.py", steps[0])
+        self.assertNotIn("secrets", steps[0])
 
 
 class Main(unittest.TestCase):
