@@ -232,7 +232,9 @@
 
   /* ---------- Pulizia dei dati letti ---------- */
 
-  const isInstant = value => Number.isFinite(value) && value > 0;
+  // Un istante che Date sa rappresentare: al massimo 8,64e15 ms (un valore più grande darebbe «NaN:NaN» nella card).
+  const MAX_INSTANT = 8.64e15;
+  const isInstant = value => Number.isFinite(value) && value > 0 && value <= MAX_INSTANT;
 
   /** Una sfida letta, ripulita; null se non è valida. `position` è il suo posto (0, 1, 2): l'ordine è fisso. */
   function sanitizeItem(raw, position) {
