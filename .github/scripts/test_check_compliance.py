@@ -9,7 +9,9 @@ anche questo file.
 """
 from __future__ import annotations
 
+import contextlib
 import importlib.util
+import io
 import os
 import pathlib
 import subprocess
@@ -332,13 +334,24 @@ class InnerHtml(unittest.TestCase):
 
 
 class Main(unittest.TestCase):
+    def run_main(self, env: dict[str, str]) -> tuple[int, str, str]:
+        """Esito e uscite di main(), tenute qui: nel registro della CI sembrerebbero quelle del controllo vero."""
+        out, err = io.StringIO(), io.StringIO()
+        with mock.patch.dict(os.environ, env), contextlib.redirect_stdout(out), contextlib.redirect_stderr(err):
+            code = cc.main()
+        return code, out.getvalue(), err.getvalue()
+
     def test_senza_pr_solo_innerhtml(self) -> None:
-        with mock.patch.dict(os.environ, {"BASE_SHA": "", "HEAD_SHA": ""}):
-            self.assertEqual(cc.main(), 0)
+        code, out, err = self.run_main({"BASE_SHA": "", "HEAD_SHA": ""})
+        self.assertEqual(code, 0)
+        self.assertIn("superati: innerHTML", out)
+        self.assertEqual(err, "")
 
     def test_estremi_della_pr_non_validi(self) -> None:
-        with mock.patch.dict(os.environ, {"BASE_SHA": "main", "HEAD_SHA": "a" * 40}):
-            self.assertEqual(cc.main(), 1)
+        code, out, err = self.run_main({"BASE_SHA": "main", "HEAD_SHA": "a" * 40})
+        self.assertEqual(code, 1)
+        self.assertIn("BASE_SHA e HEAD_SHA", err)
+        self.assertEqual(out, "")
 
 
 if __name__ == "__main__":
