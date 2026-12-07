@@ -26,7 +26,7 @@ Aura è **un livello CSS dietro il volto** (un alone ciano e rosa) che si muove 
 
 - I tempi vengono dai token `--dur-aura` (un gesto o un respiro, 1200 ms) e `--dur-mouth` (una sillaba, 300 ms); il JavaScript li legge con `Aura.motion.ms()` e i multipli stanno in `AVATAR.beats` (`js/avatar.js`), uguali alle ripetizioni del CSS.
 - Precedenze: il saluto non si interrompe; parlare prende il posto di pensare e ascoltare; pensare e ascoltare non interrompono il saluto né il parlare. Finita l'attesa del server, «pensa» si spegne subito.
-- **Mai con «Riduci movimento»**: il volto cambia solo espressione, senza movimento.
+- **Mai con «Riduci movimento»**: nessuno stato parte, e il volto resta com'è a riposo.
 - **Mai dove non si vede**: il volto della riga si muove solo con la scheda Focus aperta, la riga visibile e nessun foglio sopra; quelli dei fogli solo con il loro foglio aperto. Con la pagina nascosta tutto si ferma.
 
 ## Prima apertura
@@ -74,6 +74,7 @@ Foglio «Ti mostro Aura», con il volto grande in alto. «Salta» sta sempre in 
 - Il saluto e il parlare non hanno suono: la frase è scritta, e nel foglio «Aura» la legge il lettore di schermo (`role="status"`).
 
 ## Prove
-- Test della logica in `tests/avatar.test.js` (quando si presenta, il saluto del giorno, la sera, il tour, le risposte della sera, le sillabe) e delle preferenze in `tests/storage.test.js`.
+- Test della logica e delle preferenze in `tests/avatar.test.js` (quando si presenta, il saluto del giorno, la sera, il tour, le risposte della sera, le sillabe, le durate e le precedenze degli stati, il campo `avatar` di `aura-tasks:prefs`); i valori di partenza di tutte le preferenze in `tests/core.test.js`.
 - Nel browser, come su un iPhone 13 (390×664 e 320 px, temi chiaro e scuro, testo a 28 px): l'intestazione di Focus resta sotto i 220 px con 4 card visibili; le due aree di tocco non si sovrappongono; ogni animazione finisce da sola; con «Riduci movimento» niente si muove; da `file://` nessun messaggio della CSP; i fotogrammi persi prima e dopo.
+- Gli esiti delle prove del 7 dicembre 2026 sono in [decisioni.md](../../docs/decisioni.md), sezione 4.
 - **Da verificare sull'iPhone**: il volto e il saluto alla prima apertura; il tour fino al consenso; la domanda della sera dopo le 18; che le animazioni si fermino da sole; «Riduci movimento».
