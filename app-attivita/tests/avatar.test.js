@@ -1,0 +1,130 @@
+/*
+ * Test del volto di Aura (js/avatar.js): quando si presenta, saluta e chiede com'è andata la sera; il tour; le risposte
+ * fisse della sera; quanto dura ogni stato e quale prende il posto di un altro. Le ore sono locali, come nell'app.
+ */
+(function () {
+  'use strict';
+
+  const { test, assert, assertEqual } = window.AuraTest;
+  const { avatar: AV, storage } = window.Aura;
+
+  const at = (day, hour, minute = 0) => {
+    const [y, m, d] = day.split('-').map(Number);
+    return new Date(y, m - 1, d, hour, minute).getTime();
+  };
+  const fresh = fields => Object.assign(AV.sanitize(null), fields);
+
+  test('volto: le preferenze ripulite, con i valori di partenza (sera accesa) e niente di estraneo', () => {
+    assertEqual(AV.sanitize(null), { introAt: null, greetOn: null, eveningOn: null, evening: true });
+    assertEqual(AV.sanitize([]), { introAt: null, greetOn: null, eveningOn: null, evening: true });
+    assertEqual(AV.sanitize({ introAt: -5, greetOn: '2026-02-30', eveningOn: 'ieri', evening: 'no', extra: 1 }),
+      { introAt: null, greetOn: null, eveningOn: null, evening: true });
+    assertEqual(AV.sanitize({ introAt: 1700000000000, greetOn: '2026-12-07', eveningOn: '2026-12-06', evening: false }),
+      { introAt: 1700000000000, greetOn: '2026-12-07', eveningOn: '2026-12-06', evening: false });
+  });
+
+  test('volto: nelle preferenze di aura-tasks:prefs, anche da un file vecchio senza il campo', () => {
+    assertEqual(storage.sanitizePrefs(null).avatar, AV.sanitize(null));
+    assertEqual(storage.sanitizePrefs({ avatar: { introAt: 5, evening: false } }).avatar,
+      { introAt: 5, greetOn: null, eveningOn: null, evening: false });
+    assertEqual(storage.sanitizePrefs({ avatar: 'rotto' }).avatar.evening, true);
+  });
+
+  test('volto: alla prima apertura si presenta, anche di sera e anche con l\'assistente acceso', () => {
+    assertEqual(AV.moment({ avatar: fresh(), active: false, now: at('2026-12-07', 9) }), 'intro');
+    assertEqual(AV.moment({ avatar: fresh(), active: true, now: at('2026-12-07', 20) }), 'intro');
+  });
+
+  test('volto: dopo la presentazione saluta una volta al giorno', () => {
+    const avatar = fresh({ introAt: at('2026-12-06', 9), greetOn: '2026-12-06' });
+    assertEqual(AV.moment({ avatar, active: false, now: at('2026-12-07', 8) }), 'greet');
+    assertEqual(AV.moment({ avatar: { ...avatar, greetOn: '2026-12-07' }, active: false, now: at('2026-12-07', 8, 30) }), null);
+  });
+
+  test('volto: la sera, dalle 18 e una volta al giorno, solo con l\'assistente e l\'interruttore accesi', () => {
+    const avatar = fresh({ introAt: 1, greetOn: '2026-12-07' });
+    assertEqual(AV.moment({ avatar, active: true, now: at('2026-12-07', 17, 59) }), null);
+    assertEqual(AV.moment({ avatar, active: true, now: at('2026-12-07', 18) }), 'evening');
+    assertEqual(AV.moment({ avatar, active: true, now: at('2026-12-07', 23, 59) }), 'evening');
+    assertEqual(AV.moment({ avatar, active: false, now: at('2026-12-07', 19) }), null, 'assistente spento');
+    assertEqual(AV.moment({ avatar: { ...avatar, evening: false }, active: true, now: at('2026-12-07', 19) }), null, 'interruttore spento');
+    assertEqual(AV.moment({ avatar: { ...avatar, eveningOn: '2026-12-07' }, active: true, now: at('2026-12-07', 21) }), null, 'già chiesto oggi');
+    // Dopo mezzanotte è un altro giorno, ma prima delle 18: niente domanda, solo il saluto.
+    assertEqual(AV.moment({ avatar: { ...avatar, eveningOn: '2026-12-07' }, active: true, now: at('2026-12-08', 0, 30) }), 'greet');
+    // La sera prima del primo saluto del giorno: la domanda vale anche come saluto.
+    assertEqual(AV.moment({ avatar: { ...avatar, greetOn: '2026-12-06' }, active: true, now: at('2026-12-07', 19) }), 'evening');
+  });
+
+  test('volto: ciò che si salva quando il momento si vede', () => {
+    const now = at('2026-12-07', 19, 5);
+    assertEqual(AV.markShown(fresh(), 'intro', now), { introAt: now, greetOn: '2026-12-07', eveningOn: null, evening: true });
+    const seen = fresh({ introAt: 7, greetOn: '2026-12-06' });
+    assertEqual(AV.markShown(seen, 'evening', now), { introAt: 7, greetOn: '2026-12-07', eveningOn: '2026-12-07', evening: true });
+    assertEqual(AV.markShown(seen, 'greet', now), { introAt: 7, greetOn: '2026-12-07', eveningOn: null, evening: true });
+    assertEqual(AV.markShown(seen, 'intro', now).introAt, 7, 'la prima presentazione non si riscrive');
+  });
+
+  test('volto: il tour ha al massimo 4 schermate, più il consenso solo se serve', () => {
+    assertEqual(AV.tourSteps({ consent: false }), ['focus', 'agenda', 'motivation', 'me']);
+    assertEqual(AV.tourSteps({ consent: true }), ['focus', 'agenda', 'motivation', 'me', 'consent']);
+    assert(AV.tourSteps({ consent: true }).filter(step => step !== 'consent').length <= 4);
+  });
+
+  test('volto: le risposte della sera sono fisse, cambiano con il giorno e non parlano di ciò che non è stato fatto', () => {
+    const days = ['2026-12-07', '2026-12-08', '2026-12-09'];
+    AV.MOODS.forEach(mood => {
+      const replies = days.map(day => AV.eveningReply(mood.id, day));
+      assertEqual(new Set(replies).size, 3, 'tre giorni di fila, tre risposte diverse: ' + mood.id);
+      assertEqual(AV.eveningReply(mood.id, '2026-12-07'), replies[0], 'lo stesso giorno, la stessa risposta');
+      replies.forEach(reply => {
+        assert(AV.REPLIES[mood.id].includes(reply), 'solo le frasi scritte dall\'app');
+        assert(!/non hai|non è stat|ancora da fare|mancat|rimast/i.test(reply), 'niente accenni a ciò che non è stato fatto: ' + reply);
+      });
+    });
+    assert(AV.REPLIES.good.includes(AV.eveningReply('sconosciuto', '2026-12-07')), 'un umore che non c\'è vale «Bene»');
+    // Anche per i giorni prima del 2026 l'indice resta valido.
+    assert(AV.REPLIES.meh.includes(AV.eveningReply('meh', '2025-12-30')));
+  });
+
+  test('volto: le sillabe crescono con la frase, da 4 a 10 e in numero pari', () => {
+    assertEqual(AV.syllables(''), 4);
+    assertEqual(AV.syllables(AV.TEXTS.remind), 4); // 21 caratteri
+    assertEqual(AV.syllables('x'.repeat(25)), 6);
+    assertEqual(AV.syllables('x'.repeat(48)), 8);
+    assertEqual(AV.syllables('x'.repeat(500)), 10);
+    for (let n = 0; n < 80; n += 1) assertEqual(AV.syllables('x'.repeat(n)) % 2, 0);
+  });
+
+  test('volto: ogni stato dura un multiplo dei token, e finisce sempre', () => {
+    const tokens = { aura: 1200, mouth: 300 };
+    assertEqual(AV.duration('greet', '', tokens), 2400);
+    assertEqual(AV.duration('think', '', tokens), 12000);
+    assertEqual(AV.duration('listen', '', tokens), 24000);
+    assertEqual(AV.duration('talk', AV.TEXTS.remind, tokens), 1200);
+    assertEqual(AV.duration('talk', 'x'.repeat(500), tokens), 3000);
+    assertEqual(AV.duration('dorme', '', tokens), 0);
+    // «Riduci movimento»: i token valgono 0, e così ogni stato.
+    AV.AVATAR.states.forEach(state => assertEqual(AV.duration(state, 'ciao', { aura: 0, mouth: 0 }), 0));
+  });
+
+  test('volto: quale stato prende il posto di un altro', () => {
+    AV.AVATAR.states.forEach(state => assert(AV.canReplace(null, state), 'da fermo, ' + state));
+    AV.AVATAR.states.forEach(state => assert(!AV.canReplace('greet', state), 'il saluto non si interrompe: ' + state));
+    assert(AV.canReplace('talk', 'talk'), 'una frase nuova');
+    assert(AV.canReplace('talk', 'greet'));
+    assert(!AV.canReplace('talk', 'think'));
+    assert(!AV.canReplace('talk', 'listen'));
+    assert(AV.canReplace('think', 'talk'));
+    assert(AV.canReplace('listen', 'talk'));
+    assert(AV.canReplace('think', 'listen'));
+    assert(!AV.canReplace(null, 'dorme'), 'uno stato che non c\'è');
+  });
+
+  test('volto: le frasi della striscia stanno in una riga, e la domanda della sera è la stessa nel foglio', () => {
+    [AV.STRIP.intro, AV.STRIP.evening].forEach(({ kicker, title }) => {
+      assert(kicker.length <= 20, kicker);
+      assert(title.length <= 26, title);
+    });
+    assertEqual(AV.STRIP.evening.title, AV.TEXTS.evening);
+  });
+})();

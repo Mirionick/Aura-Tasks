@@ -21,7 +21,7 @@
   'use strict';
 
   const { utils, repeat: RP, tasks: T, nlp, points: P, focus: F, rewards: RW, shop: SH, challenges: C, storage, theme,
-    reminders: RM, remote: R, motion: M, settings: Settings, focusUI: FocusUI, assistantUI: AssistantUI, settingsUI: SettingsUI,
+    reminders: RM, remote: R, motion: M, settings: Settings, focusUI: FocusUI, assistantUI: AssistantUI, avatarUI: AvatarUI, settingsUI: SettingsUI,
     agendaUI: AgendaUI, motivationUI: MotivationUI, rewardsUI: RewardsUI, challengesUI: ChallengesUI, shopUI: ShopUI,
     musicUI: MusicUI, swipeUI: SwipeUI, soundUI: SoundUI, claudeUI: ClaudeUI, update: U } = Aura;
 
@@ -48,7 +48,7 @@
     tabFocus: byId('tab-focus'),
     tabAgenda: byId('tab-agenda'),
     tabMotivation: byId('tab-motivation'),
-    suggestButton: byId('suggest-button'),
+    suggestRow: byId('suggest-row'),
     emptyAgendaLink: byId('empty-agenda-link'),
     history: byId('history'),
     historyCount: byId('history-count'),
@@ -179,6 +179,7 @@
   const tabScroll = { focus: 0, agenda: 0, motivation: 0 }; // ogni scheda ricorda dov'era arrivato lo scorrimento
   let focusCtl = null; // fogli «Cosa faccio adesso?» e Focus (js/ui-focus.js), pronti all'avvio
   let assistantCtl = null; // striscia, foglio «Aura» e foglio «Assistente» (js/ui-assistant.js), pronti all'avvio
+  let avatarCtl = null;   // volto di Aura, tour e domanda della sera (js/ui-avatar.js), pronti all'avvio
   let settingsCtl = null; // rotella, foglio «Impostazioni» e foglio «Privacy» (js/ui-settings.js), pronti all'avvio
   let claudeCtl = null;   // foglio «Claude» e stato dei collegamenti, solo in memoria (js/ui-claude.js), pronti all'avvio
   let agendaCtl = null;   // scheda Agenda a calendario (js/ui-agenda.js), pronta all'avvio
@@ -291,7 +292,9 @@
    * della barra di stato.
    */
   function syncHeroCta() {
-    const on = (activeTab === 'focus' && !els.suggestButton.hidden) || activeTab === 'agenda';
+    const on = (activeTab === 'focus' && !els.suggestRow.hidden) || activeTab === 'agenda';
+    // La riga con il volto può essersi appena vista: Aura saluta, si presenta o chiede com'è andata (js/ui-avatar.js)
+    if (avatarCtl && activeTab === 'focus') avatarCtl.shown();
     if (els.hero.classList.contains('hero--cta') === on) return;
     els.hero.classList.toggle('hero--cta', on);
     measureHero();
@@ -353,10 +356,10 @@
     renderHeader(now, today);
     // Focus: la striscia della proposta, In ritardo, Oggi, Senza data e «Completate oggi»
     if (assistantCtl) assistantCtl.renderStrip({ focusCount: focusSections.length });
-    else els.suggestButton.hidden = focusSections.length === 0;
+    else els.suggestRow.hidden = focusSections.length === 0;
     syncHeroCta();
     // Sotto la striscia, l'avviso o il carosello della musica (js/ui-music.js): solo quando la striscia si vede
-    if (musicCtl) musicCtl.render(!els.suggestButton.hidden);
+    if (musicCtl) musicCtl.render(!els.suggestRow.hidden);
     renderSections(els.sections, focusSections, now);
     renderCompletedToday(T.completedOn(state.tasks, today), now);
     renderEmpty(focusSections.length === 0, completed.length, agendaCount, today);
@@ -2141,6 +2144,7 @@
     if (updates.ready) setTimeout(offerUpdate, 400); // l'avviso della versione nuova, se nel frattempo è pronta
     if (assistantCtl) assistantCtl.sheetClosed(dialog);
     if (settingsCtl) settingsCtl.sync(); // tornando a «Impostazioni» da un altro foglio, le righe sono aggiornate
+    if (avatarCtl && activeTab === 'focus') avatarCtl.shown(); // senza fogli sopra, la riga con il volto si vede
     if (dialog === els.addSheet && focusAfterEdit) {
       const card = cardOf(focusAfterEdit);
       const button = card && card.querySelector('.task__edit');
@@ -2764,7 +2768,26 @@
     getRemote: () => remote,
     ensureDevice,
     withDevice,
-    disconnect: disconnectDevice
+    disconnect: disconnectDevice,
+    // Il volto di Aura (js/ui-avatar.js, avviato subito dopo): la frase della striscia mentre si presenta e la sera,
+    // il tocco su quella frase, gli stati del volto, il ritorno in Aura dopo 30 minuti
+    stripOverride: () => (avatarCtl ? avatarCtl.stripOverride() : null),
+    onOverrideTap: kind => { if (avatarCtl) avatarCtl.onOverrideTap(kind); },
+    face: (where, state, text) => { if (avatarCtl) avatarCtl.face(where, state, text); },
+    onOpening: () => { if (avatarCtl) avatarCtl.onOpening(); }
+  });
+  // Il volto di Aura accanto alla striscia (P-002, passo 2): «Cosa devo ricordarti?», la presentazione con il tour e il
+  // consenso, la domanda della sera. Le preferenze stanno in prefs.avatar, fuori dal backup; al server non va niente.
+  avatarCtl = AvatarUI.init({
+    assistant: () => assistantCtl,
+    getPrefs: () => prefs,
+    setPrefs,
+    openAddSheet,
+    openSheet,
+    closeSheet,
+    setupSheet,
+    setAutofocus,
+    showToast
   });
   // Il foglio «Claude» (P-006, passo 6.2): i passi, il codice, i collegamenti. Lo stato sta solo in memoria; quando
   // cambia, si aggiornano le righe di «Impostazioni» e la frase della privacy (syncRemoteBadges).
@@ -2789,6 +2812,7 @@
     showPart,
     closeAllSheets,
     openAssistant: part => assistantCtl.openSheet(part),
+    openTour: () => avatarCtl.openTour(),
     openRemote: openRemoteSheet,
     openClaude: () => claudeCtl.open(),
     refreshClaude: () => claudeCtl.refresh(),

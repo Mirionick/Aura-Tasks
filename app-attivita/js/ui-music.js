@@ -155,8 +155,8 @@
     if (!chosen) return;
     chosen = false;
     if (els.note.hidden) {
-      const strip = byId('suggest-button');
-      (strip && !strip.hidden ? strip : els.main).focus({ preventScroll: true });
+      const row = byId('suggest-row'); // la riga con il volto e la striscia (P-002, passo 2)
+      (row && !row.hidden ? byId('suggest-button') : els.main).focus({ preventScroll: true });
     }
   }
 

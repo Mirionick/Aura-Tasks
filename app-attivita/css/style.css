@@ -66,6 +66,10 @@
   --hero-bottom: #6a46f3;
   --hero-glow-1: rgba(56, 214, 255, .38);
   --hero-glow-2: rgba(255, 112, 190, .42);
+  /* Volto di Aura (docs/aura-volto.md): l'alone dietro il volto e le guance */
+  --avatar-glow-1: rgba(56, 214, 255, .55);
+  --avatar-glow-2: rgba(255, 112, 190, .45);
+  --avatar-cheek: rgba(255, 158, 205, .62);
   /* Bagliore dell'intestazione per scheda (P-003): Focus usa --hero-glow-*, Agenda azzurro e lilla, Motivazione oro e rosa */
   --tint-agenda-1: rgba(56, 214, 255, .42);
   --tint-agenda-2: rgba(124, 140, 255, .48);
@@ -179,6 +183,8 @@
   --dur-reward: 600ms;     /* fiamma, stella, numeri che contano, barra del traguardo */
   --dur-celebrate: 1100ms; /* "+N" che vola, coriandoli, bagliore della serie */
   --dur-glow: 1600ms;      /* bagliore di una card nuova o modificata */
+  --dur-aura: 1200ms;      /* volto di Aura: un gesto del saluto, o mezzo respiro dell'alone (docs/aura-volto.md) */
+  --dur-mouth: 300ms;      /* volto di Aura: una sillaba, la bocca che si apre o si chiude */
   --ease-out: cubic-bezier(.2, .8, .2, 1);        /* entrate e spostamenti */
   --ease-in: cubic-bezier(.4, 0, 1, 1);           /* uscite */
   --ease-in-out: cubic-bezier(.45, 0, .25, 1);    /* viaggi da un punto all'altro, respiri */
@@ -225,6 +231,9 @@
   --hero-bottom: #2b1f7a;
   --hero-glow-1: rgba(56, 214, 255, .2);
   --hero-glow-2: rgba(236, 72, 153, .26);
+  --avatar-glow-1: rgba(56, 214, 255, .42);
+  --avatar-glow-2: rgba(236, 72, 153, .4);
+  --avatar-cheek: rgba(255, 158, 205, .5);
   --tint-agenda-1: rgba(56, 214, 255, .22);
   --tint-agenda-2: rgba(124, 140, 255, .26);
   --tint-motivation-1: rgba(255, 210, 63, .18);
@@ -824,23 +833,31 @@ button {
 }
 .content:focus { outline: none; }
 
-/* Striscia della proposta: in cima a Focus, larga quanto la lista, alta 48 px su due righe (la frase e il titolo).
-   Sta a cavallo del bordo dell'intestazione (metà sopra, metà sotto), che le lascia il posto con .hero--cta (lo usa anche
-   il calendario dell'Agenda):
-   così all'apertura si vedono più card. Il margine negativo è il margine della lista (14 px) più la metà della striscia.
+/* Riga in cima a Focus (P-002, passo 2): il volto di Aura a sinistra e la striscia della proposta, alta 48 px su due
+   righe (la frase e il titolo). La riga sta a cavallo del bordo dell'intestazione (metà sopra, metà sotto), che le
+   lascia il posto con .hero--cta (lo usa anche il calendario dell'Agenda): così all'apertura si vedono più card.
+   Il margine negativo è il margine della lista (14 px) più la metà della riga.
    L'altezza non cambia mai, neanche quando arriva la proposta dell'IA: nessuna card si sposta. Con il testo grande
    (vedi --px) è più alta: le due righe più 12 px di bordi e margini. */
 :root { --cta-h: max(48px, calc(34 * var(--px) + 12px)); }
 .hero--cta { padding-bottom: calc(8px + var(--cta-h) / 2); }
-.suggest-cta {
+.cta-row {
   position: relative;
   display: flex;
   align-items: center;
-  gap: 10px;
-  width: 100%;
+  gap: 8px; /* tra il volto e la striscia: le due aree di tocco non si toccano */
   height: var(--cta-h);
   margin: calc(-14px - var(--cta-h) / 2) 0 10px;
-  padding: 5px 12px 5px 5px; /* 1 px di bordo + 5 + icona da 36 + 5 + 1 = 48 */
+}
+.suggest-cta {
+  position: relative;
+  display: flex;
+  flex: 1 1 auto;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+  height: 100%;
+  padding: 5px 12px 5px 14px;
   border: 1px solid var(--card-border);
   border-radius: var(--radius);
   background: var(--surface);
@@ -850,17 +867,6 @@ button {
   transition: transform var(--dur-tap) var(--ease-out);
 }
 .suggest-cta:active { transform: scale(.985); }
-.suggest-cta__icon {
-  display: grid;
-  place-items: center;
-  flex: none;
-  width: 36px;
-  height: 36px;
-  border-radius: 50%;
-  color: var(--on-accent);
-  background: linear-gradient(135deg, var(--accent), var(--accent-2));
-}
-.suggest-cta__icon .icon { width: 20px; height: 20px; }
 /* Testo su due righe, ognuna su una riga sola con i puntini. La dissolvenza (quando arriva l'IA) usa solo opacity. */
 .suggest-cta__text {
   display: grid;
@@ -873,9 +879,108 @@ button {
 .suggest-cta__title { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .suggest-cta__kicker { font-size: calc(12.5 * var(--px)); font-weight: 700; line-height: calc(15 * var(--px)); color: var(--accent-text); }
 .suggest-cta__title { font-size: calc(16 * var(--px)); font-weight: 800; line-height: calc(19 * var(--px)); letter-spacing: -.01em; }
-.suggest-cta__go { color: var(--text-3); }
+.suggest-cta__go { flex: none; color: var(--text-3); }
 @media (hover: hover) {
   .suggest-cta:hover { border-color: var(--border-strong); }
+}
+
+/* Volto di Aura (P-002, passo 2; js/ui-avatar.js, specifica in docs/aura-volto.md).
+   Il pulsante del volto sta a sinistra della striscia: 56 px, sporge di 4 px sopra e sotto la riga, che non cresce.
+   Toccandolo, «Cosa devo ricordarti?»; la striscia ha il suo tocco, a 8 px. */
+.avatar-btn {
+  position: relative;
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 56px;
+  height: 56px;
+  margin: -4px 0;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: none;
+  color: inherit;
+  transition: transform var(--dur-tap) var(--ease-out);
+}
+.avatar-btn:active { transform: scale(.94); }
+.avatar-btn:focus-visible { outline: none; box-shadow: 0 0 0 4px var(--focus-ring); }
+
+/* Il volto, uguale in tre misure: nella riga (56 px), nel tour (88 px) e accanto alla frase del foglio «Aura» (36 px).
+   La cornice è un cerchio con il gradiente dell'accento e un bordo del colore della superficie, che lo stacca
+   dall'intestazione; dentro, finché non arrivano le immagini, il viso in SVG. Dietro, l'alone: un livello che a riposo
+   non si vede. */
+.avatar {
+  --avatar-size: 56px;
+  --avatar-ring: 3px;
+  position: relative;
+  display: block;
+  flex: none;
+  width: var(--avatar-size);
+  height: var(--avatar-size);
+  pointer-events: none;
+}
+.avatar--tour { --avatar-size: 88px; --avatar-ring: 4px; }
+.avatar--say { --avatar-size: 36px; --avatar-ring: 2px; }
+.avatar__glow {
+  position: absolute;
+  inset: -8px;
+  border-radius: 50%;
+  background: radial-gradient(circle closest-side, var(--avatar-glow-1), var(--avatar-glow-2) 60%, transparent);
+  opacity: 0;
+  transform: scale(.85);
+}
+.avatar__face {
+  position: absolute;
+  inset: 0;
+  border: var(--avatar-ring) solid var(--surface);
+  border-radius: 50%;
+  background: linear-gradient(135deg, var(--accent), var(--accent-2));
+  box-shadow: var(--shadow-card);
+  color: var(--on-accent);
+  transform-origin: 50% 85%;
+}
+.avatar__features { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; }
+.avatar__eye { fill: currentColor; }
+.avatar__smile,
+.avatar__happy { fill: none; stroke: currentColor; stroke-width: 2.4; stroke-linecap: round; }
+.avatar__cheek { fill: var(--avatar-cheek); }
+.avatar__open { fill: currentColor; transform-box: fill-box; transform-origin: 50% 0; }
+.avatar__eyes { transition: transform var(--dur-quick) var(--ease-out); }
+.avatar__eyes-happy,
+.avatar__open { opacity: 0; }
+
+/* Gli stati (data-state, messo e tolto da js/ui-avatar.js). Seconda eccezione, a tempo, al divieto di animazioni
+   infinite (guida tecnica, «Telefono»): solo transform e opacity, ripetizioni finite e uguali ad AVATAR.beats di
+   js/avatar.js (saluto 2 × --dur-aura; pensa 10 × --dur-aura; ascolta 10 × 2 × --dur-aura; parla al massimo
+   10 × --dur-mouth). Il timer di ui-avatar.js spegne lo stato quando il CSS ha finito; con «Riduci movimento» non si
+   accende. */
+.avatar[data-state="greet"] .avatar__eyes-open { opacity: 0; }
+.avatar[data-state="greet"] .avatar__eyes-happy { opacity: 1; }
+.avatar[data-state="greet"] .avatar__face { animation: avatar-wave var(--dur-aura) var(--ease-in-out) 2; }
+.avatar[data-state="greet"] .avatar__glow { animation: avatar-pulse var(--dur-aura) var(--ease-out) 2; }
+.avatar[data-state="think"] .avatar__eyes { transform: translate(1.5px, -2.5px); }
+.avatar[data-state="think"] .avatar__glow { animation: avatar-breathe var(--dur-aura) var(--ease-in-out) 10 alternate; }
+.avatar[data-state="listen"] .avatar__glow { animation: avatar-breathe calc(var(--dur-aura) * 2) var(--ease-in-out) 10 alternate; }
+.avatar[data-state="talk"] .avatar__smile { opacity: 0; }
+.avatar[data-state="talk"] .avatar__open { opacity: 1; animation: avatar-mouth var(--dur-mouth) var(--ease-in-out) 10 alternate; }
+.avatar[data-state="talk"] .avatar__glow { animation: avatar-breathe calc(var(--dur-mouth) * 2) var(--ease-in-out) 5 alternate; }
+@keyframes avatar-wave {
+  0%, 100% { transform: rotate(0); }
+  25% { transform: rotate(-9deg); }
+  75% { transform: rotate(9deg); }
+}
+@keyframes avatar-pulse {
+  0% { opacity: 0; transform: scale(.85); }
+  40% { opacity: 1; transform: scale(1.04); }
+  100% { opacity: 0; transform: scale(1.1); }
+}
+@keyframes avatar-breathe {
+  from { opacity: .35; transform: scale(.9); }
+  to { opacity: .95; transform: scale(1.05); }
+}
+@keyframes avatar-mouth {
+  from { transform: scaleY(.3); }
+  to { transform: scaleY(1); }
 }
 
 /* Musica nel focus (P-004, passo 4.2; js/ui-music.js). Sotto la striscia, prima delle sezioni.
@@ -2966,8 +3071,14 @@ button.setting:not(:disabled):active { background: var(--hover); }
   overflow-wrap: anywhere;
 }
 .assist-say:empty { display: none; }
+/* Il volto piccolo accanto alla frase (P-002, passo 2): solo quando c'è una frase */
+.assist-line { display: flex; align-items: flex-start; gap: 10px; }
+.assist-line .assist-say { flex: 1; min-width: 0; }
+.assist-line .avatar { margin-top: 4px; }
 .assist-asks { display: grid; gap: 8px; margin: 0; padding: 0; list-style: none; }
-.assist-say:not(:empty) + .assist-asks:not(:empty) { margin-top: 8px; }
+.assist-line:not([hidden]) + .assist-asks:not(:empty) { margin-top: 8px; }
+/* La domanda della sera: le tre risposte in una riga, senza testo sopra (la domanda è la frase di Aura) */
+.ask--moods .ask__actions { margin-top: 0; }
 .ask {
   padding: 12px 14px;
   border: 1.5px solid var(--field-border);
@@ -3002,6 +3113,22 @@ button.setting:not(:disabled):active { background: var(--hover); }
 .assist-form__send:active { transform: scale(.92); }
 .assist-form__send:disabled { opacity: .5; }
 .assist-form__send:focus-visible { outline: none; box-shadow: 0 0 0 4px var(--focus-ring); }
+
+/* Tour «Ti mostro Aura» (P-002, passo 2; js/ui-avatar.js): il volto grande, una schermata alla volta, «1 di 4».
+   «Salta» sta nell'intestazione, «Indietro» e «Avanti» in fondo. Il consenso è una schermata come le altre. */
+.tour__skip { min-height: var(--tap); padding: 0 14px; }
+.tour { display: grid; justify-items: center; gap: 14px; text-align: center; }
+.tour__face { margin: 4px 0 2px; }
+.tour__step { display: grid; gap: 8px; width: 100%; }
+.tour__title { margin: 0; font-size: calc(19 * var(--px)); font-weight: 800; letter-spacing: -.01em; }
+.tour__title:focus { outline: none; }
+.tour__text { margin: 0; font-size: calc(15.5 * var(--px)); color: var(--text-2); }
+.tour__count { margin: 0; font-size: calc(13 * var(--px)); font-weight: 700; color: var(--text-3); }
+.tour__count:empty { display: none; }
+.tour .consent { text-align: left; }
+.tour__nav { display: flex; gap: 8px; }
+.tour__nav .btn { flex: 1 1 0; }
+.tour__nav .btn + .btn { margin-top: 0; }
 
 /* Consenso al primo uso: due righe, i due permessi, «Attiva» e «Non ora» */
 .consent {
