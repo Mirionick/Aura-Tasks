@@ -663,7 +663,7 @@ Non realizzato: P-003 lo ha sostituito (vedi «Rapporto con il piano di prima» 
 ## Icone
 Tutte le icone dell'interfaccia, nuove comprese, sono SVG disegnati a mano nello sprite di `index.html` (`<use href="#i-…">`), con il tratto in `currentColor`, come oggi. Quelle nuove:
 - **barra**: Focus (anelli dell'aura), Agenda (calendario con puntini), Motivazione (medaglia);
-- **Focus**: inizia (▶), pausa, «Cosa faccio adesso?» (bussola), "Un'altra proposta" (frecce incrociate);
+- **Focus**: inizia (▶), pausa, «Cosa faccio adesso?» (bussola, che con il passo 2 di P-002 ha lasciato il posto al volto di Aura: vedi [aura-volto.md](aura-volto.md)), "Un'altra proposta" (frecce incrociate);
 - **Agenda**: frecce sinistra e destra, «Oggi»;
 - **Motivazione**: obiettivo (bersaglio), traguardi, storico, frase del giorno, minuti di focus (clessidra);
 - **distintivi di riserva** dei 7 livelli (scintilla, fiamma, bagliore, stella, cometa, costellazione, aurora), usati finché mancano le illustrazioni.

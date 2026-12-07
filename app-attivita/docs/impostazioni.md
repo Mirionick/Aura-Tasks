@@ -12,7 +12,7 @@ Un indice a gruppi. Ogni riga ha icona, nome, **stato di adesso** e freccia, e a
 
 | Riga | Che cosa dice | Che cosa apre |
 |---|---|---|
-| Assistente e permessi | «Spento», oppure «Acceso · chiede sempre», «Acceso · aggiunge da solo», «Acceso · cambia da solo», «Acceso · aggiunge e cambia da solo» | foglio «Assistente», dall'inizio |
+| Assistente e permessi | «Spento», oppure «Acceso · chiede sempre», «Acceso · aggiunge da solo», «Acceso · cambia da solo», «Acceso · aggiunge e cambia da solo» | foglio «Assistente», dall'inizio; lì c'è anche l'interruttore «La sera, chiedimi com'è andata» (P-002, passo 2; [aura-volto.md](aura-volto.md), «La sera») |
 | Cosa ha fatto l'assistente | «Ancora niente», «1 azione negli ultimi 30 giorni», «7 azioni negli ultimi 30 giorni» | foglio «Assistente», dall'elenco |
 | Promemoria | «Attivi · 10 minuti prima» (l'anticipo scelto), «Spenti», oppure perché non si possono attivare: «Spenti · serve Aura sulla schermata Home», «Non supportati da questo browser», «Spenti · notifiche bloccate» | foglio «Promemoria e Siri», dall'inizio |
 | Comando Rapido di Siri | «Codice creato» oppure «Da configurare» | foglio «Promemoria e Siri», dal riquadro del Comando Rapido |
@@ -21,6 +21,7 @@ Un indice a gruppi. Ogni riga ha icona, nome, **stato di adesso** e freccia, e a
 | Musica (P-004, passo 4.2) | il servizio scelto e dove si aprono le playlist: «Spotify: le playlist si aprono nell'app Spotify», «Nessuno: niente musica in Focus», all'inizio «Da scegliere: le playlist si aprono nell'app del servizio» | nessun foglio: le quattro scelte (Spotify, Apple Music, Amazon Music, Nessuno) sono nella riga |
 | Backup dei dati | quante attività e quanti punti ci sono, e quanti premi e acquisti del negozio se ce ne sono: «12 attività · 340 punti · 3 premi · 2 acquisti» | foglio «Backup dei dati» |
 | Privacy | in breve, che cosa va al server: «I dati restano solo su questo dispositivo», «Al server: solo promemoria e frasi di Siri», «Al server: promemoria, Siri e messaggi all'assistente»; con Claude collegato «Al server: solo promemoria e frasi di Siri e di Claude» e «Al server: promemoria, Siri, Claude e messaggi all'assistente»; finché non si sa se Claude è collegato (la domanda al server non è finita o non è andata) «Al server: solo promemoria e frasi di Siri e di Claude (se collegato)» e «Al server: promemoria, Siri, Claude (se collegato) e messaggi all'assistente», con «(se collegato)» che non si spezza a fine riga | foglio «Privacy» |
+| Rivedi il tour (P-002, passo 2), nel gruppo «Aiuto» | sempre «Come funziona Aura, in 4 schermate» | il tour «Ti mostro Aura», dalla prima schermata, con il consenso alla fine se c'è il server e l'assistente è spento ([aura-volto.md](aura-volto.md), «Tour») |
 
 - Lo stato è verde quando la funzione è in uso (assistente acceso, promemoria attivi, codice di Siri creato, Claude collegato). La riga «Privacy» è verde solo quando al server non arriva niente.
 - I promemoria seguono il foglio «Promemoria e Siri»: se sono attivi la riga lo dice, anche se nel frattempo il browser li blocca.
@@ -29,7 +30,7 @@ Un indice a gruppi. Ogni riga ha icona, nome, **stato di adesso** e freccia, e a
   - le righe di assistente, elenco, promemoria, Siri e Claude dicono «Solo nell'app pubblicata» (oppure «Server non configurato»);
   - le due righe dell'assistente e quella di Claude sono spente ma leggibili (allo stesso modo, nel foglio «Aura» l'ingranaggio non compare);
   - la sezione «Server di Aura» in fondo non c'è;
-  - tema, backup e privacy funzionano come sempre.
+  - tema, backup e privacy funzionano come sempre, e così «Rivedi il tour», senza il consenso alla fine.
 
 ## Tema
 - Tre scelte affiancate, ognuna con la sua anteprima: Automatico, Chiaro, Scuro. Quella di adesso ha il bordo dell'accento e un bollino con la spunta.
@@ -70,10 +71,10 @@ In un posto solo, ciò che prima era scritto qua e là.
   - `privacyLine()` e `privacyShort()`: dove stanno i dati, in una frase intera e in breve. `app.js` usa la stessa `privacyLine()` per la frase in fondo a Motivazione;
   - `claudeSends(info)`: per queste frasi, se le frasi di Claude possono arrivare al server: true, false, oppure null finché non si sa. «Non si sa» non vale come «non collegato»: le frasi nominano Claude con un «se». `describe()` e la frase in fondo a Motivazione lo usano tutte e due;
   - `THEMES`: nome e descrizione dei tre temi.
-- **`js/ui-settings.js`** tocca la pagina. `app.js` lo avvia con `Aura.settingsUI.init()`, dopo `ui-assistant.js`, e gli passa:
+- **`js/ui-settings.js`** tocca la pagina. `app.js` lo avvia con `Aura.settingsUI.init()`, dopo `ui-assistant.js` e `ui-avatar.js`, e gli passa:
   - lo stato (`getInfo`);
   - i fogli (`openSheet`, `closeSheet`, `setupSheet`, `setAutofocus`, `showPart`, `closeAllSheets`);
-  - le azioni (`openAssistant(parte)`, `openRemote(parte)`, `openClaude`, `refreshClaude`, `openBackup`, `disconnect`). Aprendo le Impostazioni, `refreshClaude` chiede lo stato di Claude al server, al massimo ogni 30 secondi.
+  - le azioni (`openAssistant(parte)`, `openRemote(parte)`, `openClaude`, `refreshClaude`, `openBackup`, `disconnect`; dal passo 2 di P-002 `openTour`, che apre il tour di `ui-avatar.js`). Aprendo le Impostazioni, `refreshClaude` chiede lo stato di Claude al server, al massimo ogni 30 secondi.
 - Le righe si riscrivono (`sync()`) all'apertura, quando si chiude un foglio aperto sopra, quando cambia il tema (anche da un'altra scheda o con il telefono in automatico) e quando cambia lo stato del server (`syncRemoteBadges()` in `app.js`).
 - Due funzioni nuove di `app.js`, che usano anche gli altri fogli:
   - `showPart(dialog, titolo)` fa partire un foglio appena aperto da un suo riquadro (Comando Rapido di Siri, elenco dell'assistente), con il fuoco sul titolo;

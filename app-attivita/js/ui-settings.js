@@ -125,7 +125,7 @@
       'themeState:setting-theme-state', 'themeIcon:setting-theme-icon',
       'device:setting-device', 'deviceOff:setting-device-off', 'deviceOn:setting-device-on',
       'status:setting-device-status', 'disconnect:setting-disconnect',
-      'privacySheet:privacy-sheet', 'privacyHeading:privacy-sheet-title', 'privacyNow:privacy-now'
+      'privacySheet:privacy-sheet', 'privacyHeading:privacy-sheet-title', 'privacyNow:privacy-now', 'tour:setting-tour'
     ].concat(ROWS.map(name => name + ':setting-' + name), ROWS.map(name => name + 'State:setting-' + name + '-state')).forEach(pair => {
       const [key, id] = pair.split(':');
       els[key] = byId(id);
@@ -144,6 +144,7 @@
     els.claude.addEventListener('click', () => ctx.openClaude());
     els.backup.addEventListener('click', () => ctx.openBackup());
     els.privacy.addEventListener('click', openPrivacy);
+    els.tour.addEventListener('click', () => ctx.openTour()); // «Rivedi il tour» (js/ui-avatar.js), sopra a questo foglio
     els.disconnect.addEventListener('click', onDisconnect);
     els.sheet.addEventListener('change', event => {
       if (event.target.name === 'theme') theme.setMode(event.target.value);

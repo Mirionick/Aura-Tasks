@@ -5,6 +5,9 @@
  * (di Siri e di Claude).
  * La logica sta in js/assistant.js; i dati si leggono e si scrivono solo con Aura.storage.
  * Con l'assistente spento, senza consenso o da file:// non parte nessuna richiesta: la striscia mostra la proposta delle regole.
+ * Il volto di Aura accanto alla striscia e nel foglio, la presentazione e la domanda della sera sono di js/ui-avatar.js
+ * (docs/aura-volto.md): questo modulo gli chiede che cosa scrivere nella striscia (ctx.stripOverride) e gli dice quando
+ * Aura pensa, ascolta e parla (ctx.face).
  */
 (function (Aura) {
   'use strict';
@@ -61,15 +64,21 @@
    * Scrive la striscia. `focusCount` è il numero di sezioni di Focus (0 = lista vuota).
    * Spenta o senza consenso: la proposta delle regole, e solo se c'è qualcosa in Focus.
    * Accesa: sempre visibile; a lista vuota invita a scrivere; con una proposta dell'IA ancora valida mostra quella.
+   * Mentre Aura si presenta, e la sera, la striscia dice la frase di Aura (js/ui-avatar.js) e si vede sempre.
+   * Si mostra o si nasconde tutta la riga, con il volto.
    */
   function renderStrip({ focusCount = lastFocusCount, animate = false } = {}) {
     lastFocusCount = focusCount;
     const active = isActive();
-    els.strip.hidden = !active && focusCount === 0;
+    const override = ctx.stripOverride ? ctx.stripOverride() : null;
+    els.row.hidden = !override && !active && focusCount === 0;
     let kicker = TEXTS.kicker;
     let title = TEXTS.pause;
     let shown = null;
-    if (active && focusCount === 0) {
+    if (override) {
+      kicker = override.kicker;
+      title = override.title;
+    } else if (active && focusCount === 0) {
       kicker = TEXTS.emptyKicker;
       title = TEXTS.emptyTitle;
     } else {
@@ -93,8 +102,9 @@
     };
     clearTimeout(fadeTimer);
     if (animate && M.canAnimate() && els.stripTitle.textContent !== title) {
-      // Dissolvenza solo con opacity: la striscia ha altezza fissa, nessuna card si sposta.
+      // Dissolvenza solo con opacity: la striscia ha altezza fissa, nessuna card si sposta. Intanto il volto la dice.
       els.stripText.classList.add('is-fading');
+      face('strip', 'talk', kicker + ' ' + title);
       fadeTimer = setTimeout(() => {
         write();
         els.stripText.classList.remove('is-fading');
@@ -116,8 +126,19 @@
     return task ? { task, say: aiStrip.say, reason: aiStrip.reason } : null;
   }
 
+  /** Il volto di Aura (js/ui-avatar.js): dove ('strip' o 'sheet'), che cosa fa e, per «parla», la frase. */
+  function face(where, state, text) {
+    if (ctx.face) ctx.face(where, state, text);
+  }
+
   function onStripTap() {
     stripTouched = true;
+    const override = ctx.stripOverride ? ctx.stripOverride() : null;
+    if (override) {
+      // Aura si presenta (il tour) oppure chiede com'è andata (la domanda della sera): li apre js/ui-avatar.js.
+      ctx.onOverrideTap(override.kind);
+      return;
+    }
     if (stripShown) {
       // Il foglio si apre con la stessa attività e lo stesso motivo della striscia.
       focusCtl.openSuggest({ taskId: stripShown.taskId, reason: stripShown.reason });
@@ -167,11 +188,13 @@
     save();
     openRunning = true;
     const started = Date.now();
+    face('strip', 'think');
     let result;
     try {
       result = await chatCall(payload);
     } finally {
       openRunning = false;
+      face('strip', 'rest', 'think');
     }
     if (!result.ok || !isActive()) return;
     noteLeft(result.data);
@@ -228,6 +251,7 @@
 
   let busy = false;
   let pendingText = null; // frase scritta prima del consenso: parte dopo «Attiva»
+  let listening = false;  // il volto del foglio ha già cominciato ad ascoltare: riparte solo dopo un invio o un nuovo ingresso nel campo
 
   /** Titolo, campo e ingranaggio secondo lo stato. Da file:// il campo non c'è. */
   function syncSheet() {
@@ -242,15 +266,19 @@
   /** All'apertura del foglio: frase e conferme di prima spariscono. */
   function resetTop() {
     els.say.textContent = '';
+    els.sayLine.hidden = true;
     els.asks.replaceChildren();
     els.top.hidden = true;
     els.consent.hidden = true;
     setStatus(null);
   }
 
+  /** La frase di Aura in cima al foglio, con il volto piccolo che la dice. */
   function setSay(text) {
     els.say.textContent = text || '';
+    els.sayLine.hidden = !text;
     els.top.hidden = !text && !els.asks.children.length;
+    if (text) face('sheet', 'talk', text);
   }
 
   function setStatus(text, tone) {
@@ -265,16 +293,20 @@
     els.consent.hidden = false;
   }
 
-  function onConsentOn() {
-    setAssistantPrefs({
-      enabled: true,
-      consentAt: prefs().consentAt || Date.now(),
-      autoAdd: els.consentAutoAdd.checked,
-      autoEdit: els.consentAutoEdit.checked
-    });
-    els.consent.hidden = true;
+  /**
+   * Accende l'assistente con il consenso e i due permessi scelti: dal foglio «Aura» e dal tour (js/ui-avatar.js).
+   * `propose` chiede subito la proposta all'apertura (dal tour: il foglio «Aura» non è aperto).
+   */
+  function consent({ autoAdd, autoEdit }, { propose = false } = {}) {
+    setAssistantPrefs({ enabled: true, consentAt: prefs().consentAt || Date.now(), autoAdd, autoEdit });
     syncSheet();
     renderStrip();
+    if (propose) openProposal();
+  }
+
+  function onConsentOn() {
+    consent({ autoAdd: els.consentAutoAdd.checked, autoEdit: els.consentAutoEdit.checked });
+    els.consent.hidden = true;
     const text = pendingText;
     pendingText = null;
     if (text) {
@@ -288,6 +320,26 @@
   function onConsentLater() {
     els.consent.hidden = true;
     pendingText = null;
+  }
+
+  /**
+   * Apre il foglio «Aura» con una frase di Aura e, se servono, delle righe con i pulsanti: dal volto («Cosa devo
+   * ricordarti?») e dalla domanda della sera (js/ui-avatar.js). La proposta resta quella delle regole. Con l'assistente
+   * acceso il campo è pronto; spento, compare il consenso.
+   */
+  function openWith({ say, rows = [] }) {
+    const active = isActive();
+    focusCtl.openSuggest({ focus: active ? els.input : null }); // l'apertura azzera frase e righe (sheetOpening)
+    els.asks.replaceChildren(...rows);
+    setSay(say);
+    if (!active && available()) showConsent();
+  }
+
+  /** Dopo una risposta data con un pulsante (la sera): via le righe, la frase nuova, il campo pronto. */
+  function answer(say) {
+    els.asks.replaceChildren();
+    setSay(say);
+    if (isActive()) els.input.focus();
   }
 
   function onSubmit(event) {
@@ -304,8 +356,10 @@
 
   async function sendMessage(text) {
     busy = true;
+    listening = false;
     syncSheet();
     setStatus(TEXTS.thinking, 'busy');
+    face('sheet', 'think');
     const at = Date.now();
     const choice = focusCtl.currentChoice();
     const { payload, refs } = A.buildRequest(ctx.getState().tasks, { kind: 'message', message: text, now: at, context: choice, memory: store.memory });
@@ -313,6 +367,7 @@
     busy = false;
     syncSheet();
     setStatus(null);
+    face('sheet', 'rest', 'think');
     if (!result.ok) {
       // Senza IA: la frase non si perde, si apre «Nuova attività» già compilato dalle regole, da confermare.
       els.input.value = '';
@@ -600,6 +655,7 @@
     els.state.dataset.tone = p.enabled ? 'on' : 'off';
     els.autoAdd.checked = p.autoAdd;
     els.autoEdit.checked = p.autoEdit;
+    els.evening.checked = ctx.getPrefs().avatar.evening; // la domanda della sera (js/ui-avatar.js)
     // Qui il giorno è apposta quello UTC (toISOString): i limiti del server ripartono alle 00:00 UTC, non a mezzanotte locale.
     const utcDay = ms => new Date(ms).toISOString().slice(0, 10);
     const left = store.left && utcDay(store.left.at) === utcDay(Date.now()) ? store.left.count : null;
@@ -709,7 +765,7 @@
       'assistantSheet:assistant-sheet', 'assistantHeading:assistant-sheet-title', 'enabled:assistant-enabled',
       'state:assistant-state', 'autoAdd:assistant-auto-add', 'autoEdit:assistant-auto-edit', 'log:assistant-log', 'logTitle:assistant-log-title',
       'logEmpty:assistant-log-empty', 'left:assistant-left', 'disconnect:assistant-disconnect', 'disconnectNote:assistant-disconnect-note',
-      'sheetStatus:assistant-status'
+      'sheetStatus:assistant-status', 'row:suggest-row', 'sayLine:assist-line', 'evening:assistant-evening'
     ].forEach(pair => {
       const [key, id] = pair.split(':');
       els[key] = byId(id);
@@ -726,12 +782,26 @@
       showConsent();
     });
     els.input.addEventListener('focus', () => { if (!isActive()) showConsent(); });
+    // Il volto del foglio ascolta quando cominci a scrivere, una volta per ogni ingresso nel campo (e dopo ogni invio).
+    els.input.addEventListener('input', () => {
+      if (listening || busy || !isActive()) return;
+      listening = true;
+      face('sheet', 'listen');
+    });
+    els.input.addEventListener('blur', () => {
+      listening = false;
+      face('sheet', 'rest', 'listen');
+    });
     els.consentOn.addEventListener('click', onConsentOn);
     els.consentLater.addEventListener('click', onConsentLater);
     els.settings.addEventListener('click', () => openAssistantSheet());
     els.enabled.addEventListener('change', onEnabledChange);
     els.autoAdd.addEventListener('change', () => setAssistantPrefs({ autoAdd: els.autoAdd.checked }));
     els.autoEdit.addEventListener('change', () => setAssistantPrefs({ autoEdit: els.autoEdit.checked }));
+    els.evening.addEventListener('change', () => {
+      ctx.setPrefs({ avatar: { ...ctx.getPrefs().avatar, evening: els.evening.checked } });
+      renderStrip(); // spenta mentre la striscia la mostrava: torna la proposta
+    });
     els.disconnect.addEventListener('click', onDisconnect);
 
     useCachedOpen(); // una copia valida si mostra già al primo disegno, senza rete
@@ -748,6 +818,7 @@
       if (hiddenAt && Date.now() - hiddenAt >= A.ASSISTANT.open.returnMs) {
         aiStrip = null;
         stripTouched = false; // è una nuova apertura
+        if (ctx.onOpening) ctx.onOpening(); // anche per il volto: saluto, presentazione, domanda della sera
         useCachedOpen();
         renderStrip();
         openProposal();
@@ -777,7 +848,14 @@
         resetTop();
         syncSheet();
       },
-      syncSheet
+      syncSheet,
+      openWith,
+      answer,
+      consent,
+      /** La frase del consenso: il tour usa la stessa (js/ui-avatar.js). */
+      consentText: () => els.consent.querySelector('.consent__text').textContent,
+      /** Il foglio «Aura» è aperto, e il suo volto si vede. */
+      sheetOpen: () => els.sheet.open
     };
   }
 

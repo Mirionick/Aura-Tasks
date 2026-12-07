@@ -48,6 +48,7 @@ Da fare 6 · Tempo 3 h · Fatte oggi 1
   - Se nel frattempo l'attività è stata completata o eliminata, il foglio ricalcola.
 - **Con l'assistente acceso** la striscia c'è sempre, anche a lista vuota. Allora dice «Dimmi cosa devi fare», e un tocco apre il foglio «Aura» con il campo pronto per scrivere (scelta dell'utente, 12 novembre 2026).
 - **Con l'assistente spento, o prima del consenso** (scelta dell'utente, 12 novembre 2026): la riga piccola dice «Cosa faccio adesso?» e la riga grande il titolo della proposta delle regole; senza proposta, «Una pausa ☕?». Nessun microfono e nessuna richiesta di rete. A lista vuota la striscia è nascosta, come il pulsante di prima.
+- **Dal passo 2 di P-002** la striscia sta in una riga con il volto di Aura, a sinistra, che prende il posto della bussola (◎ nel disegno qui sopra): la striscia resta di 48 px. Toccando il volto si apre il foglio «Aura» con «Cosa devo ricordarti?» e il campo pronto. Mentre Aura si presenta e la sera, la striscia dice le frasi del volto e il tocco fa ciò che dicono (vedi [aura-volto.md](aura-volto.md)).
 
 ### Apertura veloce
 - **Primo disegno**: nessuna richiesta di rete. La proposta delle regole (`Aura.suggest.suggest()`, con l'ultima scelta di tempo ed energia e senza il pizzico di caso) compare subito.
@@ -66,6 +67,7 @@ Da fare 6 · Tempo 3 h · Fatte oggi 1
 ### Foglio «Aura» (oggi «Cosa faccio adesso?»)
 - **Titolo**: «Aura» con l'assistente acceso, «Cosa faccio adesso?» da spento.
 - **In alto**: la frase dell'assistente e, dopo un messaggio a voce, «Hai detto: …». Sotto, una riga per ogni azione (vedi "Conferme").
+  - Dal passo 2 di P-002 accanto alla frase c'è il volto di Aura, piccolo (36 px): ascolta mentre scrivi, pensa mentre aspetta la risposta e parla quando arriva una frase. Aperto dal volto di Focus, il foglio comincia con «Cosa devo ricordarti?»; la sera, con «Com'è andata oggi?» e tre risposte, a cui risponde una frase fissa dell'app (vedi [aura-volto.md](aura-volto.md), «La sera»).
 - **Proposta**: titolo, durata, energia, motivo e i pulsanti di sempre («Inizia focus», «Fatto», «Un'altra proposta»). «Un'altra proposta» usa le regole: è immediata e non consuma quota.
 - **«Quanto tempo hai?» e «Come ti senti?»** restano: sono anche la riserva senza internet. «Ho 40 minuti e sono cotto» li imposta da solo (40 minuti, energia bassa). Il tempo detto vale così com'è; nelle preferenze si salva la scelta più vicina per difetto.
 - **In fondo**: campo «Scrivi ad Aura…» (testo a 16 px), invio e microfono (il microfono dal passo 2). Da `file://` il campo non c'è.
@@ -186,6 +188,7 @@ Da fare 6 · Tempo 3 h · Fatte oggi 1
 ### Foglio «Assistente»
 - **Interruttori**: «Assistente», «Risposte a voce», «Aggiungere attività da solo», «Cambiare giorno, ora, durata o energia da solo».
   - «Risposte a voce» e lo stato del microfono compaiono dal passo 2.
+  - Dal passo 2 di P-002, sotto i permessi e la riga fissa, «La sera, chiedimi com'è andata» (acceso all'inizio): spento, la domanda della sera non compare (vedi [aura-volto.md](aura-volto.md), «La sera»).
   - Accendere «Assistente» da qui vale come consenso. Per questo subito sotto l'interruttore c'è la frase del consenso, la stessa del primo uso: «Per capirti, Aura manda al suo server quello che scrivi o dici, l'ora e le attività da fare. Non viene salvato niente.» (scelta dell'utente, 12 novembre 2026). L'interruttore la dichiara anche ai lettori di schermo (`aria-describedby`). Più sotto il foglio dice per intero che cosa viene inviato.
   - Spegnerlo cancella la memoria breve e la copia della proposta. L'elenco resta, per i suoi 30 giorni.
 - **Frasi di Claude** (P-006, passo 6.2; [connettore-claude.md](connettore-claude.md)): arrivano nella stessa casella e passano dall'assistente nello stesso modo (richiesta `siri`). Cambia solo l'etichetta: «Da Claude: aggiunta …», «Da Claude: serve un tuo tocco.» e, nell'elenco, l'origine «Da Claude». Se nello stesso giro arrivano frasi di Siri e di Claude, l'avviso e la domanda dicono «Da Siri e da Claude: …», mentre ogni riga tiene la sua origine.
@@ -201,6 +204,7 @@ Da fare 6 · Tempo 3 h · Fatte oggi 1
   - «Attiva» accende l'assistente; una frase già scritta nel campo parte subito.
   - «Non ora» lascia il campo dov'è: al tocco successivo il consenso ricompare.
 - Prima del consenso l'app non manda niente, neanche le frasi di Siri all'assistente.
+- Dal passo 2 di P-002 il consenso c'è anche toccando il volto di Aura con l'assistente spento, al posto della tastiera, e alla fine del tour «Ti mostro Aura», con la stessa frase e gli stessi permessi: «Attiva» accende l'assistente allo stesso modo; dal tour, che chiude, chiede anche la proposta all'apertura (vedi [aura-volto.md](aura-volto.md), «Tour»).
 
 ### Quando l'IA non c'è
 
@@ -316,7 +320,7 @@ Codice in `server/`, sullo stesso Worker di promemoria e Siri.
   - scrive le frasi: quelle che si vedono (`describeDone`, `summarizeDone`, `askText`) e quelle della memoria breve (`recallDone`, `recallReply`);
   - copia della proposta all'apertura (`openKey`, `canReuseOpen`, `openAllowed`) e pulizia dei dati salvati (`sanitizeStore`, `sanitizePrefs`).
 - **`js/voice.js`** (passo 2): registrazione (formato, durata massima, base64) e voce (sblocco, scelta della voce italiana, stop). Le scelte pure sono testate.
-- **`js/ui-assistant.js`** (passo 1): striscia, campo nel foglio (dal passo 2 anche il microfono), primo uso, foglio «Assistente», conferme, elenco, proposta all'apertura, frasi di Siri. Riceve da `app.js` ciò che serve con `Aura.assistantUI.init()`, come `Aura.focusUI.init()`.
+- **`js/ui-assistant.js`** (passo 1): striscia, campo nel foglio (dal passo 2 anche il microfono), primo uso, foglio «Assistente», conferme, elenco, proposta all'apertura, frasi di Siri. Riceve da `app.js` ciò che serve con `Aura.assistantUI.init()`, come `Aura.focusUI.init()`. Dal passo 2 di P-002 dà al volto di Aura (`js/avatar.js` e `js/ui-avatar.js`, vedi [aura-volto.md](aura-volto.md)) `openWith({ say })`, `answer()` e `consent()`, e gli chiede che cosa scrivere nella striscia mentre Aura si presenta e la sera.
 - **`js/ui-focus.js`**: il foglio resta suo. `openSuggest({ taskId, reason })` lo apre sull'attività della striscia; `showSuggested()` mostra una proposta dell'IA e i minuti detti («· hai detto 40 minuti»); `ruleProposal()` dà alla striscia la proposta delle regole, senza caso.
 - **`js/suggest.js`**: `candidates()` e l'opzione `first` di `suggest()` (vedi [tre-modalita.md](tre-modalita.md)).
 - **`js/nlp.js`**: `parseDetails()`, cioè `parseTaskText()` più `dateSaid` (la frase nomina un giorno?), per la regola dell'ora senza giorno.
