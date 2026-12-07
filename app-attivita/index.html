@@ -27,8 +27,10 @@
   <script src="js/nlp.js" defer></script>
   <script src="js/points.js" defer></script>
   <script src="js/focus.js" defer></script>
+  <script src="js/challenges.js" defer></script>
   <script src="js/suggest.js" defer></script>
   <script src="js/assistant.js" defer></script>
+  <script src="js/avatar.js" defer></script>
   <script src="js/agenda.js" defer></script>
   <script src="js/motivation.js" defer></script>
   <script src="js/rewards.js" defer></script>
@@ -45,11 +47,13 @@
   <script src="js/update.js" defer></script>
   <script src="js/ui-focus.js" defer></script>
   <script src="js/ui-assistant.js" defer></script>
+  <script src="js/ui-avatar.js" defer></script>
   <script src="js/ui-settings.js" defer></script>
   <script src="js/ui-claude.js" defer></script>
   <script src="js/ui-agenda.js" defer></script>
   <script src="js/ui-motivation.js" defer></script>
   <script src="js/ui-rewards.js" defer></script>
+  <script src="js/ui-challenges.js" defer></script>
   <script src="js/ui-shop.js" defer></script>
   <script src="js/ui-music.js" defer></script>
   <script src="js/ui-sound.js" defer></script>
@@ -84,8 +88,9 @@
     <symbol id="i-tab-focus" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="5"/><circle cx="12" cy="12" r="1.4" fill="currentColor" stroke="none"/></symbol>
     <symbol id="i-tab-agenda" viewBox="0 0 24 24"><rect x="3.5" y="5" width="17" height="15.5" rx="3"/><path d="M3.5 10h17M8 3v4M16 3v4"/><circle cx="8.5" cy="14.8" r="1.2" fill="currentColor" stroke="none"/><circle cx="12" cy="14.8" r="1.2" fill="currentColor" stroke="none"/><circle cx="15.5" cy="14.8" r="1.2" fill="currentColor" stroke="none"/></symbol>
     <symbol id="i-tab-motivation" viewBox="0 0 24 24"><circle cx="12" cy="14.5" r="6"/><path d="M8.3 9.8L5.8 3.5h4.4l1.8 4M15.7 9.8l2.5-6.3h-4.4L12 7.5M12 11.8l.9 1.8 2 .3-1.45 1.4.35 2-1.8-.95-1.8.95.35-2-1.45-1.4 2-.3z"/></symbol>
-    <!-- Focus: bussola («Cosa faccio adesso?»), inizia, pausa, un'altra proposta, minuti di focus -->
-    <symbol id="i-compass" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5"/><path d="M15.6 8.4l-2.1 5.1-5.1 2.1 2.1-5.1z"/></symbol>
+    <!-- Volto di Aura, piccolo: riga «Rivedi il tour» delle Impostazioni -->
+    <symbol id="i-aura" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5"/><circle cx="9.2" cy="10.4" r="1.1" fill="currentColor" stroke="none"/><circle cx="14.8" cy="10.4" r="1.1" fill="currentColor" stroke="none"/><path d="M8.8 14.2q3.2 2.8 6.4 0"/></symbol>
+    <!-- Focus: inizia, pausa, un'altra proposta, minuti di focus -->
     <symbol id="i-play" viewBox="0 0 24 24"><path d="M8.5 5.8v12.4L18.5 12z" fill="currentColor"/></symbol>
     <symbol id="i-pause" viewBox="0 0 24 24"><path d="M9 6v12M15 6v12"/></symbol>
     <symbol id="i-shuffle" viewBox="0 0 24 24"><path d="M3.5 7h3.3c2 0 3.1.9 4.2 2.6l2.4 3.9c1.1 1.7 2.2 2.5 4.2 2.5h2.9M3.5 17h3.3c1.3 0 2.2-.4 3-1.2M13.6 8.2c.8-.8 1.7-1.2 3-1.2h2.9M17.5 4.5L20 7l-2.5 2.5M17.5 14.5L20 17l-2.5 2.5"/></symbol>
@@ -244,18 +249,43 @@
   <main class="content" id="main" tabindex="-1">
     <!-- Scheda Focus, per fare: la striscia della proposta, In ritardo, Oggi, Senza data e «Completate oggi» -->
     <section class="tab" id="tab-focus" aria-label="Focus">
-      <!-- Striscia: riga piccola (la frase) e riga grande (il titolo proposto), altezza fissa. La scrive js/ui-assistant.js:
-           proposta delle regole, oppure quella dell'IA con l'assistente acceso (docs/assistente.md). -->
-      <button class="suggest-cta" id="suggest-button" type="button" aria-haspopup="dialog" data-flip="suggest-cta" hidden>
-        <span class="suggest-cta__icon" aria-hidden="true">
-          <svg class="icon" focusable="false"><use href="#i-compass"></use></svg>
-        </span>
-        <span class="suggest-cta__text" id="strip-text">
-          <span class="suggest-cta__kicker" id="strip-kicker">Cosa faccio adesso?</span>
-          <span class="suggest-cta__title" id="strip-title"></span>
-        </span>
-        <svg class="icon suggest-cta__go" aria-hidden="true" focusable="false"><use href="#i-arrow-right"></use></svg>
-      </button>
+      <!-- Riga in cima a Focus (P-002, passo 2): il volto di Aura e la striscia, due tocchi diversi (docs/aura-volto.md).
+           Il volto (js/ui-avatar.js) apre «Cosa devo ricordarti?»; il disegno è un segnaposto finché non arrivano le
+           immagini, e ui-avatar.js lo copia nel tour e nel foglio «Aura». La striscia: riga piccola (la frase) e riga
+           grande (il titolo proposto), altezza fissa. La scrive js/ui-assistant.js: proposta delle regole, oppure quella
+           dell'IA con l'assistente acceso (docs/assistente.md); mentre Aura si presenta, e la sera, una frase di Aura. -->
+      <div class="cta-row" id="suggest-row" data-flip="suggest-cta" hidden>
+        <button class="avatar-btn" id="aura-avatar" type="button" aria-haspopup="dialog" aria-label="Aura: dimmi cosa devo ricordarti">
+          <span class="avatar" id="aura-face" aria-hidden="true">
+            <span class="avatar__glow"></span>
+            <span class="avatar__face">
+              <svg class="avatar__features" viewBox="0 0 50 50" focusable="false">
+                <circle class="avatar__cheek" cx="12.5" cy="29" r="3.2"/>
+                <circle class="avatar__cheek" cx="37.5" cy="29" r="3.2"/>
+                <g class="avatar__eyes">
+                  <g class="avatar__eyes-open">
+                    <ellipse class="avatar__eye" cx="18" cy="21" rx="3" ry="4"/>
+                    <ellipse class="avatar__eye" cx="32" cy="21" rx="3" ry="4"/>
+                  </g>
+                  <g class="avatar__eyes-happy">
+                    <path class="avatar__happy" d="M14.6 22.2q3.4-4.4 6.8 0"/>
+                    <path class="avatar__happy" d="M28.6 22.2q3.4-4.4 6.8 0"/>
+                  </g>
+                </g>
+                <path class="avatar__smile" d="M19 31q6 5.5 12 0"/>
+                <path class="avatar__open" d="M19.5 30h11a5.5 5.2 0 0 1-11 0z"/>
+              </svg>
+            </span>
+          </span>
+        </button>
+        <button class="suggest-cta" id="suggest-button" type="button" aria-haspopup="dialog">
+          <span class="suggest-cta__text" id="strip-text">
+            <span class="suggest-cta__kicker" id="strip-kicker">Cosa faccio adesso?</span>
+            <span class="suggest-cta__title" id="strip-title"></span>
+          </span>
+          <svg class="icon suggest-cta__go" aria-hidden="true" focusable="false"><use href="#i-arrow-right"></use></svg>
+        </button>
+      </div>
 
       <!-- Musica nel focus (P-004, passo 4.2; js/ui-music.js, specifica in docs/musica.md). Senza un servizio scelto,
            l'avviso: tutta la riga sceglie il servizio, la × chiede quando ricordarlo. Con un servizio, il carosello degli
@@ -354,10 +384,11 @@
       </section>
     </section>
 
-    <!-- Scheda Motivazione, per i progressi (P-003, passi 3.3 e 3.4): «La tua settimana», «I tuoi premi», «I tuoi numeri»,
-         «Completate» chiusa e, in fondo, privacy e backup. Livello, serie e punti stanno nell'intestazione. Settimana e numeri
-         li scrive js/ui-motivation.js, con la logica di js/motivation.js; i premi js/ui-rewards.js, con js/rewards.js;
-         «Completate» la scrive app.js (vedi docs/tre-modalita.md). -->
+    <!-- Scheda Motivazione, per i progressi (P-003, passi da 3.3 a 3.5): «La tua settimana», «I tuoi premi», «Sfide di oggi»,
+         «Negozio», «I tuoi numeri», «Completate» chiusa e, in fondo, privacy e backup. Livello, serie e punti stanno
+         nell'intestazione. Settimana e numeri li scrive js/ui-motivation.js, con la logica di js/motivation.js; i premi
+         js/ui-rewards.js, con js/rewards.js; le sfide js/ui-challenges.js, con js/challenges.js; «Completate» la scrive
+         app.js (vedi docs/tre-modalita.md). -->
     <section class="tab" id="tab-motivation" aria-label="Motivazione" hidden>
       <section class="card-block sky" id="sky" aria-labelledby="sky-title" data-flip="sky">
         <div class="block__head">
@@ -414,6 +445,18 @@
           <ul class="prizes__log" id="prizes-log"></ul>
         </details>
         <p class="block__note" data-flip="prizes-note">Spendere punti non ti fa scendere di livello: il livello conta tutti i punti guadagnati.</p>
+      </section>
+
+      <!-- «Sfide di oggi» (P-003, passo 3.5): quante sono fatte, una riga per sfida (anello, testo, stato e «+10») e, in
+           fondo, i 20 punti in più. Lo scrive js/ui-challenges.js, con la logica di js/challenges.js; le sfide nascono e
+           si aggiornano in app.js. Resta nascosta finché quelle di oggi non ci sono. -->
+      <section class="card-block challenges" id="challenges" aria-labelledby="challenges-title" data-flip="challenges" hidden>
+        <div class="block__head">
+          <h2 class="block__title" id="challenges-title">Sfide di oggi</h2>
+          <p class="challenges__count" id="challenges-count"><span class="sr-only">Fatte: </span><span id="challenges-done">0</span> di <span id="challenges-total">3</span></p>
+        </div>
+        <ul class="challenges__list" id="challenges-list"></ul>
+        <p class="block__note" id="challenges-note"></p>
       </section>
 
       <!-- «Negozio» (P-004, passo 4.1): il saldo da spendere, lo stesso dei premi; «Ripara la serie» quando si può; «Apri il
@@ -975,6 +1018,19 @@
           </li>
         </ul>
 
+        <ul class="settings" aria-label="Aiuto">
+          <li>
+            <button class="setting" id="setting-tour" type="button" aria-haspopup="dialog">
+              <svg class="icon setting__icon" aria-hidden="true" focusable="false"><use href="#i-aura"></use></svg>
+              <span class="setting__text">
+                <span class="setting__name">Rivedi il tour</span>
+                <span class="setting__state">Come funziona Aura, in 4 schermate</span>
+              </span>
+              <svg class="icon setting__go" aria-hidden="true" focusable="false"><use href="#i-arrow-right"></use></svg>
+            </button>
+          </li>
+        </ul>
+
         <!-- Solo dove il server c'è (non dal file aperto dal computer) -->
         <section class="panel settings-device" id="setting-device" aria-labelledby="setting-device-title">
           <h3 class="panel__title" id="setting-device-title">Server di Aura</h3>
@@ -1161,7 +1217,7 @@
             <svg class="icon" aria-hidden="true" focusable="false"><use href="#i-bell"></use></svg>
             Promemoria
           </h3>
-          <p class="panel__text">Un avviso prima delle attività con giorno e ora, anche ad app chiusa.</p>
+          <p class="panel__text">Un avviso prima delle attività con giorno e ora e quando finisce il tempo del focus, anche ad app chiusa.</p>
           <p class="status" id="reminder-status" data-tone="off" role="status">Spenti</p>
           <fieldset class="field panel__field">
             <legend class="field__label">Quanto prima avvisarti</legend>
@@ -1182,7 +1238,7 @@
             <button class="btn btn--soft" id="reminder-test" type="button" hidden>Prova una notifica</button>
             <button class="btn btn--ghost" id="reminder-off" type="button" hidden>Disattiva</button>
           </div>
-          <p class="panel__note" data-privacy="reminders">Al server di Aura arrivano solo il titolo e l'ora delle attività con promemoria, cancellati quando l'attività è passata.</p>
+          <p class="panel__note" data-privacy="reminders">Al server di Aura arrivano solo il titolo e l'ora delle attività con promemoria e, durante un focus, il titolo dell'attività con l'ora in cui finisce il tempo. Si cancellano quando l'ora è passata.</p>
         </section>
 
         <section class="panel" aria-labelledby="siri-title">
@@ -1340,7 +1396,12 @@
              quelle che aspettano un tocco («Sposto "Palestra" a domani?» con «Sposta» e «No»). Le righe nuove vengono lette
              dai lettori di schermo (aria-live), perché sopra non c'è una frase che le annuncia. -->
         <div class="assist-top" id="assist-top" hidden>
-          <p class="assist-say" id="assist-say" role="status"></p>
+          <!-- Accanto alla frase, il volto di Aura (36 px): ascolta mentre scrivi, pensa mentre aspetta, parla quando
+               risponde (js/ui-avatar.js lo riempie con il disegno della riga di Focus). -->
+          <div class="assist-line" id="assist-line" hidden>
+            <span class="avatar avatar--say" id="assist-face" aria-hidden="true"></span>
+            <p class="assist-say" id="assist-say" role="status"></p>
+          </div>
           <ul class="assist-asks" id="assist-asks" aria-live="polite"></ul>
         </div>
 
@@ -1475,6 +1536,66 @@
     </div>
   </dialog>
 
+  <!-- Foglio «Ti mostro Aura» (P-002, passo 2; js/ui-avatar.js, docs/aura-volto.md): al massimo 4 schermate, solo su
+       ciò che esiste, poi il consenso se serve. Si apre solo con un tocco: la striscia mentre Aura si presenta, oppure
+       «Rivedi il tour» nelle Impostazioni. «Salta» sta sempre in alto; Esc, «indietro» e lo sfondo lo chiudono. -->
+  <dialog class="sheet sheet--small sheet--tour" id="tour-sheet" aria-labelledby="tour-sheet-title">
+    <div class="sheet__panel">
+      <header class="sheet__header">
+        <h2 class="sheet__title" id="tour-sheet-title" tabindex="-1">Ti mostro Aura</h2>
+        <button class="btn btn--ghost tour__skip" id="tour-skip" type="button">Salta</button>
+      </header>
+      <div class="sheet__body tour" id="tour-body">
+        <span class="avatar avatar--tour tour__face" id="tour-face" aria-hidden="true"></span>
+        <section class="tour__step" data-step="focus" aria-labelledby="tour-focus-title" hidden>
+          <h3 class="tour__title" id="tour-focus-title" tabindex="-1">Focus: quello che c'è da fare oggi</h3>
+          <p class="tour__text">Qui trovi le attività di oggi, quelle in ritardo e quelle senza data. Scorri una card verso destra per completarla, verso sinistra per eliminarla: c'è sempre «Annulla».</p>
+        </section>
+        <section class="tour__step" data-step="agenda" aria-labelledby="tour-agenda-title" hidden>
+          <h3 class="tour__title" id="tour-agenda-title" tabindex="-1">Agenda: i prossimi giorni</h3>
+          <p class="tour__text">Il calendario della settimana o del mese, il giorno scelto con le attività a orario e gli spazi liberi, e le attività ancora da pianificare.</p>
+        </section>
+        <section class="tour__step" data-step="motivation" aria-labelledby="tour-motivation-title" hidden>
+          <h3 class="tour__title" id="tour-motivation-title" tabindex="-1">Motivazione: punti e serie</h3>
+          <p class="tour__text">Ogni attività completata vale punti, e la serie cresce ogni giorno in cui ne completi almeno una. Qui trovi anche le sfide di oggi, i premi e il negozio.</p>
+        </section>
+        <section class="tour__step" data-step="me" aria-labelledby="tour-me-title" hidden>
+          <h3 class="tour__title" id="tour-me-title" tabindex="-1">Io, Aura</h3>
+          <!-- Con il server e senza (file aperto dal computer): ui-avatar.js mostra le frasi giuste -->
+          <p class="tour__text">
+            <span data-tour-server>Toccami e dimmi cosa devo ricordarti: ci penso io.</span>
+            <span data-tour-local hidden>Toccami per aggiungere un'attività.</span>
+            Tocca la striscia accanto a me per sapere cosa fare adesso.
+            <span data-tour-server>La campanella in alto attiva i promemoria, la rotella apre le Impostazioni: lì puoi rivedere questo tour.</span>
+            <span data-tour-local hidden>La rotella in alto apre le Impostazioni: lì puoi rivedere questo tour.</span>
+          </p>
+        </section>
+        <!-- Il consenso: la stessa frase e gli stessi permessi del foglio «Aura» (ui-avatar.js copia la frase da lì) -->
+        <section class="tour__step consent" data-step="consent" aria-labelledby="tour-consent-title" hidden>
+          <h3 class="consent__title tour__title" id="tour-consent-title" tabindex="-1">Vuoi che ti aiuti io?</h3>
+          <p class="consent__text" id="tour-consent-text"></p>
+          <label class="switch-row">
+            <span class="switch-row__text">Aggiungere attività da solo</span>
+            <input class="switch-row__input" id="tour-auto-add" type="checkbox" role="switch" checked><span class="switch" aria-hidden="true"></span>
+          </label>
+          <label class="switch-row">
+            <span class="switch-row__text">Cambiare giorno, ora, durata o energia da solo</span>
+            <input class="switch-row__input" id="tour-auto-edit" type="checkbox" role="switch"><span class="switch" aria-hidden="true"></span>
+          </label>
+          <div class="consent__actions">
+            <button class="btn btn--primary" id="tour-consent-on" type="button">Attiva</button>
+            <button class="btn btn--ghost" id="tour-consent-later" type="button">Non ora</button>
+          </div>
+        </section>
+        <p class="tour__count" id="tour-count"></p>
+      </div>
+      <div class="sheet__footer tour__nav" id="tour-nav">
+        <button class="btn btn--ghost" id="tour-back" type="button">Indietro</button>
+        <button class="btn btn--primary" id="tour-next" type="button">Avanti</button>
+      </div>
+    </div>
+  </dialog>
+
   <!-- Foglio «Assistente»: interruttori e permessi, «Cosa ha fatto l'assistente», che cosa viene inviato (js/ui-assistant.js) -->
   <dialog class="sheet sheet--small" id="assistant-sheet" aria-labelledby="assistant-sheet-title">
     <div class="sheet__panel">
@@ -1509,6 +1630,14 @@
             <svg class="icon" aria-hidden="true" focusable="false"><use href="#i-lock"></use></svg>
             Completare ed eliminare: sempre con il tuo tocco
           </p>
+          <!-- La domanda della sera (P-002, passo 2; docs/aura-volto.md): la risposta resta sul telefono -->
+          <label class="switch-row">
+            <span class="switch-row__text">
+              La sera, chiedimi com'è andata
+              <span class="switch-row__hint">Dalle 18, una volta al giorno, con l'assistente acceso</span>
+            </span>
+            <input class="switch-row__input" id="assistant-evening" type="checkbox" role="switch" checked><span class="switch" aria-hidden="true"></span>
+          </label>
         </section>
 
         <section class="panel" aria-labelledby="assistant-log-title">

@@ -1,4 +1,4 @@
-# Tre modalità: Focus, Agenda e Motivazione (in corso: fasi 1 e 2a fatte e provate sull'iPhone)
+# Tre modalità: Focus, Agenda e Motivazione (in corso: fasi 1 e 2a fatte e provate sull'iPhone, 2b fatta)
 
 Nuovo capitolo: animazioni più fluide e l'app divisa in **tre schede**, una per ogni modo di usarla. Assorbe il vecchio punto 4 di "Funzioni future" («Cosa faccio adesso?» e modalità focus): le specifiche sono qui, aggiornate.
 
@@ -11,15 +11,16 @@ Ogni fase si pubblica da sola, con i suoi test, la prova WebKit e la prova dell'
 |---|---|---|
 | 1 | Animazioni più fluide in tutta l'app | fatta; provata sull'iPhone il 16 novembre 2026 |
 | 2a | Barra delle schede e Focus, con «Cosa faccio adesso?», il timer e i minuti di focus | fatta e pubblicata con la v9; provata sull'iPhone il 16 novembre 2026. Il difetto trovato (il focus a tutto schermo non restava fermo) è corretto con la v13, da riprovare sull'iPhone |
-| 2b | Notifica push alla fine del focus | approvata: passo a parte, dopo la prova della 2a sull'iPhone (vedi "Notifica push alla fine del focus") |
-| — | Passo a parte: apertura più leggera del foglio «Nuova attività» | da fare, dopo la 2a |
-| — | Passo a parte: rispettare «Dimensione testo» dell'iPhone | da fare, dopo la 2a |
+| 2b | Notifica push alla fine del focus | fatta con la v29; da provare sull'iPhone (vedi "Fase 2b" e "Notifica push alla fine del focus") |
+| — | Passo a parte: apertura più leggera del foglio «Nuova attività» | misurata di nuovo il 27 novembre 2026: non è più il gesto più pesante, per ora non si cambia (vedi "Passi a parte, dopo la fase 2a") |
+| — | Passo a parte: rispettare «Dimensione testo» dell'iPhone | fatto con la v27; da provare sull'iPhone (vedi "Passi a parte, dopo la fase 2a") |
 | 3 | Agenda | sostituita da [P-003](../../docs/proposte/P-003.md), passo 3.2: Agenda a calendario |
 | 4 | Motivazione, con le illustrazioni | sostituita da [P-003](../../docs/proposte/P-003.md), passi 3.3–3.5 |
 | — | [P-003](../../docs/proposte/P-003.md), passo 3.1: cambio di scheda animato e aurora nel focus | fatto con la v15; da provare sull'iPhone (vedi "P-003, passo 3.1") |
 | — | [P-003](../../docs/proposte/P-003.md), passo 3.2: Agenda a calendario | fatto con la v16; da provare sull'iPhone (vedi "Agenda: per pianificare" e "P-003, passo 3.2") |
 | — | [P-003](../../docs/proposte/P-003.md), passo 3.3: Motivazione con livello, «La tua settimana» e «I tuoi numeri» | fatto con la v17; da provare sull'iPhone (vedi "P-003, passo 3.3") |
 | — | [P-003](../../docs/proposte/P-003.md), passo 3.4: «I tuoi premi» | fatto con la v18; da provare sull'iPhone (vedi "P-003, passo 3.4") |
+| — | [P-003](../../docs/proposte/P-003.md), passo 3.5: «Sfide di oggi» | fatto con la v28; da provare sull'iPhone (vedi "P-003, passo 3.5") |
 | — | [P-004](../../docs/proposte/P-004.md), passo 4.1: negozio | fatto con la v19; da provare sull'iPhone (vedi "P-004, passo 4.1") |
 | — | [P-004](../../docs/proposte/P-004.md), passo 4.2: musica nel focus, senza account | fatto con la v20; da provare sull'iPhone (vedi "P-004, passo 4.2" e [musica.md](musica.md)) |
 
@@ -131,6 +132,22 @@ Gesti nuovi, misurati solo sulla versione con le schede:
 - La prova vera è quella sull'iPhone, dove quei livelli li muove la scheda grafica: lo sfondo del focus è la prima cosa da guardare.
 - Le misure sono di prima che entrasse l'illustrazione `empty-focus`. Non sono state rifatte, perché lo stato vuoto di Focus non compare in nessuno dei gesti misurati; le prove di funzionamento invece sono state rifatte tutte.
 
+### Fase 2b: notifica alla fine del focus
+Con i promemoria attivi, quando finisce il tempo del focus arriva la notifica «Tempo finito: …», anche a telefono bloccato o con Aura chiusa. Come funziona: "Notifica push alla fine del focus", in "Focus a tutto schermo con timer".
+
+#### Risultati della fase 2b (27 novembre 2026)
+- **Test**: 10 nuovi in `tests/reminders.test.js` (la fine nell'elenco; pausa, «Riprendi» e «+5 min», anche a tempo finito; tempo finito, attività completata o che non c'è più; un id che il server non accetterebbe; titolo lungo; oltre i 100 promemoria; impronta dell'elenco; l'impronta degli id che non si possono mandare così come sono; «focus-» solo per la fine, anche accanto a un'attività importata «focus-t1»; il tocco sulla notifica ritrova l'attività dall'id del promemoria, prima per impronta). Nel server due test nuovi: l'elemento `focus-<id>` passa senza cambi, parte alla fine e non prima, una volta sola, segue pausa e «+5 min» e sparisce con «Completa»; i 15 minuti dopo i quali il server lo scarta contano dalla fine, con il confine esatto. App: 409 test superati su 409, con il fuso di Roma, New York, Auckland, San Paolo e UTC; server: 110 su 110.
+- **Prove di funzionamento** in Chromium 153 con Playwright 1.63, contesto «iPhone 13», con l'orologio finto e un server finto che registra gli elenchi ricevuti: 34 controlli superati su 34, nessun errore nella console.
+  - Con i promemoria attivi, «Inizia focus» manda l'elenco con la fine 80 ms dopo il tocco, senza i 2 secondi di attesa delle altre modifiche: `focus-<id>`, avviso all'ora di fine, «Tempo finito: …» e l'ora, insieme agli altri promemoria e nel loro ordine.
+  - La pausa la toglie; «Riprendi» dopo 3 minuti la rimette 3 minuti dopo; «+5 min» la sposta di 5 minuti; «Esci» la toglie e «Annulla» la rimette com'era; «Completa» la toglie, e non torna con l'elenco mandato dopo il completamento.
+  - Tempo finito con Aura davanti: l'elenco parte subito, senza la fine e una volta sola, così il server non manda la notifica.
+  - Promemoria spenti: nessun elenco. Senza codice (Aura mai collegata al server): nessuna richiesta.
+  - Service worker, con il push mandato dal protocollo di DevTools come lo manda il server: la notifica della fine ha il titolo dell'app, la riga «Tocca per completarla o per aggiungere 5 minuti.» e si apre senza `?task=`; quelle dei promemoria e di «Prova una notifica» restano com'erano. Il Chromium di questo ambiente nega sempre il permesso delle notifiche, quindi `showNotification` è stata sostituita con una che registra gli argomenti.
+  - Con il permesso finto, le notifiche della fine già arrivate si tolgono all'inizio di un focus e al tempo finito con Aura davanti; le altre restano.
+  - Da `file://` un focus intero (inizio, pausa, ripresa, «+5 min», «Esci») senza errori.
+- Preparare l'elenco costa 0,1 ms con 50 attività, 0,3 ms con 200 e 2 ms con 2000. Non ci sono animazioni nuove.
+- WebKit non eseguito: in questo ambiente non c'è. La prova vera è sull'iPhone, con Aura installata e i promemoria attivi.
+
 ### Passi a parte, dopo la fase 2a
 Ognuno si pubblica da solo, con le sue misure.
 
@@ -140,10 +157,15 @@ Ognuno si pubblica da solo, con le sue misure.
   - Poi si riduce, con la misura prima e dopo.
   - **Misura del 27 novembre 2026** (cache v25): Chromium 153 headless con Playwright 1.63, contesto «iPhone 13», CPU 4 volte più lenta, mediana di 8 prove. Fotogrammi persi all'apertura: «Nuova attività» 0,5 (il peggiore di 25 ms), «Modifica attività» 0,5, «Impostazioni» 2 (il peggiore di 50 ms), cambio di scheda 1,5. In tutta l'animazione d'ingresso «Nuova attività» costa 84 ms di thread principale, di cui 22 ms di stile in 25 ricalcoli e 5 ms di layout (mediana di 10 aperture); il primo fotogramma arriva dopo 33 ms. I numeri sopra vengono da un altro computer e non si confrontano: conta l'ordine dei gesti.
   - **Esito**: il foglio non è più il gesto più pesante, quindi per ora non si cambia. Si riapre se sull'iPhone l'apertura sembra lenta.
-- **«Dimensione testo» dell'iPhone**: oggi il testo ha dimensioni fisse in px.
+- **«Dimensione testo» dell'iPhone**: prima il testo aveva dimensioni fisse in px.
   - Si passa a `font: -apple-system-body` con il font dell'app, e a dimensioni in rem.
   - I campi restano sempre ad almeno 16 px.
   - Servono schermate con il testo grande, senza rompere i layout a 375 px.
+  - **Fatto con la v27** (27 novembre 2026). Solo su iPhone e iPad la radice prende la misura di «Dimensione testo» (`font: -apple-system-body`, dentro `@supports` con `-webkit-touch-callout`: sul Mac quella misura è di 13 px); altrove è 17 px (`106.25%`), la misura del testo normale dell'iPhone. Le misure del testo si scrivono `calc(N * var(--px))`: `--px` vale 1 px con il testo normale e cresce con quello scelto, fino a 28 px, il primo dei testi grandi di Accessibilità. Le parti strette (calendario, chip in griglia, contatore dei minuti, pacchetti del negozio, nome dell'app) usano `--px-ui`, che si ferma a 21 px. Regole in [CLAUDE-GUIDE.md](CLAUDE-GUIDE.md), «Convenzioni», «Dimensione del testo».
+  - Con il testo grande i layout si adattano: Serie e Punti in Motivazione vanno uno sotto l'altro; «I tuoi numeri», i pulsanti del focus e le scelte delle Impostazioni hanno meno colonne; le righe dei premi e quella di data e ora vanno a capo; negli indirizzi da copiare, per Claude e per Siri, «Copia» va sotto; la striscia di «Cosa faccio adesso?» e il calendario a cavallo dell'intestazione crescono con il testo.
+  - Restano in px, con il commento `px fisso`: le emoji nei riquadri fissi, la barra delle schede (come quella di iOS), i nomi del tema nelle tre anteprime, il timer del focus e il codice per collegare Claude, che seguono già lo schermo. La CI lo controlla.
+  - **Prove** (Chromium 153 con Playwright 1.63, la radice portata a 14, 19, 21, 23, 28 e 40 px come fa iOS): a 320, 375 e 390 px, nelle tre schede e in tutti i fogli, niente esce dallo schermo o dal foglio, niente scorre di lato e niente finisce con i puntini, tranne la striscia di «Cosa faccio adesso?» a 320 px dal testo a 28 px in su (una riga per scelta: l'attività intera è nella lista). Con il testo normale le schermate sono uguali pixel per pixel a quelle di prima (390, 375, 360, 320 e 1280 px, due temi), tranne dove prima c'erano i puntini: «Apple Music» e «Amazon Music» nelle Impostazioni e «Traguardo: 14 giorni» in Motivazione a 320 px, che ora vanno a capo.
+  - **Da provare sull'iPhone**: Impostazioni › Schermo e luminosità › Dimensione testo (e Accessibilità › Schermo e dimensione testo › Testo più grande), poi si torna in Aura (se il testo non cambia, la si chiude e riapre). Da guardare le tre schede e i fogli con il testo più piccolo, quello normale, il più grande e uno di Accessibilità.
 
 ### P-003, passo 3.1: cambio di scheda e aurora
 Il cambio di scheda diventa un movimento d'insieme (vedi "Navigazione") e lo sfondo del focus diventa un'aurora che sale con il tempo (vedi "Focus a tutto schermo con timer").
@@ -244,6 +266,31 @@ Fotogrammi persi, mediana di 20 prove (10 in tema chiaro e 10 in tema scuro), a 
   - coriandoli e salto della pillola solo con `opacity` e `transform`; con «Riduci movimento» niente;
   - contrasto dei testi nuovi tra 4,7 e 17,8 a 1, nei due temi.
 - Intestazione di Focus a 390×664: 188 px prima e dopo, con 4 card intere.
+
+### P-003, passo 3.5: «Sfide di oggi»
+In Motivazione, dopo «I tuoi premi», la card «Sfide di oggi» del passo 3.5 di [P-003](../../docs/proposte/P-003.md): ogni giorno tre piccole sfide prese dai propri dati, 10 punti l'una e 20 in più con tutte e tre. Le regole stanno in [punti-e-serie.md](punti-e-serie.md), «Sfide di oggi», scritte prima del codice come chiede la proposta, con i due punti in cui la cambiano e il perché; i dati in «Dati», qui sotto. Nella tabella «Ordine» della proposta l'esecutore è ChatGPT / Codex: l'ha scritto Claude Project, con la revisione di Codex, e il cambio lo decide il Product Owner.
+
+In più rispetto alla proposta, piccoli aiuti che non cambiano le regole: l'avviso della spunta dice le sfide fatte e somma i loro punti («🎯 Sfida fatta · +30 punti», «🏆 Tutte e tre le sfide! · …»), e così «Esci» dal focus («Focus terminato · 25 min · 🎯 Sfida fatta +10»); nella card l'anello di una sfida appena fatta fa un piccolo salto, e anche «1 di 3»; «+N oggi» nel riquadro Punti conta anche le sfide.
+
+#### Risultati del passo 3.5 (27 novembre 2026)
+Fotogrammi persi, mediana di 20 prove (10 in tema chiaro e 10 in tema scuro), a 390×844 in Chromium 153 headless, con 7 attività, 9 giorni di completamenti, minuti di focus e 2 premi, e le due versioni alternate a ogni prova. «Prima» è la v27 (quella di «Dimensione testo»), «dopo» quella nuova (v28). La spunta completa un'attività: nella v28 fa anche una sfida, con l'avviso «🎯 Sfida fatta · +30 punti». WebKit non è stato eseguito: in questo ambiente non c'è.
+
+| Gesto | Chromium, CPU 4 volte più lenta | Chromium a piena velocità |
+|---|---|---|
+| passare a Motivazione (la prima volta dopo l'apertura) | 7 → 7 | 0 → 0 |
+| tornare a Focus | 0 → 1,5 | 0 → 0 |
+| completare un'attività con la spunta | 2,5 → 4 | 0 → 0 |
+
+- Passare a Motivazione, con la card in più, costa come prima: in tre serie di prove la v27 perde in media 8,5, 7,3 e 7 fotogrammi, la v28 7,7 e 7,5. Tornare a Focus cambia da una serie all'altra anche con la stessa versione: in media 1,2, 1,7 e 0,5 la v27, 1,1 e 1,1 la v28.
+- La spunta perde in media 0,7 fotogrammi in più, solo con la CPU rallentata (3 la v27 e 3,7 la v28, in media su tutte le serie). Viene quasi tutto dal primo disegno dell'emoji 🎯 dell'avviso, come le emoji dei premi nel passo 3.4: con lo stesso avviso senza l'emoji, nella stessa serie, 2,9 contro 2,7 della v27 e 3,4 della v28. L'emoji resta: gli altri avvisi speciali hanno già la loro (🎉, ✨, 🌌, 🔥), e sull'iPhone le emoji sono un carattere del sistema. A piena velocità nessun gesto perde fotogrammi; la prova vera è quella sull'iPhone.
+- Prove di funzionamento, con Playwright 1.63 e l'orologio finto (`page.clock`), nel contesto «iPhone 13»; nessun errore nella console né messaggi della CSP:
+  - dati salvati da una versione di prima (la v5) arrivano alla v8, e le sfide di oggi nascono all'apertura e si salvano subito (che il resto dei dati non cambi lo controllano i test della migrazione); un'attività completata prima, lo stesso giorno, conta già: «entro le 18» nasce fatta, e la card dice «1 di 3»;
+  - una spunta che fa una sfida: l'avviso «🎯 Sfida fatta · +30 punti» (20 dell'attività e 10 della sfida), la riga fatta con «Fatto alle 10:30», «2 di 3» e «+64 oggi»; «Annulla» la rimette da fare e toglie esattamente i 30 punti;
+  - un focus di 25 minuti chiuso con «Esci» che fa la terza sfida: «Focus terminato · 25 min · 🏆 Tutte e tre le sfide! +30» (10 della sfida e 20 in più), «3 di 3» e la nota «Tutte e tre fatte: +50 punti oggi»; con la sola sfida del focus, «Focus terminato · 26 min · 🎯 Sfida fatta +10», e «Annulla» la rimette da fare, toglie i suoi 10 punti e riapre il focus;
+  - con Aura aperta, alle 18:01 «Hai tempo fino alle 18» diventa «Entro le 18», senza ricaricare; a mezzanotte nascono e si salvano le sfide del giorno nuovo, e la card le mostra;
+  - a 390 e a 320 px, nei due temi, con il testo normale e a 28 px: nessuno scorrimento orizzontale; con il testo grande l'anello resta accanto al testo e va a capo solo «+10»;
+  - axe-core con le regole WCAG 2.2 AA e le «best practice», nei due temi, con il testo normale e a 28 px, con una sfida fatta e con tutte e tre: nessun problema; il lettore di schermo legge «Fatte: 1 di 3», «Fatta: Completa 2 attività» e «+10 punti», e salta l'anello;
+  - l'anello cambia con `stroke-dashoffset` senza transizioni, come quello del focus, e fatto sfuma solo il colore (`--dur-color`); i salti usano solo `transform`; con «Riduci movimento» niente salti.
 
 ### P-004, passo 4.1: negozio
 In Motivazione, dopo «I tuoi premi», la card «Negozio» del passo 4.1 di [P-004](../../docs/proposte/P-004.md): si paga con il saldo da spendere dei premi e si comprano «Ripara la serie», quattro colori dell'aurora e quattro forme dei coriandoli; i pacchetti di punti si vedono, con «Presto». Le regole stanno in [punti-e-serie.md](punti-e-serie.md), «Negozio»; i dati in «Dati», qui sotto. L'ha scritto Claude Project, come prevede la tabella «Ordine» della proposta.
@@ -434,17 +481,21 @@ Cosa è cambiato durante il ripasso:
   - Poi si propone "Completata" oppure "+5 min". A tempo finito "+5 min" dà altri 5 minuti da adesso.
   - Se il tempo finisce con Aura nascosta, al ritorno si vede "Tempo finito", senza suono.
 - **Notifiche**: senza promemoria attivi non ci sono avvisi ad app chiusa, perché le notifiche programmate offline non esistono.
-- **Notifica push alla fine del focus (fase 2b)**: con i promemoria attivi, arriva anche a telefono bloccato. L'utente l'ha approvata il 10 novembre 2026, come **passo a parte**: si fa dopo la sua prova della 2a sull'iPhone, e si pubblica da sola.
-  - **Come**: all'avvio l'app aggiunge all'elenco dei promemoria un elemento per la fine (`id: focus-<id dell'attività>`, ora = fine prevista). Lo toglie in pausa e lo aggiorna con Riprendi, +5 min, Completa ed Esci.
-  - **Server**: nessun cambio. `cleanReminder()` lo accetta già com'è: l'id rispetta `ITEM_ID`, `fireAt` è uguale ad `at`, l'orario è nel formato HH:MM. Va fissato con un test del server.
-  - **Testo**: il titolo ("Tempo finito: …") lo scrive l'app; il service worker riconosce la notifica dal tag e cambia la riga sotto, che dal server arriva come "Adesso, alle 10:25".
+- **Notifica push alla fine del focus (fase 2b)**: con i promemoria attivi, arriva anche a telefono bloccato. L'utente l'ha approvata il 10 novembre 2026, come **passo a parte** dopo la sua prova della 2a sull'iPhone. **Fatta con la v29** (27 novembre 2026; i risultati in "Fase 2b"). Con P-002 v3 il Product Owner ha confermato, il 7 dicembre 2026, che si unisce da sola, prima del resto del passo 4 di [P-002](../../docs/proposte/P-002.md).
+  - **Come**: con un focus in corso, l'elenco dei promemoria ha un elemento in più per la fine (`Aura.reminders.focusReminder`): `id: focus-<id dell'attività>`, `at` e `fireAt` uguali alla fine prevista, il titolo «Tempo finito: …» e l'ora della fine.
+  - L'app manda l'elenco **subito a ogni cambio del focus** (`ctx.onFocusChange` di `js/ui-focus.js`), senza i 2 secondi delle altre modifiche, perché chi inizia un focus spesso blocca il telefono un attimo dopo, e da lì i timer sono fermi. All'inizio c'è la fine; in pausa si toglie; con Riprendi e +5 min c'è la fine nuova; con Completa ed Esci si toglie; «Annulla» di Esci la rimette.
+  - Niente elemento in pausa, a tempo finito, per un'attività completata o che non c'è più, o con un id che il server non accetterebbe: con un id sbagliato rifiuterebbe tutto l'elenco. Sta oltre i 100 promemoria: il server ne accetta 200.
+  - Il tag `aura-focus-` è solo della fine: il promemoria di un'attività ha l'id `Aura.reminders.reminderId()`, che non comincia mai con `focus-`, nemmeno per un'attività importata con un id così (nota di Codex; vedi [promemoria-e-siri.md](promemoria-e-siri.md)).
+  - **Con Aura davanti alla fine** l'elenco parte subito senza la fine: se il Cron non l'ha ancora mandata, la notifica non arriva. A ogni cambio del focus l'app toglie anche le notifiche della fine già arrivate (`getNotifications()` del service worker), perché ora il focus si vede nell'app.
+  - **Server**: nessun cambio. `cleanReminder()` lo accetta già com'è: l'id rispetta `ITEM_ID`, `fireAt` è uguale ad `at`, l'orario è nel formato HH:MM. Lo fissa un test del server.
+  - **Testo**: il titolo («Tempo finito: …») lo scrive l'app. Il service worker riconosce la notifica dal tag `aura-focus-` e cambia la riga sotto, che dal server arriva come «Adesso, alle 10:25», in «Tocca per completarla o per aggiungere 5 minuti.». Il tocco apre Aura senza `?task=`: il focus si vede già, o si riapre all'avvio.
   - **Pro**: su iPhone è l'unico modo per avvisare a telefono bloccato o con Aura chiusa; usa cose che ci sono già; vale solo per chi ha già attivato i promemoria.
   - **Contro**:
     - il Cron gira ogni minuto, quindi l'avviso può arrivare fino a un minuto dopo;
     - serve internet all'avvio e a ogni cambio; offline resta il suono, ad app aperta;
-    - il titolo dell'attività in focus va al server, come per i promemoria: va aggiornata la nota del foglio "Promemoria e Siri";
+    - il titolo dell'attività in focus va al server, come per i promemoria: lo dicono la nota del foglio «Promemoria e Siri» e il foglio «Privacy»;
     - su iPhone funziona solo con l'app installata e il permesso concesso, come i promemoria;
-    - con Aura aperta alla fine può arrivare la notifica oltre al suono;
+    - con Aura aperta alla fine la notifica di solito non arriva: può arrivare solo se il Cron la manda nell'attimo prima che l'elenco nuovo arrivi al server;
     - i promemoria push sono ancora da provare sull'iPhone, e questa notifica dipende da loro.
 - **Minuti di focus**:
   - alla chiusura della sessione (Completa, Esci, attività completata o eliminata) i minuti effettivi si sommano in `stats.focus`;
@@ -576,10 +627,14 @@ Non realizzato: P-003 lo ha sostituito (vedi «Rapporto con il piano di prima» 
   - **Schema v7**: `migrate()` cambia solo il numero di versione; `sanitizeTask()` aggiunge `repeat: null` e `seriesId: null`, puliti da `Aura.repeat.sanitize()`. Le attività che c'erano non si ripetono.
   - Una sola volta da fare per serie: in Focus o in Agenda si vede come ogni attività, con ↻ sulla card.
   - I backup di tutte le versioni di prima si importano ancora; regole e serie finiscono nel backup.
+- **Sfide di oggi** (P-003, passo 3.5; regole in [punti-e-serie.md](punti-e-serie.md), «Sfide di oggi»): le sfide di ogni giorno in `stats.challenges`: i 30 giorni più recenti e quelli più vecchi che si possono ancora disfare.
+  - **Schema v8**: `migrate()` cambia solo il numero di versione; `sanitizeStats()` aggiunge `challenges: {}`, pulito da `Aura.challenges.sanitize()`. Quelle di oggi nascono alla prima apertura.
+  - I loro punti stanno in `totalPoints`, come quelli dei completamenti: entrano quando una sfida diventa fatta, escono quando torna da fare.
+  - I backup di tutte le versioni di prima si importano ancora; le sfide finiscono nel backup.
 
 ## Collegamenti e notifiche
 - `?add=`, casella di Siri, promemoria, modifica e backup restano come oggi. Il foglio "Nuova attività" si apre sopra la scheda in cui si è.
-- **Notifica toccata** (`?task=id` o messaggio `open-task`): `showTask(id)` apre la scheda in cui l'attività si vede, la porta in vista e la evidenzia:
+- **Notifica toccata** (`?task=` con l'id del promemoria, o messaggio `open-task`): `showReminder(id)` ritrova l'attività (`Aura.reminders.taskOfReminder()`, vedi [promemoria-e-siri.md](promemoria-e-siri.md)) e `showTask(id)`, lo stesso di «Mostra», apre la scheda in cui si vede, la porta in vista e la evidenzia:
   - In ritardo, Oggi o Senza data → Focus;
   - un giorno futuro → Agenda: nel giorno scelto, se è quello, altrimenti in «Prossimi giorni»;
   - completata → Motivazione, nello storico.
@@ -608,7 +663,7 @@ Non realizzato: P-003 lo ha sostituito (vedi «Rapporto con il piano di prima» 
 ## Icone
 Tutte le icone dell'interfaccia, nuove comprese, sono SVG disegnati a mano nello sprite di `index.html` (`<use href="#i-…">`), con il tratto in `currentColor`, come oggi. Quelle nuove:
 - **barra**: Focus (anelli dell'aura), Agenda (calendario con puntini), Motivazione (medaglia);
-- **Focus**: inizia (▶), pausa, «Cosa faccio adesso?» (bussola), "Un'altra proposta" (frecce incrociate);
+- **Focus**: inizia (▶), pausa, «Cosa faccio adesso?» (bussola, che con il passo 2 di P-002 ha lasciato il posto al volto di Aura: vedi [aura-volto.md](aura-volto.md)), "Un'altra proposta" (frecce incrociate);
 - **Agenda**: frecce sinistra e destra, «Oggi»;
 - **Motivazione**: obiettivo (bersaglio), traguardi, storico, frase del giorno, minuti di focus (clessidra);
 - **distintivi di riserva** dei 7 livelli (scintilla, fiamma, bagliore, stella, cometa, costellazione, aurora), usati finché mancano le illustrazioni.
@@ -622,18 +677,20 @@ Elenco, flusso e prompt stanno in [illustrazioni.md](illustrazioni.md).
 ## Premium
 Le categorie stanno nella tabella di `CLAUDE-GUIDE.md`:
 - **gratuite**: animazioni, barra delle schede, Focus, Agenda e la base di Motivazione, perché ci finiscono funzioni di oggi;
-- **da decidere**: «Cosa faccio adesso?», timer e minuti di focus, livelli, obiettivo settimanale, calendario, frase del giorno, illustrazioni, «I tuoi premi».
+- **da decidere**: «Cosa faccio adesso?», timer e minuti di focus, livelli, obiettivo settimanale, calendario, frase del giorno, illustrazioni, «I tuoi premi», «Sfide di oggi».
 
 ## Codice
 - **Moduli puri nuovi**:
   - `js/suggest.js` e `js/focus.js` (fase 2);
   - `js/agenda.js` (P-003, passo 3.2, al posto della fase 3);
   - `js/motivation.js` (P-003, passo 3.3), con `LEVELS` e il calcolo del livello, Aurora 2, 3… compresi: P-003 li mette qui e non in `js/points.js`, che resta com'è;
-  - `js/rewards.js` (P-003, passo 3.4): premi, saldo, riscatti e «Annulla», limiti, pulizia dei dati letti.
+  - `js/rewards.js` (P-003, passo 3.4): premi, saldo, riscatti e «Annulla», limiti, pulizia dei dati letti;
+  - `js/challenges.js` (P-003, passo 3.5): come nascono le sfide, quando sono fatte e quando non lo sono più, i loro punti, la pulizia dei dati letti, i testi della card e dell'avviso.
 - `js/motion.js` (fase 1) tocca la pagina solo per le animazioni. `slideIn()` (fase 2a) fa entrare un blocco intero; da P-003 (passo 3.1) la scheda entra a blocchi con `staggerIn()` e lo sfondo dell'intestazione scivola con `shiftIn()`.
 - Ogni scheda può avere un suo file che tocca la pagina, come `app.js`: così `app.js` non cresce troppo.
   - `js/ui-focus.js` (fase 2a): i fogli «Cosa faccio adesso?» e Focus, il suono di fine e lo schermo acceso. `app.js` gli passa con `Aura.focusUI.init()` quello che gli serve: stato, `commit()`, fogli, avvisi, preferenze.
   - `js/ui-agenda.js` (P-003, passo 3.2): calendario, giorno scelto, «Prossimi giorni», «Da pianificare», gesti e movimenti dell'Agenda. Tiene il giorno scelto; `app.js` gli passa con `Aura.agendaUI.init()` stato, `commit()`, la card (`buildTask()`), avvisi, il foglio «Nuova attività» e le preferenze, e ogni minuto chiama `tick()` per la linea dell'ora. `isVisible()` dice ad `app.js` se un'attività si vede nell'Agenda (dipende dal giorno scelto), `addPreset()` che giorno propone «Nuova attività».
   - `js/ui-motivation.js` (P-003, passo 3.3): nell'intestazione il livello, poi «La tua settimana» con il cielo e l'obiettivo, «I tuoi numeri» e i movimenti della scheda. `app.js` gli passa con `Aura.motivationUI.init()` stato e preferenze e sapere se la scheda è aperta; disegna lui «Completate». `celebrate()` dice ad `app.js` se un completamento ha fatto salire di livello o raggiungere l'obiettivo, e `app.js` sceglie l'avviso.
   - `js/ui-rewards.js` (P-003, passo 3.4): «I tuoi premi» e il foglio del premio. `app.js` gli passa con `Aura.rewardsUI.init()` stato, `commitState()` (salva solo le parti di `state` che cambiano: `rewards` o `stats`), avvisi, fogli e coriandoli; `celebrate()` dice ad `app.js` quale premio un completamento ha reso riscattabile.
+  - `js/ui-challenges.js` (P-003, passo 3.5): la card «Sfide di oggi». `app.js` gli passa con `Aura.challengesUI.init()` lo stato e sapere se la scheda è aperta, chiama `render()` a ogni disegno e `tick()` ogni minuto. Le sfide nascono e cambiano in `app.js` (`withChallenges()` in `commitState()`, `keepChallenges()` fuori), che sceglie anche l'avviso.
 - Ogni file nuovo va in `index.html`, in `tests/index.html` se ha logica pura, e in `APP_FILES` di `sw.js`.

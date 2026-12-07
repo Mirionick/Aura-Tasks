@@ -88,7 +88,7 @@
 
   /* ---------- Token ---------- */
 
-  const DURATIONS = ['tap', 'quick', 'color', 'exit', 'move', 'tab', 'reward', 'celebrate', 'glow'];
+  const DURATIONS = ['tap', 'quick', 'color', 'exit', 'move', 'tab', 'reward', 'celebrate', 'glow', 'aura', 'mouth'];
   const CURVES = ['out', 'in', 'in-out', 'spring', 'bounce'];
   let tokens = null;
 

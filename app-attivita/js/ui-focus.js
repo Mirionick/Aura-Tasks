@@ -2,13 +2,14 @@
  * Aura Tasks — fogli «Cosa faccio adesso?» e Focus a tutto schermo.
  * Tocca la pagina come app.js, che con init() gli passa quello che serve: stato, commit, fogli, avvisi, preferenze.
  * La logica sta in js/suggest.js e js/focus.js; il focus in corso si salva con Aura.storage (aura-tasks:focus),
- * così ricaricando la pagina riprende. L'audio (AudioContext) nasce qui, per il suono di fine; lo usano anche i suoni del
+ * così ricaricando la pagina riprende. A ogni cambio lo dice all'app (ctx.onFocusChange): con i promemoria attivi il
+ * server riceve subito l'ora in cui finisce (fase 2b). L'audio (AudioContext) nasce qui, per il suono di fine; lo usano anche i suoni del
  * focus (js/ui-sound.js), che sanno da qui quando il focus conta il tempo (ctx.onRunning).
  */
 (function (Aura) {
   'use strict';
 
-  const { utils, tasks: T, suggest: SG, focus: F, storage, motion: M } = Aura;
+  const { utils, tasks: T, suggest: SG, focus: F, challenges: C, storage, motion: M } = Aura;
 
   const byId = id => document.getElementById(id);
   const TICK_MS = 250;           // aggiornamento del tempo, solo a pagina visibile (il tempo vero viene da Date.now())
@@ -250,8 +251,18 @@
     if (session) recordMinutes(endSession());
     session = F.start(task, Date.now());
     ended = false;
-    storage.saveFocus(session);
+    persist();
     openFocusSheet();
+  }
+
+  /**
+   * Salva la sessione (o la toglie, a sessione chiusa) e lo dice all'app. Con i promemoria attivi l'elenco va subito al
+   * server, senza aspettare: chi inizia un focus spesso blocca il telefono un attimo dopo, e da lì i timer sono fermi.
+   */
+  function persist() {
+    if (session) storage.saveFocus(session);
+    else storage.clearFocus();
+    ctx.onFocusChange();
   }
 
   function openFocusSheet() {
@@ -392,6 +403,9 @@
         M.flash(els.auroraBloom, 'is-blooming'); // l'aurora si apre in un bagliore, una volta sola
       }
       if (els.focusSheet.open) els.focusComplete.focus({ preventScroll: true });
+      // La fine si vede qui: la notifica della fine, se il server non l'ha ancora mandata, non serve più (e se è già
+      // arrivata, l'app la toglie)
+      ctx.onFocusChange();
     }
     syncRunning();
   }
@@ -401,7 +415,7 @@
     const now = Date.now();
     if (F.isFinished(session, now)) return;
     session = F.isPaused(session) ? F.resume(session, now) : F.pause(session, now);
-    storage.saveFocus(session);
+    persist(); // in pausa la notifica della fine si toglie; con «Riprendi» torna, con la fine nuova
     renderFocus();
     syncRunning();
   }
@@ -411,7 +425,7 @@
     unlockAudio();
     session = F.extend(session, Date.now());
     ended = false;
-    storage.saveFocus(session);
+    persist(); // la fine si sposta di 5 minuti, e la notifica con lei
     renderFocus();
     syncRunning();
   }
@@ -422,20 +436,26 @@
     const result = F.sessionResult(previous, Date.now());
     session = null;
     ended = false;
-    storage.clearFocus();
+    persist(); // niente più notifica della fine
     syncRunning();
     return { ...result, previous };
   }
 
-  /** Registra i minuti di una sessione chiusa; restituisce quanti ne sono entrati davvero (per «Annulla»). */
+  /**
+   * Registra i minuti di una sessione chiusa. Restituisce { applied, challenge }: quanti minuti sono entrati davvero (per
+   * «Annulla») e il risultato di Aura.challenges.refresh, con la sfida del focus se l'hanno fatta questi minuti (per
+   * l'avviso; null senza minuti).
+   */
   function recordMinutes(result) {
-    if (!result.minutes) return 0;
+    if (!result.minutes) return { applied: 0, challenge: null };
     const state = ctx.getState();
     const before = F.minutesOn(state.stats, result.day);
     const stats = F.recordMinutes(state.stats, result.day, result.minutes);
     const applied = F.minutesOn(stats, result.day) - before;
-    if (applied) ctx.commit(state.tasks, stats);
-    return applied;
+    if (!applied) return { applied: 0, challenge: null };
+    const challenge = C.refresh(stats, state.tasks, Date.now());
+    ctx.commit(state.tasks, challenge.stats);
+    return { applied, challenge };
   }
 
   /** «Esci», Esc o «indietro»: la sessione si chiude e i minuti restano. «Annulla» la riapre com'era. */
@@ -446,8 +466,12 @@
     }
     const result = endSession();
     ctx.closeSheet(els.focusSheet);
-    const applied = recordMinutes(result);
-    ctx.showToast(applied ? 'Focus terminato · ' + utils.formatDuration(applied) : 'Focus terminato', {
+    const { applied, challenge } = recordMinutes(result);
+    // «Focus terminato · 25 min · 🎯 Sfida fatta +10»: la sfida del focus fatta adesso, con i suoi punti
+    const gained = C.gainedText(challenge);
+    let message = applied ? 'Focus terminato · ' + utils.formatDuration(applied) : 'Focus terminato';
+    if (gained) message += ' · ' + gained + ' +' + challenge.points;
+    ctx.showToast(message, {
       action: 'Annulla',
       onAction: () => undoExit(result.previous, result.day, applied)
     });
@@ -462,7 +486,7 @@
     }
     session = previous;
     ended = false;
-    storage.saveFocus(session);
+    persist();
     openFocusSheet();
   }
 
@@ -677,6 +701,7 @@
 
     return {
       openSuggest, startFocus, prepareAudio, sync, resume,
+      getSession: () => session, // per i promemoria: la fine del focus va al server (Aura.reminders.focusReminder)
       // per i suoni del focus (js/ui-sound.js): l'audio, se c'è già, e il suo sblocco dentro un tocco
       getAudio: () => audio, unlockAudio,
       // per l'assistente

@@ -1,0 +1,309 @@
+/*
+ * Aura Tasks — il volto di Aura: la parte che tocca la pagina (specifica in docs/aura-volto.md).
+ * Il volto accanto alla striscia di Focus («Cosa devo ricordarti?»), la presentazione e il tour «Ti mostro Aura» con il
+ * consenso, la domanda della sera, e gli stati del volto (saluta, pensa, ascolta, parla) nei tre posti dove c'è: la
+ * riga di Focus, il foglio «Aura» accanto alla frase, il tour.
+ * La logica sta in js/avatar.js. La striscia e il foglio «Aura» restano di js/ui-assistant.js: questo modulo gli dice
+ * che cosa scrivere nella striscia (stripOverride) e riceve da lui i momenti in cui Aura pensa, ascolta e parla (face).
+ * Le preferenze (campo avatar) si leggono e si scrivono con ctx.getPrefs e ctx.setPrefs. Al server non va niente.
+ */
+(function (Aura) {
+  'use strict';
+
+  const { utils, avatar: AV, remote: R, motion: M } = Aura;
+
+  const byId = id => document.getElementById(id);
+  const els = {};
+  let ctx = null;
+
+  const LABELS = {
+    remind: 'Aura: dimmi cosa devo ricordarti',
+    add: 'Aura: aggiungi un\'attività',
+    on: 'Assistente acceso',
+    next: 'Avanti',
+    done: 'Fine'
+  };
+
+  /* ---------- Stato ---------- */
+
+  const avatarPrefs = () => ctx.getPrefs().avatar;
+  const setAvatar = next => ctx.setPrefs({ avatar: next });
+  const available = () => R.availability() === 'ok';
+  const assistant = () => ctx.assistant();
+  const active = () => assistant().isActive();
+
+  let current = null; // che cosa dice la striscia in questa apertura: 'intro', 'evening' o null
+  let pending = null; // il momento di questa apertura che non si è ancora visto: 'intro', 'evening', 'greet' o null
+  let quiet = false;  // in questa apertura Aura si è presentata: la sera aspetta la prossima
+  let since = null;   // il giorno in cui è cominciata la frase di `current` ('AAAA-MM-GG')
+
+  /* ---------- Il volto: stati a tempo ---------- */
+
+  const faces = {}; // 'strip', 'sheet', 'tour' → { el, state, timer, visible }
+
+  /** La riga di Focus si vede davvero: scheda Focus aperta, riga mostrata e nessun foglio sopra. */
+  function stripVisible() {
+    return !els.row.hidden && els.row.getClientRects().length > 0 && !document.querySelector('dialog[open]');
+  }
+
+  /**
+   * Accende uno stato del volto per il tempo che dura (Aura.avatar.duration, dai token di adesso). Mai con «Riduci
+   * movimento», mai dove il volto non si vede, mai al posto di uno stato che non si interrompe (Aura.avatar.canReplace).
+   * Il CSS ha ripetizioni finite; il timer toglie lo stato quando hanno finito.
+   */
+  function play(name, state, text) {
+    const face = faces[name];
+    if (!face || !M.canAnimate() || document.visibilityState !== 'visible' || !face.visible()) return;
+    if (!AV.canReplace(face.state, state)) return;
+    const ms = AV.duration(state, text, { aura: M.ms('aura'), mouth: M.ms('mouth') });
+    if (!ms) return;
+    clearTimeout(face.timer);
+    if (face.state) {
+      // Lo stesso stato, o uno nuovo sopra un altro: le animazioni ripartono dall'inizio.
+      delete face.el.dataset.state;
+      void face.el.offsetWidth;
+    }
+    face.state = state;
+    face.el.dataset.state = state;
+    face.timer = setTimeout(() => rest(name), ms + 50);
+  }
+
+  /** Il volto torna fermo; con `only` solo se sta facendo proprio quello (per esempio «pensa», finita l'attesa). */
+  function rest(name, only) {
+    const face = faces[name];
+    if (!face || !face.state || (only && face.state !== only)) return;
+    clearTimeout(face.timer);
+    face.state = null;
+    delete face.el.dataset.state;
+  }
+
+  function restAll() {
+    Object.keys(faces).forEach(name => rest(name));
+  }
+
+  /** Dal foglio «Aura» e dalla striscia (js/ui-assistant.js): 'rest' spegne lo stato passato come terzo argomento. */
+  function onFace(where, state, text) {
+    if (state === 'rest') rest(where, text);
+    else play(where, state, text);
+  }
+
+  /** Copia il disegno del volto della riga (alone e viso, senza id) in un altro posto: tour e foglio «Aura». */
+  function fillFace(target) {
+    target.replaceChildren(...Array.from(els.face.children, child => child.cloneNode(true)));
+  }
+
+  /* ---------- Aperture: presentazione, sera, saluto ---------- */
+
+  /** Un'apertura (l'avvio, o il ritorno in Aura dopo 30 minuti): che cosa farà Aura quando la riga si vedrà. */
+  function onOpening() {
+    pending = AV.moment({ avatar: avatarPrefs(), active: active(), now: Date.now() });
+    current = pending === 'intro' || pending === 'evening' ? pending : null;
+    quiet = pending === 'intro';
+    since = utils.todayISO();
+  }
+
+  /** Dopo mezzanotte, con l'app rimasta aperta, la domanda della sera di ieri non vale più (né quella non ancora vista). */
+  function expire(now) {
+    if (!AV.overrideStale(current, since, now)) return false;
+    current = null;
+    if (pending === 'evening') pending = null;
+    return true;
+  }
+
+  /**
+   * La riga di Focus potrebbe essersi appena vista (app.js la chiama a ogni disegno e alla chiusura di un foglio, questo
+   * modulo al ritorno nella pagina, e ogni minuto con Focus aperta: così la sera arriva anche alle 18 a pagina ferma). La prima volta che si vede davvero, il momento dell'apertura si salva e il volto
+   * saluta. Più tardi nella stessa apertura può arrivare la sera: la prima volta che la riga si vede dopo le 18.
+   */
+  function shown() {
+    const now = Date.now();
+    if (expire(now)) assistant().renderStrip();
+    if (!stripVisible()) return;
+    if (!pending && !current && !quiet && AV.eveningDue({ avatar: avatarPrefs(), active: active(), now })) {
+      pending = 'evening';
+      current = 'evening';
+      since = utils.todayISO(now);
+      assistant().renderStrip();
+    }
+    if (!pending) return;
+    setAvatar(AV.markShown(avatarPrefs(), pending, now));
+    pending = null;
+    play('strip', 'greet');
+  }
+
+  /** Che cosa dice la striscia invece della proposta: la presentazione, oppure la sera (se l'assistente e la sera sono accesi). */
+  function stripOverride() {
+    expire(Date.now());
+    if (current === 'intro') return { kind: 'intro', ...AV.STRIP.intro };
+    if (current === 'evening' && active() && avatarPrefs().evening) return { kind: 'evening', ...AV.STRIP.evening };
+    return null;
+  }
+
+  /** Tocco sulla striscia mentre dice una frase di Aura: il tour, oppure la domanda della sera. Poi torna la proposta. */
+  function onOverrideTap(kind) {
+    if (pending) {
+      setAvatar(AV.markShown(avatarPrefs(), pending, Date.now()));
+      pending = null;
+    }
+    current = null;
+    if (kind === 'intro') openTour();
+    else openEvening();
+    assistant().renderStrip();
+  }
+
+  /* ---------- Il tocco sul volto ---------- */
+
+  /** «Cosa devo ricordarti?» nel foglio «Aura», con il campo pronto (o il consenso). Senza il server, «Nuova attività». */
+  function onAvatarTap() {
+    if (!available()) {
+      ctx.openAddSheet('');
+      return;
+    }
+    assistant().openWith({ say: AV.TEXTS.remind });
+  }
+
+  /* ---------- La sera ---------- */
+
+  /** Il foglio «Aura» con «Com'è andata oggi?» e le tre risposte; sotto, il foglio di sempre. */
+  function openEvening() {
+    const li = document.createElement('li');
+    li.className = 'ask ask--moods';
+    const actions = document.createElement('div');
+    actions.className = 'ask__actions';
+    actions.setAttribute('role', 'group');
+    actions.setAttribute('aria-label', AV.TEXTS.evening);
+    AV.MOODS.forEach(mood => {
+      const button = document.createElement('button');
+      button.type = 'button';
+      button.className = 'btn btn--small btn--soft';
+      button.textContent = mood.label;
+      // La risposta è fissa e non si salva; poi ciò che si scrive su domani passa dall'assistente, come ogni messaggio.
+      button.addEventListener('click', () => {
+        assistant().answer(AV.eveningReply(mood.id, utils.todayISO()) + '\n' + AV.TEXTS.tomorrow);
+      });
+      actions.appendChild(button);
+    });
+    li.appendChild(actions);
+    assistant().openWith({ say: AV.TEXTS.evening, rows: [li] });
+  }
+
+  /* ---------- Tour ---------- */
+
+  let steps = [];
+  let index = 0;
+
+  const stepSection = name => els.steps.find(section => section.dataset.step === name);
+
+  /** Apre il tour dall'inizio: dalla striscia mentre Aura si presenta, o da «Rivedi il tour» nelle Impostazioni. */
+  function openTour() {
+    const prefs = avatarPrefs();
+    if (!prefs.introAt) setAvatar(AV.markShown(prefs, 'intro', Date.now()));
+    if (current === 'intro') {
+      current = null;
+      assistant().renderStrip();
+    }
+    const server = available();
+    steps = AV.tourSteps({ consent: server && !active() });
+    els.tourServer.forEach(el => { el.hidden = !server; });
+    els.tourLocal.forEach(el => { el.hidden = server; });
+    const perms = ctx.getPrefs().assistant;
+    els.autoAdd.checked = perms.autoAdd;
+    els.autoEdit.checked = perms.autoEdit;
+    showStep(0, 0);
+    ctx.setAutofocus(els.tour, stepSection(steps[0]).querySelector('.tour__title'));
+    ctx.openSheet(els.tour);
+    play('tour', 'greet');
+  }
+
+  /** Mostra una schermata. `direction` (1 avanti, -1 indietro, 0 all'apertura) fa entrare il testo di lato. */
+  function showStep(at, direction) {
+    index = at;
+    const name = steps[at];
+    const consent = name === 'consent';
+    const screens = steps.filter(step => step !== 'consent').length;
+    els.steps.forEach(section => { section.hidden = section.dataset.step !== name; });
+    els.count.textContent = consent ? '' : (at + 1) + ' di ' + screens;
+    els.skip.hidden = consent;
+    els.nav.hidden = consent;
+    els.back.hidden = at === 0;
+    els.next.textContent = at === steps.length - 1 ? LABELS.done : LABELS.next;
+    if (!direction) return;
+    const section = stepSection(name);
+    M.slideIn(section, direction * 24);
+    section.querySelector('.tour__title').focus({ preventScroll: true });
+    play('tour', 'talk', section.textContent);
+  }
+
+  function onNext() {
+    if (index >= steps.length - 1) closeTour();
+    else showStep(index + 1, 1);
+  }
+
+  function onBack() {
+    if (index > 0) showStep(index - 1, -1);
+  }
+
+  /** «Salta»: al consenso, se c'è e non ci siamo ancora; altrimenti il tour si chiude. */
+  function onSkip() {
+    const at = steps.indexOf('consent');
+    if (at > index) showStep(at, 1);
+    else closeTour();
+  }
+
+  function closeTour() {
+    ctx.closeSheet(els.tour);
+  }
+
+  /** «Attiva»: come il consenso del foglio «Aura», con i permessi scelti qui; poi la proposta all'apertura. */
+  function onConsentOn() {
+    assistant().consent({ autoAdd: els.autoAdd.checked, autoEdit: els.autoEdit.checked }, { propose: true });
+    closeTour();
+    ctx.showToast(LABELS.on);
+  }
+
+  /* ---------- Avvio ---------- */
+
+  function init(context) {
+    ctx = context;
+    [
+      'row:suggest-row', 'avatar:aura-avatar', 'face:aura-face', 'sayFace:assist-face', 'tour:tour-sheet',
+      'tourFace:tour-face', 'skip:tour-skip', 'count:tour-count', 'nav:tour-nav', 'back:tour-back', 'next:tour-next',
+      'consentText:tour-consent-text', 'autoAdd:tour-auto-add', 'autoEdit:tour-auto-edit',
+      'consentOn:tour-consent-on', 'consentLater:tour-consent-later', 'sayLine:assist-line'
+    ].forEach(pair => {
+      const [key, id] = pair.split(':');
+      els[key] = byId(id);
+    });
+    els.steps = Array.from(els.tour.querySelectorAll('.tour__step'));
+    els.tourServer = Array.from(els.tour.querySelectorAll('[data-tour-server]'));
+    els.tourLocal = Array.from(els.tour.querySelectorAll('[data-tour-local]'));
+
+    fillFace(els.sayFace);
+    fillFace(els.tourFace);
+    faces.strip = { el: els.face, state: null, timer: 0, visible: stripVisible };
+    faces.sheet = { el: els.sayFace, state: null, timer: 0, visible: () => assistant().sheetOpen() && !els.sayLine.hidden };
+    faces.tour = { el: els.tourFace, state: null, timer: 0, visible: () => els.tour.open };
+
+    // La frase del consenso è una sola: quella del foglio «Aura».
+    els.consentText.textContent = assistant().consentText();
+    els.avatar.setAttribute('aria-label', available() ? LABELS.remind : LABELS.add);
+
+    ctx.setupSheet(els.tour);
+    els.avatar.addEventListener('click', onAvatarTap);
+    els.skip.addEventListener('click', onSkip);
+    els.next.addEventListener('click', onNext);
+    els.back.addEventListener('click', onBack);
+    els.consentOn.addEventListener('click', onConsentOn);
+    els.consentLater.addEventListener('click', closeTour);
+    els.tour.addEventListener('close', () => rest('tour'));
+    document.addEventListener('visibilitychange', () => {
+      if (document.visibilityState === 'visible') shown();
+      else restAll(); // con la pagina nascosta il volto si ferma
+    });
+
+    onOpening(); // l'avvio è un'apertura; il ritorno dopo 30 minuti lo dice js/ui-assistant.js (ctx.onOpening)
+    return { shown, stripOverride, onOverrideTap, onOpening, openTour, face: onFace };
+  }
+
+  Aura.avatarUI = { init };
+})(window.Aura = window.Aura || {});

@@ -252,10 +252,11 @@
     const empty = { version: storage.SCHEMA_VERSION, tasks: [], rewards: [], stats: P.emptyStats(), look: { aurora: 'aurora', confetti: 'classic', sound: 'none', at: 0 } };
     assertEqual(storage.parse(null), empty);
     assertEqual(storage.parse(''), empty);
-    assertEqual(storage.SCHEMA_VERSION, 7);
+    assertEqual(storage.SCHEMA_VERSION, 8);
     assertEqual(P.emptyStats().focus, {}, 'registro vuoto con i minuti di focus');
     assertEqual(P.emptyStats().spent, [], 'registro vuoto con i riscatti dei premi');
     assertEqual(P.emptyStats().shop, [], 'registro vuoto con gli acquisti del negozio');
+    assertEqual(P.emptyStats().challenges, {}, 'registro vuoto con le sfide');
   });
 
   test('storage.parse: testo illeggibile o formato sbagliato → errore', () => {
@@ -290,13 +291,13 @@
 
   test('storage.parse: conserva i campi sconosciuti e non abbassa la versione', () => {
     const raw = JSON.stringify({
-      version: 8,
+      version: 9,
       future: { x: 1 },
       stats: { totalPoints: 10, bestStreak: 1, milestones: [], days: { '2026-10-29': { done: 1, points: 10 } }, level: 2 },
       tasks: [{ id: 'a', title: 'X', duration: 10, energy: 'low', date: null, done: false, createdAt: 1, completedAt: null, extra: 'ok' }]
     });
     const state = storage.parse(raw);
-    assertEqual(state.version, 8);
+    assertEqual(state.version, 9);
     assertEqual(state.future, { x: 1 });
     assertEqual([state.stats.totalPoints, state.stats.level], [10, 2], 'registro e suoi campi sconosciuti');
     assertEqual(state.tasks[0].extra, 'ok');
@@ -360,7 +361,8 @@
       stats: {
         totalPoints: 24, bestStreak: 1, milestones: [], days: { '1970-01-01': { done: 1, points: 24 } }, focus: { '1970-01-01': 25 },
         spent: [{ id: 's', rewardId: 'r', title: 'Gelato', cost: 20, at: 10 }],
-        shop: [{ id: 'k', item: 'aurora:sunset', cost: 400, at: 11 }, { id: 'q', item: 'repair', cost: 150, at: 12, day: '1970-01-02' }]
+        shop: [{ id: 'k', item: 'aurora:sunset', cost: 400, at: 11 }, { id: 'q', item: 'repair', cost: 150, at: 12, day: '1970-01-02' }],
+        challenges: { '1970-01-01': { at: 14, items: [{ kind: 'count', target: 2 }, { kind: 'focus', target: 10, done: 15 }, { kind: 'any', target: 1, done: 9 }] } }
       },
       look: { aurora: 'sunset', confetti: 'classic', sound: 'brown', at: 13 }
     };
@@ -422,7 +424,7 @@
     });
     const state = storage.parse(raw);
     assertEqual(state.version, storage.SCHEMA_VERSION);
-    assertEqual(state.stats, { ...stats, focus: {}, spent: [], shop: [] }, 'registro identico, più i minuti di focus (v4), i riscatti (v5) e gli acquisti (v6) vuoti');
+    assertEqual(state.stats, { ...stats, focus: {}, spent: [], shop: [], challenges: {} }, 'registro identico, più i minuti di focus (v4), i riscatti (v5), gli acquisti (v6) e le sfide (v8) vuoti');
     assertEqual(state.tasks.map(t => [t.time, t.pointsAwarded]), [[null, 24], [null, null]]);
     assertEqual([state.future, state.tasks[0].extra], ['ok', 1]);
   });
@@ -438,7 +440,7 @@
     const state = storage.parse(JSON.stringify({ version: 3, future: 'ok', stats, tasks }));
     assertEqual(state.version, storage.SCHEMA_VERSION);
     assertEqual(state.tasks, tasks.map(task => ({ ...task, repeat: null, seriesId: null })), 'attività identiche, più i campi della v7');
-    assertEqual(state.stats, { ...stats, focus: {}, spent: [], shop: [] }, 'punti, serie e campi sconosciuti intatti');
+    assertEqual(state.stats, { ...stats, focus: {}, spent: [], shop: [], challenges: {} }, 'punti, serie e campi sconosciuti intatti');
     assertEqual(state.future, 'ok');
   });
 
@@ -477,13 +479,19 @@
   const ASSISTANT_OFF = { enabled: false, voice: true, autoAdd: true, autoEdit: false, consentAt: null };
   // Musica nel focus non ancora scelta, senza rimandi (vedi docs/musica.md)
   const MUSIC_START = { service: null, remind: null, mood: 'lofi', folded: false };
+  // Volto di Aura: non si è ancora presentata, domanda della sera accesa (vedi docs/aura-volto.md)
+  const AVATAR_START = { introAt: null, greetOn: null, eveningOn: null, evening: true };
 
   test('storage.sanitizePrefs: valori non validi tornano a quelli di partenza, i campi sconosciuti restano', () => {
-    const defaults = { lastTab: 'focus', lastTabAt: 0, suggest: { minutes: 30, energy: 'medium' }, assistant: ASSISTANT_OFF, agendaView: 'month', weeklyGoal: null, music: MUSIC_START };
+    const defaults = { lastTab: 'focus', lastTabAt: 0, suggest: { minutes: 30, energy: 'medium' }, assistant: ASSISTANT_OFF, agendaView: 'month', weeklyGoal: null, music: MUSIC_START, avatar: AVATAR_START };
     [null, undefined, 'testo', [], 5].forEach(raw => assertEqual(storage.sanitizePrefs(raw), defaults, 'prefs: ' + JSON.stringify(raw)));
     const messy = storage.sanitizePrefs({ lastTab: 'boh', lastTabAt: -5, suggest: { minutes: 25, energy: 'tanta', extra: 1 }, weeklyGoal: 10 });
-    assertEqual(messy, { lastTab: 'focus', lastTabAt: 0, suggest: { minutes: 30, energy: 'medium', extra: 1 }, weeklyGoal: 10, assistant: ASSISTANT_OFF, agendaView: 'month', music: MUSIC_START });
-    const good = { lastTab: 'agenda', lastTabAt: 1793258400000, suggest: { minutes: null, energy: 'high' }, assistant: ASSISTANT_OFF, agendaView: 'week', weeklyGoal: 20, music: { service: 'spotify', remind: null, mood: 'piano', folded: true } };
+    assertEqual(messy, { lastTab: 'focus', lastTabAt: 0, suggest: { minutes: 30, energy: 'medium', extra: 1 }, weeklyGoal: 10, assistant: ASSISTANT_OFF, agendaView: 'month', music: MUSIC_START, avatar: AVATAR_START });
+    const good = {
+      lastTab: 'agenda', lastTabAt: 1793258400000, suggest: { minutes: null, energy: 'high' }, assistant: ASSISTANT_OFF, agendaView: 'week', weeklyGoal: 20,
+      music: { service: 'spotify', remind: null, mood: 'piano', folded: true },
+      avatar: { introAt: 1793258400000, greetOn: '2026-11-01', eveningOn: '2026-10-31', evening: false }
+    };
     assertEqual(storage.sanitizePrefs(good), good, '«120+» (null) è una scelta valida');
   });
 
@@ -498,7 +506,7 @@
     const area = fakeArea();
     assertEqual(storage.loadPrefs(area).lastTab, 'focus', 'niente salvato');
     assert(storage.savePrefs({ lastTab: 'motivation', lastTabAt: 1000, suggest: { minutes: 45, energy: 'low' } }, area));
-    assertEqual(storage.loadPrefs(area), { lastTab: 'motivation', lastTabAt: 1000, suggest: { minutes: 45, energy: 'low' }, assistant: ASSISTANT_OFF, agendaView: 'month', weeklyGoal: null, music: MUSIC_START });
+    assertEqual(storage.loadPrefs(area), { lastTab: 'motivation', lastTabAt: 1000, suggest: { minutes: 45, energy: 'low' }, assistant: ASSISTANT_OFF, agendaView: 'month', weeklyGoal: null, music: MUSIC_START, avatar: AVATAR_START });
     area.items.set(storage.PREFS_KEY, '{rotto');
     assertEqual(storage.loadPrefs(area).lastTab, 'focus', 'testo illeggibile');
     const broken = fakeArea({}, true);
