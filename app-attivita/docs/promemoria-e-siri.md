@@ -58,7 +58,7 @@ Tutto è **facoltativo**. Finché l'utente non tocca "Attiva i promemoria" o "Cr
   - passati 15 minuti dall'ora dell'attività, il promemoria si scarta.
 - **Notifica**:
   - titolo = titolo dell'attività; testo "Tra 10 minuti, alle 10:00";
-  - toccandola si apre o torna in primo piano Aura con `?task=` e l'id del promemoria, e la card si evidenzia (`showTask`, che ritrova l'attività anche dall'impronta);
+  - toccandola si apre o torna in primo piano Aura con `?task=` e l'id del promemoria, e la card si evidenzia (`showReminder` in `app.js`). L'attività la ritrova `Aura.reminders.taskOfReminder()`: prima quella il cui promemoria ha quell'id, poi, solo se non c'è, quella che ha quell'id, come nelle notifiche di prima della fase 2b. In quest'ordine anche quando un'attività di un backup ha per id l'impronta di un'altra (nota di Codex);
   - fine del focus: il service worker la riconosce dal tag `aura-focus-` e cambia la riga in «Tocca per completarla o per aggiungere 5 minuti.»; toccandola Aura si apre senza `?task=`, con il focus. A ogni cambio del focus l'app toglie le notifiche della fine già arrivate.
 - **iPhone**:
   - le notifiche funzionano solo con Aura installata sulla schermata Home e aperta dall'icona, con iOS 16.4 o successivo;

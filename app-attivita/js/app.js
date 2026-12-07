@@ -2279,19 +2279,27 @@
   }
 
   /**
-   * Dalla notifica di un promemoria (o da «Mostra»): apre la scheda in cui l'attività si vede, la evidenzia e la porta
+   * Da «Mostra» (o dalla notifica, con showReminder): apre la scheda in cui l'attività si vede, la evidenzia e la porta
    * in vista. Se si vede già nella scheda aperta resta lì; altrimenti in ritardo, oggi e senza data → Focus;
    * un giorno futuro → Agenda; completata → Motivazione.
-   * L'id della notifica è quello del promemoria (RM.reminderId): di solito è l'id dell'attività, a volte la sua impronta.
    */
   function showTask(id) {
-    const task = id ? state.tasks.find(item => item.id === id) || state.tasks.find(item => RM.reminderId(item.id) === id) : null;
+    const task = id ? state.tasks.find(item => item.id === id) : null;
     if (!task) return;
     const today = utils.todayISO();
     if (!isVisibleIn(task, activeTab, today)) showTab(T.tabOf(task, today), { animate: false });
     highlightId = task.id;
     render();
     revealTask(task.id);
+  }
+
+  /**
+   * Dalla notifica di un promemoria (`?task=` o messaggio `open-task`): l'id è quello del promemoria (RM.reminderId),
+   * di solito l'id dell'attività, a volte la sua impronta. RM.taskOfReminder ritrova l'attività.
+   */
+  function showReminder(id) {
+    const task = RM.taskOfReminder(state.tasks, id);
+    if (task) showTask(task.id);
   }
 
   /* ---------- Fascia sotto la barra di stato (iPhone, app installata) ---------- */
@@ -2371,7 +2379,7 @@
     } catch (err) {
       // Da file:// alcuni browser non permettono di cambiare l'indirizzo: il foglio si apre lo stesso.
     }
-    if (taskId) showTask(taskId);
+    if (taskId) showReminder(taskId);
     if (text !== null) openAddSheet(text.trim());
   }
 
@@ -2620,7 +2628,7 @@
   if ('serviceWorker' in navigator) {
     navigator.serviceWorker.addEventListener('message', event => {
       const data = event.data || {};
-      if (data.type === 'open-task') showTask(data.id);
+      if (data.type === 'open-task') showReminder(data.id);
     });
   }
   // Tornata la connessione: frasi di Siri e promemoria rimasti in sospeso.

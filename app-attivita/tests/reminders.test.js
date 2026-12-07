@@ -205,6 +205,25 @@
     assert(list.every(r => SERVER_ID.test(r.id)), 'tutti accettati dal server');
   });
 
+  test('promemoria: il tocco sulla notifica ritrova l\'attività dall\'id del promemoria, prima per impronta', () => {
+    // Da un backup: un'attività che ha per id l'impronta di «id con spazi». Il suo promemoria ha un'impronta diversa.
+    const twin = task(RM.reminderId('id con spazi'));
+    const tasks = [task('t1'), twin, task('id con spazi'), task('x-abc')];
+    const found = id => {
+      const item = RM.taskOfReminder(tasks, id);
+      return item ? item.id : null;
+    };
+    assertEqual(found('t1'), 't1');
+    assertEqual(found(RM.reminderId('id con spazi')), 'id con spazi', 'la notifica di «id con spazi» apre quella, non la gemella');
+    assertEqual(found(RM.reminderId(twin.id)), twin.id);
+    assertEqual(found(RM.reminderId('x-abc')), 'x-abc');
+    // Una notifica arrivata prima della fase 2b, con l'id dell'attività com'era
+    assertEqual(found('x-abc'), 'x-abc');
+    assertEqual(found('nessuna'), null);
+    assertEqual(found(''), null);
+    assertEqual(found(null), null);
+  });
+
   test('promemoria: etichette dell\'anticipo', () => {
     assertEqual([0, 5, 10, 60].map(RM.leadLabel), ['all\'ora esatta', '5 minuti prima', '10 minuti prima', 'un\'ora prima']);
   });

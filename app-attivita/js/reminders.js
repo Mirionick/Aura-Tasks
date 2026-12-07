@@ -40,13 +40,24 @@
    * - il server non lo accetterebbe, e rifiuterebbe tutto l'elenco;
    * - comincia con «focus-», che è della fine del focus (tag «aura-focus-» nel service worker);
    * - comincia con «x-», così un id passato com'è non è mai uguale all'impronta di un altro.
-   * Il tocco sulla notifica ritrova l'attività anche dall'impronta (showTask in app.js).
+   * Il tocco sulla notifica ritrova l'attività dall'id del promemoria con taskOfReminder.
    */
   function reminderId(taskId) {
     const id = String(taskId);
     if (SERVER_ID.test(id) && !id.startsWith(FOCUS_PREFIX) && !id.startsWith(HASH_PREFIX)) return id;
     const hex = seed => fnv1a(id, seed).toString(16).padStart(8, '0');
     return HASH_PREFIX + hex(0x811c9dc5) + hex(0x050c5d1f);
+  }
+
+  /**
+   * L'attività di una notifica toccata, dall'id del suo promemoria (il `?task=` della notifica); null se non c'è.
+   * Prima per reminderId: un'attività di un backup può avere come id proprio l'impronta di un'altra, e il tocco deve aprire
+   * quella della notifica (nota di Codex). Poi per id, solo se nessuna impronta corrisponde: le notifiche arrivate prima
+   * della fase 2b avevano sempre l'id dell'attività.
+   */
+  function taskOfReminder(tasks, id) {
+    if (!id) return null;
+    return tasks.find(task => reminderId(task.id) === id) || tasks.find(task => task.id === id) || null;
   }
 
   /** Istante (ms) di un'attività con giorno e ora, in ora locale; null se manca uno dei due. */
@@ -114,5 +125,7 @@
     return lead + ' minuti prima';
   }
 
-  Aura.reminders = { LEADS, DEFAULT_LEAD, MAX_REMINDERS, FOCUS_PREFIX, taskMoment, reminderId, buildReminders, focusReminder, listKey, leadLabel };
+  Aura.reminders = {
+    LEADS, DEFAULT_LEAD, MAX_REMINDERS, FOCUS_PREFIX, taskMoment, reminderId, taskOfReminder, buildReminders, focusReminder, listKey, leadLabel
+  };
 })(window.Aura = window.Aura || {});
