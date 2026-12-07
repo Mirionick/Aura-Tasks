@@ -55,6 +55,21 @@ class ScanLine(unittest.TestCase):
             with self.subTest(kind=kind):
                 self.assertIn(kind, self.kinds(line))
 
+    def test_valori_senza_virgolette_fuori_dal_codice(self) -> None:
+        """Nota di Codex: in YAML, nelle configurazioni e nei testi un segreto può stare senza virgolette."""
+        for line in ["pass" + "word=" + "supersecretvalue123", "sec" + "ret: " + "abcdefghijklmnop",
+                     "API_" + "KEY = " + "x1y2z3w4v5u6t7"]:
+            with self.subTest(line=line):
+                self.assertEqual(self.kinds(line), ["valore di un segreto"])
+                self.assertEqual(cc.scan_line(line, [], code=True), [], "nel codice è un nome di variabile")
+
+    def test_segnaposto_e_valori_corti_senza_virgolette_passano(self) -> None:
+        for line in ["sec" + "ret: ${{ secrets.VAPID_PRIVATE_KEY }}", "api_" + "key=<la tua chiave>",
+                     "pass" + "word: {{ password_del_server }}", "pass" + "word: (vedi il foglio, non si scrive)",
+                     "pass" + "word: corta", "access_" + "token: %TOKEN_DI_PROVA%"]:
+            with self.subTest(line=line):
+                self.assertEqual(self.kinds(line), [])
+
     def test_trova_i_percorsi_locali(self) -> None:
         samples = {
             WINDOWS: "percorso di Windows",
@@ -177,6 +192,17 @@ class AddedLines(GitRepo):
         main = self.commit("tolta su main")
         self.assertEqual(cc.check_added_lines(self.repo, main, head, []), [])
 
+    def test_valori_senza_virgolette_solo_fuori_dai_file_di_codice(self) -> None:
+        self.write("a.txt", "uno\n")
+        base = self.commit("base")
+        value = "pass" + "word=" + "supersecretvalue123"
+        self.write("server/wrangler.yml", value + "\n")
+        self.write("server/src/a.js", "const keys = { " + "private" + "Key: pair.privateKey };\n")
+        self.write("app-attivita/js/b.mjs", value + "\n")
+        head = self.commit("pr")
+        self.assertEqual(cc.check_added_lines(self.repo, base, head, []),
+                         ["server/wrangler.yml:1: valore di un segreto"])
+
     def test_il_valore_trovato_non_si_stampa(self) -> None:
         self.write("a.txt", "uno\n")
         base = self.commit("base")
@@ -224,6 +250,14 @@ class Commits(GitRepo):
         ]))
         self.assertNotIn(TERM, "\n".join(problems))
         self.assertNotIn(PERSONAL, "\n".join(problems))
+
+    def test_valore_senza_virgolette_nel_messaggio(self) -> None:
+        self.write("a.txt", "uno\n")
+        base = self.commit("base")
+        self.write("a.txt", "due\n")
+        head = self.commit("Configura il server\n\n" + "sec" + "ret: " + "abcdefghijklmnop")
+        self.assertEqual(cc.check_commits(self.repo, base, head, []),
+                         ["commit " + head[:7] + ", riga 3 del messaggio: valore di un segreto"])
 
     def test_i_commit_gia_su_main_non_contano(self) -> None:
         self.write("a.txt", "uno\n")

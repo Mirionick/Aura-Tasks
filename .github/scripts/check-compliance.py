@@ -38,6 +38,13 @@ SECRETS = [
         r"(?i)\b(?:secret|password|passwd|api[_-]?key|private[_-]?key|access[_-]?token|client[_-]?secret)\b"
         r"[\"']?\s*[:=]\s*[\"'][^\"'\s]{12,}[\"']")),
 ]
+# Lo stesso senza virgolette (nota di Codex), solo fuori dai file di codice: in YAML, nelle configurazioni, nei testi e
+# nei messaggi dei commit. Nel codice un valore senza virgolette è un nome di variabile o un'espressione, e un segreto
+# scritto lì sta tra virgolette, come chiede l'espressione sopra. Restano fuori i segnaposto, che cominciano con $ < { % [ (
+UNQUOTED_SECRET = re.compile(
+    r"(?i)\b(?:secret|password|passwd|api[_-]?key|private[_-]?key|access[_-]?token|client[_-]?secret)\b"
+    r"[\"']?\s*[:=]\s*(?![\"'`$<{%\[(])[^\s\"'`,;#]{12,}")
+CODE = re.compile(r"\.(?:[cm]?js|ts|py|css|html|svg)$")
 PATHS = [
     ("percorso di Windows", re.compile(r"\b[A-Za-z]:\\[A-Za-z0-9_$.~-]")),
     ("percorso di Windows", re.compile(r"\b[A-Za-z]:/(?:Users|Documents and Settings)/", re.IGNORECASE)),
@@ -70,9 +77,12 @@ def git(repo: pathlib.Path, *args: str) -> str:
     return result.stdout
 
 
-def scan_line(line: str, terms: list[str]) -> list[str]:
-    """Che cosa c'è in una riga che non deve finire nel repository: un elenco di tipi, senza i valori."""
+def scan_line(line: str, terms: list[str], code: bool = False) -> list[str]:
+    """Che cosa c'è in una riga che non deve finire nel repository: un elenco di tipi, senza i valori.
+    Con code=True la riga è di un file di codice, dove un valore senza virgolette non è un segreto."""
     found = [kind for kind, pattern in SECRETS + PATHS if pattern.search(line)]
+    if not code and UNQUOTED_SECRET.search(line):
+        found.append("valore di un segreto")
     if any(not NOREPLY.search(email) and not EMAIL_OK.search(email) for email in EMAIL.findall(line)):
         found.append("email")
     if any(re.search(r"(?<!\w)" + re.escape(term) + r"(?!\w)", line, re.IGNORECASE) for term in terms):
@@ -114,7 +124,7 @@ def added_lines(repo: pathlib.Path, base: str, head: str):
 def check_added_lines(repo: pathlib.Path, base: str, head: str, terms: list[str]) -> list[str]:
     problems = []
     for path, number, text in added_lines(repo, base, head):
-        for kind in scan_line(text, terms):
+        for kind in scan_line(text, terms, code=bool(CODE.search(path))):
             problems.append(f"{path}:{number}: {kind}")
     return problems
 
