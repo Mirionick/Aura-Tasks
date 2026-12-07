@@ -377,6 +377,26 @@
     assertEqual([stats.challenges, stats.totalPoints], [{ [TODAY]: entry }, 20 + 50]);
   });
 
+  test('sanitizeStats: i punti di una sfida tolta dalla pulizia escono anche dal totale, così non si contano due volte', () => {
+    // Oggi tutte e tre fatte, ma una con un `done` rovinato: 50 punti scritti dall'app, 20 dopo la pulizia.
+    const today = { at: NOW, items: [{ kind: 'count', target: 2, done: NOW }, { kind: 'focus', target: 10, done: NOW }, { kind: 'any', target: 1, done: 'rotto' }] };
+    // Un giorno passato con una sfida fatta, ma con `at` rovinato: si scarta, e i suoi 10 punti con lui.
+    const past = { at: 'ieri', items: [{ kind: 'count', target: 2, done: NOW }, { kind: 'focus', target: 10 }, { kind: 'any', target: 1 }] };
+    const raw = { ...statsWith({ 0: 2 }), challenges: { [TODAY]: today, [day(-3)]: past } };
+    raw.totalPoints = 20 + 50 + 10;
+    const stats = storage.sanitizeStats(raw);
+    assertEqual(stats.totalPoints, 20 + P.challengeTotal(stats.challenges), 'il totale torna con i giorni e le sfide rimaste');
+    assertEqual(stats.totalPoints, 40);
+    // Poi Aura rivaluta le sfide di oggi: quella tolta torna fatta se è ancora vera, con i suoi punti una volta sola.
+    const after = C.refresh(stats, [], NOW).stats;
+    assertEqual(after.totalPoints, 20 + P.challengeTotal(after.challenges), 'dopo refresh() il totale torna ancora');
+    // Un totale già più basso dei punti tolti non va sotto zero; un registro senza sfide rovinate non cambia.
+    assertEqual(storage.sanitizeStats({ ...raw, totalPoints: 5 }).totalPoints, 0);
+    const clean = { ...statsWith({ 0: 2 }), challenges: { [TODAY]: { ...today, items: today.items.slice(0, 2).concat({ kind: 'any', target: 1 }) } } };
+    clean.totalPoints = 40;
+    assertEqual(storage.sanitizeStats(clean).totalPoints, 40);
+  });
+
   test('migrazione: i dati della v7 arrivano alla v8 con le sfide vuote; il resto è intatto', () => {
     const stats = { totalPoints: 24, bestStreak: 1, milestones: [], days: { [day(-1)]: { done: 1, points: 24 } }, focus: {}, spent: [], shop: [] };
     const state = storage.parse(JSON.stringify({ version: 7, tasks: [], rewards: [], stats, look: { aurora: 'aurora', confetti: 'classic', sound: 'none', at: 0 } }));

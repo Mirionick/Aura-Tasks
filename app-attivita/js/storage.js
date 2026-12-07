@@ -116,7 +116,8 @@
 
   /**
    * Ripulisce il registro di punti e serie. I giorni non validi vengono scartati; totale e record
-   * non validi si ricalcolano dai giorni (e dai giorni riparati; il totale anche dalle sfide). I minuti di focus (v4)
+   * non validi si ricalcolano dai giorni (e dai giorni riparati; il totale anche dalle sfide). I punti delle sfide fatte
+   * che la pulizia toglie escono anche da un totale valido. I minuti di focus (v4)
    * passano da Aura.focus.sanitizeMinutes, i riscatti dei premi (v5) da Aura.rewards.sanitizeSpent, gli acquisti del
    * negozio (v6) da Aura.shop.sanitizeShop, le sfide (v8) da Aura.challenges.sanitize. I campi sconosciuti vengono
    * conservati.
@@ -135,9 +136,13 @@
       : [];
     const shop = SH.sanitizeShop(raw.shop);
     const challenges = CH.sanitize(raw.challenges);
+    // Le sfide che il registro letto dava per fatte e che la pulizia ha tolto (un `done` o un giorno non validi) escono
+    // anche dal totale: altrimenti refresh() ridarebbe i loro punti una seconda volta, o un giorno passato lascerebbe
+    // punti senza sfida.
+    const lost = Math.max(0, P.challengeTotal(raw.challenges) - P.challengeTotal(challenges));
     return {
       ...raw,
-      totalPoints: isCount(raw.totalPoints) ? raw.totalPoints : sum + P.challengeTotal(challenges),
+      totalPoints: isCount(raw.totalPoints) ? Math.max(0, raw.totalPoints - lost) : sum + P.challengeTotal(challenges),
       bestStreak: isCount(raw.bestStreak) ? raw.bestStreak : P.longestStreak(days, P.repairedDays({ shop })),
       milestones,
       days,
