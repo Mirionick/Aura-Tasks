@@ -54,7 +54,8 @@ Tutto quello che oggi va nel backup (`aura-tasks:data`), diviso in **record**. U
 Il dispositivo che riceve un conflitto unisce la sua versione (**locale**) con quella del server (**remota**), usando la base, e rimanda il risultato con `baseRev` uguale alla `rev` remota. Se intanto la `rev` è cambiata ancora, ripete; al massimo 3 volte per sincronizzazione, poi riprova alla prossima.
 
 - **`task`, `reward`, `look`: campo per campo.** Per ogni campo: se la versione locale è uguale alla base, vale la remota; altrimenti vale la locale (è arrivata dopo). Così due modifiche a campi diversi restano tutte e due.
-  - **Campi che vanno insieme**: per un'attività `done`, `completedAt` e `pointsAwarded` sono un campo solo, e così `date`, `time` e `repeat` (un'ora o una ripetizione senza giorno non esiste). `alerts` va con `time`.
+  - **Campi che vanno insieme**: per un'attività `done`, `completedAt` e `pointsAwarded` sono un campo solo.
+  - **L'orario** (`date`, `time`, `repeat`, `alerts`) si unisce campo per campo come il resto, poi si controlla: se `sanitizeTask()` cambierebbe uno di questi quattro campi (un'ora o una ripetizione senza giorno, 2 o 3 avvisi senza ora), vale tutto l'orario della versione locale, che è sempre valido. Così l'ora cambiata su un dispositivo e gli avvisi cambiati sull'altro restano tutti e due, e un orario a metà non nasce mai.
   - Dopo l'unione l'attività passa da `sanitizeTask()`, come un dato letto dal salvataggio.
 - **Cancellazione contro modifica** (`task` e `reward`). Se la remota è cancellata e la locale è una modifica fatta prima di saperlo (`baseRev` più vecchia della cancellazione), **vince la cancellazione**: il record sparisce anche qui. Un `done` del completamento resta (vedi «Statistiche»): i punti di un'attività completata davvero non si perdono.
 - **Modifica contro cancellazione locale** (`task` e `reward`). Se qui il record è stato cancellato e l'altro dispositivo l'aveva modificato, vince la cancellazione: è arrivata dopo.
@@ -94,6 +95,7 @@ Oggi `stats.days` e `stats.focus` sono somme per giorno, e `totalPoints` cresce 
 3. `focusLog: []`.
 4. Prova: con dati coerenti, `days`, `focus`, `totalPoints`, `bestStreak` e `milestones` ricavati dopo la migrazione sono **identici** a quelli di prima. I backup dalla versione 1 alla 8 si importano ancora.
 5. A ogni lettura dei dati (`parse()`): prima ogni attività completata senza il suo `done` lo riceve; poi quello che `days`, `focus` e `totalPoints` salvati hanno in più di quanto si ricava entra in `legacy`, con il massimo. Dalla versione 9 l'app salva sempre i numeri ricavati, quindi la differenza c'è solo se ha scritto una versione di prima dell'app (nei minuti prima dell'aggiornamento): così non si perde niente.
+6. **I premi oltre 30.** Il limite di 30 vale solo per aggiungere un premio: con 30 premi o più «Aggiungi» resta spento, come oggi. I premi che arrivano dall'account (due dispositivi che ne aggiungono senza internet, il primo accesso) o da un backup non si tagliano più: `sanitizeRewards()` li tiene tutti, il foglio li mostra tutti, e «Annulla» dopo un'eliminazione rimette il premio anche oltre 30. Così un'unione non nasconde mai un premio che resta sul server. Un backup resta comunque sotto i 5 MB, e un account sotto i 20.000 record.
 
 ## Ripetizioni
 Completando una ripetizione nasce la volta dopo. Se due dispositivi completano la stessa volta senza internet, oggi nascerebbero due «volte dopo» con id diversi. Dalla 5b l'id della volta dopo **si ricava**: `seriesId` + «_» + giorno senza trattini (per esempio `3f2c…_20261211`), oppure, se non è un id valido per i promemoria (`[A-Za-z0-9_-]`, al massimo 64 caratteri), «r-» e l'impronta di quel testo (le due FNV-1a di `reminders.js`). Così i due dispositivi creano lo stesso record, e la sincronizzazione lo unisce. «Salta questa volta» cambia il giorno della stessa attività: è un cambio normale.
@@ -101,7 +103,7 @@ Completando una ripetizione nasce la volta dopo. Se due dispositivi completano l
 ## Primo accesso, uscire e rientrare
 - Il server dà a ogni account un **segno** casuale (`tag`), che non dice niente dell'account. Il dispositivo tiene la base insieme al segno.
 - **Primo accesso su questo dispositivo** (nessuna base): prima si scarica tutto l'account. Poi:
-  - un record che c'è solo qui parte come nuovo;
+  - un record che c'è solo qui parte come nuovo, anche un premio oltre il trentesimo (vedi «Dalla versione 8 alla 9»);
   - un record che c'è anche nell'account: vale **quello dell'account** (non c'è una base per sapere chi l'ha cambiato), tranne `legacy`, che prende il massimo. Per `focus`, `spent`, `shop` e `milestone` lo stesso id vuol dire lo stesso evento (per esempio dallo stesso backup): non cambia niente.
   - Esempio: lo stesso backup su due telefoni, tutti e due con l'accesso: niente doppioni, niente punti contati due volte.
 - **«Esci»**: la base resta, con il suo segno. **Rientrando con lo stesso account** (stesso segno) l'unione usa la base, come se non si fosse mai usciti: le modifiche fatte intanto qui non si perdono. Con un altro account vale la domanda «Li unisco a questo?» (sopra); «Unisci» fa il primo accesso.
@@ -156,13 +158,15 @@ Nuove API (sessione dell'account come `Bearer`; il codice del dispositivo non va
   - migrazione dalla 8 alla 9 con i numeri identici, e i backup vecchi;
   - dati → record → dati uguali a prima;
   - unione campo per campo, campi che vanno insieme, cancellazione contro modifica, completare di nuovo dopo «Annulla»;
+  - l'orario: l'ora cambiata qui e gli avvisi cambiati altrove restano tutti e due; il giorno tolto qui e l'ora cambiata altrove danno tutto l'orario di qui;
+  - premi oltre 30 dopo un'unione: tenuti e mostrati tutti, «Aggiungi» spento, «Annulla» che rimette il premio;
   - attività e completamenti insieme dopo ogni unione;
   - dati scritti da una versione di prima dell'app (un completamento senza `done`, minuti e punti in più) che non si perdono;
   - statistiche ricavate uguali a quelle contate passo per passo;
   - id della volta dopo di una ripetizione;
   - `legacy` con il massimo, diviso per mese: con tre anni di storia ogni record resta sotto i 4 KB; sfide con il primo insieme del giorno.
 - **Due e tre dispositivi simulati** (`server/test/sync-devices.test.mjs`): i moduli dell'app caricati in Node, il server vero con SQLite in memoria.
-  - Casi: modifiche senza internet su campi diversi e sullo stesso campo; cancellazione contro modifica; completare, annullare e ricompletare su dispositivi diversi; la stessa ripetizione completata su due dispositivi; primo accesso con lo stesso backup e con dati diversi; «Esci» e rientro; account diverso; un dispositivo fermo oltre 180 giorni; risposta persa e invio ripetuto, anche dopo una modifica di un altro dispositivo allo stesso campo.
+  - Casi: modifiche senza internet su campi diversi e sullo stesso campo; cancellazione contro modifica; completare, annullare e ricompletare su dispositivi diversi; la stessa ripetizione completata su due dispositivi; primo accesso con lo stesso backup e con dati diversi; «Esci» e rientro; account diverso; un dispositivo fermo oltre 180 giorni; risposta persa e invio ripetuto, anche dopo una modifica di un altro dispositivo allo stesso campo; l'ora cambiata su uno e gli avvisi sull'altro; 30 premi aggiunti senza internet su ognuno di due dispositivi (alla fine 60 su tutti e due).
   - **Convergenza**: 3 dispositivi, 500 operazioni a caso (aggiungere, cambiare, completare, annullare, eliminare, ripetere, focus, riscatti, acquisti, sfide) con sincronizzazioni a caso, 20 semi fissi. Alla fine, dopo una sincronizzazione di tutti: dati identici, gli stessi `totalPoints`, `days` e `bestStreak`, nessuna attività cancellata ricomparsa, nessuna «volta dopo» doppia, nessun punto contato due volte rispetto a un dispositivo solo che avesse fatto le stesse cose.
 - **Nel browser**: due contesti di Chromium come due dispositivi, l'app vera, il server vero in locale e Google finto (come nel passo 5a): aggiunta su uno e arrivo sull'altro tornando su Aura, modifiche senza rete e poi con la rete, «Sincronizza adesso», righe di stato, domanda dell'account diverso, privacy; axe, nei due temi.
 - **Sull'iPhone** (alla fine, con l'elenco unico): accesso nell'app installata e sul PC, un'attività aggiunta sull'iPhone che compare sul PC e viceversa, una modifica senza rete.
