@@ -49,7 +49,9 @@ const L = ASSISTANT_LIMITS;
 const KINDS = ['message', 'open', 'siri'];
 const ENERGIES = ['low', 'medium', 'high'];
 const ENERGY_NAMES = { low: 'bassa', medium: 'media', high: 'alta' };
-const AUDIO_TYPES = ['audio/mp4', 'audio/webm', 'audio/ogg', 'audio/wav', 'audio/mpeg', 'audio/aac', 'audio/x-m4a'];
+// Solo i formati che registra il MediaRecorder dei browser (P-002, passo 3): mp4 l'iPhone, webm Chrome ed Edge, ogg
+// Firefox. Gli stessi di SERVER_TYPES in app-attivita/js/voice.js.
+const AUDIO_TYPES = ['audio/mp4', 'audio/webm', 'audio/ogg'];
 const REF = /^t[1-9]\d{0,2}$/;
 const DATE = /^(\d{4})-(\d{2})-(\d{2})$/;
 const TIME = /^([01]\d|2[0-3]):[0-5]\d$/;
@@ -511,7 +513,9 @@ export async function transcribe(request, env, deps, deviceId) {
   if (!audio) throw new HttpError(400, ASSISTANT_TEXTS.audioEmpty);
   let result;
   try {
-    result = await env.AI.run(WHISPER, { audio, language: 'it', vad_filter: true });
+    // condition_on_previous_text: false (P-002, passo 3): Whisper non usa il testo appena trascritto come traccia per il
+    // pezzo dopo, e non ripete una frase al posto di quella tagliata a metà (visto nel passo 0 dell'assistente).
+    result = await env.AI.run(WHISPER, { audio, language: 'it', vad_filter: true, condition_on_previous_text: false });
   } catch (err) {
     return aiFailure(err, 'bad-audio', ASSISTANT_TEXTS.badAudio, deps.now);
   }

@@ -6,6 +6,7 @@ Passo 2 di [P-002](../../docs/proposte/P-002.md): Aura ha un volto accanto alla 
 - In cima a Focus c'è una riga alta quanto la striscia (48 px, di più con il testo grande): a sinistra **il volto di Aura**, un pulsante rotondo da 56 px che prende il posto della bussola; a destra **la striscia**, che resta di 48 px e perde solo la bussola. Il volto sporge di 4 px sopra e sotto la riga, che non cresce: l'intestazione e le card non si spostano.
 - **Due tocchi diversi** (decisione 3 di P-002), con 8 px tra le due aree, che non si sovrappongono:
   - **il volto** apre il foglio «Aura» con la frase «Cosa devo ricordarti?» e il campo pronto. Se l'assistente non è acceso, al posto della tastiera compare il consenso, come al primo tocco sul campo. Senza il server (file aperto dal computer, server non configurato) il volto apre «Nuova attività»;
+  - **tenendo premuto il volto** per circa mezzo secondo (dal passo 3 di P-002) si apre lo stesso foglio e Aura ascolta subito, senza tastiera: al rilascio manda quello che hai detto (vedi [assistente.md](assistente.md), «Scrivere o parlare»). Se il dito si alza appena Aura comincia ad ascoltare, Aura continua ad ascoltare e si invia con un tocco. Solo con l'assistente acceso, il server, internet e un browser che sa registrare; altrimenti tenerlo premuto vale come un tocco. Se il dito si sposta prima del mezzo secondo (si sta scorrendo la pagina), Aura non ascolta. Il volto non apre il menu di iOS (`-webkit-touch-callout: none`) e il clic che segue il rilascio non lo riapre;
   - **il testo** fa ciò che dice: la proposta, come oggi; il tour, mentre Aura si presenta; la domanda della sera, la sera.
 - La riga si vede quando oggi si vedeva la striscia (assistente acceso, oppure qualcosa in Focus), e in più mentre Aura si presenta. I nomi per i lettori di schermo: «Aura: dimmi cosa devo ricordarti» (senza il server «Aura: aggiungi un'attività»); la striscia tiene il suo testo.
 
@@ -21,7 +22,7 @@ Aura è **un livello CSS dietro il volto** (un alone ciano e rosa) che si muove 
 |---|---|---|---|
 | saluta | alla prima apertura del giorno, quando si presenta, con la domanda della sera, all'apertura del tour | la testa oscilla, occhi felici, l'alone pulsa | 2 gesti (2,4 s) |
 | pensa | mentre aspetta il server: la proposta all'apertura (nella riga), una risposta (nel foglio) | l'alone respira, sguardo in alto | 12 s |
-| ascolta | nel foglio «Aura», quando cominci a scrivere nel campo | l'alone respira piano | 24 s, poi si ferma anche se scrivi ancora; riparte dopo un invio o tornando nel campo |
+| ascolta | nel foglio «Aura», quando cominci a scrivere nel campo o mentre Aura ti ascolta al microfono | l'alone respira piano | 24 s, poi si ferma anche se scrivi ancora; riparte dopo un invio o tornando nel campo |
 | parla | quando Aura dice qualcosa: una frase nuova nella striscia o nel foglio, una schermata del tour | la bocca si apre e si chiude, l'alone pulsa | da 4 a 10 sillabe (da 1,2 a 3 s), secondo la frase |
 
 - I tempi vengono dai token `--dur-aura` (un gesto o un respiro, 1200 ms) e `--dur-mouth` (una sillaba, 300 ms); il JavaScript li legge con `Aura.motion.ms()` e i multipli stanno in `AVATAR.beats` (`js/avatar.js`), uguali alle ripetizioni del CSS.
@@ -45,9 +46,9 @@ Foglio «Ti mostro Aura», con il volto grande in alto. «Salta» sta sempre in 
 | 1 | Focus: quello che c'è da fare oggi | Qui trovi le attività di oggi, quelle in ritardo e quelle senza data. Scorri una card verso destra per completarla, verso sinistra per eliminarla: c'è sempre «Annulla». |
 | 2 | Agenda: i prossimi giorni | Il calendario della settimana o del mese, il giorno scelto con le attività a orario e gli spazi liberi, e le attività ancora da pianificare. |
 | 3 | Motivazione: punti e serie | Ogni attività completata vale punti, e la serie cresce ogni giorno in cui ne completi almeno una. Qui trovi anche le sfide di oggi, i premi e il negozio. |
-| 4 | Io, Aura | Toccami e dimmi cosa devo ricordarti: ci penso io. Tocca la striscia accanto a me per sapere cosa fare adesso. La campanella in alto attiva i promemoria, la rotella apre le Impostazioni: lì puoi rivedere questo tour. |
+| 4 | Io, Aura | Toccami e dimmi cosa devo ricordarti: ci penso io. Puoi anche parlarmi: se mi tieni premuta, ti ascolto subito. Tocca la striscia accanto a me per sapere cosa fare adesso. La campanella in alto attiva i promemoria, la rotella apre le Impostazioni: lì puoi rivedere questo tour. |
 
-- Senza il server la schermata 4 dice «Toccami per aggiungere un'attività.» al posto della prima frase, e non cita la campanella.
+- Senza il server la schermata 4 dice «Toccami per aggiungere un'attività.» al posto della prima frase, e non cita la campanella. La frase «Puoi anche parlarmi…» (dal passo 3 di P-002) c'è solo con il server e dove il browser sa registrare.
 - Sull'ultima schermata «Avanti» diventa «Fine» quando non segue il consenso. A ogni schermata il volto parla un attimo e il testo entra di lato (24 px, con `Aura.motion.slideIn`); il fuoco va al titolo della schermata.
 - **Consenso** (schermata a parte, senza «1 di 4» e senza «Salta»): «Vuoi che ti aiuti io?», poi la frase del consenso, la stessa del foglio «Aura» e del foglio «Assistente», e i due permessi, con gli stessi valori di partenza (aggiungere da solo acceso, cambiare da solo spento). «Attiva» accende l'assistente come il consenso del foglio «Aura», chiude il tour, mostra «Assistente acceso» e chiede la proposta all'apertura; «Non ora» chiude il tour e non cambia niente.
 - Esc, «indietro» e il tocco sullo sfondo chiudono il tour, come per gli altri fogli.

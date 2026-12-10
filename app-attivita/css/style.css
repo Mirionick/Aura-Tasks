@@ -901,6 +901,10 @@ button {
   background: none;
   color: inherit;
   transition: transform var(--dur-tap) var(--ease-out);
+  /* Tenendolo premuto si parla ad Aura (P-002, passo 3): niente menu né selezione al tocco lungo */
+  -webkit-touch-callout: none;
+  -webkit-user-select: none;
+  user-select: none;
 }
 .avatar-btn:active { transform: scale(.94); }
 .avatar-btn:focus-visible { outline: none; box-shadow: 0 0 0 4px var(--focus-ring); }
@@ -3074,6 +3078,10 @@ button.setting:not(:disabled):active { background: var(--hover); }
   overflow-wrap: anywhere;
 }
 .assist-say:empty { display: none; }
+/* «Hai detto: …» (P-002, passo 3): il testo capito da una registrazione, sopra la frase di Aura */
+.assist-heard { margin: 0 0 8px; color: var(--text-2); font-size: calc(14 * var(--px)); font-style: italic; overflow-wrap: anywhere; }
+/* «Ascolta»: la voce del telefono ripete l'ultima risposta */
+.assist-listen { margin-top: 8px; min-height: var(--tap); }
 /* Il volto piccolo accanto alla frase (P-002, passo 2): solo quando c'è una frase */
 .assist-line { display: flex; align-items: flex-start; gap: 10px; }
 .assist-line .assist-say { flex: 1; min-width: 0; }
@@ -3099,7 +3107,9 @@ button.setting:not(:disabled):active { background: var(--hover); }
 .sheet--assist:has(.assist-footer:not([hidden])) .sheet__body { padding-bottom: 16px; }
 .assist-footer { display: grid; gap: 10px; }
 .assist-status { margin: 0; }
-.assist-form { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 8px; margin: 0; }
+/* Il campo (o, mentre Aura ascolta, la barra) prende lo spazio; dopo, uno o due pulsanti: «Invia» o il microfono, e
+   mentre Aura ascolta «Annulla» con il pulsante tondo */
+.assist-form { display: grid; grid-template-columns: minmax(0, 1fr); grid-auto-columns: auto; grid-auto-flow: column; align-items: center; gap: 8px; margin: 0; }
 .assist-form__input { min-height: 48px; }
 .assist-form__send {
   display: grid;
@@ -3116,6 +3126,27 @@ button.setting:not(:disabled):active { background: var(--hover); }
 .assist-form__send:active { transform: scale(.92); }
 .assist-form__send:disabled { opacity: .5; }
 .assist-form__send:focus-visible { outline: none; box-shadow: 0 0 0 4px var(--focus-ring); }
+
+/* Parlare ad Aura (P-002, passo 3; js/ui-voice.js). Con il campo vuoto, al posto di «Invia» c'è il microfono: un tocco
+   per cominciare e uno per inviare (allora mostra la freccia), oppure tenendolo premuto. Mentre Aura ascolta, la barra
+   prende il posto del campo: un puntino fermo e i secondi, senza animazioni continue. */
+.assist-mic { touch-action: none; -webkit-touch-callout: none; -webkit-user-select: none; user-select: none; }
+.assist-mic .assist-mic__send,
+.assist-mic[data-state="tap"] .assist-mic__talk { display: none; }
+.assist-mic[data-state="tap"] .assist-mic__send { display: block; }
+/* Tenendo premuto: l'anello dice che Aura ascolta finché il dito resta giù */
+.assist-mic[data-state="hold"] { box-shadow: 0 0 0 5px var(--accent-soft); }
+.assist-mic[data-state="opening"] { opacity: .7; }
+.assist-rec { display: flex; align-items: center; gap: 10px; min-width: 0; min-height: 48px; padding: 0 2px; }
+.assist-rec__dot { flex: none; width: 10px; height: 10px; border-radius: 50%; background: var(--danger); }
+.assist-rec[data-state="opening"] .assist-rec__dot,
+.assist-rec[data-state="sending"] .assist-rec__dot { background: var(--text-3); }
+.assist-rec__text { display: grid; min-width: 0; }
+.assist-rec__time { font-weight: 700; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
+.assist-rec__hint { font-size: calc(13 * var(--px)); color: var(--text-2); overflow-wrap: anywhere; }
+.assist-rec__hint:empty { display: none; }
+.assist-rec[data-away="true"] .assist-rec__hint { color: var(--danger); font-weight: 650; }
+.assist-rec__cancel { min-height: var(--tap); }
 
 /* Tour «Ti mostro Aura» (P-002, passo 2; js/ui-avatar.js): il volto grande, una schermata alla volta, «1 di 4».
    «Salta» sta nell'intestazione, «Indietro» e «Avanti» in fondo. Il consenso è una schermata come le altre. */

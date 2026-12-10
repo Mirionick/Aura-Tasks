@@ -8,7 +8,7 @@
 
 // Quando aggiungi, togli o rinomini un file dell'app: aggiorna APP_FILES e aumenta la versione.
 // La stessa versione va in VERSION di js/update.js: la pagina la confronta con le cache (lo controlla la CI).
-const CACHE_VERSION = 'aura-tasks-v32';
+const CACHE_VERSION = 'aura-tasks-v33';
 const APP_FILES = [
   './',
   './index.html',
@@ -24,6 +24,7 @@ const APP_FILES = [
   './js/challenges.js',
   './js/suggest.js',
   './js/assistant.js',
+  './js/voice.js',
   './js/avatar.js',
   './js/agenda.js',
   './js/motivation.js',
@@ -41,6 +42,7 @@ const APP_FILES = [
   './js/claude.js',
   './js/update.js',
   './js/ui-focus.js',
+  './js/ui-voice.js',
   './js/ui-assistant.js',
   './js/ui-avatar.js',
   './js/ui-settings.js',
@@ -123,7 +125,8 @@ async function respond(request, network) {
 
 /**
  * true se si sta aprendo la pagina dell'app: la sua cartella o index.html, con qualunque parametro (?add=, ?task=).
- * Solo per lei index.html fa da riserva. Per un'altra pagina, come prove/voce.html, comparirebbe l'app al suo posto.
+ * Solo per lei index.html fa da riserva. Per un'altra pagina (per esempio una pagina di prova in prove/) comparirebbe
+ * l'app al suo posto.
  */
 function isAppPage(request) {
   if (request.mode !== 'navigate') return false;
