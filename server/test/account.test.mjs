@@ -238,7 +238,7 @@ test('accesso: il ritorno da Google scambia il codice con PKCE, verifica l\'ID t
   const started = await s.start();
   const back = await s.back(started);
   assert.equal(back.res.status, 303);
-  assert.equal(back.location.origin + back.location.pathname, APP_URL.replace(/\/$/, '/'));
+  assert.equal(back.location.origin + back.location.pathname, APP_URL);
   assert.match(back.code, /^[A-Za-z0-9_-]{43}$/, 'il codice di passaggio, dopo il «#»');
   assert.equal(back.location.search, '', 'niente nella parte che va al sito');
   assert.match(back.res.headers.get('Set-Cookie'), /^__Host-aura-accesso=; Path=\/; Secure; HttpOnly; SameSite=Lax; Max-Age=0$/, 'il cookie si cancella');
