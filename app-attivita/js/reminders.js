@@ -282,9 +282,6 @@
 
   /* ---------- «Vuoi un avviso?» e numero sull'icona (passo 4 di P-002, seconda parte) ---------- */
 
-  /** Giorni con il numero sull'icona salvati per il service worker: oggi e i 30 dopo. */
-  const BADGE_SPAN = 31;
-
   /**
    * «Vuoi un avviso?» dopo aver aggiunto un'attività: true se conviene chiederlo.
    * - L'attività ha giorno e ora, non è completata e la sua ora deve ancora venire.
@@ -309,16 +306,15 @@
 
   /**
    * Il numero sull'icona per oggi e i giorni dopo: { 'AAAA-MM-GG': quante }, con le attività da fare di ogni giorno, da
-   * `today` per BADGE_SPAN giorni, in ordine di giorno e solo i giorni con almeno un'attività. Decisione 5 di P-002: solo
-   * le attività del giorno, non quelle in ritardo né quelle senza giorno. Il numero di oggi è `days[today] || 0`; gli altri
-   * servono al service worker, che dopo mezzanotte, ad app chiusa, rimette il numero giusto quando arriva un avviso.
+   * `today` in poi, in ordine di giorno e solo i giorni con almeno un'attività. Decisione 5 di P-002: solo le attività
+   * del giorno, non quelle in ritardo né quelle senza giorno. Il numero di oggi è `days[today] || 0`; gli altri servono
+   * al service worker, che dopo mezzanotte, ad app chiusa, rimette il numero giusto quando arriva un avviso. Tutti i
+   * giorni, senza un limite: il server può avere avvisi anche fra mesi, e Aura può restare chiusa fino ad allora.
    */
   function badgeDays(tasks, today) {
     const counts = new Map();
     tasks.forEach(task => {
-      if (task.done || !utils.isISODate(task.date)) return;
-      const ahead = utils.daysBetween(today, task.date);
-      if (ahead < 0 || ahead >= BADGE_SPAN) return;
+      if (task.done || !utils.isISODate(task.date) || utils.daysBetween(today, task.date) < 0) return;
       counts.set(task.date, (counts.get(task.date) || 0) + 1);
     });
     const days = {};
@@ -329,6 +325,6 @@
   Aura.reminders = {
     LEADS, DEFAULT_LEAD, MAX_REMINDERS, MAX_NOTICES, MAX_BODY, FOCUS_PREFIX, taskMoment, reminderId, noticeId, taskOfReminder,
     alertPlan, planLabel, planReminders, buildReminders, focusReminder, listKey, leadLabel, noticesLabel,
-    BADGE_SPAN, shouldOffer, offerQuestion, badgeDays
+    shouldOffer, offerQuestion, badgeDays
   };
 })(window.Aura = window.Aura || {});

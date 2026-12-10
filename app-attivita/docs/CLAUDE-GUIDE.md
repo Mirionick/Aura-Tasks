@@ -270,7 +270,7 @@ La chiave `aura-tasks:data` contiene:
     - `sent`: `{ endpoint, at, key }`, l'ultimo stato confermato dal server;
     - `inbox`: frasi di Siri ritirate e non ancora mostrate;
     - `done`: id delle frasi già mostrate;
-  - Cache Storage `aura-badge`, voce `badge-days.json` (non è nel localStorage): i numeri sull'icona di oggi e dei 30 giorni dopo, `{ "days": { "AAAA-MM-GG": 2 } }`, per il service worker. La scrive solo `syncBadge()` in `app.js`, con i promemoria attivi; con i promemoria spenti si cancella. Fuori dal backup;
+  - Cache Storage `aura-badge`, voce `badge-days.json` (non è nel localStorage): i numeri sull'icona di oggi e di ogni giorno dopo con delle attività, senza un limite (un avviso può arrivare fra mesi, ad app chiusa), `{ "days": { "AAAA-MM-GG": 2 } }`, per il service worker. La scrive solo `syncBadge()` in `app.js`, con i promemoria attivi; con i promemoria spenti si cancella. Fuori dal backup;
   - `aura-tasks:server`: indirizzo di un server di prova. Vale solo su `localhost` o da `file://`. Per via della CSP deve essere sulla stessa origine dell'app (vedi "Prova completa in locale" in [docs/promemoria-e-siri.md](promemoria-e-siri.md));
   - `aura-tasks:before-import`: copia dei dati di prima dell'ultima importazione di un backup, nel formato del file di backup (compatto), con l'ora della copia in `exportedAt`. **Ce n'è una sola**: ogni importazione la sovrascrive, il ripristino la cancella. La scrive e la legge solo `js/storage.js` (vedi [docs/backup.md](backup.md)).
 

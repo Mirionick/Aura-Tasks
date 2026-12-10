@@ -571,19 +571,19 @@
     assertEqual(RM.badgeDays([task('x', { date: '2026-02-30' })], '2026-10-29'), {}, 'giorno non valido');
   });
 
-  test('numero sull\'icona: i giorni per il service worker, da oggi per 31 giorni, in ordine', () => {
+  test('numero sull\'icona: i giorni per il service worker, tutti da oggi in poi (anche fra mesi), in ordine', () => {
     const tasks = [
-      task('d', { date: '2026-11-28' }),   // il 31° giorno, l'ultimo
-      task('e', { date: '2026-11-29' }),   // il 32°: fuori
+      task('d', { date: '2026-12-08' }),   // fra 40 giorni: Aura può restare chiusa fino al suo avviso
+      task('e', { date: '2027-12-03' }),   // fra più di un anno
       task('b', { date: '2026-11-01' }),
       task('a', { date: '2026-10-29' }),
-      task('c', { date: '2026-11-01', time: '09:00' })
+      task('c', { date: '2026-11-01', time: '09:00' }),
+      task('ieri', { date: '2026-10-28', time: '09:00' })
     ];
     const days = RM.badgeDays(tasks, '2026-10-29');
-    assertEqual(RM.BADGE_SPAN, 31);
-    assertEqual(Object.keys(days), ['2026-10-29', '2026-11-01', '2026-11-28'], 'in ordine di giorno, fino al 31°');
+    assertEqual(Object.keys(days), ['2026-10-29', '2026-11-01', '2026-12-08', '2027-12-03'], 'in ordine di giorno, senza un limite');
     assertEqual(days['2026-11-01'], 2);
-    assertEqual(RM.badgeDays(tasks, '2026-10-30')['2026-11-29'], 1, 'un giorno dopo entra anche il 29 novembre');
+    assertEqual(RM.badgeDays(tasks, '2026-12-08'), { '2026-12-08': 1, '2027-12-03': 1 }, 'il 40° giorno, ad app chiusa: c\'è ancora');
   });
 
   test('impostazioni: ultima domanda e «Disattiva» si salvano solo validi, e solo se ci sono', () => {
