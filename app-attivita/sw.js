@@ -8,7 +8,7 @@
 
 // Quando aggiungi, togli o rinomini un file dell'app: aggiorna APP_FILES e aumenta la versione.
 // La stessa versione va in VERSION di js/update.js: la pagina la confronta con le cache (lo controlla la CI).
-const CACHE_VERSION = 'aura-tasks-v31';
+const CACHE_VERSION = 'aura-tasks-v32';
 const APP_FILES = [
   './',
   './index.html',
@@ -160,6 +160,13 @@ const NOTICE_NAME = /--(?:[23]|dopo\d{1,3}|fine)$/;
 const AFTER_NAME = /--dopo\d{1,3}$/;
 const AFTER_BODY = 'In programma dalle ';
 
+// Numero sull'icona (P-002, passo 4): l'app salva in Cache Storage le attività da fare di oggi e dei giorni dopo
+// (syncBadge in js/app.js), solo con i promemoria attivi. Quando arriva un avviso si rimette il numero del giorno di
+// adesso: dopo mezzanotte, ad app chiusa, il numero di ieri non resta. La cache non comincia con «aura-tasks-», quindi
+// un aggiornamento non la cancella.
+const BADGE_CACHE = 'aura-badge';
+const BADGE_FILE = 'badge-days.json';
+
 // Ogni push va mostrato: su iPhone un push senza notifica fa perdere la sottoscrizione.
 self.addEventListener('push', event => {
   let message = {};
@@ -182,8 +189,30 @@ self.addEventListener('push', event => {
     tag,
     icon: new URL('icons/icon-192.png', self.registration.scope).href,
     data: { url: focusEnd ? './' : (message.url || './') }
-  }).then(() => (focusEnd ? null : closeEarlier(tag))));
+  }).then(() => Promise.all([focusEnd ? null : closeEarlier(tag), refreshBadge()])));
 });
+
+/** Il giorno di adesso, 'AAAA-MM-GG' in ora locale, come Aura.utils.todayISO(). */
+function localDay(date) {
+  const pad = n => String(n).padStart(2, '0');
+  return date.getFullYear() + '-' + pad(date.getMonth() + 1) + '-' + pad(date.getDate());
+}
+
+// Il numero sull'icona per il giorno di adesso, dai giorni salvati dall'app. Senza giorni salvati (promemoria spenti) o
+// dove il numero sull'icona non c'è, non cambia niente.
+function refreshBadge() {
+  const nav = self.navigator;
+  if (!nav || typeof nav.setAppBadge !== 'function' || typeof nav.clearAppBadge !== 'function' || typeof caches === 'undefined') return null;
+  return caches.open(BADGE_CACHE)
+    .then(cache => cache.match(new URL(BADGE_FILE, self.registration.scope).href))
+    .then(response => (response ? response.json() : null))
+    .then(saved => {
+      if (!saved || !saved.days || typeof saved.days !== 'object') return null;
+      const count = saved.days[localDay(new Date())];
+      return Number.isInteger(count) && count > 0 && count < 10000 ? nav.setAppBadge(count) : nav.clearAppBadge();
+    })
+    .catch(() => {});
+}
 
 // Le notifiche arrivate prima per la stessa attività si tolgono: resta l'ultima, che dice l'ora giusta. Dove il browser
 // non lo permette restano, e si tolgono a mano come le altre.

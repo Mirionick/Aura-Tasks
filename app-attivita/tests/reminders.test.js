@@ -514,6 +514,90 @@
     assertEqual(R.defaults().reminders, { enabled: false, lead: 10 });
   });
 
+  /* ---------- «Vuoi un avviso?» e numero sull'icona (P-002, passo 4, seconda parte) ---------- */
+
+  test('«Vuoi un avviso?»: dopo un\'attività con giorno e ora ancora da venire, a promemoria spenti', () => {
+    const off = { enabled: false, lead: 10 };
+    const offer = (item, reminders = off, canEnable = true, now = NOW) => RM.shouldOffer(item, { reminders, now, canEnable });
+    assertEqual(offer(task('a', { date: '2026-10-29', time: '10:00' })), true, 'oggi più tardi');
+    assertEqual(offer(task('a', { date: '2026-11-02', time: '08:00' })), true, 'un altro giorno');
+    assertEqual(offer(task('a', { date: '2026-10-29', time: '10:00' }), off, true, NOW.getTime()), true, 'adesso anche in ms');
+    assertEqual(offer(task('a', { date: '2026-10-29' })), false, 'senza ora');
+    assertEqual(offer(task('a', { time: '10:00' })), false, 'senza giorno');
+    assertEqual(offer(task('a', { date: '2026-10-29', time: '09:00' })), false, 'proprio adesso');
+    assertEqual(offer(task('a', { date: '2026-10-29', time: '08:30' })), false, 'ora già passata');
+    assertEqual(offer(task('a', { date: '2026-10-29', time: '10:00', done: true })), false, 'completata');
+    assertEqual(offer(null), false, 'nessuna attività');
+  });
+
+  test('«Vuoi un avviso?»: mai con i promemoria accesi, dopo «Disattiva» o dove non si possono accendere', () => {
+    const later = task('a', { date: '2026-10-30', time: '10:00' });
+    const offer = (reminders, canEnable = true) => RM.shouldOffer(later, { reminders, now: NOW, canEnable });
+    assertEqual(offer({ enabled: true, lead: 10 }), false, 'già accesi');
+    assertEqual(offer({ enabled: false, lead: 10, stopped: true }), false, 'dopo «Disattiva»');
+    assertEqual(offer({ enabled: false, lead: 10 }, false), false, 'server o notifiche non disponibili');
+    assertEqual(offer(null), false, 'senza impostazioni');
+    assertEqual(offer({ enabled: false, lead: 10, stopped: 'sì' }), true, '«stopped» vale solo se è true');
+  });
+
+  test('«Vuoi un avviso?»: al massimo una volta al giorno, con il giorno locale', () => {
+    const later = task('a', { date: '2026-10-30', time: '10:00' });
+    const offer = (asked, now = NOW) => RM.shouldOffer(later, { reminders: { enabled: false, lead: 10, asked }, now, canEnable: true });
+    assertEqual(offer('2026-10-29'), false, 'già chiesto oggi');
+    assertEqual(offer('2026-10-28'), true, 'chiesto ieri');
+    assertEqual(offer('2026-10-29', new Date(2026, 9, 29, 23, 59)), false, 'fino a mezzanotte');
+    assertEqual(offer('2026-10-29', new Date(2026, 9, 30, 0, 0)), true, 'da mezzanotte è un altro giorno');
+  });
+
+  test('«Vuoi un avviso?»: la domanda dice l\'anticipo che varrebbe', () => {
+    assertEqual([0, 5, 10, 15, 30, 60].map(RM.offerQuestion), [
+      'Vuoi un avviso all\'ora esatta?', 'Vuoi un avviso 5 minuti prima?', 'Vuoi un avviso 10 minuti prima?',
+      'Vuoi un avviso 15 minuti prima?', 'Vuoi un avviso 30 minuti prima?', 'Vuoi un avviso un\'ora prima?'
+    ]);
+    assertEqual([7, undefined, '10'].map(RM.offerQuestion), Array(3).fill('Vuoi un avviso 10 minuti prima?'), 'anticipi non validi: 10 minuti');
+  });
+
+  test('numero sull\'icona (decisione 5): le attività da fare di oggi, non quelle in ritardo né senza giorno', () => {
+    const days = RM.badgeDays([
+      task('oggi-1', { date: '2026-10-29' }),
+      task('oggi-2', { date: '2026-10-29', time: '08:00' }),
+      task('oggi-fatta', { date: '2026-10-29', done: true }),
+      task('ieri', { date: '2026-10-28' }),
+      task('senza-giorno'),
+      task('domani', { date: '2026-10-30', time: '10:00' })
+    ], '2026-10-29');
+    assertEqual(days, { '2026-10-29': 2, '2026-10-30': 1 }, 'anche con l\'ora già passata, oggi conta');
+    assertEqual(RM.badgeDays([], '2026-10-29'), {}, 'niente da fare: nessun giorno');
+    assertEqual(RM.badgeDays([task('x', { date: '2026-02-30' })], '2026-10-29'), {}, 'giorno non valido');
+  });
+
+  test('numero sull\'icona: i giorni per il service worker, da oggi per 31 giorni, in ordine', () => {
+    const tasks = [
+      task('d', { date: '2026-11-28' }),   // il 31° giorno, l'ultimo
+      task('e', { date: '2026-11-29' }),   // il 32°: fuori
+      task('b', { date: '2026-11-01' }),
+      task('a', { date: '2026-10-29' }),
+      task('c', { date: '2026-11-01', time: '09:00' })
+    ];
+    const days = RM.badgeDays(tasks, '2026-10-29');
+    assertEqual(RM.BADGE_SPAN, 31);
+    assertEqual(Object.keys(days), ['2026-10-29', '2026-11-01', '2026-11-28'], 'in ordine di giorno, fino al 31°');
+    assertEqual(days['2026-11-01'], 2);
+    assertEqual(RM.badgeDays(tasks, '2026-10-30')['2026-11-29'], 1, 'un giorno dopo entra anche il 29 novembre');
+  });
+
+  test('impostazioni: ultima domanda e «Disattiva» si salvano solo validi, e solo se ci sono', () => {
+    const code = R.makeDeviceCode(new Uint8Array(24).fill(5));
+    assertEqual(R.normalizeSettings({ code, reminders: { enabled: false, lead: 10, asked: '2026-10-29', stopped: true } }).reminders,
+      { enabled: false, lead: 10, asked: '2026-10-29', stopped: true });
+    assertEqual(R.normalizeSettings({ reminders: { enabled: false, lead: 10, asked: '29/10/2026', stopped: 'sì' } }).reminders,
+      { enabled: false, lead: 10 }, 'valori non validi');
+    assertEqual(R.normalizeSettings({ reminders: { lead: 5, asked: '2026-02-30', stopped: false } }).reminders,
+      { enabled: false, lead: 5 }, 'giorno che non esiste, «stopped» falso');
+    assertEqual(R.normalizeSettings({ reminders: { lead: 5, end: true, asked: '2026-10-29', stopped: true } }).reminders,
+      { enabled: false, lead: 5, end: true, asked: '2026-10-29', stopped: true }, 'scollegato restano, come l\'anticipo');
+  });
+
   /* ---------- Collegamento al server: funzioni pure ---------- */
 
   test('codice del dispositivo: 24 byte casuali → 32 caratteri base64url', () => {
