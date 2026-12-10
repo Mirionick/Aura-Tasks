@@ -14,6 +14,7 @@ Codice: `server/src/account.js` (server), `js/account.js` (logica dell'app), `js
   - con l'accesso, il riquadro **«Il tuo account»**: la data in cui l'account è stato creato, **«Esci»** (solo da questo dispositivo) ed **«Elimina l'account dal server»**, con la conferma nel foglio;
   - in fondo i due testi sulla privacy (`data-privacy="account"`), copiati anche nel foglio «Privacy», sezione «Account con Google».
 - Al ritorno da Google il foglio si apre da solo, con l'esito: «Accesso fatto: Google ti ha riportato in Aura.» oppure il motivo.
+- Con l'accesso fatto, la frase sulla privacy (in fondo a Motivazione, in cima al foglio «Privacy» e, in breve, nella riga «Privacy») nomina l'account e non è più verde: «I dati restano su questo dispositivo: al server di Aura arriva solo il tuo account, senza email né nome.», oppure, se al server arriva già altro, la frase di prima con «, più il tuo account, senza email né nome.» alla fine. Uscendo o eliminando l'account torna quella di prima (dettagli in [impostazioni.md](impostazioni.md), nella parte sul foglio «Privacy»).
 
 ## Il giro, passo per passo
 1. **L'app** genera un verificatore PKCE (32 byte casuali) e lo salva in `aura-tasks:accesso` con l'ora. Poi chiede al server se Google è attivo (`GET /api/account/config`) e porta il telefono a `GET /auth/google?challenge=<S256 del verificatore>`, navigando, non con `fetch`.
@@ -64,8 +65,8 @@ Se qualcosa va storto, il server torna all'app con `#accesso-errore=<motivo>`:
 
 ## Prove
 - **Server** (`server/test/account.test.mjs`, 19 prove, con un Google finto che firma con chiavi RSA generate nella prova): il giro completo; ogni controllo dell'ID token; state, cookie e codice di passaggio monouso; sessioni, rinnovo, uscita, eliminazione; limiti; pulizia oraria; Google che non risponde; nessun valore nei log.
-- **App**: `tests/account.test.js` (logica, con l'esempio della RFC 7636) e `tests/ui-account.test.js` (il foglio, con un foglio e un server finti), più la riga in `tests/settings.test.js`.
-- **Nel browser**, dall'inizio alla fine, con l'app vera, il server vero (in memoria) e una pagina di Google finta: accesso, indirizzo ripulito, sessione, riga delle Impostazioni, privacy, backup senza l'accesso, rinnovo, «Esci», annullato su Google, «Elimina», accesso visto da un'altra finestra; axe senza problemi, nei temi chiaro e scuro.
+- **App**: `tests/account.test.js` (logica, con l'esempio della RFC 7636) e `tests/ui-account.test.js` (il foglio, con un foglio e un server finti), più la riga e le frasi della privacy in `tests/settings.test.js`.
+- **Nel browser**, dall'inizio alla fine, con l'app vera, il server vero (in memoria) e una pagina di Google finta: accesso, indirizzo ripulito, sessione, riga delle Impostazioni, privacy (anche la frase che nomina l'account e torna com'era uscendo), backup senza l'accesso, rinnovo, «Esci», annullato su Google, «Elimina», accesso visto da un'altra finestra; axe senza problemi, nei temi chiaro e scuro.
 
 ## Da provare sull'iPhone (lista finale)
 Sull'iPhone, con Aura installata sulla schermata Home e il server pubblicato con i secrets:

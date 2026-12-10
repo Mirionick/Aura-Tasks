@@ -1892,7 +1892,8 @@
     const claudeOn = Settings.claudeSends({ availability: R.availability(), connected: Boolean(remote.code), claude: claudeCtl ? claudeCtl.state() : null });
     els.remoteButton.classList.toggle('has-dot', remote.reminders.enabled);
     els.remoteButton.setAttribute('aria-label', remote.reminders.enabled ? 'Promemoria e Siri: promemoria attivi' : 'Promemoria e Siri');
-    els.footnoteText.textContent = Settings.privacyLine({ connected: Boolean(remote.code), assistantOn, claudeOn });
+    const account = Boolean(accountCtl && accountCtl.state().signedIn); // il server tiene l'account: la frase lo dice
+    els.footnoteText.textContent = Settings.privacyLine({ connected: Boolean(remote.code), assistantOn, claudeOn, account });
     els.siriText.textContent = assistantOn
       ? 'Di\' "Ehi Siri, Aura" e detta l\'impegno: quando apri Aura, l\'assistente lo sistema secondo i suoi permessi.'
       : 'Di\' "Ehi Siri, Aura" e detta l\'impegno: quando apri Aura lo trovi già compilato, da confermare.';
@@ -2942,14 +2943,15 @@
     onChange: syncRemoteBadges
   });
   // Il foglio «Account» (P-002, passo 5a, prova tecnica): accedi con Google, esci, elimina l'account. La sessione sta in
-  // `aura-tasks:account`, fuori dal backup; quando cambia, si aggiornano le righe di «Impostazioni».
+  // `aura-tasks:account`, fuori dal backup; quando cambia, si aggiornano le righe di «Impostazioni» e la frase della
+  // privacy in fondo a Motivazione (syncRemoteBadges).
   accountCtl = AccountUI.init({
     openSheet,
     setupSheet,
     setAutofocus,
     showPart,
     navigate: url => location.assign(url),
-    onChange: () => { if (settingsCtl) settingsCtl.sync(); }
+    onChange: syncRemoteBadges
   });
   // La rotella e i fogli «Impostazioni» e «Privacy»: un indice che apre i fogli qui sopra.
   settingsCtl = SettingsUI.init({

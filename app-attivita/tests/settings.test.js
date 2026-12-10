@@ -22,7 +22,7 @@
     }, fields);
   }
 
-  test('impostazioni: la riga «Account» (accesso con Google, prova tecnica); l\'accesso non cambia la frase sulla privacy', () => {
+  test('impostazioni: la riga «Account» (accesso con Google, prova tecnica); con l\'accesso la frase sulla privacy nomina l\'account', () => {
     const off = { state: 'Facoltativo · prova tecnica', tone: 'off', disabled: false };
     assertEqual(S.describe(info()).account, off, 'senza dati sull\'accesso');
     assertEqual(S.describe(info({ account: { signedIn: false } })).account, off);
@@ -30,9 +30,36 @@
     assertEqual(S.describe(info({ availability: 'file', account: { signedIn: true } })).account,
       { state: 'Solo nell\'app pubblicata', tone: 'off', disabled: true });
     assertEqual(S.describe(info({ availability: 'unconfigured' })).account, { state: 'Server non configurato', tone: 'off', disabled: true });
-    // Con l'accesso al server non va nessun dato: la frase resta quella di prima
-    assertEqual(S.describe(info({ account: { signedIn: true } })).privacy, S.describe(info()).privacy);
-    assertEqual(S.describe(info({ connected: true, account: { signedIn: true } })).privacy, S.describe(info({ connected: true })).privacy);
+    // Con l'accesso il server tiene l'account, senza email né nome: la frase lo dice, e non è più verde
+    assertEqual(S.describe(info({ account: { signedIn: true } })).privacy, {
+      state: 'Al server: solo l\'account, senza email né nome',
+      line: 'I dati restano su questo dispositivo: al server di Aura arriva solo il tuo account, senza email né nome.',
+      tone: 'off'
+    });
+    assertEqual(S.describe(info({ connected: true, claude: { links: 0, checking: false }, account: { signedIn: true } })).privacy, {
+      state: 'Al server: solo promemoria e frasi di Siri, e l\'account',
+      line: 'I dati restano su questo dispositivo: al server di Aura arrivano solo promemoria e frasi di Siri, più il tuo account, senza email né nome.',
+      tone: 'off'
+    });
+    assertEqual(S.describe(info({ account: { signedIn: false } })).privacy, S.describe(info()).privacy, 'senza accesso, come prima');
+    // In ogni caso, con l'accesso: la frase di prima più l'account, nella frase intera e in breve
+    [false, true].forEach(connected => [false, true].forEach(assistantOn => [false, true, null].forEach(claudeOn => {
+      const args = { connected, assistantOn, claudeOn };
+      const line = S.privacyLine(args);
+      const short = S.privacyShort(args);
+      const label = JSON.stringify(args);
+      assertEqual(S.privacyLine({ ...args, account: false }), line, label);
+      assertEqual(S.privacyShort({ ...args, account: false }), short, label);
+      if (line === 'I dati restano solo su questo dispositivo.') {
+        assertEqual(S.privacyLine({ ...args, account: true }), 'I dati restano su questo dispositivo: al server di Aura arriva solo il tuo account, senza email né nome.', label);
+        assertEqual(S.privacyShort({ ...args, account: true }), 'Al server: solo l\'account, senza email né nome', label);
+      } else {
+        assertEqual(S.privacyLine({ ...args, account: true }), line.slice(0, -1) + ', più il tuo account, senza email né nome.', label);
+        assertEqual(S.privacyShort({ ...args, account: true }), short + ', e l\'account', label);
+      }
+    })));
+    assertEqual(S.privacyLine({ connected: true, assistantOn: true, claudeOn: true, account: true }),
+      'I dati restano su questo dispositivo: al server di Aura arrivano solo promemoria, frasi di Siri e di Claude, e messaggi all\'assistente, più il tuo account, senza email né nome.');
   });
 
   test('impostazioni: appena installata, ogni riga dice lo stato di adesso', () => {
