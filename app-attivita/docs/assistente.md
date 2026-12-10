@@ -1,4 +1,4 @@
-# Assistente con l'IA: scrivere o parlare ad Aura (in corso: passi 0 e 1 pubblicati, da provare sull'iPhone)
+# Assistente con l'IA: scrivere o parlare ad Aura (in corso: passi 0, 1 e 2 pubblicati, da provare sull'iPhone)
 
 Nuovo capitolo: Aura diventa un assistente. Appena si apre propone cosa fare; le si può scrivere o parlare; aggiunge e sposta attività secondo i permessi scelti dall'utente. Tutto gratis, con Workers AI di Cloudflare sul server di Aura.
 
@@ -18,11 +18,11 @@ Ognuno si pubblica da solo e si prova sull'iPhone prima del successivo.
 |---|---|---|
 | 0 | Prova tecnica: server con trascrizione, risposte, limiti e conteggi; pagina di prova; scelta del modello; tempo di CPU con 30 secondi di audio | pubblicato l'11 novembre 2026: server, database e app v10 (vedi "Risultati del passo 0"); da provare sull'iPhone |
 | 1 | Assistente scritto: striscia con la proposta, foglio «Aura» con il campo, consenso, permessi, elenco, memoria breve, frasi di Siri, proposta dell'IA all'apertura | pubblicato il 13 novembre 2026 con l'app v12 (vedi "Risultati del passo 1"); da provare sull'iPhone, insieme alle fasi 1 e 2a di [tre-modalita.md](tre-modalita.md) |
-| 2 | Voce: microfono nella striscia e nel foglio, risposta a voce | da fare |
+| 2 | Voce: microfono nel foglio e sul volto di Aura, risposta a voce | fatto con il passo 3 di P-002, app v33 (vedi "Risultati del passo 2"); da provare sull'iPhone alla fine, con il server ripubblicato; il limite del corpo aspetta la misura dei 30 secondi |
 | 3 | Organizzare la giornata intorno agli impegni; spezzare un'attività grande in passi | da fare, da specificare prima |
 
 - **Il passo 0 risponde con i fatti** alle domande aperte: il formato registrato dall'iPhone è accettato da Whisper? Ogni quanto iOS chiede il permesso del microfono? La voce si sblocca nell'app installata? Quanta CPU e quanto tempo servono? Come capisce l'italiano ogni modello?
-- **Il passo 0 non tocca l'interfaccia dell'app**: aggiunge solo una pagina di prova (`prove/voce.html`), aperta da un link provvisorio in fondo a Motivazione, che sparisce con il passo 2.
+- **Il passo 0 non tocca l'interfaccia dell'app**: aggiunge solo una pagina di prova (`prove/voce.html`), aperta da un link provvisorio in fondo a Motivazione, che sparisce con il passo 2 (tolti entrambi con l'app v33).
 - **Il passo 1 cambia l'intestazione di Focus**: viene dopo le correzioni della v9 (una riguarda `suggest()`). Doveva aspettare anche la prova della fase 2a sull'iPhone; il 13 novembre 2026 l'utente ha scelto di pubblicarlo subito e di provare le fasi 1 e 2a insieme al passo 1, in un solo giro.
 - **Il passo 3** sta meglio dopo l'Agenda (fase 3 di [tre-modalita.md](tre-modalita.md)), che ha la linea del tempo.
 
@@ -42,7 +42,7 @@ Da fare 6 · Tempo 3 h · Fatte oggi 1
 - **Obiettivo misurato**, come nella fase 2a: intestazione sotto i 220 px (oggi 188) e 4 card visibili su iPhone 13 in Safari (390×664), prima e dopo.
 - **Riga piccola**: la frase dell'assistente. **Riga grande**: il titolo dell'attività proposta, su una riga.
 - **Il saluto resta nella riga sopra**, com'è oggi: nella striscia non si ripete. All'IA si chiede una frase breve senza saluto («Hai un'ora prima del dentista:»).
-- **Un tocco sul testo** apre il foglio «Aura» con la proposta e i pulsanti di sempre. **Tenendo premuto il microfono** si parla (dal passo 2: nel passo 1 il microfono non c'è).
+- **Un tocco sul testo** apre il foglio «Aura» con la proposta e i pulsanti di sempre. **Tenendo premuto il volto di Aura** si parla: dal passo 2 è lui il microfono della striscia (🎤 nel disegno), vedi "Scrivere o parlare".
 - **Stessa attività nella striscia e nel foglio** (scelta dell'utente, 12 novembre 2026): il foglio si apre con l'attività scritta nella striscia e con lo stesso motivo, che venga dalle regole o dall'IA.
   - Le alternative si calcolano senza di lei. Il pizzico di caso torna solo con «Un'altra proposta».
   - Se nel frattempo l'attività è stata completata o eliminata, il foglio ricalcola.
@@ -70,7 +70,7 @@ Da fare 6 · Tempo 3 h · Fatte oggi 1
   - Dal passo 2 di P-002 accanto alla frase c'è il volto di Aura, piccolo (36 px): ascolta mentre scrivi, pensa mentre aspetta la risposta e parla quando arriva una frase. Aperto dal volto di Focus, il foglio comincia con «Cosa devo ricordarti?»; la sera, con «Com'è andata oggi?» e tre risposte, a cui risponde una frase fissa dell'app (vedi [aura-volto.md](aura-volto.md), «La sera»).
 - **Proposta**: titolo, durata, energia, motivo e i pulsanti di sempre («Inizia focus», «Fatto», «Un'altra proposta»). «Un'altra proposta» usa le regole: è immediata e non consuma quota.
 - **«Quanto tempo hai?» e «Come ti senti?»** restano: sono anche la riserva senza internet. «Ho 40 minuti e sono cotto» li imposta da solo (40 minuti, energia bassa). Il tempo detto vale così com'è; nelle preferenze si salva la scelta più vicina per difetto.
-- **In fondo**: campo «Scrivi ad Aura…» (testo a 16 px), invio e microfono (il microfono dal passo 2). Da `file://` il campo non c'è.
+- **In fondo**: campo «Scrivi ad Aura…» (testo a 16 px) e un pulsante rotondo, che dal passo 2 è il microfono a campo vuoto e «Invia» quando c'è del testo. Mentre Aura ascolta, al posto del campo c'è la riga della registrazione, con «Annulla». Da `file://` il campo non c'è.
 - **Conferme**: le azioni che aspettano un tocco compaiono come riquadri («Sposto "Palestra" a domani alle 18?» con «Sposta» e «No»).
   - «Aggiungi», «Sposta» e «Cambia» agiscono e lasciano nel riquadro l'esito, con «Annulla».
   - «Fatto» ed «Elimina» chiudono prima il foglio, come il «Fatto» della proposta: così si vede l'avviso di sempre, con i punti e «Annulla».
@@ -80,18 +80,29 @@ Da fare 6 · Tempo 3 h · Fatte oggi 1
 
 ### Scrivere o parlare
 - **Scritto**: risposta solo scritta.
-- **A voce**: si tiene premuto il microfono, nella striscia o nel foglio. Compare «Ti ascolto… 0:03»; al rilascio «Hai detto: …», poi la risposta scritta e a voce.
-- **Limiti del gesto**: al massimo 30 secondi; scivolando via col dito si annulla; un tocco breve mostra «Tieni premuto per parlare».
+- **A voce**, con il gesto della decisione 4 di P-002:
+  - nel foglio, un tocco sul microfono avvia e un altro invia; tenendolo premuto, si invia al rilascio;
+  - in Focus, tenendo premuto il volto di Aura per circa mezzo secondo si apre il foglio con «Cosa devo ricordarti?» e Aura ascolta subito, senza tastiera; si invia al rilascio. Un tocco breve sul volto fa come prima (vedi [aura-volto.md](aura-volto.md));
+  - mentre ascolta, al posto del campo: un puntino, «Ti ascolto… 0:03», che cosa fare per inviare («Quando hai finito, tocca Invia» oppure «Rilascia per inviare») e «Annulla». Poi «Trascrivo…», «Hai detto: …» e la risposta, scritta e a voce.
+- **Limiti del gesto**: al massimo 30 secondi.
+  - Tenendo premuto, se il dito scivola via di più di 80 px compare «Rilascia per annullare», e al rilascio non parte niente.
+  - Un secondo tocco entro mezzo secondo dal primo non conta: un doppio tocco non manda una registrazione vuota.
+  - Sotto il mezzo secondo: «Troppo breve: tocca il microfono, parla e poi tocca Invia.»
+  - «Annulla» c'è sempre, e non parte niente.
+  - Se Aura va in secondo piano mentre ascolta, la registrazione si annulla: «Interrotto: Aura è andata in secondo piano.»
 - **Fine della registrazione** (scelta dell'utente, 11 novembre 2026). Serve contro la frase che Whisper inventa quando la voce è tagliata a metà, vista nel passo 0:
   - **avviso prima del limite**: a 25 secondi compare «Ti ascolto… ancora 5 secondi», così c'è il tempo di chiudere la frase;
   - **stop pulito**: a 30 secondi Aura ferma da sola la registrazione con `recorder.stop()`, aspetta l'ultimo pezzo del file e chiude il microfono. Poi dice «Mi sono fermata a 30 secondi», e «Hai detto: …» mostra il testo da controllare;
   - il limite del server viene molto dopo: 30 secondi registrati sul PC erano 443.016 caratteri su 1,2 milioni. Quindi il server non taglia mai una registrazione;
   - **Whisper** riceve `language: "it"`, `vad_filter: true` e `condition_on_previous_text: false` (vedi "Cosa va al modello");
   - **si misura come nel passo 0**: la registrazione di 30 secondi tagliata a metà frase e le frasi brevi, prima e dopo, guardando la fine del testo, i tempi e i secondi contati.
-- **Se iOS chiede il permesso**, la sua finestra interrompe il tocco. Regola: se quando il microfono è pronto il dito non è più giù, Aura ascolta lo stesso e mostra «Tocca per inviare».
+- **Se iOS chiede il permesso**, la sua finestra interrompe il tocco. Regola: se quando il microfono è pronto il dito non è più giù, Aura ascolta lo stesso e mostra «Quando hai finito, tocca Invia». Lo stesso vale per ogni tocco interrotto dal sistema (`pointercancel`).
 - **Da tastiera o con VoiceOver**: un tocco avvia, un altro invia.
 - **Nessuna animazione continua**: mentre ascolta si vedono un puntino fermo e i secondi.
-- **Risposta a voce**: la pronuncia il telefono (`speechSynthesis`), senza server. Si sblocca nel tocco del microfono, come il suono del focus; il microfono si chiude prima che Aura parli. Accanto a ogni risposta c'è «Ascolta».
+- **Risposta a voce**: la pronuncia il telefono (`speechSynthesis`), senza server, solo dopo un messaggio a voce, con «Risposte a voce» acceso e a foglio aperto.
+  - Dice la frase intera che l'app scrive per la memoria breve («Ho aggiunto Chiamare il medico per domani alle 16:00.»), senza virgolette e al massimo 400 caratteri, con una voce italiana del telefono.
+  - Si sblocca nel tocco del microfono, o nel rilascio del volto, con una frase vuota; il microfono si chiude prima che Aura parli.
+  - Sotto la risposta c'è «Ascolta», che la ripete (anche dopo un messaggio scritto). Chiudendo il foglio, o parlando di nuovo, Aura smette di parlare.
 
 ### Memoria breve
 - **Cosa parte insieme al messaggio**: gli ultimi 3 scambi, solo se sono degli ultimi 10 minuti. Di ognuno: cosa ha detto l'utente, cosa ha risposto Aura e, in breve, cosa ha fatto («aggiunta t7»). Così «no, facciamo alle 5» funziona.
@@ -187,14 +198,14 @@ Da fare 6 · Tempo 3 h · Fatte oggi 1
 
 ### Foglio «Assistente»
 - **Interruttori**: «Assistente», «Risposte a voce», «Aggiungere attività da solo», «Cambiare giorno, ora, durata o energia da solo».
-  - «Risposte a voce» e lo stato del microfono compaiono dal passo 2.
+  - «Risposte a voce» (acceso all'inizio) c'è dal passo 2, solo dove il browser sa registrare e parlare. Spento, Aura non parla da sola; «Ascolta» resta.
   - Dal passo 2 di P-002, sotto i permessi e la riga fissa, «La sera, chiedimi com'è andata» (acceso all'inizio): spento, la domanda della sera non compare (vedi [aura-volto.md](aura-volto.md), «La sera»).
   - Accendere «Assistente» da qui vale come consenso. Per questo subito sotto l'interruttore c'è la frase del consenso, la stessa del primo uso: «Per capirti, Aura manda al suo server quello che scrivi o dici, l'ora e le attività da fare. Non viene salvato niente.» (scelta dell'utente, 12 novembre 2026). L'interruttore la dichiara anche ai lettori di schermo (`aria-describedby`). Più sotto il foglio dice per intero che cosa viene inviato.
   - Spegnerlo cancella la memoria breve e la copia della proposta. L'elenco resta, per i suoi 30 giorni.
 - **Frasi di Claude** (P-006, passo 6.2; [connettore-claude.md](connettore-claude.md)): arrivano nella stessa casella e passano dall'assistente nello stesso modo (richiesta `siri`). Cambia solo l'etichetta: «Da Claude: aggiunta …», «Da Claude: serve un tuo tocco.» e, nell'elenco, l'origine «Da Claude». Se nello stesso giro arrivano frasi di Siri e di Claude, l'avviso e la domanda dicono «Da Siri e da Claude: …», mentre ogni riga tiene la sua origine.
 - **Riga fissa**, senza interruttore: «Completare ed eliminare: sempre con il tuo tocco».
 - **«Cosa ha fatto l'assistente»**: le ultime 50 azioni automatiche, per 30 giorni. Ognuna dice quando, da dove (scritto, voce, Siri, Claude), cosa ha detto l'utente e cosa ha fatto l'assistente, con «Mostra» e, finché l'attività non è cambiata, «Annulla». «Mostra» chiude tutti i fogli aperti (anche «Aura» o «Impostazioni», da cui si arriva qui) e porta all'attività.
-- **In fondo**: quanti messaggi restano oggi, che cosa viene inviato, lo stato del microfono.
+- **In fondo**: quanti messaggi restano oggi, che cosa viene inviato, lo stato del microfono e, dopo una registrazione, quanto pesava l'ultima («L'ultima registrazione inviata: 12 secondi, 48 kB.», solo in memoria: serve a misurare i 30 secondi dell'iPhone).
 - **«Scollega questo dispositivo»**: la stessa azione del foglio «Promemoria e Siri». Sotto il pulsante una riga lo dice: «Spegne anche i promemoria e il Comando Rapido di Siri, e cancella i conteggi sul server.» (scelta dell'utente, 12 novembre 2026). Chiude tutti i fogli aperti, così l'avviso «Dispositivo scollegato» con «Annulla» si vede; «Annulla» riaccende anche l'assistente com'era. Con Claude collegato la riga aggiunge «Scollega anche Claude.»: «Annulla» non lo ricollega.
 - **Da dove si apre**: dall'ingranaggio del foglio «Aura» e, da P-002 passo 1, dalle righe «Assistente e permessi» e «Cosa ha fatto l'assistente» del foglio «Impostazioni» (vedi [impostazioni.md](impostazioni.md)). La seconda fa partire il foglio dall'elenco. Senza il server, come l'ingranaggio, le due righe sono spente.
 
@@ -214,6 +225,8 @@ Da fare 6 · Tempo 3 h · Fatte oggi 1
 | Quota finita, del dispositivo o di tutti | come sopra, con «Per oggi le risposte sono finite: riprova domani» |
 | L'utente ha scritto una frase | si apre «Nuova attività» già compilata dalle regole (`openAddSheet(testo)`), da confermare; una riga dice perché («Serve internet per scrivere ad Aura: ho compilato il foglio con le regole») |
 | Una frase di Siri | si apre «Nuova attività» già compilata, come con l'assistente spento; la frase esce dalla coda quando il foglio si chiude |
+| L'utente ha parlato | la frase capita fa come una frase scritta (anche «Nuova attività» già compilata). Se la trascrizione non riesce, una riga dice perché (minuti di voce finiti, registrazione troppo lunga o in un formato che il server non accetta, niente capito) e non parte nessun messaggio |
+| Senza internet, o il browser non sa registrare, o il permesso è negato | il microfono lo dice, o non c'è; la riga del microfono nel foglio «Assistente» lo spiega. Resta il microfono della tastiera |
 | L'utente vuole dettare | il microfono della tastiera dell'iPhone, nel campo di testo |
 | Pagina aperta da `file://` | l'assistente non compare; nessun errore |
 
@@ -319,8 +332,9 @@ Codice in `server/`, sullo stesso Worker di promemoria e Siri.
   - applica, registra nell'elenco e annulla (`applyAuto`, `undoEntries`, `addToLog`);
   - scrive le frasi: quelle che si vedono (`describeDone`, `summarizeDone`, `askText`) e quelle della memoria breve (`recallDone`, `recallReply`);
   - copia della proposta all'apertura (`openKey`, `canReuseOpen`, `openAllowed`) e pulizia dei dati salvati (`sanitizeStore`, `sanitizePrefs`).
-- **`js/voice.js`** (passo 2): registrazione (formato, durata massima, base64) e voce (sblocco, scelta della voce italiana, stop). Le scelte pure sono testate.
-- **`js/ui-assistant.js`** (passo 1): striscia, campo nel foglio (dal passo 2 anche il microfono), primo uso, foglio «Assistente», conferme, elenco, proposta all'apertura, frasi di Siri. Riceve da `app.js` ciò che serve con `Aura.assistantUI.init()`, come `Aura.focusUI.init()`. Dal passo 2 di P-002 dà al volto di Aura (`js/avatar.js` e `js/ui-avatar.js`, vedi [aura-volto.md](aura-volto.md)) `openWith({ say })`, `answer()` e `consent()`, e gli chiede che cosa scrivere nella striscia mentre Aura si presenta e la sera.
+- **`js/voice.js`** (passo 2), logica pura con i suoi test: i formati (`pickType`, `serverType`), i tempi e i testi (`VOICE`, `TEXTS`, `clock`, `listenText`), il gesto (`release`, `tap`, `outcome`), le frasi (`heardText`, `speakable`), la voce italiana (`pickVoice`), le righe del foglio «Assistente» (`canRecord`, `micNote`, `lastSent`) e gli errori della trascrizione (`transcribeTrouble`).
+- **`js/ui-voice.js`** (passo 2): il microfono del foglio, il volto tenuto premuto, la registrazione (MediaRecorder, limite, chiusura del microfono), la voce del telefono e «Ascolta». Riceve da `ui-assistant.js` ciò che serve con `Aura.voiceUI.init()`.
+- **`js/ui-assistant.js`** (passo 1): striscia, campo nel foglio (dal passo 2 con il microfono di `ui-voice.js`, a cui passa la frase capita, «Hai detto» e la risposta da dire), primo uso, foglio «Assistente», conferme, elenco, proposta all'apertura, frasi di Siri. Riceve da `app.js` ciò che serve con `Aura.assistantUI.init()`, come `Aura.focusUI.init()`. Dal passo 2 di P-002 dà al volto di Aura (`js/avatar.js` e `js/ui-avatar.js`, vedi [aura-volto.md](aura-volto.md)) `openWith({ say })`, `answer()` e `consent()`, e gli chiede che cosa scrivere nella striscia mentre Aura si presenta e la sera. Dal passo 2 gli dà anche `voiceTookTap()` (il volto è stato tenuto premuto: il clic che segue è già gestito) e `voiceCanRecord()` (il tour dice del volto tenuto premuto solo dove si può registrare).
 - **`js/ui-focus.js`**: il foglio resta suo. `openSuggest({ taskId, reason })` lo apre sull'attività della striscia; `showSuggested()` mostra una proposta dell'IA e i minuti detti («· hai detto 40 minuti»); `ruleProposal()` dà alla striscia la proposta delle regole, senza caso.
 - **`js/suggest.js`**: `candidates()` e l'opzione `first` di `suggest()` (vedi [tre-modalita.md](tre-modalita.md)).
 - **`js/nlp.js`**: `parseDetails()`, cioè `parseTaskText()` più `dateSaid` (la frase nomina un giorno?), per la regola dell'ora senza giorno.
@@ -330,7 +344,7 @@ Codice in `server/`, sullo stesso Worker di promemoria e Siri.
   - `aura-tasks:prefs.assistant`: `{ enabled, voice, autoAdd, autoEdit, consentAt }`;
   - `aura-tasks:assistant`: l'elenco delle azioni (`log`), la memoria breve (`memory`), la copia dell'ultima proposta (`open`), quante proposte automatiche sono partite oggi (`opens`) e i messaggi rimasti (`left`). È fuori dal backup; la legge e la scrive solo `storage.js` (`loadAssistant()`, `saveAssistant()`).
 - **CSP**: non cambia. Il server è già in `connect-src`.
-- **Cache**: `aura-tasks-v12`, con i due file nuovi in `APP_FILES`.
+- **Cache**: `aura-tasks-v12`, con i due file nuovi in `APP_FILES`; dal passo 2, `aura-tasks-v33` con `voice.js` e `ui-voice.js`.
 - **Da riusare**: `Aura.suggest.suggest`, `Aura.nlp.parseTaskText`, `validateInput` / `createTask` / `updateTask`, `commit`, `showToast`, `completeTask`, `onDelete`, `openAddSheet`, `openSheet` / `closeSheet` / `setupSheet`, `ensureDevice` / `withDevice`, `checkInbox` e la coda della casella, `troubleMessage`, `availability`, lo sblocco dell'audio di `ui-focus.js`.
 
 ## Nota sulla privacy: che cosa deve dire
@@ -501,7 +515,9 @@ Si chiude con l'iPhone.
 ### Da fare nel passo 2: limite del corpo
 Deciso dall'utente il 12 novembre 2026, da fare quando ci sarà la misura di 30 secondi registrati dall'iPhone:
 - porta `audioChars` (in `server/src/assistant.js`) a **circa il doppio** di quella misura;
-- togli da `AUDIO_TYPES` i formati che il MediaRecorder dei telefoni non usa, come `audio/wav`.
+- ~~togli da `AUDIO_TYPES` i formati che il MediaRecorder dei telefoni non usa, come `audio/wav`~~: fatto con il passo 3 di P-002. Restano `audio/mp4`, `audio/webm` e `audio/ogg`, gli stessi che l'app può mandare (`SERVER_TYPES` in `js/voice.js`). Se servisse la riserva in WAV (vedi "Formato audio dell'iPhone"), `audio/wav` torna nell'elenco.
+
+La misura si legge nel foglio «Assistente», dopo una registrazione di 30 secondi: «L'ultima registrazione inviata: … kB». I caratteri del corpo sono i byte per 4/3 (base64): 1 kB sono circa 1.365 caratteri.
 
 **Perché**: oggi il limite è 1,2 milioni di caratteri, e il corpo più lungo ammesso ha usato 12 ms di CPU, sopra i 10 del piano gratuito. Col nuovo limite anche il caso peggiore resta sotto i 10 ms, e una sola richiesta non può contenere minuti di audio: al bitrate dell'iPhone, il doppio di 30 secondi è circa un minuto. Togliere i formati inutili riduce ciò che il server accetta. Aggiorna anche i test del server che usano `ASSISTANT_LIMITS.audioChars`.
 
@@ -611,6 +627,37 @@ Si chiude con l'iPhone:
 4. i tempi veri delle risposte dal telefono, e la dissolvenza della striscia all'apertura;
 5. una frase di Siri con l'assistente acceso.
 
+## Risultati del passo 2 (10 dicembre 2026, P-002 passo 3)
+Fatto da Claude Project, senza prove sull'iPhone tra un passo e l'altro (scelta dell'utente del 10 dicembre 2026): quelle vanno nell'elenco finale.
+
+### Cosa c'è
+- **App v33**: `js/voice.js` e `js/ui-voice.js` (vedi "App"); in `ui-assistant.js` «Hai detto», i messaggi a voce (nell'elenco «A voce»), «Ascolta», «Risposte a voce» e le due righe del microfono nel foglio «Assistente»; in `ui-avatar.js` il volto tenuto premuto e la frase del tour.
+- **Registrazione**: MediaRecorder in `audio/mp4` dove il browser lo sa fare (l'iPhone), altrimenti `audio/webm` o `audio/ogg` con Opus; un canale, 32 kbit/s, con la cancellazione dell'eco e la riduzione del rumore. Il microfono si chiude appena arriva l'ultimo pezzo del file.
+- **Server**: `AUDIO_TYPES` con i soli formati che l'app manda; Whisper con `condition_on_previous_text: false`. Va ripubblicato dal PC (il database non cambia). Finché non lo è, l'app funziona con il server di oggi, che accetta già questi formati.
+- **Tolti**: la pagina di prova `prove/voce.*` e il suo link in fondo a Motivazione.
+
+### Prove automatiche
+- **Logica**: `tests/voice.test.js`, 12 test (formati, gesto, tocchi ravvicinati, annullamento, durata, frasi da dire, voce italiana, righe del foglio, errori del server, preferenza salvata). App: 466 test, in 5 fusi orari. Server: 113 test, con i formati e la richiesta a Whisper nuovi.
+- **Interfaccia**, con Playwright in Chromium («iPhone 13», microfono finto, server simulato, voce del telefono registrata invece che detta), nei due temi, 48 controlli:
+  - il microfono al posto di «Invia» a campo vuoto;
+  - un tocco e un altro: una sola registrazione, in un formato ammesso; «Hai detto», la riga dell'azione, la risposta a voce scritta dall'app, «Ascolta», il microfono chiuso, «A voce» nell'elenco;
+  - tenendo premuto; scivolando via; due tocchi ravvicinati; «Annulla»; l'avviso e lo stop (con i tempi accorciati); Aura in secondo piano;
+  - minuti di voce finiti, niente capito, l'IA che non risponde («Nuova attività» compilato con la frase detta);
+  - il foglio «Assistente»: l'interruttore, la riga del microfono, l'ultima registrazione, la privacy, le risposte a voce spente;
+  - il volto tenuto premuto: il foglio si apre, Aura ascolta senza tastiera, al rilascio invia e il clic che segue non fa altro; un tocco breve fa come prima;
+  - prima del consenso; permesso negato; un browser che non sa registrare (niente microfono, niente frase nel tour);
+  - 390 px e 320 px con il testo a 28: pulsanti di almeno 44 px, niente fuori dallo schermo, axe senza violazioni; CSP ed errori.
+- **Prove di prima, rifatte**: volto e tour (60 controlli), axe di volto e Impostazioni, promemoria (44 e 28), «Vuoi un avviso?» e numero sull'icona (28).
+- **Non provato**: WebKit, l'iPhone, Whisper vero con il server nuovo.
+
+### Cosa resta aperto
+Sull'iPhone, nell'elenco finale:
+1. una frase detta all'iPhone è capita: l'mp4 dell'iPhone è accettato da Whisper;
+2. «L'ultima registrazione inviata» dopo 30 secondi: con quel numero si fissa `audioChars` (vedi "Da fare nel passo 2: limite del corpo");
+3. quante volte iOS chiede il permesso, in Safari e nell'app installata;
+4. la risposta a voce dopo un tocco e tenendo premuto, con e senza silenzioso;
+5. tenendo premuto il volto: nessun menu di iOS, il foglio si apre e Aura ascolta.
+
 ## Scelte dell'utente (11 novembre 2026)
 
 | Scelta | Decisione |
@@ -670,10 +717,10 @@ Si chiude con l'iPhone:
   - la copia di 3 ore, la fascia della giornata e il tetto di 8;
   - `dropped` con la frase di riserva, e la pulizia dei dati salvati.
 - **Server**: `npm test` con un'IA finta (`env.AI`), che non consuma quota. Copre limiti, conteggi, tetto, risposta non valida, pulizia, il corpo dell'audio passato senza analisi, e che cosa va al modello.
-- **Interfaccia**, con Playwright in Edge e in WebKit «iPhone 13» e il server simulato: striscia e foglio con la stessa attività (20 aperture col caso vero); consenso; aggiunta automatica con la sua riga, elenco e «Annulla»; modifica che chiede; correzione sull'attività appena aggiunta e su un'altra; completare ed eliminare con la domanda; frasi di Siri con l'assistente acceso e spento, una e tre insieme, e con l'IA che non risponde; senza internet, a quota finita e con una risposta non valida; i due temi; `file://` senza errori.
+- **Interfaccia**, con Playwright in Edge e in WebKit «iPhone 13» e il server simulato: striscia e foglio con la stessa attività (20 aperture col caso vero); consenso; aggiunta automatica con la sua riga, elenco e «Annulla»; modifica che chiede; correzione sull'attività appena aggiunta e su un'altra; completare ed eliminare con la domanda; frasi di Siri con l'assistente acceso e spento, una e tre insieme, e con l'IA che non risponde; senza internet, a quota finita e con una risposta non valida; i due temi; `file://` senza errori. Per la voce (passo 2), in Chromium con il microfono finto: vedi "Risultati del passo 2".
 - **Apertura**: nessuna richiesta prima del primo disegno; intestazione e card visibili misurate prima e dopo; fotogrammi persi all'apertura confrontati con la v9; la striscia non sposta le card quando arriva la risposta.
 - **Voce sul PC**: Edge con microfono finto e un audio italiano, fino a Whisper vero.
-- **Fine della registrazione, nel passo 2**: come nel passo 0, la registrazione di 30 secondi tagliata a metà frase e le frasi brevi, prima e dopo l'avviso, lo stop pulito e `condition_on_previous_text: false`.
+- **Fine della registrazione, nel passo 2** (da fare con Whisper vero, quando il server nuovo è pubblicato): come nel passo 0, la registrazione di 30 secondi tagliata a metà frase e le frasi brevi, prima e dopo l'avviso, lo stop pulito e `condition_on_previous_text: false`.
 - **Sull'iPhone**, nel passo 0:
   - la trascrizione di due o tre frasi, e di una registrazione di 30 secondi;
   - quante volte iOS chiede il microfono: subito, dopo due minuti, dopo aver chiuso e riaperto Aura;

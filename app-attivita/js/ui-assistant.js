@@ -8,6 +8,8 @@
  * Il volto di Aura accanto alla striscia e nel foglio, la presentazione e la domanda della sera sono di js/ui-avatar.js
  * (docs/aura-volto.md): questo modulo gli chiede che cosa scrivere nella striscia (ctx.stripOverride) e gli dice quando
  * Aura pensa, ascolta e parla (ctx.face).
+ * Il microfono del campo, il volto tenuto premuto, la voce del telefono e «Ascolta» sono di js/ui-voice.js (P-002,
+ * passo 3), avviato da qui: il testo capito torna con heard() e parte come un messaggio scritto, con l'origine «A voce».
  */
 (function (Aura) {
   'use strict';
@@ -18,6 +20,7 @@
   const els = {};
   let ctx = null;
   let focusCtl = null;
+  let voiceCtl = null; // il microfono e la voce del telefono (js/ui-voice.js)
   let store = null; // aura-tasks:assistant: elenco, memoria breve, copia della proposta all'apertura, conteggi
 
   const TEXTS = {
@@ -261,23 +264,33 @@
     els.settings.hidden = !available();
     els.send.disabled = busy;
     els.input.readOnly = busy;
+    if (voiceCtl) voiceCtl.sync();
   }
 
   /** All'apertura del foglio: frase e conferme di prima spariscono. */
   function resetTop() {
     els.say.textContent = '';
     els.sayLine.hidden = true;
+    setHeard('');
     els.asks.replaceChildren();
     els.top.hidden = true;
     els.consent.hidden = true;
     setStatus(null);
+    if (voiceCtl) voiceCtl.reply('');
+  }
+
+  /** «Hai detto: …», dopo un messaggio a voce: il testo capito, da controllare. Vuoto: la riga sparisce. */
+  function setHeard(text) {
+    els.heard.textContent = text || '';
+    els.heard.hidden = !text;
+    if (text) els.top.hidden = false;
   }
 
   /** La frase di Aura in cima al foglio, con il volto piccolo che la dice. */
   function setSay(text) {
     els.say.textContent = text || '';
     els.sayLine.hidden = !text;
-    els.top.hidden = !text && !els.asks.children.length;
+    els.top.hidden = !text && !els.asks.children.length && els.heard.hidden;
     if (text) face('sheet', 'talk', text);
   }
 
@@ -325,11 +338,12 @@
   /**
    * Apre il foglio «Aura» con una frase di Aura e, se servono, delle righe con i pulsanti: dal volto («Cosa devo
    * ricordarti?») e dalla domanda della sera (js/ui-avatar.js). La proposta resta quella delle regole. Con l'assistente
-   * acceso il campo è pronto; spento, compare il consenso.
+   * acceso il campo è pronto; spento, compare il consenso. Con `listen` (il volto tenuto premuto: Aura ascolta subito)
+   * il campo non prende il fuoco, così la tastiera non si apre.
    */
-  function openWith({ say, rows = [] }) {
+  function openWith({ say, rows = [], listen = false }) {
     const active = isActive();
-    focusCtl.openSuggest({ focus: active ? els.input : null }); // l'apertura azzera frase e righe (sheetOpening)
+    focusCtl.openSuggest({ focus: active && !listen ? els.input : null }); // l'apertura azzera frase e righe (sheetOpening)
     els.asks.replaceChildren(...rows);
     setSay(say);
     if (!active && available()) showConsent();
@@ -354,7 +368,29 @@
     sendMessage(text);
   }
 
-  async function sendMessage(text) {
+  /**
+   * Il testo capito da una registrazione (js/ui-voice.js): «Hai detto: …» (dopo lo stop a 30 secondi anche «Mi sono
+   * fermata a 30 secondi»), poi parte come un messaggio scritto, con l'origine «A voce». Il campo resta com'era.
+   */
+  function heard(text, { stopped = false } = {}) {
+    if (busy || !isActive()) { // un'altra risposta in arrivo, o l'assistente spento intanto: il testo resta nel campo
+      els.input.value = text;
+      syncSheet();
+      return;
+    }
+    setHeard((stopped ? Aura.voice.TEXTS.stopped + ' ' : '') + Aura.voice.heardText(text));
+    sendMessage(text, { origin: 'voice' });
+  }
+
+  /** Tenendo premuto il volto: il foglio «Aura» con «Cosa devo ricordarti?», senza tastiera, mentre Aura ascolta. */
+  function openForVoice() {
+    openWith({ say: Aura.avatar.TEXTS.remind, listen: true });
+  }
+
+  /** `origin`: 'text' (scritto nel campo) oppure 'voice' (capito da una registrazione: il campo non si tocca). */
+  async function sendMessage(text, { origin = 'text' } = {}) {
+    const typed = origin !== 'voice';
+    if (typed) setHeard('');
     busy = true;
     listening = false;
     syncSheet();
@@ -370,15 +406,16 @@
     face('sheet', 'rest', 'think');
     if (!result.ok) {
       // Senza IA: la frase non si perde, si apre «Nuova attività» già compilato dalle regole, da confermare.
-      els.input.value = '';
+      if (typed) els.input.value = '';
       const why = failure(result);
       ctx.closeSheet(els.sheet);
       ctx.openAddSheet(text, why.replace(/[.:]$/, '') + ': ' + TEXTS.addSheet);
       return;
     }
-    els.input.value = '';
+    if (typed) els.input.value = '';
     noteLeft(result.data);
-    handleReply(result.data, { text, refs, at, origin: 'text', choice });
+    handleReply(result.data, { text, refs, at, origin, choice });
+    syncSheet(); // il campo vuoto: torna il microfono
   }
 
   /**
@@ -414,9 +451,13 @@
     const say = plan.say || '';
     els.asks.replaceChildren(...rows);
     setSay(say);
-    store.memory = A.addExchange(store.memory, { said: text, reply: A.recallReply({ say, log: done, ask: plan.ask }, today), did }, now);
+    // La frase intera, scritta dall'app dai dati veri: per la memoria breve, per «Ascolta» e, dopo un messaggio a voce,
+    // per la risposta a voce (se è accesa).
+    const reply = A.recallReply({ say, log: done, ask: plan.ask }, today);
+    store.memory = A.addExchange(store.memory, { said: text, reply, did }, now);
     save();
     renderStrip();
+    if (voiceCtl) voiceCtl.reply(reply, { spoken: origin === 'voice' });
   }
 
   /** Applica le azioni automatiche: un commit solo, le righe nell'elenco. */
@@ -640,6 +681,7 @@
   /** Con `part` = 'log' (dalla riga di «Impostazioni») il foglio parte da «Cosa ha fatto l'assistente». */
   function openAssistantSheet(part) {
     const heading = part === 'log' ? els.logTitle : null;
+    if (voiceCtl) voiceCtl.pause(); // dall'ingranaggio del foglio «Aura»: niente registrazione né voce sotto il foglio
     els.sheetStatus.hidden = true;
     syncAssistantSheet();
     renderLog();
@@ -656,6 +698,10 @@
     els.autoAdd.checked = p.autoAdd;
     els.autoEdit.checked = p.autoEdit;
     els.evening.checked = ctx.getPrefs().avatar.evening; // la domanda della sera (js/ui-avatar.js)
+    // Risposte a voce e microfono (js/ui-voice.js): solo dove il browser sa registrare e parlare
+    els.voiceRow.hidden = !(voiceCtl && voiceCtl.canRecord() && voiceCtl.canSpeak());
+    els.voice.checked = p.voice !== false;
+    if (voiceCtl) voiceCtl.refreshNote();
     // Qui il giorno è apposta quello UTC (toISOString): i limiti del server ripartono alle 00:00 UTC, non a mezzanotte locale.
     const utcDay = ms => new Date(ms).toISOString().slice(0, 10);
     const left = store.left && utcDay(store.left.at) === utcDay(Date.now()) ? store.left.count : null;
@@ -765,7 +811,8 @@
       'assistantSheet:assistant-sheet', 'assistantHeading:assistant-sheet-title', 'enabled:assistant-enabled',
       'state:assistant-state', 'autoAdd:assistant-auto-add', 'autoEdit:assistant-auto-edit', 'log:assistant-log', 'logTitle:assistant-log-title',
       'logEmpty:assistant-log-empty', 'left:assistant-left', 'disconnect:assistant-disconnect', 'disconnectNote:assistant-disconnect-note',
-      'sheetStatus:assistant-status', 'row:suggest-row', 'sayLine:assist-line', 'evening:assistant-evening'
+      'sheetStatus:assistant-status', 'row:suggest-row', 'sayLine:assist-line', 'evening:assistant-evening',
+      'heard:assist-heard', 'voiceRow:assistant-voice-row', 'voice:assistant-voice'
     ].forEach(pair => {
       const [key, id] = pair.split(':');
       els[key] = byId(id);
@@ -802,7 +849,29 @@
       ctx.setPrefs({ avatar: { ...ctx.getPrefs().avatar, evening: els.evening.checked } });
       renderStrip(); // spenta mentre la striscia la mostrava: torna la proposta
     });
+    els.voice.addEventListener('change', () => {
+      setAssistantPrefs({ voice: els.voice.checked });
+      if (!els.voice.checked && voiceCtl) voiceCtl.pause();
+    });
     els.disconnect.addEventListener('click', onDisconnect);
+
+    // Parlare ad Aura (P-002, passo 3): il microfono nel campo e il volto tenuto premuto. Il testo capito torna qui.
+    voiceCtl = Aura.voiceUI.init({
+      available,
+      isActive,
+      busy: () => busy,
+      showConsent,
+      setStatus,
+      failure,
+      face,
+      prefs,
+      getRemote: ctx.getRemote,
+      ensureDevice: ctx.ensureDevice,
+      withDevice: ctx.withDevice,
+      sheetOpen: () => els.sheet.open,
+      heard,
+      openForVoice
+    });
 
     useCachedOpen(); // una copia valida si mostra già al primo disegno, senza rete
     // La richiesta all'apertura parte dopo il caricamento, a pagina visibile.
@@ -839,6 +908,7 @@
       /** Il foglio «Aura» si è chiuso: la striscia segue l'ultima scelta di tempo ed energia. */
       sheetClosed(dialog) {
         if (dialog === els.sheet) {
+          if (voiceCtl) voiceCtl.stop(); // via la registrazione e la voce, prima di azzerare il foglio
           resetTop();
           renderStrip();
         }
@@ -855,7 +925,11 @@
       /** La frase del consenso: il tour usa la stessa (js/ui-avatar.js). */
       consentText: () => els.consent.querySelector('.consent__text').textContent,
       /** Il foglio «Aura» è aperto, e il suo volto si vede. */
-      sheetOpen: () => els.sheet.open
+      sheetOpen: () => els.sheet.open,
+      /** Il volto è stato tenuto premuto per parlare: il clic che segue il rilascio è già gestito (js/ui-avatar.js). */
+      voiceTookTap: () => Boolean(voiceCtl) && voiceCtl.tookAvatarTap(),
+      /** Su questo telefono si può registrare: il tour dice del volto tenuto premuto solo allora. */
+      voiceCanRecord: () => Boolean(voiceCtl) && voiceCtl.canRecord()
     };
   }
 

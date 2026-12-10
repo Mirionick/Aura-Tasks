@@ -101,7 +101,8 @@ test('trascrizione: senza codice 401; con il codice l\'audio arriva a Whisper co
   assert.equal(result.status, 200);
   assert.deepEqual(result.data, { text: 'domani devo chiamare il medico', seconds: 4.2 });
   assert.equal(s.calls[0].model, WHISPER);
-  assert.deepEqual(s.calls[0].input, { audio: 'QUJDRA==', language: 'it', vad_filter: true }, 'il corpo passa senza essere toccato');
+  assert.deepEqual(s.calls[0].input, { audio: 'QUJDRA==', language: 'it', vad_filter: true, condition_on_previous_text: false },
+    'il corpo passa senza essere toccato; Whisper non ripete la frase prima (P-002, passo 3)');
   // 4,2 secondi a 46,63 neuroni al minuto = 3,2641 neuroni
   assert.deepEqual(usageOf(s, CODE_A), { messages: 0, opens: 0, audio_ms: 4200, neurons_milli: 3265 });
   assert.deepEqual(usageOf(s, '*'), { messages: 0, opens: 0, audio_ms: 4200, neurons_milli: 3265 }, 'anche nel totale');
@@ -112,18 +113,20 @@ test('trascrizione: il formato sta in X-Audio-Type; senza, o con un formato non 
   await s.register(CODE_A);
   s.answer(() => ({ text: 'ciao a tutti', transcription_info: { duration: 1 } }));
   const send = type => s.call('POST', '/api/assistant/transcribe', { code: CODE_A, body: 'QUJDRA==', type: 'text/plain', headers: type ? { 'X-Audio-Type': type } : {} });
-  for (const type of ['audio/mp4', 'audio/mp4;codecs=mp4a.40.2', 'audio/webm;codecs=opus', 'AUDIO/WAV']) {
+  for (const type of ['audio/mp4', 'audio/mp4;codecs=mp4a.40.2', 'audio/webm;codecs=opus', 'AUDIO/OGG; codecs=opus']) {
     assert.equal((await send(type)).status, 200, type);
   }
   const before = s.calls.length;
-  for (const type of [null, 'video/mp4', 'text/plain', 'audio/qualcosa']) {
+  // Dal passo 3 di P-002 solo i formati del MediaRecorder dei browser: WAV, MP3, AAC e m4a non più.
+  for (const type of [null, 'video/mp4', 'text/plain', 'audio/qualcosa', 'audio/wav', 'audio/mpeg', 'audio/aac', 'audio/x-m4a']) {
     const refused = await send(type);
     assert.equal(refused.status, 415, String(type));
     assert.match(refused.data.error, /Formato/);
   }
   assert.equal(s.calls.length, before, 'un formato non ammesso non arriva all\'IA');
   assert.equal(audioType('audio/mp4; codecs=mp4a.40.2'), 'audio/mp4');
-  assert.equal(audioType('audio/x-m4a'), 'audio/x-m4a');
+  assert.equal(audioType('audio/ogg;codecs=opus'), 'audio/ogg');
+  assert.equal(audioType('audio/x-m4a'), null);
   assert.equal(audioType(''), null);
 });
 

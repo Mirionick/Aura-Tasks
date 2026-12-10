@@ -30,6 +30,7 @@
   <script src="js/challenges.js" defer></script>
   <script src="js/suggest.js" defer></script>
   <script src="js/assistant.js" defer></script>
+  <script src="js/voice.js" defer></script>
   <script src="js/avatar.js" defer></script>
   <script src="js/agenda.js" defer></script>
   <script src="js/motivation.js" defer></script>
@@ -46,6 +47,7 @@
   <script src="js/claude.js" defer></script>
   <script src="js/update.js" defer></script>
   <script src="js/ui-focus.js" defer></script>
+  <script src="js/ui-voice.js" defer></script>
   <script src="js/ui-assistant.js" defer></script>
   <script src="js/ui-avatar.js" defer></script>
   <script src="js/ui-settings.js" defer></script>
@@ -533,8 +535,6 @@
           <span id="footnote-text">I dati restano solo su questo dispositivo.</span>
         </p>
         <button class="link-btn" id="backup-button" type="button" aria-haspopup="dialog">Backup dei dati</button>
-        <!-- Provvisorio: prova tecnica della voce per l'assistente (passo 0 di docs/assistente.md). Sparisce con il passo 2. -->
-        <a class="link-btn" href="prove/voce.html">Prova della voce (provvisoria)</a>
       </div>
     </section>
   </main>
@@ -1417,13 +1417,20 @@
              quelle che aspettano un tocco («Sposto "Palestra" a domani?» con «Sposta» e «No»). Le righe nuove vengono lette
              dai lettori di schermo (aria-live), perché sopra non c'è una frase che le annuncia. -->
         <div class="assist-top" id="assist-top" hidden>
-          <!-- Accanto alla frase, il volto di Aura (36 px): ascolta mentre scrivi, pensa mentre aspetta, parla quando
+          <!-- Dopo un messaggio a voce (P-002, passo 3; js/ui-voice.js): il testo capito, da controllare -->
+          <p class="assist-heard" id="assist-heard" hidden></p>
+          <!-- Accanto alla frase, il volto di Aura (36 px): ascolta mentre scrivi o parli, pensa mentre aspetta, parla quando
                risponde (js/ui-avatar.js lo riempie con il disegno della riga di Focus). -->
           <div class="assist-line" id="assist-line" hidden>
             <span class="avatar avatar--say" id="assist-face" aria-hidden="true"></span>
             <p class="assist-say" id="assist-say" role="status"></p>
           </div>
           <ul class="assist-asks" id="assist-asks" aria-live="polite"></ul>
+          <!-- «Ascolta»: la voce del telefono ripete l'ultima risposta. Niente va al server (js/ui-voice.js) -->
+          <button class="btn btn--soft btn--small assist-listen" id="assist-listen" type="button" hidden>
+            <svg class="icon" aria-hidden="true" focusable="false"><use href="#i-sound"></use></svg>
+            Ascolta
+          </button>
         </div>
 
         <fieldset class="field">
@@ -1526,8 +1533,8 @@
         </section>
       </div>
 
-      <!-- In fondo, sempre in vista: il campo per scrivere ad Aura. Al primo tocco, il consenso con i due permessi.
-           Non compare aprendo l'app da file:// (niente server). -->
+      <!-- In fondo, sempre in vista: il campo per scrivere ad Aura e, con il campo vuoto, il microfono per parlarle.
+           Al primo tocco, il consenso con i due permessi. Non compare aprendo l'app da file:// (niente server). -->
       <div class="sheet__footer assist-footer" id="assist-footer" hidden>
         <section class="consent" id="assist-consent" aria-labelledby="assist-consent-title" hidden>
           <h3 class="consent__title" id="assist-consent-title">Scrivere ad Aura</h3>
@@ -1549,10 +1556,27 @@
         <form class="assist-form" id="assist-form" autocomplete="off">
           <label class="sr-only" for="assist-input">Scrivi ad Aura</label>
           <input class="input assist-form__input" id="assist-input" type="text" maxlength="500" placeholder="Scrivi ad Aura…" enterkeyhint="send" autocomplete="off" autocapitalize="sentences">
+          <!-- Mentre Aura ascolta (P-002, passo 3; js/ui-voice.js), al posto del campo: un puntino fermo, i secondi
+               («Ti ascolto… 0:03», dai 25 secondi «ancora 5 secondi») e che cosa fare per inviare -->
+          <div class="assist-rec" id="assist-rec" hidden>
+            <span class="assist-rec__dot" aria-hidden="true"></span>
+            <span class="assist-rec__text">
+              <span class="assist-rec__time" id="assist-rec-time"></span>
+              <span class="assist-rec__hint" id="assist-rec-hint"></span>
+            </span>
+          </div>
+          <button class="btn btn--ghost btn--small assist-rec__cancel" id="assist-rec-cancel" type="button" hidden>Annulla</button>
           <button class="assist-form__send" id="assist-send" type="submit" aria-label="Invia ad Aura">
             <svg class="icon" aria-hidden="true" focusable="false"><use href="#i-send"></use></svg>
           </button>
+          <!-- Il microfono (decisione 4 di P-002): un tocco per cominciare e uno per inviare (allora mostra la freccia);
+               tenendolo premuto, si invia al rilascio -->
+          <button class="assist-form__send assist-mic" id="assist-mic" type="button" aria-label="Parla ad Aura" hidden>
+            <svg class="icon assist-mic__talk" aria-hidden="true" focusable="false"><use href="#i-mic"></use></svg>
+            <svg class="icon assist-mic__send" aria-hidden="true" focusable="false"><use href="#i-send"></use></svg>
+          </button>
         </form>
+        <p class="sr-only" id="assist-rec-live" aria-live="polite"></p>
       </div>
     </div>
   </dialog>
@@ -1582,9 +1606,10 @@
         </section>
         <section class="tour__step" data-step="me" aria-labelledby="tour-me-title" hidden>
           <h3 class="tour__title" id="tour-me-title" tabindex="-1">Io, Aura</h3>
-          <!-- Con il server e senza (file aperto dal computer): ui-avatar.js mostra le frasi giuste -->
+          <!-- Con il server e senza (file aperto dal computer), con il microfono e senza: ui-avatar.js mostra le frasi giuste -->
           <p class="tour__text">
             <span data-tour-server>Toccami e dimmi cosa devo ricordarti: ci penso io.</span>
+            <span data-tour-voice hidden>Puoi anche parlarmi: se mi tieni premuta, ti ascolto subito.</span>
             <span data-tour-local hidden>Toccami per aggiungere un'attività.</span>
             Tocca la striscia accanto a me per sapere cosa fare adesso.
             <span data-tour-server>La campanella in alto attiva i promemoria, la rotella apre le Impostazioni: lì puoi rivedere questo tour.</span>
@@ -1639,6 +1664,15 @@
           </label>
           <!-- Accendere l'interruttore vale come consenso: la frase del consenso (la stessa del primo uso) gli sta accanto -->
           <p class="switch-row__note" id="assistant-consent-note">Per capirti, Aura manda al suo server quello che scrivi o dici, l'ora e le attività da fare. Non viene salvato niente.</p>
+          <!-- Le risposte con la voce del telefono, dopo un messaggio a voce (P-002, passo 3; js/ui-voice.js). Si vede solo
+               dove il browser sa registrare e parlare -->
+          <label class="switch-row" id="assistant-voice-row" hidden>
+            <span class="switch-row__text">
+              Risposte a voce
+              <span class="switch-row__hint">Quando le parli, Aura ti risponde anche con la voce del telefono</span>
+            </span>
+            <input class="switch-row__input" id="assistant-voice" type="checkbox" role="switch"><span class="switch" aria-hidden="true"></span>
+          </label>
           <label class="switch-row">
             <span class="switch-row__text">Aggiungere attività da solo</span>
             <input class="switch-row__input" id="assistant-auto-add" type="checkbox" role="switch"><span class="switch" aria-hidden="true"></span>
@@ -1675,10 +1709,14 @@
             <svg class="icon" aria-hidden="true" focusable="false"><use href="#i-lock"></use></svg>
             Che cosa viene inviato
           </h3>
-          <p class="panel__text" data-privacy="assistant">Quello che scrivi; l'ora; le attività da fare (titolo, durata, energia, giorno, ora); gli ultimi scambi con l'assistente, al massimo 3 e solo degli ultimi 10 minuti. Con l'assistente acceso anche le frasi dette a Siri, e all'apertura di Aura una richiesta per la proposta.</p>
-          <p class="panel__note" data-privacy="assistant">Non partono mai le attività completate, i punti, la serie e i backup. Tutto va al server di Aura, su Cloudflare, che lo passa ai modelli di Workers AI: non è detto che resti in Europa. Sul server non resta nessun contenuto, solo i conteggi del giorno; Cloudflare dichiara di non usarli per addestrare modelli. Non scrivere cose che non vuoi far uscire dal telefono.</p>
-          <p class="panel__note" data-privacy="assistant">Sul telefono restano gli ultimi scambi, per 10 minuti, e l'elenco «Cosa ha fatto l'assistente», per 30 giorni.</p>
+          <p class="panel__text" data-privacy="assistant">Quello che scrivi, o la registrazione di quello che dici (il microfono è aperto solo mentre parli); l'ora; le attività da fare (titolo, durata, energia, giorno, ora); gli ultimi scambi con l'assistente, al massimo 3 e solo degli ultimi 10 minuti. Con l'assistente acceso anche le frasi dette a Siri, e all'apertura di Aura una richiesta per la proposta.</p>
+          <p class="panel__note" data-privacy="assistant">Non partono mai le attività completate, i punti, la serie e i backup. Tutto va al server di Aura, su Cloudflare, che lo passa ai modelli di Workers AI: non è detto che resti in Europa. Sul server non resta nessun contenuto, né i testi né le registrazioni: solo i conteggi del giorno; Cloudflare dichiara di non usarli per addestrare modelli. Non scrivere e non dire cose che non vuoi far uscire dal telefono.</p>
+          <p class="panel__note" data-privacy="assistant">Sul telefono restano gli ultimi scambi, per 10 minuti, e l'elenco «Cosa ha fatto l'assistente», per 30 giorni. La voce con cui Aura risponde è quella del telefono: per lei non parte niente.</p>
           <p class="status" id="assistant-left" data-tone="busy" hidden></p>
+          <!-- Il microfono (P-002, passo 3; js/ui-voice.js): quando si apre, che cosa chiede iOS, e il peso dell'ultima
+               registrazione inviata (solo in memoria: dice che cosa è partito, e quanto pesano 30 secondi) -->
+          <p class="panel__note" id="assistant-mic" hidden></p>
+          <p class="panel__note" id="assistant-mic-last" hidden></p>
         </section>
 
         <div class="remote-footer">

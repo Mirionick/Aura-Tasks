@@ -153,8 +153,13 @@
 
   /* ---------- Il tocco sul volto ---------- */
 
-  /** «Cosa devo ricordarti?» nel foglio «Aura», con il campo pronto (o il consenso). Senza il server, «Nuova attività». */
+  /**
+   * «Cosa devo ricordarti?» nel foglio «Aura», con il campo pronto (o il consenso). Senza il server, «Nuova attività».
+   * Dopo che il volto è stato tenuto premuto per parlare (js/ui-voice.js) il foglio è già aperto e Aura ascolta: il clic
+   * che segue il rilascio non fa niente.
+   */
   function onAvatarTap() {
+    if (assistant().voiceTookTap()) return;
     if (!available()) {
       ctx.openAddSheet('');
       return;
@@ -206,6 +211,7 @@
     steps = AV.tourSteps({ consent: server && !active() });
     els.tourServer.forEach(el => { el.hidden = !server; });
     els.tourLocal.forEach(el => { el.hidden = server; });
+    els.tourVoice.forEach(el => { el.hidden = !(server && assistant().voiceCanRecord()); });
     const perms = ctx.getPrefs().assistant;
     els.autoAdd.checked = perms.autoAdd;
     els.autoEdit.checked = perms.autoEdit;
@@ -277,6 +283,7 @@
     els.steps = Array.from(els.tour.querySelectorAll('.tour__step'));
     els.tourServer = Array.from(els.tour.querySelectorAll('[data-tour-server]'));
     els.tourLocal = Array.from(els.tour.querySelectorAll('[data-tour-local]'));
+    els.tourVoice = Array.from(els.tour.querySelectorAll('[data-tour-voice]'));
 
     fillFace(els.sayFace);
     fillFace(els.tourFace);

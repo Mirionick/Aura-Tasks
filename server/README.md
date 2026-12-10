@@ -4,7 +4,7 @@ Un piccolo server su **Cloudflare Workers**, piano gratuito, per quattro funzion
 
 - **Promemoria**: una notifica push prima delle attività con giorno e ora, anche ad app chiusa. Il Cron controlla ogni minuto.
 - **Casella del Comando Rapido di Siri**: il comando scrive la frase dettata; quando apri Aura, l'app la ritira e mostra il foglio "Nuova attività" già compilato.
-- **Assistente** (vedi `app-attivita/docs/assistente.md`): risponde ai messaggi e trascrive la voce con **Workers AI**. Le risposte le usa l'app quando l'utente accende l'assistente; la trascrizione, per ora, solo la pagina di prova della voce.
+- **Assistente** (vedi `app-attivita/docs/assistente.md`): risponde ai messaggi e trascrive la voce con **Workers AI**. Le risposte le usa l'app quando l'utente accende l'assistente; la trascrizione, il microfono del foglio «Aura» (dall'app v33).
 - **Connettore per Claude** (vedi `app-attivita/docs/connettore-claude.md`): nelle chat con Claude si dice «mettilo su Aura» e le attività arrivano nella casella di Siri, «Da Claude». Claude può solo aggiungere. Ci si collega una volta con un codice che l'app mostra per 10 minuti.
 
 Ogni dispositivo ha un **codice segreto casuale**, generato dall'app. Senza un codice valido il server rifiuta.
@@ -103,7 +103,7 @@ Il codice del dispositivo viaggia nell'intestazione `Authorization: Bearer <codi
 | `PUT /api/push/subscription` · `DELETE` | Sottoscrizione push del dispositivo (solo servizi noti: Apple, Google, Mozilla, Microsoft) |
 | `PUT /api/reminders` | Elenco completo dei promemoria del dispositivo (`id`, `at`, `fireAt`, `title`, `time`), con la fine del focus in corso |
 | `POST /api/push/test` | "Prova una notifica" |
-| `POST /api/assistant/transcribe` | Trascrive una registrazione. Il **corpo** è l'audio in testo base64 (`Content-Type: text/plain`), il formato sta in `X-Audio-Type` (`audio/mp4`, `audio/webm`…). Il server controlla solo la lunghezza e passa il corpo a Whisper così com'è. Risponde `{ text, seconds }` |
+| `POST /api/assistant/transcribe` | Trascrive una registrazione. Il **corpo** è l'audio in testo base64 (`Content-Type: text/plain`), il formato sta in `X-Audio-Type`: solo `audio/mp4`, `audio/webm` o `audio/ogg` (anche con `;codecs=…`), gli stessi che l'app può mandare; gli altri ricevono 415. Il server controlla solo la lunghezza e passa il corpo a Whisper così com'è, con `language: "it"`, `vad_filter: true` e `condition_on_previous_text: false` (contro la frase che Whisper inventa quando la voce è tagliata a metà). Risponde `{ text, seconds }` |
 | `POST /api/assistant/chat` | Risponde a un messaggio: riceve `{ kind, message, now, context, tasks, recent }`, risponde `{ say, context, actions, left }`. Forma e regole in `app-attivita/docs/assistente.md` |
 | `POST /api/claude/code` | Un codice nuovo per collegare Claude, valido 10 minuti: `{ code, expiresAt }` |
 | `GET /api/claude` · `DELETE /api/claude` | Stato del collegamento (`{ links: [{ createdAt, usedAt }], code }`) · «Scollega Claude» |
