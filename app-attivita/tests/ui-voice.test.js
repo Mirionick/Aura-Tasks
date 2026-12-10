@@ -143,7 +143,11 @@
       ensureDevice: () => Promise.resolve(),
       withDevice: fn => fn('CODICE'),
       sheetOpen: () => ctx.open,
-      heard: (text, options) => { log.heard.push({ text, stopped: Boolean(options && options.stopped) }); },
+      heard: (text, options) => {
+        const entry = { text, stopped: Boolean(options && options.stopped) };
+        if (options && options.keep) entry.keep = true; // solo quando c'è: i confronti degli altri test restano com'erano
+        log.heard.push(entry);
+      },
       openForVoice: () => { log.opened++; }
     };
     return ctx;
@@ -456,6 +460,25 @@
     await until(() => !ui.recording(), 'la fine della trascrizione');
     await wait(10);
     assertEqual(log.heard.length, 0, 'il testo non parte');
+  });
+
+  voiceTest('un foglio si apre sopra mentre trascrive: il testo capito resta nel campo e non parte', async ({ ui, log, mic }) => {
+    const gate = deferred();
+    R.api.transcribe = (code, audio, type) => {
+      fake.calls.push({ type });
+      return gate.promise;
+    };
+    mic.click();
+    await until(recording, 'la registrazione');
+    await wait(V.VOICE.minMs + 10);
+    mic.click();
+    await until(() => fake.calls.length === 1, 'la registrazione al server');
+    ui.pause(); // l'ingranaggio apre il foglio «Assistente» sopra il foglio «Aura»
+    gate.resolve({ ok: true, status: 200, data: { text: HEARD, seconds: 2 } });
+    await until(() => log.heard.length === 1, 'il testo capito');
+    assertEqual(log.heard[0], { text: HEARD, stopped: false, keep: true }, 'il testo va nel campo, senza partire');
+    assert(!ui.recording(), 'la registrazione è finita');
+    assertEqual(fake.spoken.filter(text => text.trim() !== '').length, 0, 'nessuna voce (solo le frasi vuote che la sbloccano)');
   });
 
   voiceTest('Aura in secondo piano mentre ascolta: si annulla e niente parte', async ({ log, mic }) => {
