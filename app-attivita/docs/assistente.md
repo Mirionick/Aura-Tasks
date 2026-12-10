@@ -637,7 +637,8 @@ Fatto da Claude Project, senza prove sull'iPhone tra un passo e l'altro (scelta 
 - **Tolti**: la pagina di prova `prove/voce.*` e il suo link in fondo a Motivazione.
 
 ### Prove automatiche
-- **Logica**: `tests/voice.test.js`, 12 test (formati, gesto, tocchi ravvicinati, annullamento, durata, frasi da dire, voce italiana, righe del foglio, errori del server, preferenza salvata). App: 466 test, in 5 fusi orari. Server: 113 test, con i formati e la richiesta a Whisper nuovi.
+- **Logica**: `tests/voice.test.js`, 12 test (formati, gesto, tocchi ravvicinati, annullamento, durata, frasi da dire, voce italiana, righe del foglio, errori del server, preferenza salvata). Server: 113 test, con i formati e la richiesta a Whisper nuovi.
+- **Voce nella pagina**, anche nella CI (chiesti da Codex sulla PR 32): `tests/ui-voice.test.js`, 15 test che avviano `js/ui-voice.js` su un foglio finto con gli stessi id, con microfono, registratore, server, lettura del file e voce del telefono finti e i tempi accorciati. Un tocco e un altro; tenendo premuto; il tocco breve e il clic che lo segue; scivolando via; il dito alzato mentre il microfono si apre; il tocco interrotto dal sistema; «Annulla» mentre il microfono si apre; permesso negato, prima del consenso e senza internet; l'avviso e lo stop; gli errori del server, con il peso dell'ultima registrazione anche se rifiutata; registrazioni troppo brevi, vuote o che non si leggono; il foglio chiuso mentre trascrive; Aura in secondo piano; il volto tenuto premuto; la risposta a voce e «Ascolta». App: 481 test, in 5 fusi orari e con lo script della CI (`run-frontend-tests.py`).
 - **Interfaccia**, con Playwright in Chromium («iPhone 13», microfono finto, server simulato, voce del telefono registrata invece che detta), nei due temi, 48 controlli:
   - il microfono al posto di «Invia» a campo vuoto;
   - un tocco e un altro: una sola registrazione, in un formato ammesso; «Hai detto», la riga dell'azione, la risposta a voce scritta dall'app, «Ascolta», il microfono chiuso, «A voce» nell'elenco;
@@ -704,7 +705,7 @@ Sull'iPhone, nell'elenco finale:
 - premium: resta «da decidere». `js/license.js` non esiste, quindi nel codice non c'è nessun controllo.
 
 ## Test e prove
-- **Logica dell'app**: `tests/assistant.test.js` (passo 1) e `tests/voice.test.js` (passo 2). Tra i casi:
+- **Logica dell'app**: `tests/assistant.test.js` (passo 1) e `tests/voice.test.js` (passo 2); la voce nella pagina in `tests/ui-voice.test.js` (vedi "Risultati del passo 2"). Tra i casi:
   - la memoria breve (3 scambi, 10 minuti), le sigle al posto degli id e le frasi intere delle azioni;
   - le correzioni: automatiche solo sull'attività appena aggiunta dall'assistente, altrimenti una domanda;
   - le correzioni senza nome: «no, facciamo alle 5» e «anzi domani» vanno all'attività dell'ultimo scambio anche se il modello ne indica un'altra; «sposta quella delle 9 alle 5» e «sposta la riunione alle 5» restano sulla scelta del modello; i casi in cui la regola non vale (due attività nell'ultimo scambio, un'ora o un titolo che indicano altro);

@@ -18,7 +18,7 @@ TEST_PAGE = "/tests/index.html"
 TIMEOUT_SECONDS = 60
 # Minimo di test frontend atteso: alzarlo quando vengono aggiunti nuovi test.
 # Se scende, probabilmente un file di test non è stato caricato o è stato rimosso.
-MIN_EXPECTED_TESTS = 466
+MIN_EXPECTED_TESTS = 481
 
 
 class QuietHandler(SimpleHTTPRequestHandler):
@@ -119,6 +119,10 @@ def main() -> int:
             "--no-first-run",
             "--no-default-browser-check",
             f"--user-data-dir={profile_dir}",
+            # Senza questo, --dump-dom stampa la pagina appena caricata: i test che aspettano (quelli della voce nella
+            # pagina) non sarebbero ancora finiti. Così Chrome scorre fino a 60 secondi di tempo virtuale, che passa
+            # subito quando la pagina non ha niente da fare.
+            "--virtual-time-budget=60000",
             "--dump-dom",
             url,
         ]

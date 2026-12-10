@@ -13,15 +13,20 @@
 
   let ctx = null;
   const els = {};
-  const env = {
-    secure: window.isSecureContext === true,
-    microphone: Boolean(navigator.mediaDevices && typeof navigator.mediaDevices.getUserMedia === 'function'),
-    recorder: typeof window.MediaRecorder === 'function',
-    ios: R.isIOS(),
-    installed: navigator.standalone === true || (typeof window.matchMedia === 'function' && window.matchMedia('(display-mode: standalone)').matches),
-    speech: 'speechSynthesis' in window && typeof window.SpeechSynthesisUtterance === 'function'
-  };
+  let env = {}; // che cosa sa fare questo browser: lo legge init() (vedi readEnv)
   const canRecord = () => V.canRecord(env);
+
+  /** Microfono, registratore e voce di questo browser; su iPhone, se Aura è installata. */
+  function readEnv() {
+    return {
+      secure: window.isSecureContext === true,
+      microphone: Boolean(navigator.mediaDevices && typeof navigator.mediaDevices.getUserMedia === 'function'),
+      recorder: typeof window.MediaRecorder === 'function',
+      ios: R.isIOS(),
+      installed: navigator.standalone === true || (typeof window.matchMedia === 'function' && window.matchMedia('(display-mode: standalone)').matches),
+      speech: 'speechSynthesis' in window && typeof window.SpeechSynthesisUtterance === 'function'
+    };
+  }
 
   let session = null;       // la registrazione in corso (vedi begin)
   let pressUpAt = 0;        // quando si è alzato il dito di una pressione già gestita: il clic che la segue si ignora
@@ -494,6 +499,7 @@
 
   function init(context) {
     ctx = context;
+    env = readEnv();
     [
       'form:assist-form', 'input:assist-input', 'send:assist-send', 'mic:assist-mic', 'rec:assist-rec',
       'recTime:assist-rec-time', 'recHint:assist-rec-hint', 'cancel:assist-rec-cancel', 'live:assist-rec-live',

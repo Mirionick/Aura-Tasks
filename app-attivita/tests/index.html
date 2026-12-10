@@ -27,10 +27,20 @@
     window.AuraTest = (function () {
       const tests = [];
       const loadErrors = [];
+      // Un test può restituire una promessa (le prove della voce nella pagina, con microfono e registratore finti): si
+      // aspetta che finisca, un test alla volta, entro ASYNC_LIMIT_MS. Gli errori della pagina intanto (per esempio in un
+      // gestore di eventi, o una promessa rifiutata che nessuno aspetta) fanno fallire quel test.
+      const ASYNC_LIMIT_MS = 5000;
+      let pageErrors = null;
 
       // Un file con un errore di sintassi non registrerebbe i suoi test: va segnalato come fallimento.
       window.addEventListener('error', function (event) {
-        loadErrors.push((event.filename || 'script') + ': ' + event.message);
+        const message = (event.filename || 'script') + ': ' + event.message;
+        if (pageErrors) pageErrors.push(message);
+        else loadErrors.push(message);
+      });
+      window.addEventListener('unhandledrejection', function (event) {
+        if (pageErrors) pageErrors.push('promessa rifiutata: ' + (event.reason && event.reason.message ? event.reason.message : String(event.reason)));
       });
 
       function test(name, fn) {
@@ -59,21 +69,37 @@
         document.getElementById('results').appendChild(li);
       }
 
-      window.addEventListener('load', function () {
+      function within(promise, ms) {
+        return new Promise(function (resolve, reject) {
+          const timer = setTimeout(function () { reject(new Error('non è finito entro ' + ms + ' ms')); }, ms);
+          promise.then(function (value) { clearTimeout(timer); resolve(value); }, function (err) { clearTimeout(timer); reject(err); });
+        });
+      }
+
+      window.addEventListener('load', async function () {
         let failed = 0;
         loadErrors.forEach(function (message) {
           failed++;
           addResult('Caricamento dei file', message);
         });
-        tests.forEach(function (t) {
+        for (const t of tests) {
+          let error = null;
           try {
-            t.fn();
-            addResult(t.name, null);
+            const result = t.fn();
+            if (result && typeof result.then === 'function') {
+              pageErrors = [];
+              await within(result, ASYNC_LIMIT_MS);
+              await new Promise(function (resolve) { setTimeout(resolve, 0); }); // gli errori ancora in coda
+              if (pageErrors.length) throw new Error('errore nella pagina: ' + pageErrors.join(' · '));
+            }
           } catch (err) {
-            failed++;
-            addResult(t.name, err && err.message ? err.message : String(err));
+            error = err && err.message ? err.message : String(err);
+          } finally {
+            pageErrors = null;
           }
-        });
+          if (error) failed++;
+          addResult(t.name, error);
+        }
         const summary = document.getElementById('summary');
         summary.textContent = failed ? failed + ' test falliti su ' + (tests.length + loadErrors.length) : 'Tutti i ' + tests.length + ' test superati';
         summary.className = failed ? 'fail' : 'pass';
@@ -84,7 +110,7 @@
     })();
   </script>
 
-  <!-- File dell'app da testare (solo logica pura), poi i test. -->
+  <!-- File dell'app da testare (la logica; della pagina solo ui-voice.js, provato con un foglio finto), poi i test. -->
   <script src="../js/utils.js"></script>
   <script src="../js/repeat.js"></script>
   <script src="../js/tasks.js"></script>
@@ -110,6 +136,7 @@
   <script src="../js/settings.js"></script>
   <script src="../js/claude.js"></script>
   <script src="../js/update.js"></script>
+  <script src="../js/ui-voice.js"></script>
   <script src="core.test.js"></script>
   <script src="points.test.js"></script>
   <script src="nlp.test.js"></script>
@@ -120,6 +147,7 @@
   <script src="suggest.test.js"></script>
   <script src="assistant.test.js"></script>
   <script src="voice.test.js"></script>
+  <script src="ui-voice.test.js"></script>
   <script src="avatar.test.js"></script>
   <script src="settings.test.js"></script>
   <script src="claude.test.js"></script>

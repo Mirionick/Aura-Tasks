@@ -155,7 +155,7 @@ Dopo il merge il telefono scarica la nuova versione alla prima apertura con inte
 | `icons/` | `icon.svg` (favicon e sorgente), PNG 192 e 512 "any", 512 "maskable", `apple-touch-icon` 180 |
 | `images/` | Illustrazioni in WebP, ottimizzate dagli originali che restano fuori dal repository (vedi [docs/illustrazioni.md](illustrazioni.md)). Per ora `suggest-none.webp`, `empty-focus.webp` e i distintivi dei livelli 1, 2, 3, 5, 6 e 7 (`level-N-<nome>.webp`); Stella è disegnata in `index.html` finché `level-4-star` non è rifatta |
 | `prove/` | Pagine **provvisorie** di prova, fuori da `APP_FILES`. Oggi non ce n'è nessuna: `voce.html`, la prova tecnica della voce del passo 0 di [docs/assistente.md](assistente.md), è stata tolta con il passo 2 (app v33) |
-| `tests/` | Test della logica pura (`core.test.js`, `points.test.js`, `nlp.test.js`, `reminders.test.js`, `backup.test.js`, `motion.test.js`, `focus.test.js`, `suggest.test.js`, `assistant.test.js`, `voice.test.js`, `avatar.test.js`, `settings.test.js`, `agenda.test.js`, `motivation.test.js`, `rewards.test.js`, `shop.test.js`, `music.test.js`, `sound.test.js`, `repeat.test.js`, `swipe.test.js`, `claude.test.js`, `update.test.js`, `challenges.test.js`): si aprono con `tests/index.html` |
+| `tests/` | Test della logica pura (`core.test.js`, `points.test.js`, `nlp.test.js`, `reminders.test.js`, `backup.test.js`, `motion.test.js`, `focus.test.js`, `suggest.test.js`, `assistant.test.js`, `voice.test.js`, `avatar.test.js`, `settings.test.js`, `agenda.test.js`, `motivation.test.js`, `rewards.test.js`, `shop.test.js`, `music.test.js`, `sound.test.js`, `repeat.test.js`, `swipe.test.js`, `claude.test.js`, `update.test.js`, `challenges.test.js`) e della voce nella pagina (`ui-voice.test.js`, su un foglio finto): si aprono con `tests/index.html` |
 | `docs/` | Le specifiche delle funzioni, una per file (vedi "Indice delle specifiche"), e questa guida (`docs/CLAUDE-GUIDE.md`) |
 | `../server/` | Il server di Aura (Cloudflare Workers): vedi [docs/promemoria-e-siri.md](promemoria-e-siri.md), [docs/connettore-claude.md](connettore-claude.md) e `server/README.md` |
 | `../AGENTS.md`, `../docs/`, `../.github/` | Per tutti gli agenti: regole condivise (`AGENTS.md`), stato del lavoro, decisioni e proposte (`docs/` alla radice), modello delle Pull Request (`.github/`) |
@@ -419,12 +419,13 @@ Per eseguirli da terminale su Windows, dalla cartella `app-attivita`:
 ```powershell
 $page = 'file:///' + ((Resolve-Path tests\index.html).Path -replace '\\', '/')
 & "${env:ProgramFiles(x86)}\Microsoft\Edge\Application\msedge.exe" --headless=new --disable-gpu `
-  --user-data-dir="$env:TEMP\aura-test" --virtual-time-budget=3000 --dump-dom $page | Out-String
+  --user-data-dir="$env:TEMP\aura-test" --virtual-time-budget=60000 --dump-dom $page | Out-String
 ```
-Nel `<title>` dell'output compare `PASS` oppure `FAIL`. Il `| Out-String` serve: `msedge.exe` è un programma grafico e senza una pipe PowerShell non aspetta che finisca, quindi l'output si perde. I nuovi file di test si chiamano `tests/<nome>.test.js` e vanno aggiunti in `tests/index.html`.
+Nel `<title>` dell'output compare `PASS` oppure `FAIL`. Il `| Out-String` serve: `msedge.exe` è un programma grafico e senza una pipe PowerShell non aspetta che finisca, quindi l'output si perde. I nuovi file di test si chiamano `tests/<nome>.test.js` e vanno aggiunti in `tests/index.html`. Un test può restituire una promessa: la pagina aspetta che finisca (al massimo 5 secondi) e conta come fallito anche un errore della pagina arrivato nel frattempo. I test aspettano per qualche secondo di tempo virtuale: con `--virtual-time-budget=3000` la pagina si leggerebbe a metà. Il tempo virtuale passa subito quando la pagina non ha niente da fare, quindi 60000 non costa attesa.
 
 Note per i controlli automatici con Edge headless:
 - Con `--virtual-time-budget` gli eventi `close` dei `<dialog>` e `animationend` non arrivano, e le animazioni infinite bloccano la pagina.
+- Il tempo virtuale non aspetta il lavoro vero del browser, come leggere un file con `FileReader` o chiedere un permesso: senza timer in attesa salta alla fine, con un timer che ripete corre avanti (misurato a dicembre 2026: fino a 1,2 secondi virtuali per leggere 5 KB). Per questo un test che aspetta usa solo timer e promesse, e in `ui-voice.test.js` anche il lettore del file e la domanda sul permesso sono finti.
 - Con il tempo virtuale anche le Web Animations (`element.animate`) restano ferme e `requestAnimationFrame` è inaffidabile. Per questo ogni effetto ha un timer di riserva che porta allo stato finale, anche `Aura.motion.play()`.
 - Per fotografare un'animazione a metà: `document.getAnimations()`, poi `pause()` e `currentTime = …` su ciascuna.
 - I service worker vanno provati in tempo reale, su `http://localhost`.
