@@ -372,8 +372,10 @@
    * Il testo capito da una registrazione (js/ui-voice.js): «Hai detto: …» (dopo lo stop a 30 secondi anche «Mi sono
    * fermata a 30 secondi»), poi parte come un messaggio scritto, con l'origine «A voce». Il campo resta com'era.
    */
-  function heard(text, { stopped = false } = {}) {
-    if (busy || !isActive()) { // un'altra risposta in arrivo, o l'assistente spento intanto: il testo resta nel campo
+  function heard(text, { stopped = false, keep = false } = {}) {
+    // Un'altra risposta in arrivo, l'assistente spento intanto o un foglio aperto sopra mentre trascriveva (`keep`):
+    // il testo resta nel campo e non parte.
+    if (keep || busy || !isActive()) {
       els.input.value = text;
       syncSheet();
       return;

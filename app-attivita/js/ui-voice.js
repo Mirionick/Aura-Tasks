@@ -345,7 +345,8 @@
       return;
     }
     ctx.setStatus(null);
-    ctx.heard(text, { stopped: s.limitHit === true });
+    // Con un altro foglio aperto sopra mentre trascriveva (pause), il testo resta nel campo e non parte.
+    ctx.heard(text, { stopped: s.limitHit === true, keep: s.held === true });
   }
 
   /* ---------- Gesto del microfono ---------- */
@@ -574,9 +575,13 @@
         stopSpeaking();
         reply('');
       },
-      /** Sopra il foglio «Aura» se ne apre un altro, o le risposte a voce si spengono: niente registrazione né voce. */
+      /**
+       * Sopra il foglio «Aura» se ne apre un altro, o le risposte a voce si spengono: niente registrazione né voce. Una
+       * registrazione già inviata non diventa un messaggio: il testo capito resta nel campo (recorded).
+       */
       pause() {
-        if (session && !session.sending) cancel(session, null);
+        if (session && session.sending) session.held = true;
+        else if (session) cancel(session, null);
         stopSpeaking();
       },
       /** Aura sta ascoltando o trascrivendo. */
