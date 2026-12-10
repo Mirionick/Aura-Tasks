@@ -2944,14 +2944,16 @@
   });
   // Il foglio «Account» (P-002, passo 5a, prova tecnica): accedi con Google, esci, elimina l'account. La sessione sta in
   // `aura-tasks:account`, fuori dal backup; quando cambia, si aggiornano le righe di «Impostazioni» e la frase della
-  // privacy in fondo a Motivazione (syncRemoteBadges).
+  // privacy in fondo a Motivazione (syncRemoteBadges). `locks`: il lucchetto del browser (Web Locks), che fa usare la
+  // sessione a una finestra alla volta; nei browser senza, undefined.
   accountCtl = AccountUI.init({
     openSheet,
     setupSheet,
     setAutofocus,
     showPart,
     navigate: url => location.assign(url),
-    onChange: syncRemoteBadges
+    onChange: syncRemoteBadges,
+    locks: navigator.locks
   });
   // La rotella e i fogli «Impostazioni» e «Privacy»: un indice che apre i fogli qui sopra.
   settingsCtl = SettingsUI.init({

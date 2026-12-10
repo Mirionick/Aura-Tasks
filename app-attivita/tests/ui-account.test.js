@@ -65,10 +65,27 @@
     document.body.append(box);
   }
 
+  /**
+   * Un lucchetto finto con le regole di Web Locks che servono qui (uno alla volta per nome, nell'ordine delle richieste),
+   * senza passare dal browser: nella CI Chrome gira con un tempo virtuale, e la risposta del lucchetto vero arriva dopo
+   * secondi di quel tempo. Il lucchetto vero tra due finestre si prova nel browser (vedi accesso-google.md, «Prove»).
+   */
+  function fakeLocks() {
+    const tails = new Map();
+    return {
+      request(name, callback) {
+        const run = (tails.get(name) || Promise.resolve()).then(() => callback({ name, mode: 'exclusive' }));
+        tails.set(name, run.then(() => {}, () => {}));
+        return run;
+      }
+    };
+  }
+
   function makeCtx() {
     const log = { opened: 0, changes: 0, navigated: [] };
     return {
       log,
+      locks: fakeLocks(),
       openSheet: () => { log.opened++; },
       setupSheet: () => {},
       setAutofocus: () => {},
@@ -438,6 +455,121 @@
     assertEqual(ui.state(), { signedIn: true });
     assert(!el('account-delete').hidden && el('account-confirm').hidden, 'di nuovo il pulsante, senza la conferma');
     assert(document.activeElement === el('account-delete'), 'focus su account-delete');
+  });
+
+  accountTest('mentre un\'altra finestra rinnova il token, questa aspetta il suo turno e usa la sessione salvata dopo', async ({ init, ctx, el, calls, count }) => {
+    // L'altra finestra tiene il lucchetto dell'account, come durante un rinnovo con la risposta ancora in viaggio, e
+    // prima di lasciarlo salva il token nuovo (o esce). Questa finestra non chiede niente al server con il token di prima.
+    const renewedText = 'L\'accesso è appena cambiato in un\'altra finestra: tocca di nuovo «Elimina l\'account dal server».';
+    let release = null;
+    const hold = async () => {
+      let held = false;
+      const done = ctx.locks.request('aura-tasks:account', () => new Promise(resolve => {
+        held = true;
+        release = () => {
+          release = null;
+          resolve();
+          return done;
+        };
+      }));
+      await until(() => held, 'lucchetto preso dall\'altra finestra');
+    };
+    const renewed = () => A.saveSession({ ...fresh(), session: NEXT });
+    try {
+      // Aprendo il foglio con un token di 8 giorni: lo stato si chiede dopo, con il token nuovo, e il rinnovo non serve più
+      A.saveSession({ ...fresh(), obtainedAt: Date.now() - 8 * DAY });
+      let ui = init();
+      await hold();
+      ui.open();
+      await wait(30);
+      assertEqual(calls.length, 0, 'niente al server finché l\'altra finestra non ha finito');
+      renewed();
+      await release();
+      await until(() => count('accountStatus') === 1, 'stato chiesto');
+      assertEqual(calls.find(call => call.name === 'accountStatus').args, [NEXT], 'con il token nuovo');
+      await wait(20);
+      assertEqual(count('accountRefresh'), 0, 'niente secondo rinnovo con il token di prima');
+      assertEqual(A.loadSession() && A.loadSession().session, NEXT);
+      assertEqual(ui.state(), { signedIn: true });
+      assertEqual(el('account-status').textContent, TEXTS.in);
+
+      // «Esci»: al server va il token nuovo, poi l'accesso si toglie
+      A.saveSession(fresh());
+      ui = init();
+      await hold();
+      el('account-sign-out').click();
+      assertEqual(el('account-status').textContent, 'Esco…');
+      await wait(30);
+      assertEqual(count('accountSignOut'), 0, '«Esci» aspetta l\'altra finestra');
+      renewed();
+      await release();
+      await until(() => A.loadSession() === null, 'uscito');
+      assertEqual(calls.filter(call => call.name === 'accountSignOut').map(call => call.args), [[NEXT]], 'con il token nuovo');
+      assertEqual(ui.state(), { signedIn: false });
+
+      // ... e se intanto l'altra finestra è uscita, non c'è niente da chiedere al server
+      A.saveSession(fresh());
+      ui = init();
+      await hold();
+      el('account-sign-out').click();
+      A.clearSession();
+      await release();
+      await until(() => el('account-status').textContent === 'Sei uscito: su questo dispositivo non c\'è più l\'accesso.', 'uscito');
+      assertEqual(count('accountSignOut'), 1, 'nessuna richiesta in più');
+      assertEqual(ui.state(), { signedIn: false });
+
+      // «Elimina»: la conferma era per l'accesso di prima, quindi con il token cambiato si chiede di toccare di nuovo
+      A.saveSession(fresh());
+      ui = init();
+      await hold();
+      el('account-delete').click();
+      el('account-confirm-ok').click();
+      assertEqual(el('account-status').textContent, 'Elimino l\'account…');
+      renewed();
+      await release();
+      await until(() => el('account-status').textContent === renewedText, 'si chiede di nuovo');
+      assertEqual(count('accountDelete'), 0, 'niente eliminato con il token di prima');
+      assertEqual(A.loadSession() && A.loadSession().session, NEXT);
+      assertEqual(ui.state(), { signedIn: true });
+      assert(!el('account-delete').hidden && el('account-confirm').hidden, 'di nuovo il pulsante, senza la conferma');
+      assert(document.activeElement === el('account-delete'), 'focus su account-delete');
+      el('account-delete').click();
+      el('account-confirm-ok').click();
+      await until(() => A.loadSession() === null, 'eliminato');
+      assertEqual(calls.filter(call => call.name === 'accountDelete').map(call => call.args), [[NEXT]], 'con il token nuovo');
+
+      // ... e se intanto l'altra finestra è uscita (e l'evento `storage` è già arrivato), il foglio mostra l'uscita
+      // senza chiedere niente
+      A.saveSession(fresh());
+      ui = init();
+      await hold();
+      el('account-delete').click();
+      el('account-confirm-ok').click();
+      A.clearSession();
+      window.dispatchEvent(new StorageEvent('storage', { key: A.KEY }));
+      assertEqual(el('account-status').textContent, 'Elimino l\'account…', 'finché aspetta, resta la frase di prima');
+      await release();
+      await until(() => el('account-status').textContent === TEXTS.out, 'il foglio mostra l\'uscita');
+      assertEqual(count('accountDelete'), 1, 'nessuna richiesta in più');
+      assert(document.activeElement === el('account-out-title'), 'focus su account-out-title');
+
+      // Il ritorno da Google: il codice diventa la sessione solo quando l'altra finestra ha finito
+      A.savePending({ verifier: VERIFIER, startedAt: Date.now() - MINUTE });
+      setHash('#accesso=' + CODE);
+      ui = init();
+      await hold();
+      const finishing = ui.resume();
+      await wait(30);
+      assertEqual(count('accountSession'), 0, 'il codice aspetta l\'altra finestra');
+      renewed();
+      await release();
+      await finishing;
+      assertEqual(calls.filter(call => call.name === 'accountSession').map(call => call.args), [[CODE, VERIFIER]]);
+      assertEqual(A.loadSession() && A.loadSession().session, SESSION, 'l\'accesso appena fatto prende il posto di quello di prima');
+      assertEqual(ui.state(), { signedIn: true });
+    } finally {
+      if (release) await release();
+    }
   });
 
   accountTest('l\'accesso fatto o tolto in un\'altra finestra si vede tornando su Aura', async ({ init, log, el }) => {

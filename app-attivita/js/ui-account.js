@@ -7,12 +7,16 @@
  * verificatore salvato prima di partire, diventa la sessione di Aura.
  * La sessione si rilegge quando cambia in un'altra finestra (storage) e quando si torna su Aura (visibilitychange,
  * focus): sull'iPhone Google può riportare in una finestra sopra l'app, e chiusa quella l'app deve saperlo.
+ * Ciò che chiede al server con la sessione e poi la salva o la cancella (stato e rinnovo, «Esci», «Elimina», il ritorno
+ * da Google) passa una finestra alla volta, con un lucchetto del browser (exclusive).
  * La logica sta in js/account.js; app.js passa ciò che serve con Aura.accountUI.init().
  */
 (function (Aura) {
   'use strict';
 
   const { account: A, remote: R } = Aura;
+
+  const LOCK = 'aura-tasks:account'; // il nome del lucchetto (Web Locks), uguale in tutte le finestre di Aura
 
   const TEXTS = {
     out: 'Non hai fatto l\'accesso: Aura funziona come sempre, senza account.',
@@ -80,9 +84,33 @@
   }
 
   /**
-   * La sessione salvata è ancora `current`? Mentre questa finestra aspettava il server, un'altra può averla cambiata (il
-   * rinnovo dopo 7 giorni, che toglie quella di prima; «Esci»; un altro accesso), e l'evento `storage` può arrivare dopo
-   * la risposta. Se è cambiata si passa a quella salvata e si restituisce false: chi chiama non salva né cancella niente.
+   * `work` con il lucchetto dell'account: un'altra finestra che sta rinnovando il token, uscendo o eliminando l'account
+   * finisce prima, risposta e salvataggio compresi, e `work` parte dalla sessione salvata dopo. Così due finestre non
+   * mandano lo stesso token di più di 7 giorni e un 401 non arriva mentre il token nuovo è ancora in viaggio. Il
+   * lucchetto non si prende due volte: `work` non chiama un'altra funzione che lo usa. È navigator.locks, che arriva da
+   * app.js (ctx.locks; i test ne danno uno finto). Senza Web Locks (browser di prima del 2022) `work` parte subito, e
+   * restano i controlli di stillCurrent().
+   */
+  async function exclusive(work) {
+    const locks = ctx.locks;
+    if (!locks || typeof locks.request !== 'function') return work();
+    let started = false;
+    try {
+      return await locks.request(LOCK, () => {
+        started = true;
+        return work();
+      });
+    } catch (err) {
+      if (started) throw err;
+      return work(); // il browser non dà il lucchetto (per esempio in una pagina senza origine): si va avanti senza
+    }
+  }
+
+  /**
+   * La sessione salvata è ancora `current`? Senza il lucchetto (un browser senza Web Locks) un'altra finestra può
+   * cambiarla mentre questa aspetta il server (il rinnovo dopo 7 giorni, che toglie quella di prima; «Esci»; un altro
+   * accesso), e l'evento `storage` può arrivare dopo la risposta. Se è cambiata si passa a quella salvata e si
+   * restituisce false: chi chiama non salva né cancella niente.
    */
   function stillCurrent(current) {
     const stored = A.loadSession();
@@ -109,7 +137,10 @@
     return config;
   }
 
-  /** Un token nuovo al posto di quello di più di 7 giorni. Se il server non risponde, si riprova la prossima volta. */
+  /**
+   * Un token nuovo al posto di quello di più di 7 giorni, dentro checkNow() e quindi con il lucchetto. Se il server non
+   * risponde, si riprova la prossima volta.
+   */
   async function rotate(current) {
     const result = await R.api.accountRefresh(current.session);
     if (account !== current || !stillCurrent(current)) return;
@@ -131,6 +162,12 @@
     if (R.availability() !== 'ok' || busy || checking) return;
     checking = true;
     render();
+    await exclusive(checkNow);
+  }
+
+  /** Il controllo di check(), con il lucchetto: dalla sessione salvata, che un'altra finestra può aver appena cambiato. */
+  async function checkNow() {
+    reload();
     const current = account;
     if (!current) {
       await askConfig();
@@ -222,7 +259,12 @@
     busy = 'finish';
     message = { text: TEXTS.finishing, tone: 'busy' };
     open({ keepMessage: true });
-    const result = await R.api.accountSession(back.code, pending.verifier);
+    await exclusive(() => finish(back.code, pending.verifier));
+  }
+
+  /** Con il lucchetto (exclusive): il codice di passaggio diventa la sessione di Aura e si salva. */
+  async function finish(code, verifier) {
+    const result = await R.api.accountSession(code, verifier);
     busy = false;
     const next = result.ok ? A.sessionFromServer(result.data, Date.now()) : null;
     if (!next) {
@@ -240,16 +282,25 @@
   /** «Esci»: via la sessione da questo dispositivo, sempre; il server la cancella se risponde, altrimenti scade da sola. */
   async function onSignOut() {
     if (busy || !account) return;
-    const current = account;
     busy = 'out';
     message = { text: TEXTS.signingOut, tone: 'busy' };
     render();
-    const result = await R.api.accountSignOut(current.session);
+    await exclusive(signOutNow);
+  }
+
+  /**
+   * «Esci» con il lucchetto: al server va la sessione salvata adesso, che un rinnovo appena fatto in un'altra finestra
+   * può aver cambiato. Se un'altra finestra è già uscita, non c'è niente da chiedere.
+   */
+  async function signOutNow() {
+    const current = A.loadSession();
+    const result = current ? await R.api.accountSignOut(current.session) : null;
     busy = false;
     A.clearSession();
     account = null;
     asking = false;
-    message = { text: result.ok || result.status === 401 ? TEXTS.signedOut : TEXTS.signedOutOffline, tone: 'off' };
+    const ok = !result || result.ok || result.status === 401;
+    message = { text: ok ? TEXTS.signedOut : TEXTS.signedOutOffline, tone: 'off' };
     changed();
     els.outTitle.focus(); // il riquadro dell'account è sparito
   }
@@ -275,18 +326,41 @@
     busy = 'delete';
     message = { text: TEXTS.deleting, tone: 'busy' };
     render();
+    await exclusive(() => deleteNow(current));
+  }
+
+  /**
+   * La sessione è cambiata in un'altra finestra prima della risposta: la conferma era per l'accesso che il foglio
+   * mostrava, quindi con un accesso ancora qui si chiede di toccare di nuovo; senza, il foglio mostra l'uscita.
+   */
+  function deleteAgain() {
+    if (account) {
+      message = { text: TEXTS.deleteRenewed, tone: 'warn' };
+      render();
+      els.del.focus();
+      return;
+    }
+    message = null;
+    render();
+    els.outTitle.focus();
+  }
+
+  /** «Elimina» con il lucchetto: parte solo se la sessione salvata è ancora quella che il foglio mostrava alla conferma. */
+  async function deleteNow(current) {
+    const stored = A.loadSession();
+    if ((stored && stored.session) !== current.session) { // cambiata mentre si aspettava il lucchetto
+      busy = false;
+      asking = false;
+      reload();
+      deleteAgain();
+      return;
+    }
     const result = await R.api.accountDelete(current.session);
     busy = false;
     asking = false;
     if (result.status === 401) {
-      if (!stillCurrent(current)) { // cambiata in un'altra finestra: con un account ancora qui, si chiede di nuovo
-        if (account) {
-          message = { text: TEXTS.deleteRenewed, tone: 'warn' };
-          render();
-          els.del.focus();
-        } else {
-          els.outTitle.focus();
-        }
+      if (!stillCurrent(current)) { // cambiata in un'altra finestra senza lucchetto (browser senza Web Locks)
+        deleteAgain();
         return;
       }
       signedOutHere(TEXTS.deleteExpired);
