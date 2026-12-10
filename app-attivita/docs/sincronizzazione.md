@@ -26,7 +26,7 @@ Con l'accesso con Google del passo 5a ([accesso-google.md](accesso-google.md)) l
 - Promemoria, Siri e Claude restano come oggi, con o senza account: ogni dispositivo ha il suo codice e i suoi promemoria. Un'attività arrivata da un altro dispositivo ha i promemoria anche qui, se qui sono accesi.
 
 ## Che cosa si sincronizza
-Tutto quello che oggi va nel backup (`aura-tasks:data`), diviso in **record**. Un record ha un tipo (`kind`), un id, un corpo JSON e, sul server, `rev` e `deleted`.
+Tutto quello che oggi va nel backup (`aura-tasks:data`), diviso in **record**. Un record ha un tipo (`kind`), un id, un corpo JSON e, sul server, `rev` e `deleted`. Ogni record resta sotto i 4 KB del server: un'attività ha il titolo al massimo di 120 caratteri, e i dati di prima si dividono per mese (un mese di giorni è circa 1,2 KB).
 
 | `kind` | id | Corpo | Come si unisce |
 |---|---|---|---|
@@ -39,7 +39,7 @@ Tutto quello che oggi va nel backup (`aura-tasks:data`), diviso in **record**. U
 | `challenge` | il giorno, `AAAA-MM-GG` | `{ at, items }` delle sfide di quel giorno | il primo insieme di sfide del giorno vince; poi sfida per sfida |
 | `milestone` | il traguardo, per esempio `30` | `{}` | solo nuovo, mai cancellato |
 | `look` | `look` | `look` | campo per campo |
-| `legacy` | `days`, `focus` o `points` | i dati di prima della sincronizzazione (vedi «Statistiche») | per ogni giorno e numero, il più alto |
+| `legacy` | `days:AAAA-MM` e `focus:AAAA-MM`, uno per mese, e `points` | i dati di prima della sincronizzazione di quel mese, o i punti (vedi «Statistiche») | per ogni giorno e numero, il più alto |
 
 **Non si sincronizzano** e restano di ogni dispositivo: tema, preferenze (`aura-tasks:prefs`, compreso l'obiettivo della settimana), dati dell'assistente, focus in corso, codice del dispositivo con promemoria e caselle di Siri e Claude, numero sull'icona, sessione dell'account.
 
@@ -80,7 +80,7 @@ Oggi `stats.days` e `stats.focus` sono somme per giorno, e `totalPoints` cresce 
 - **Sfide**: `stats.challenges`, un record per giorno. Dalla versione 9 i giorni **non si tolgono più** dopo 30 giorni (crescono di una voce al giorno, meno di 40 KB l'anno): i loro punti si ricavano da lì.
 - **Traguardi**, `stats.milestones`: si uniscono, così una festa non si ripete su un altro dispositivo.
 - **Attività e completamenti stanno insieme.** Dopo ogni unione, per ogni attività che c'è: il suo `done` esiste se e solo se è completata, con il giorno locale di `completedAt` e `pointsAwarded`; se manca si crea, se è di troppo si toglie, se è diverso si corregge, e la correzione si manda come ogni altra modifica. Per un'attività eliminata il `done` resta com'è (la storia).
-- **Dati di prima**, `stats.legacy`: `{ days: { giorno: { done, points } }, focus: { giorno: minuti }, points }`. Sono i numeri di prima della versione 9 che non si possono ricondurre a un evento (completamenti di attività già eliminate, minuti di focus, punti di sfide di giorni già tolti). Si uniscono con il **massimo**: se lo stesso backup è su due dispositivi niente conta due volte; se due dispositivi avevano storie diverse prima di accedere, per quei giorni vale la più grande. Resta un caso raro, che si accetta: lo stesso backup su due dispositivi che, prima dell'aggiornamento, eliminano attività completate diverse; lì un completamento può contare due volte.
+- **Dati di prima**, `stats.legacy`: `{ days: { giorno: { done, points } }, focus: { giorno: minuti }, points }`. Sono i numeri di prima della versione 9 che non si possono ricondurre a un evento (completamenti di attività già eliminate, minuti di focus, punti di sfide di giorni già tolti). Sul server stanno divisi per mese (`days:2026-11`, `focus:2026-11`) più `points`, così nessun record supera i 4 KB anche con anni di storia. Si uniscono con il **massimo**: se lo stesso backup è su due dispositivi niente conta due volte; se due dispositivi avevano storie diverse prima di accedere, per quei giorni vale la più grande. Resta un caso raro, che si accetta: lo stesso backup su due dispositivi che, prima dell'aggiornamento, eliminano attività completate diverse; lì un completamento può contare due volte.
 - **Si ricavano**, sempre dalla stessa funzione e mai sincronizzati:
   - `days[giorno]` = completamenti e punti di `done` di quel giorno + `legacy.days[giorno]`;
   - `focus[giorno]` = minuti di `focusLog` di quel giorno + `legacy.focus[giorno]`;
@@ -160,7 +160,7 @@ Nuove API (sessione dell'account come `Bearer`; il codice del dispositivo non va
   - dati scritti da una versione di prima dell'app (un completamento senza `done`, minuti e punti in più) che non si perdono;
   - statistiche ricavate uguali a quelle contate passo per passo;
   - id della volta dopo di una ripetizione;
-  - `legacy` con il massimo; sfide con il primo insieme del giorno.
+  - `legacy` con il massimo, diviso per mese: con tre anni di storia ogni record resta sotto i 4 KB; sfide con il primo insieme del giorno.
 - **Due e tre dispositivi simulati** (`server/test/sync-devices.test.mjs`): i moduli dell'app caricati in Node, il server vero con SQLite in memoria.
   - Casi: modifiche senza internet su campi diversi e sullo stesso campo; cancellazione contro modifica; completare, annullare e ricompletare su dispositivi diversi; la stessa ripetizione completata su due dispositivi; primo accesso con lo stesso backup e con dati diversi; «Esci» e rientro; account diverso; un dispositivo fermo oltre 180 giorni; risposta persa e invio ripetuto, anche dopo una modifica di un altro dispositivo allo stesso campo.
   - **Convergenza**: 3 dispositivi, 500 operazioni a caso (aggiungere, cambiare, completare, annullare, eliminare, ripetere, focus, riscatti, acquisti, sfide) con sincronizzazioni a caso, 20 semi fissi. Alla fine, dopo una sincronizzazione di tutti: dati identici, gli stessi `totalPoints`, `days` e `bestStreak`, nessuna attività cancellata ricomparsa, nessuna «volta dopo» doppia, nessun punto contato due volte rispetto a un dispositivo solo che avesse fatto le stesse cose.
