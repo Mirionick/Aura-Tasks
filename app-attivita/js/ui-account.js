@@ -28,6 +28,7 @@
     deleted: 'Account eliminato: sul server di Aura non resta niente di tuo.',
     expired: 'L\'accesso non vale più: accedi di nuovo con Google.',
     deleteExpired: 'L\'accesso non vale più, quindi l\'account non si può eliminare da qui: accedi di nuovo con Google e poi tocca «Elimina l\'account dal server».',
+    deleteRenewed: 'L\'accesso è appena cambiato in un\'altra finestra: tocca di nuovo «Elimina l\'account dal server».',
     noStorage: 'Questo browser non lascia salvare l\'accesso: prova da Aura installata, fuori dalla navigazione privata.',
     notReady: 'Il server di Aura non è ancora pronto per l\'accesso: va aggiornato.',
     odd: 'Il server di Aura ha risposto in modo strano: riprova tra poco.'
@@ -78,6 +79,18 @@
     changed();
   }
 
+  /**
+   * La sessione salvata è ancora `current`? Mentre questa finestra aspettava il server, un'altra può averla cambiata (il
+   * rinnovo dopo 7 giorni, che toglie quella di prima; «Esci»; un altro accesso), e l'evento `storage` può arrivare dopo
+   * la risposta. Se è cambiata si passa a quella salvata e si restituisce false: chi chiama non salva né cancella niente.
+   */
+  function stillCurrent(current) {
+    const stored = A.loadSession();
+    if ((stored && stored.session) === current.session) return true;
+    reload();
+    return false;
+  }
+
   /** 404 vuol dire che il server è di prima del passo 5a e non conosce ancora questi indirizzi. */
   function troubleText(result) {
     return result && result.status === 404 ? TEXTS.notReady : R.troubleMessage(result, navigator.onLine);
@@ -99,7 +112,7 @@
   /** Un token nuovo al posto di quello di più di 7 giorni. Se il server non risponde, si riprova la prossima volta. */
   async function rotate(current) {
     const result = await R.api.accountRefresh(current.session);
-    if (account !== current) return;
+    if (account !== current || !stillCurrent(current)) return;
     if (result.status === 401) {
       signedOutHere(TEXTS.expired);
       return;
@@ -126,7 +139,7 @@
       return;
     }
     const result = await R.api.accountStatus(current.session);
-    if (account !== current) { // cambiata nel frattempo («Esci», un'altra finestra)
+    if (account !== current || !stillCurrent(current)) { // cambiata nel frattempo («Esci», un'altra finestra)
       checking = false;
       render();
       return;
@@ -266,6 +279,16 @@
     busy = false;
     asking = false;
     if (result.status === 401) {
+      if (!stillCurrent(current)) { // cambiata in un'altra finestra: con un account ancora qui, si chiede di nuovo
+        if (account) {
+          message = { text: TEXTS.deleteRenewed, tone: 'warn' };
+          render();
+          els.del.focus();
+        } else {
+          els.outTitle.focus();
+        }
+        return;
+      }
       signedOutHere(TEXTS.deleteExpired);
       els.outTitle.focus();
       return;

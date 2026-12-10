@@ -368,6 +368,78 @@
       'L\'accesso non vale più, quindi l\'account non si può eliminare da qui: accedi di nuovo con Google e poi tocca «Elimina l\'account dal server».');
   });
 
+  accountTest('una risposta arrivata dopo un cambio fatto in un\'altra finestra non tocca la sessione salvata', async ({ init, el, calls, count }) => {
+    // Mentre questa finestra aspetta il server, un'altra salva una sessione nuova (o esce), e l'evento `storage` non è
+    // ancora arrivato: lo fa `elsewhere`, dentro la richiesta finta.
+    const meanwhile = (name, answer, elsewhere) => (...args) => {
+      calls.push({ name, args });
+      elsewhere();
+      return Promise.resolve(answer);
+    };
+    const renewed = () => A.saveSession({ ...fresh(), session: NEXT });
+    const expired = reply(401, { error: TEXTS.expired });
+
+    // Il rinnovo dopo 7 giorni: il server rifiuta il token di prima, perché l'altra finestra l'ha appena cambiato
+    A.saveSession({ ...fresh(), obtainedAt: Date.now() - 8 * DAY });
+    R.api.accountRefresh = meanwhile('accountRefresh', expired, renewed);
+    let ui = init();
+    ui.open();
+    await until(() => count('accountRefresh') === 1, 'rinnovo chiesto');
+    await wait(20);
+    assertEqual(A.loadSession() && A.loadSession().session, NEXT, 'resta il token nuovo dell\'altra finestra');
+    assertEqual(ui.state(), { signedIn: true });
+    assertEqual(el('account-status').textContent, TEXTS.in);
+
+    // Il controllo dello stato, rifiutato per lo stesso motivo
+    A.saveSession(fresh());
+    R.api.accountStatus = meanwhile('accountStatus', expired, renewed);
+    ui = init();
+    ui.open();
+    await until(() => count('accountStatus') === 2, 'stato chiesto');
+    await wait(20);
+    assertEqual(A.loadSession() && A.loadSession().session, NEXT, 'il 401 non cancella la sessione nuova');
+    assertEqual(ui.state(), { signedIn: true });
+
+    // Il controllo dello stato riuscito, ma intanto l'altra finestra ha cambiato token: non si riscrive quello di prima
+    const old = { ...fresh(), obtainedAt: Date.now() - 8 * DAY };
+    A.saveSession(old);
+    R.api.accountStatus = meanwhile('accountStatus',
+      reply(200, { since: Date.now() - DAY, expiresAt: Date.now() + 80 * DAY, refreshAt: Date.now() + DAY }), renewed);
+    ui = init();
+    ui.open();
+    await until(() => count('accountStatus') === 3, 'stato chiesto');
+    await wait(20);
+    assertEqual(A.loadSession() && A.loadSession().session, NEXT, 'il token nuovo non torna quello di prima');
+    assertEqual(count('accountRefresh'), 1, 'niente rinnovo con il token di prima');
+    assertEqual(ui.state(), { signedIn: true });
+
+    // ... e se l'altra finestra è uscita, si esce anche qui
+    A.saveSession(fresh());
+    R.api.accountStatus = meanwhile('accountStatus',
+      reply(200, { since: Date.now() - DAY, expiresAt: Date.now() + 80 * DAY, refreshAt: Date.now() + DAY }), () => A.clearSession());
+    ui = init();
+    ui.open();
+    await until(() => count('accountStatus') === 4, 'stato chiesto');
+    await wait(20);
+    assertEqual(A.loadSession(), null, '«Esci» dell\'altra finestra resta');
+    assertEqual(ui.state(), { signedIn: false });
+
+    // «Elimina l'account dal server» con il token appena cambiato altrove: l'account resta, e si chiede di nuovo
+    A.saveSession(fresh());
+    R.api.accountDelete = meanwhile('accountDelete', expired, renewed);
+    ui = init();
+    el('account-delete').click();
+    el('account-confirm-ok').click();
+    await until(() => count('accountDelete') === 1, 'eliminazione chiesta');
+    await wait(20);
+    assertEqual(el('account-status').textContent,
+      'L\'accesso è appena cambiato in un\'altra finestra: tocca di nuovo «Elimina l\'account dal server».');
+    assertEqual(A.loadSession() && A.loadSession().session, NEXT, 'l\'accesso resta, con il token nuovo');
+    assertEqual(ui.state(), { signedIn: true });
+    assert(!el('account-delete').hidden && el('account-confirm').hidden, 'di nuovo il pulsante, senza la conferma');
+    assert(document.activeElement === el('account-delete'), 'focus su account-delete');
+  });
+
   accountTest('l\'accesso fatto o tolto in un\'altra finestra si vede tornando su Aura', async ({ init, log, el }) => {
     const ui = init();
     assertEqual(ui.state(), { signedIn: false });
