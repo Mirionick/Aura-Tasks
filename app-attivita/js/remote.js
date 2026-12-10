@@ -9,7 +9,7 @@
 (function (Aura) {
   'use strict';
 
-  const { reminders: RM } = Aura;
+  const { utils, reminders: RM } = Aura;
 
   /** Indirizzo del server pubblicato (vedi server/README.md). Vuoto = server non ancora configurato. */
   const SERVER_URL = 'https://aura.auramirionick.workers.dev';
@@ -58,7 +58,7 @@
   function defaults() {
     return {
       code: null,                                           // codice segreto del dispositivo
-      reminders: { enabled: false, lead: RM.DEFAULT_LEAD }, // promemoria push; `end: true` con l'avviso alla fine
+      reminders: { enabled: false, lead: RM.DEFAULT_LEAD }, // promemoria push; `end`, `asked` e `stopped` solo se servono
       vapidKey: null,                                       // chiave del server usata per la sottoscrizione
       sent: emptySent(),
       inbox: [],                                            // frasi di Siri e di Claude ritirate dal server, da mostrare
@@ -123,6 +123,11 @@
     // L'avviso alla fine del tempo previsto (passo 4 di P-002), spento all'inizio: `end` c'è solo quando è acceso, così le
     // impostazioni salvate prima restano uguali.
     if (reminders.end === true) result.reminders.end = true;
+    // «Vuoi un avviso?» (passo 4 di P-002, seconda parte): `asked` è il giorno dell'ultima domanda, `stopped` dice che
+    // l'utente ha spento i promemoria con «Disattiva» (o scollegando il dispositivo), e allora la domanda non torna più.
+    // Anche loro ci sono solo quando servono.
+    if (utils.isISODate(reminders.asked)) result.reminders.asked = reminders.asked;
+    if (reminders.stopped === true) result.reminders.stopped = true;
     result.vapidKey = typeof raw.vapidKey === 'string' && raw.vapidKey.length <= 200 ? raw.vapidKey : null;
     result.sent = {
       endpoint: typeof sent.endpoint === 'string' ? sent.endpoint : null,

@@ -124,6 +124,7 @@
     reminderLeads: byId('reminder-leads'),
     reminderEnd: byId('reminder-end'),
     reminderCut: byId('reminder-cut'),
+    reminderBadgeNote: byId('reminder-badge-note'),
     reminderOn: byId('reminder-on'),
     reminderTest: byId('reminder-test'),
     reminderOff: byId('reminder-off'),
@@ -201,6 +202,9 @@
   const busy = new Set(); // attività in animazione: i doppi tocchi vengono ignorati
   const pendingDone = new Set(); // spuntate, in attesa di essere completate alla fine dell'animazione della spunta
   let remote = R.load(); // collegamento al server: codice del dispositivo, promemoria, frasi di Siri in coda
+  const BADGE_CACHE = 'aura-badge';     // numero sull'icona: i giorni per il service worker (vedi syncBadge)
+  const BADGE_FILE = 'badge-days.json';
+  let badgeKey = null;                  // ultimo numero sull'icona dato, con i suoi giorni: se non cambia non si rifà
 
   /* ---------- Stato ---------- */
 
@@ -386,6 +390,35 @@
     renderedDay = today;
     highlightId = null;
     editedId = null;
+    syncBadge();
+  }
+
+  /* ---------- Numero sull'icona (passo 4 di P-002, seconda parte) ---------- */
+
+  // Con i promemoria attivi, sull'icona di Aura c'è il numero delle attività di oggi ancora da fare (decisione 5: non
+  // quelle in ritardo). Si rifà a ogni disegno, quando cambiano i promemoria e uscendo dall'app. Per il service worker
+  // si salvano anche i giorni dopo (Cache Storage, «aura-badge»): quando arriva un avviso rimette il numero del giorno,
+  // così dopo mezzanotte, ad app chiusa, si rimette al passo. Dove il numero sull'icona non c'è (navigator.setAppBadge),
+  // non succede niente; su iPhone serve il permesso delle notifiche, che i promemoria hanno già.
+  function syncBadge() {
+    const on = remote.reminders.enabled && R.availability() === 'ok' && R.pushSupport().ok;
+    const today = utils.todayISO();
+    const days = on ? RM.badgeDays(state.tasks, today) : null;
+    const key = on ? today + ' ' + JSON.stringify(days) : 'off';
+    if (key === badgeKey) return;
+    badgeKey = key;
+    const count = days ? days[today] || 0 : 0;
+    if (typeof navigator.setAppBadge === 'function' && typeof navigator.clearAppBadge === 'function') {
+      try {
+        Promise.resolve(count > 0 ? navigator.setAppBadge(count) : navigator.clearAppBadge()).catch(() => {});
+      } catch (err) { /* non supportato qui */ }
+    }
+    if (R.availability() !== 'ok' || typeof caches === 'undefined') return;
+    const url = new URL(BADGE_FILE, location.href).href;
+    const body = JSON.stringify({ days: days || {} });
+    caches.open(BADGE_CACHE)
+      .then(cache => (days ? cache.put(url, new Response(body, { headers: { 'Content-Type': 'application/json' } })) : cache.delete(url)))
+      .catch(() => {});
   }
 
   function renderHeader(now, today) {
@@ -1438,16 +1471,42 @@
     // Finita dove non si vede (per esempio domani, vista da Focus): l'avviso dice dove, e «Mostra» la porta in vista.
     const today = utils.todayISO();
     const tab = T.tabOf(task, today);
-    if (!isVisibleIn(task, activeTab, today)) {
-      showToast('Attività aggiunta in ' + TABS[tab].name + (task.date ? ' · ' + utils.formatDateLabel(task.date, today) : ''), {
-        action: 'Mostra',
-        onAction: () => showTask(task.id)
-      });
+    const visible = isVisibleIn(task, activeTab, today);
+    const added = visible ? 'Attività aggiunta' : 'Attività aggiunta in ' + TABS[tab].name + (task.date ? ' · ' + utils.formatDateLabel(task.date, today) : '');
+    // La prima volta si dice come correggerla; poi, con un'ora e i promemoria spenti, al massimo una volta al giorno
+    // l'avviso chiede «Vuoi un avviso?» (passo 4 di P-002), al posto di «Mostra».
+    if (!isFirst && offerReminder(task, added)) {
+      if (visible) revealTask(task.id);
       return;
     }
-    // La prima volta si dice anche come correggerla.
-    showToast(isFirst ? 'Attività aggiunta: toccala per modificarla' : 'Attività aggiunta');
+    if (!visible) {
+      showToast(added, { action: 'Mostra', onAction: () => showTask(task.id) });
+      return;
+    }
+    showToast(isFirst ? 'Attività aggiunta: toccala per modificarla' : added);
     revealTask(task.id);
+  }
+
+  /**
+   * «Vuoi un avviso?» dopo aver aggiunto un'attività con giorno e ora (passo 4 di P-002, seconda parte), se i promemoria
+   * sono spenti e si possono accendere qui: al massimo una volta al giorno, mai dopo un «Disattiva» (Aura.reminders.
+   * shouldOffer). «Attiva» apre il foglio «Promemoria e Siri» e li accende: il permesso delle notifiche si chiede subito,
+   * dentro il tocco, come su «Attiva i promemoria». Restituisce true se l'avviso con la domanda è partito.
+   */
+  function offerReminder(task, added) {
+    const canEnable = R.availability() === 'ok' && R.pushSupport().ok;
+    if (!RM.shouldOffer(task, { reminders: remote.reminders, now: Date.now(), canEnable })) return false;
+    remote.reminders.asked = utils.todayISO();
+    saveRemote();
+    showToast(added + '. ' + RM.offerQuestion(remote.reminders.lead), {
+      action: 'Attiva',
+      duration: 7000,
+      onAction: () => {
+        openRemoteSheet();
+        onEnableReminders();
+      }
+    });
+    return true;
   }
 
   /**
@@ -1787,6 +1846,8 @@
       chip.setAttribute('aria-pressed', String(Number(chip.dataset.lead) === remote.reminders.lead));
     });
     els.reminderEnd.checked = remote.reminders.end === true;
+    // Il numero sull'icona si dice solo dove c'è (passo 4 di P-002)
+    els.reminderBadgeNote.hidden = typeof navigator.setAppBadge !== 'function';
     // Avvisi rimasti fuori per i limiti del server: non si tolgono mai in silenzio
     const cut = enabled ? reminderPlan().cut : 0;
     const cutText = cut === 1 ? 'Per ora il server tiene solo gli avvisi più vicini: un altro lo riceve quando riapri Aura.'
@@ -1836,6 +1897,7 @@
       : 'Di\' "Ehi Siri, Aura" e detta l\'impegno: quando apri Aura lo trovi già compilato, da confermare.';
     els.siriAssistantNote.hidden = !assistantOn;
     if (settingsCtl) settingsCtl.sync(); // le righe di «Impostazioni» dicono lo stato di adesso
+    syncBadge(); // il numero sull'icona c'è solo con i promemoria attivi
   }
 
   function setMessage(area, text, tone) {
@@ -1945,6 +2007,7 @@
   async function onDisableReminders() {
     if (remoteBusy) return;
     remote.reminders.enabled = false;
+    remote.reminders.stopped = true; // dopo un «Disattiva» Aura non chiede più «Vuoi un avviso?»
     saveRemote();
     remoteBusy = true;
     setMessage('reminders', 'Spengo i promemoria…', 'busy');
@@ -2069,6 +2132,9 @@
     remote = Object.assign(R.defaults(), { inbox: previous.inbox, done: previous.done });
     remote.reminders.lead = previous.reminders.lead;
     if (previous.reminders.end === true) remote.reminders.end = true; // come l'anticipo, la scelta resta
+    if (previous.reminders.asked) remote.reminders.asked = previous.reminders.asked;
+    // Scollegare con i promemoria accesi li spegne come «Disattiva»: «Vuoi un avviso?» non torna. «Annulla» rimette tutto.
+    if (previous.reminders.enabled || previous.reminders.stopped === true) remote.reminders.stopped = true;
     saveRemote();
     messages.siri = null;
     if (claudeCtl) claudeCtl.forget(); // il server ha tolto anche i collegamenti di Claude
@@ -2728,6 +2794,7 @@
   document.addEventListener('visibilitychange', () => {
     if (document.visibilityState !== 'visible') {
       rememberTab();
+      syncBadge(); // il numero sull'icona giusto anche per il giorno di adesso
       return;
     }
     keepChallenges();
