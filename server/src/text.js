@@ -31,6 +31,13 @@ export const INBOX_TEXTS = {
 };
 
 /** Messaggi JSON per l'app: limite di richieste per IP e tetto giornaliero di nuovi dispositivi. */
+/** Accesso con Google (account.js): risposte all'app. */
+export const ACCOUNT_TEXTS = {
+  notConfigured: 'L\'accesso con Google non è ancora attivo sul server di Aura.',
+  expired: 'L\'accesso è scaduto o non è partito da qui: riprova.',
+  signedOut: 'L\'accesso non vale più: accedi di nuovo con Google.'
+};
+
 export const LIMIT_TEXTS = {
   tooMany: 'Troppe richieste da questa rete: riprova tra un minuto',
   dailyCap: 'Oggi il server di Aura ha già accolto il massimo di nuovi dispositivi: riprova domani'

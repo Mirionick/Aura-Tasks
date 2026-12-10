@@ -23,7 +23,7 @@
   const { utils, repeat: RP, tasks: T, nlp, points: P, focus: F, rewards: RW, shop: SH, challenges: C, storage, theme,
     reminders: RM, remote: R, motion: M, settings: Settings, focusUI: FocusUI, assistantUI: AssistantUI, avatarUI: AvatarUI, settingsUI: SettingsUI,
     agendaUI: AgendaUI, motivationUI: MotivationUI, rewardsUI: RewardsUI, challengesUI: ChallengesUI, shopUI: ShopUI,
-    musicUI: MusicUI, swipeUI: SwipeUI, soundUI: SoundUI, claudeUI: ClaudeUI, update: U } = Aura;
+    musicUI: MusicUI, swipeUI: SwipeUI, soundUI: SoundUI, claudeUI: ClaudeUI, accountUI: AccountUI, update: U } = Aura;
 
   const byId = id => document.getElementById(id);
   const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
@@ -188,6 +188,7 @@
   let avatarCtl = null;   // volto di Aura, tour e domanda della sera (js/ui-avatar.js), pronti all'avvio
   let settingsCtl = null; // rotella, foglio «Impostazioni» e foglio «Privacy» (js/ui-settings.js), pronti all'avvio
   let claudeCtl = null;   // foglio «Claude» e stato dei collegamenti, solo in memoria (js/ui-claude.js), pronti all'avvio
+  let accountCtl = null;  // foglio «Account», accesso con Google in prova (js/ui-account.js), pronto all'avvio
   let agendaCtl = null;   // scheda Agenda a calendario (js/ui-agenda.js), pronta all'avvio
   let motivationCtl = null; // livello, «La tua settimana» e «I tuoi numeri» (js/ui-motivation.js), pronti all'avvio
   let rewardsCtl = null;    // «I tuoi premi» e il foglio del premio (js/ui-rewards.js), pronti all'avvio
@@ -2858,6 +2859,7 @@
       push: support.ok ? null : support.reason,
       connected: Boolean(remote.code),
       claude: claudeCtl ? claudeCtl.state() : { links: null, checking: false },
+      account: accountCtl ? accountCtl.state() : { signedIn: false },
       dataLabel: dataLabel(state)
     };
   }
@@ -2939,6 +2941,16 @@
     showPart,
     onChange: syncRemoteBadges
   });
+  // Il foglio «Account» (P-002, passo 5a, prova tecnica): accedi con Google, esci, elimina l'account. La sessione sta in
+  // `aura-tasks:account`, fuori dal backup; quando cambia, si aggiornano le righe di «Impostazioni».
+  accountCtl = AccountUI.init({
+    openSheet,
+    setupSheet,
+    setAutofocus,
+    showPart,
+    navigate: url => location.assign(url),
+    onChange: () => { if (settingsCtl) settingsCtl.sync(); }
+  });
   // La rotella e i fogli «Impostazioni» e «Privacy»: un indice che apre i fogli qui sopra.
   settingsCtl = SettingsUI.init({
     getInfo: settingsInfo,
@@ -2953,6 +2965,7 @@
     openRemote: openRemoteSheet,
     openClaude: () => claudeCtl.open(),
     refreshClaude: () => claudeCtl.refresh(),
+    openAccount: () => accountCtl.open(),
     openBackup: openBackupSheet,
     disconnect: disconnectDevice
   });
@@ -3061,6 +3074,7 @@
   if (loaded.warning) showToast(loaded.warning, { duration: 8000 });
   focusCtl.resume(); // un focus rimasto aperto riprende, anche dopo aver ricaricato la pagina
   openFromLink();
+  accountCtl.resume(); // di ritorno da Google: il codice dopo il «#» diventa la sessione dell'account
   syncRemoteBadges();
   showNextInboxItem(); // frasi di Siri già ritirate ma non ancora viste (anche offline)
   refreshRemote({ force: true });

@@ -116,3 +116,38 @@ CREATE TABLE IF NOT EXISTS claude_usage (
   PRIMARY KEY (device_id, day)
 );
 CREATE INDEX IF NOT EXISTS claude_usage_day ON claude_usage (day);
+
+-- Accesso con Google, prova tecnica (P-002, passo 5a; app-attivita/docs/accesso-google.md). Niente email né nome.
+-- Account: id = HMAC-SHA256 di «google:» e dell'identificativo Google (sub) con la chiave ACCOUNT_KEY, in esadecimale.
+-- Un account eliminato diventa un segno anonimo (id "segno:…", provider 'segno') che conserva solo created_at, per il
+-- limite di nuovi account al giorno; la pulizia lo toglie dopo 24 ore.
+CREATE TABLE IF NOT EXISTS accounts (
+  id TEXT PRIMARY KEY,
+  provider TEXT NOT NULL,
+  created_at INTEGER NOT NULL,
+  seen_at INTEGER NOT NULL
+);
+CREATE INDEX IF NOT EXISTS accounts_created ON accounts (created_at);
+CREATE INDEX IF NOT EXISTS accounts_seen ON accounts (seen_at);
+
+-- Sessioni di Aura (90 giorni, rinnovate dall'app ogni 7): solo l'impronta SHA-256 del token, mai il token.
+CREATE TABLE IF NOT EXISTS account_sessions (
+  hash TEXT PRIMARY KEY,
+  account_id TEXT NOT NULL,
+  created_at INTEGER NOT NULL,
+  expires_at INTEGER NOT NULL,
+  used_at INTEGER NOT NULL
+);
+CREATE INDEX IF NOT EXISTS account_sessions_account ON account_sessions (account_id, created_at);
+CREATE INDEX IF NOT EXISTS account_sessions_expires ON account_sessions (expires_at);
+
+-- Monouso e di breve durata, con l'impronta SHA-256 come chiave: kind 'state' = un accesso in corso verso Google
+-- (10 minuti; in data l'impronta del cookie del browser, nonce, verificatore PKCE e challenge dell'app); kind
+-- 'handoff' = il codice di passaggio all'app (2 minuti; in data l'account e la challenge dell'app).
+CREATE TABLE IF NOT EXISTS auth_pending (
+  hash TEXT PRIMARY KEY,
+  kind TEXT NOT NULL,
+  data TEXT NOT NULL,
+  expires_at INTEGER NOT NULL
+);
+CREATE INDEX IF NOT EXISTS auth_pending_expires ON auth_pending (kind, expires_at);

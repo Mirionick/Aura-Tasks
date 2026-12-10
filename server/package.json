@@ -10,7 +10,8 @@
     "deploy": "wrangler deploy",
     "db:init": "wrangler d1 execute aura --remote --file=schema.sql",
     "db:init:local": "wrangler d1 execute aura --local --file=schema.sql",
-    "vapid": "node scripts/vapid.mjs"
+    "vapid": "node scripts/vapid.mjs",
+    "accesso": "node scripts/accesso.mjs"
   },
   "engines": {
     "node": ">=22.13"

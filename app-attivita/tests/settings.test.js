@@ -22,6 +22,19 @@
     }, fields);
   }
 
+  test('impostazioni: la riga «Account» (accesso con Google, prova tecnica); l\'accesso non cambia la frase sulla privacy', () => {
+    const off = { state: 'Facoltativo · prova tecnica', tone: 'off', disabled: false };
+    assertEqual(S.describe(info()).account, off, 'senza dati sull\'accesso');
+    assertEqual(S.describe(info({ account: { signedIn: false } })).account, off);
+    assertEqual(S.describe(info({ account: { signedIn: true } })).account, { state: 'Accesso fatto con Google', tone: 'on', disabled: false });
+    assertEqual(S.describe(info({ availability: 'file', account: { signedIn: true } })).account,
+      { state: 'Solo nell\'app pubblicata', tone: 'off', disabled: true });
+    assertEqual(S.describe(info({ availability: 'unconfigured' })).account, { state: 'Server non configurato', tone: 'off', disabled: true });
+    // Con l'accesso al server non va nessun dato: la frase resta quella di prima
+    assertEqual(S.describe(info({ account: { signedIn: true } })).privacy, S.describe(info()).privacy);
+    assertEqual(S.describe(info({ connected: true, account: { signedIn: true } })).privacy, S.describe(info({ connected: true })).privacy);
+  });
+
   test('impostazioni: appena installata, ogni riga dice lo stato di adesso', () => {
     const rows = S.describe(info());
     assertEqual(rows.assistant, { state: 'Spento', tone: 'off', disabled: false });
