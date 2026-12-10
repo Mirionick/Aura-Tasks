@@ -71,3 +71,6 @@ ALLOWED_ORIGINS = "https://mirionick.github.io"
 VAPID_SUBJECT = "https://mirionick.github.io/Aura-Tasks/app-attivita/"
 # Modello delle risposte dell'assistente: uno di quelli elencati in MODELS (src/assistant.js), dove ci sono i prezzi.
 ASSISTANT_MODEL = "@cf/google/gemma-4-26b-a4b-it"
+# Accesso con Google (prova tecnica, P-002 passo 5a): l'app a cui il server riporta dopo Google, sempre questa.
+# GOOGLE_CLIENT_ID, GOOGLE_CLIENT_SECRET e ACCOUNT_KEY sono segreti (README, «Accesso con Google»), non stanno qui.
+APP_URL = "https://mirionick.github.io/Aura-Tasks/app-attivita/"

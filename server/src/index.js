@@ -5,9 +5,14 @@
  * - Assistente con l'IA (Workers AI): trascrizione della voce e risposte, in assistant.js.
  * - Connettore per Claude (P-006): accesso OAuth con il codice dell'app in oauth.js, strumento MCP in mcp.js.
  *   Le sue frasi entrano nella stessa casella di Siri, con id «claude:…».
+ * - Accesso con Google, prova tecnica (P-002, passo 5a): account e sessioni di Aura in account.js.
  * Ogni dispositivo si presenta con un codice segreto casuale generato dall'app ("Authorization: Bearer <codice>"):
  * il server ne conserva solo l'impronta SHA-256. Le chiavi VAPID arrivano dai secrets di Cloudflare.
  */
+import {
+  accountCleanupStatements, accountConfig, accountStatus, backToAppAfterTrouble, createSession, deleteAccount, endSession,
+  googleCallback, refreshSession, startGoogle
+} from './account.js';
 import { ASSISTANT_LIMITS, chat, forgetUsage, pruneUsage, transcribe } from './assistant.js';
 import { HttpError, checkLength, cleanText, json, plain, readBody, readJson } from './http.js';
 import { forgetClaudeUsage, handleMcp, pruneClaudeUsage } from './mcp.js';
@@ -118,7 +123,14 @@ const ROUTES = {
   'DELETE /api/claude': async (request, env, deps) => unlinkClaude(env, deps, await requireDevice(request, env, deps)),
   // Assistente: prima il codice del dispositivo, che serve solo a contare e non arriva mai al modello.
   'POST /api/assistant/transcribe': async (request, env, deps) => transcribe(request, env, deps, await requireDevice(request, env, deps)),
-  'POST /api/assistant/chat': async (request, env, deps) => chat(request, env, deps, await requireDevice(request, env, deps))
+  'POST /api/assistant/chat': async (request, env, deps) => chat(request, env, deps, await requireDevice(request, env, deps)),
+  // Accesso con Google (prova tecnica, account.js): con la sessione dell'account, mai con il codice del dispositivo.
+  'GET /api/account/config': accountConfig,
+  'POST /api/account/session': createSession,
+  'GET /api/account': accountStatus,
+  'POST /api/account/refresh': refreshSession,
+  'DELETE /api/account/session': endSession,
+  'DELETE /api/account': deleteAccount
 };
 
 function route(request, env, deps) {
@@ -147,7 +159,10 @@ const OPEN_ROUTES = {
   'POST /oauth/register': { handler: register, origin: 'claude' },
   'POST /mcp': { handler: mcp, origin: 'claude' },
   'GET /mcp': { handler: mcp, origin: 'claude' },
-  'DELETE /mcp': { handler: mcp, origin: 'claude' }
+  'DELETE /mcp': { handler: mcp, origin: 'claude' },
+  // Accesso con Google: l'app ci arriva navigando, Google torna al secondo. Se qualcosa va storto si torna all'app.
+  'GET /auth/google': { handler: startGoogle, origin: 'any', back: true },
+  'GET /auth/google/callback': { handler: googleCallback, origin: 'any', back: true }
 };
 
 function mcp(request, env, deps) {
@@ -163,6 +178,7 @@ async function handleOpen(request, env, deps, pathname, origin) {
   if (!openOriginAllowed(entry.origin, origin, request)) return json({ error: 'Origine non ammessa' }, 403);
   const rule = rateLimitFor(request.method, pathname);
   if (!await withinLimit(request, env, rule)) {
+    if (entry.back) return backToAppAfterTrouble(env, 'troppi');
     const response = entry.page ? await authorizeTooMany(request, env) : json({ error: LIMIT_TEXTS.tooMany }, 429);
     response.headers.set('Retry-After', '60');
     return response;
@@ -170,8 +186,9 @@ async function handleOpen(request, env, deps, pathname, origin) {
   try {
     return await entry.handler(request, env, deps);
   } catch (err) {
+    if (!(err instanceof HttpError)) console.error('Errore interno:', err && err.name); // mai dati: né codici, né token, né frasi
+    if (entry.back) return backToAppAfterTrouble(env, 'google');
     if (err instanceof HttpError) return json({ error: err.message }, err.status);
-    console.error('Errore interno:', err && err.name); // mai dati: né codici, né token, né frasi
     return json({ error: 'Errore interno del server' }, 500);
   }
 }
@@ -194,6 +211,10 @@ function rateLimitFor(method, pathname) {
   if (method === 'POST' && pathname === '/oauth/authorize') return { binding: 'RATE_LIMIT_STRICT', prefix: 'claude-pair' };
   if (method === 'POST' && pathname === '/oauth/register') return { binding: 'RATE_LIMIT_STRICT', prefix: 'oauth-register' };
   if (method === 'POST' && pathname === '/oauth/token') return { binding: 'RATE_LIMIT_STRICT', prefix: 'oauth-token' }; // ogni rinnovo è una scrittura
+  if (pathname === '/auth/google' || pathname === '/auth/google/callback') return { binding: 'RATE_LIMIT_STRICT', prefix: 'account-google' };
+  if (method === 'POST' && (pathname === '/api/account/session' || pathname === '/api/account/refresh')) {
+    return { binding: 'RATE_LIMIT_STRICT', prefix: 'account-session' };
+  }
   if (!pathname.startsWith('/api/')) return { binding: 'RATE_LIMIT_API', prefix: 'claude' }; // connettore, token, metadati
   if (pathname.startsWith('/api/assistant/')) return { binding: 'RATE_LIMIT_ASSISTANT', prefix: 'assistant' };
   return { binding: 'RATE_LIMIT_API', prefix: 'api' };
@@ -558,7 +579,8 @@ function ttlFor(at, now) {
 
 /**
  * Pulizia oraria: frasi dimenticate, promemoria passati, segni anonimi di oltre un giorno, dispositivi non più visti,
- * conteggi dell'assistente dei giorni passati, codici e collegamenti di Claude scaduti.
+ * conteggi dell'assistente dei giorni passati, codici e collegamenti di Claude scaduti, accessi con Google scaduti o
+ * abbandonati.
  */
 async function cleanup(env, now) {
   const oldDevices = 'SELECT id FROM devices WHERE seen_at < ?';
@@ -567,6 +589,7 @@ async function cleanup(env, now) {
     pruneUsage(env, now),
     pruneClaudeUsage(env, now),
     ...oauthCleanupStatements(env, now),
+    ...accountCleanupStatements(env, now),
     env.DB.prepare('DELETE FROM claude_links WHERE device_id IN (' + oldDevices + ')').bind(deviceLimit),
     env.DB.prepare('DELETE FROM claude_codes WHERE device_id IN (' + oldDevices + ')').bind(deviceLimit),
     env.DB.prepare("DELETE FROM devices WHERE id LIKE 'segno:%' AND created_at < ?").bind(now - DAY),

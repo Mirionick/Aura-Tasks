@@ -1,10 +1,11 @@
 /*
  * Aura Tasks — collegamento al server di Aura (Cloudflare Workers, cartella server/ del repository):
  * casella del Comando Rapido di Siri (dove arrivano anche le frasi di Claude), promemoria push, assistente
- * (trascrizione della voce e risposte) e collegamento di Claude (docs/connettore-claude.md).
+ * (trascrizione della voce e risposte), collegamento di Claude (docs/connettore-claude.md) e accesso con Google
+ * (prova tecnica, docs/accesso-google.md).
  * Niente DOM: richieste al server, sottoscrizione push del browser, impostazioni in `aura-tasks:remote`.
  * Le funzioni pure (codice del dispositivo, coda della casella, impostazioni) hanno i loro test in tests/.
- * Tutto è facoltativo: finché l'utente non attiva promemoria, Siri, Claude o l'assistente, l'app non fa nessuna richiesta.
+ * Tutto è facoltativo: finché l'utente non attiva promemoria, Siri, Claude, l'assistente o l'accesso, l'app non fa nessuna richiesta.
  */
 (function (Aura) {
   'use strict';
@@ -243,7 +244,15 @@
     // Claude (vedi docs/connettore-claude.md): il codice per collegarlo, lo stato dei collegamenti, «Scollega Claude».
     claudeCode: code => request('POST', '/api/claude/code', { code }),
     claudeStatus: code => request('GET', '/api/claude', { code }),
-    claudeUnlink: code => request('DELETE', '/api/claude', { code })
+    claudeUnlink: code => request('DELETE', '/api/claude', { code }),
+    // Accesso con Google, prova tecnica (vedi docs/accesso-google.md). Qui `session` è la sessione dell'account
+    // («aura.…»), non il codice del dispositivo: sono credenziali diverse, su indirizzi diversi.
+    accountConfig: () => request('GET', '/api/account/config'),
+    accountSession: (code, verifier) => request('POST', '/api/account/session', { body: { code, verifier } }),
+    accountStatus: session => request('GET', '/api/account', { code: session }),
+    accountRefresh: session => request('POST', '/api/account/refresh', { code: session }),
+    accountSignOut: session => request('DELETE', '/api/account/session', { code: session }),
+    accountDelete: session => request('DELETE', '/api/account', { code: session })
   };
 
   /* ---------- Notifiche push del browser ---------- */

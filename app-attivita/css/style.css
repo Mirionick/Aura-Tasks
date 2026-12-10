@@ -2975,15 +2975,23 @@ button.setting:not(:disabled):active { background: var(--hover); }
   font-weight: 600;
   overflow-wrap: anywhere;
 }
-.panel > .claude-unlink { margin-left: -12px; } /* il testo in riga con quello del riquadro */
-.claude-confirm { display: grid; gap: 12px; padding: 12px 14px; border-radius: var(--radius-sm); background: var(--danger-soft); }
-.claude-confirm > * { margin: 0; }
-.claude-confirm b { color: var(--text); }
-.claude-confirm .btn { flex: 1 1 auto; } /* in riga si dividono lo spazio; su un telefono stretto, uno sotto l'altro */
-/* «Scollega», nella conferma: pieno, come «Elimina» dello scorrimento (--on-swipe è il testo sul rosso, nei due temi) */
-.claude-confirm .btn--danger { color: var(--on-swipe); background: var(--danger); }
+.panel > .claude-unlink,
+.panel > .account-delete { margin-left: -12px; } /* il testo in riga con quello del riquadro */
+/* Le conferme dentro un foglio: «Scollega Claude» e «Elimina l'account dal server» */
+.claude-confirm,
+.account-confirm { display: grid; gap: 12px; padding: 12px 14px; border-radius: var(--radius-sm); background: var(--danger-soft); }
+.claude-confirm > *,
+.account-confirm > * { margin: 0; }
+.claude-confirm b,
+.account-confirm b { color: var(--text); }
+.claude-confirm .btn,
+.account-confirm .btn { flex: 1 1 auto; } /* in riga si dividono lo spazio; su un telefono stretto, uno sotto l'altro */
+/* «Scollega» ed «Elimina», nella conferma: pieni, come «Elimina» dello scorrimento (--on-swipe è il testo sul rosso, nei due temi) */
+.claude-confirm .btn--danger,
+.account-confirm .btn--danger { color: var(--on-swipe); background: var(--danger); }
 @media (hover: hover) {
-  .claude-confirm .btn--danger:hover { color: var(--on-swipe); background: var(--danger); filter: brightness(1.06); }
+  .claude-confirm .btn--danger:hover,
+  .account-confirm .btn--danger:hover { color: var(--on-swipe); background: var(--danger); filter: brightness(1.06); }
 }
 
 /* Foglio "Backup dei dati" */

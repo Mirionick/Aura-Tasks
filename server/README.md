@@ -1,11 +1,12 @@
 # Server di Aura
 
-Un piccolo server su **Cloudflare Workers**, piano gratuito, per quattro funzioni dell'app. Tutte sono facoltative:
+Un piccolo server su **Cloudflare Workers**, piano gratuito, per cinque funzioni dell'app. Tutte sono facoltative:
 
 - **Promemoria**: una notifica push prima delle attività con giorno e ora, anche ad app chiusa. Il Cron controlla ogni minuto.
 - **Casella del Comando Rapido di Siri**: il comando scrive la frase dettata; quando apri Aura, l'app la ritira e mostra il foglio "Nuova attività" già compilato.
 - **Assistente** (vedi `app-attivita/docs/assistente.md`): risponde ai messaggi e trascrive la voce con **Workers AI**. Le risposte le usa l'app quando l'utente accende l'assistente; la trascrizione, il microfono del foglio «Aura» (dall'app v33).
 - **Connettore per Claude** (vedi `app-attivita/docs/connettore-claude.md`): nelle chat con Claude si dice «mettilo su Aura» e le attività arrivano nella casella di Siri, «Da Claude». Claude può solo aggiungere. Ci si collega una volta con un codice che l'app mostra per 10 minuti.
+- **Accesso con Google, prova tecnica** (vedi `app-attivita/docs/accesso-google.md`): un account di Aura legato a Google, per provare che Google riporta dentro l'app installata. Per ora non porta nessuna attività sul server.
 
 Ogni dispositivo ha un **codice segreto casuale**, generato dall'app. Senza un codice valido il server rifiuta.
 
@@ -16,7 +17,8 @@ Il server conserva solo:
 - per ogni promemoria: **titolo, ora e momento dell'avviso**, cancellati quando l'attività è passata. Durante un focus l'app manda anche la sua fine, come un promemoria in più (id `focus-<id dell'attività>`, titolo «Tempo finito: …»);
 - le **frasi di Siri**, cancellate quando l'app le ritira (al massimo dopo 30 giorni);
 - per l'assistente: **solo conteggi** per dispositivo e per giorno (messaggi, proposte all'apertura, millisecondi di voce, neuroni), cancellati dopo due giorni;
-- per il connettore di Claude: le **impronte SHA-256** dei token e dei codici, mai i valori; le date del collegamento e dell'ultimo uso; le registrazioni automatiche di Claude (id, indirizzo di ritorno, nome, date); **solo conteggi** delle frasi per dispositivo e per giorno, cancellati dopo due giorni. Le frasi di Claude stanno nella casella di Siri e se ne vanno come quelle.
+- per il connettore di Claude: le **impronte SHA-256** dei token e dei codici, mai i valori; le date del collegamento e dell'ultimo uso; le registrazioni automatiche di Claude (id, indirizzo di ritorno, nome, date); **solo conteggi** delle frasi per dispositivo e per giorno, cancellati dopo due giorni. Le frasi di Claude stanno nella casella di Siri e se ne vanno come quelle;
+- per l'accesso con Google: l'id dell'account, un **HMAC** dell'identificativo Google fatto con `ACCOUNT_KEY`, da cui non si risale a Google, con le date di creazione e dell'ultimo uso; le **impronte SHA-256** delle sessioni, con le loro date; per 10 minuti al massimo, gli accessi in corso. Niente email, niente nome.
 
 Tutto il resto resta sul telefono.
 
@@ -64,7 +66,8 @@ Non riceve mai le attività completate, punti e serie, né i backup. L'assistent
   - la firma VAPID;
   - tutte le API su un vero SQLite in memoria;
   - il Cron, con un servizio push finto;
-  - l'assistente, con un'IA finta al posto di Workers AI.
+  - l'assistente, con un'IA finta al posto di Workers AI;
+  - l'accesso con Google, con un Google finto che firma con chiavi generate nella prova.
 - **In locale, col runtime vero di Cloudflare**:
   ```
   npm run vapid -- --local    # chiavi usa e getta in .dev.vars (Git lo ignora)
@@ -107,8 +110,13 @@ Il codice del dispositivo viaggia nell'intestazione `Authorization: Bearer <codi
 | `POST /api/assistant/chat` | Risponde a un messaggio: riceve `{ kind, message, now, context, tasks, recent }`, risponde `{ say, context, actions, left }`. Forma e regole in `app-attivita/docs/assistente.md` |
 | `POST /api/claude/code` | Un codice nuovo per collegare Claude, valido 10 minuti: `{ code, expiresAt }` |
 | `GET /api/claude` · `DELETE /api/claude` | Stato del collegamento (`{ links: [{ createdAt, usedAt }], code }`) · «Scollega Claude» |
+| `GET /api/account/config` | L'accesso con Google è attivo su questo server? `{ google }` |
+| `POST /api/account/session` | Il codice di passaggio e il verificatore dell'app (`{ code, verifier }`) diventano una sessione: `{ session, expiresAt, since }` |
+| `GET /api/account` · `POST /api/account/refresh` | Con la **sessione** al posto del codice del dispositivo: stato (`{ since, expiresAt, refreshAt }`) · token nuovo al posto di quello presentato |
+| `DELETE /api/account/session` · `DELETE /api/account` | «Esci» (solo questa sessione) · «Elimina l'account dal server» (tutte le sessioni) |
 
 `GET /api/inbox` dice da dove viene ogni frase: `source` è `"siri"` oppure `"claude"`. Gli indirizzi per Claude stanno fuori da `/api/` e non hanno CORS: `POST /mcp` (il connettore), i metadati in `/.well-known/…`, la pagina `/oauth/authorize`, `POST /oauth/token` e `POST /oauth/register`. Forma e regole in `app-attivita/docs/connettore-claude.md`.
+Anche quelli dell'accesso con Google stanno fuori da `/api/`, perché ci si arriva navigando: `GET /auth/google` (l'app comincia) e `GET /auth/google/callback` (Google torna). Rispondono sempre con un 303, verso Google o di nuovo verso l'app. Forma e regole in `app-attivita/docs/accesso-google.md`.
 
 ## Il connettore per Claude
 **Pubblicarlo** (una volta, con il via del Product Owner): `npm run db:init`, che aggiunge le tabelle nuove, **poi** `npm run deploy`. Non servono chiavi né variabili; `MAX_CLAUDE_PER_DAY` è facoltativa (frasi di Claude al giorno per tutto il server, 1.000 se manca).
@@ -122,6 +130,33 @@ Il codice del dispositivo viaggia nell'intestazione `Authorization: Bearer <codi
 Dopo, il connettore si usa anche dall'app di Claude sul telefono. **«Scollega Claude»** nell'app toglie subito tutti i collegamenti.
 
 **Se non si collega**: `npx wrangler tail aura` mostra il motivo di ogni rifiuto (per esempio «indirizzo di ritorno non ammesso»), mai token, codici né frasi.
+
+## L'accesso con Google (prova tecnica)
+Serve un **client OAuth di Google**, gratuito, che crea il Product Owner. Il segreto non va mai scritto nei file né nelle chat: si incolla solo nel terminale, quando Wrangler lo chiede.
+
+**1. Il client, su Google** (una volta, dal browser):
+1. Apri https://console.cloud.google.com e accedi con il tuo account Google. In alto, **Seleziona un progetto › Nuovo progetto**: nome `Aura`, **Crea**.
+2. Nel menu, **Google Auth Platform** (o «API e servizi › Schermata consenso OAuth»), poi **Inizia**:
+   - nome dell'app `Aura` ed email di assistenza (un indirizzo tuo: Google lo mostra a chi accede);
+   - pubblico **Esterno**; email di contatto; accetta le norme e **Crea**.
+3. **Pubblico › Utenti di prova › Aggiungi utenti**: il tuo account Google. Finché l'app è «in fase di test» possono accedere solo gli utenti di prova, ed è quello che serve per questa prova. Con il solo `openid` Google non chiede verifiche.
+4. **Client › Crea client**: tipo **Applicazione web**, nome `Aura server`. In **URI di reindirizzamento autorizzati** aggiungi, scritto esattamente così:
+   `https://aura.<sottodominio>.workers.dev/auth/google/callback`
+   Le «Origini JavaScript» non servono. **Crea**.
+5. Google mostra **ID client** e **Client secret**: tienili aperti per il passo 2 (il segreto, nella console nuova, si vede per intero solo adesso).
+
+**2. I secrets, sul PC** (nel terminale, nella cartella `server/`):
+```
+npx wrangler secret put GOOGLE_CLIENT_ID       # incolla l'ID client e premi Invio
+npx wrangler secret put GOOGLE_CLIENT_SECRET   # incolla il Client secret e premi Invio
+npm run accesso                                # crea ACCOUNT_KEY, senza mostrarla, e controlla che ci sia tutto
+npm run db:init                                # aggiunge le tabelle nuove (non cancella niente)
+npm run deploy
+```
+- `ACCOUNT_KEY` **non si cambia mai**: l'id di ogni account dipende da lei. `npm run accesso` la crea solo se manca.
+- `APP_URL`, l'indirizzo dell'app dove il server riporta, sta in `wrangler.toml` e non è segreta.
+- **Prova**: `https://aura.<sottodominio>.workers.dev/api/account/config` deve rispondere `{"google":true}`. Poi, sull'iPhone, Impostazioni › Account › «Accedi con Google».
+- **Se non va**: `npx wrangler tail aura` mostra il motivo di ogni rifiuto (per esempio «ID token: aud» o «cookie del browser mancante o diverso»), mai codici o token. «redirect_uri_mismatch» sulla pagina di Google vuol dire che l'indirizzo del punto 4 non è scritto uguale.
 
 ## Il Comando Rapido di Siri (sull'iPhone)
 L'indirizzo e il codice da copiare sono in Aura: campanella → "Comando Rapido di Siri" → "Crea il codice per Siri".
@@ -149,6 +184,7 @@ Di' "Ehi Siri, Aura", poi detta per esempio "domani alle 10 dentista". Quando ap
   - `POST /api/devices`: 10 al minuto.
   - `POST /api/push/test`: 10 al minuto, con un contatore suo.
   - `POST /api/claude/code`, `POST /oauth/authorize` (il codice scritto nella pagina), `POST /oauth/token` e `POST /oauth/register`: 10 al minuto, ognuno con un contatore suo.
+  - Accesso con Google: `GET /auth/google` e il ritorno da Google, insieme, 10 al minuto; `POST /api/account/session` e `POST /api/account/refresh`, insieme, 10 al minuto. Oltre il limite, chi arriva navigando torna all'app con il motivo.
   - Il connettore (`/mcp`), i metadati e la pagina in `GET`: 120 al minuto, con un contatore suo. Le richieste di Claude arrivano tutte dagli indirizzi di Anthropic e contano insieme.
   - `POST /api/inbox`: 20 al minuto.
   - Tutte le altre `/api/…`: 120 al minuto. `OPTIONS` e `/api/health` non contano.
@@ -160,6 +196,7 @@ Di' "Ehi Siri, Aura", poi detta per esempio "domani alle 10 dentista". Quando ap
   - A tetto raggiunto: **503** con `Retry-After`.
   - Si controlla prima del conteggio completo dei dispositivi, che così gira al massimo 20 volte al giorno.
   - "Scollega" e i tentativi a server pieno lasciano un segno anonimo, che conta per 24 ore: così il limite non si aggira.
+- **Accesso con Google**: al massimo 20 account nuovi in 24 ore (`MAX_NEW_ACCOUNTS_PER_DAY`) e 1.000 in tutto (`MAX_ACCOUNTS`); al massimo 200 accessi in corso; 10 sessioni per account (oltre, si chiude la più vecchia). Un account eliminato resta 24 ore come segno anonimo, che conta nel limite del giorno.
 - Nelle prove in locale, riparti da un database vuoto (cancella `.wrangler/state`, poi `npm run db:init:local`), altrimenti le prove ripetute riempiono il tetto.
 
 ## Limiti dell'assistente

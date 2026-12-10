@@ -12,10 +12,10 @@
 
   const byId = id => document.getElementById(id);
   const els = {};
-  const ROWS = ['assistant', 'log', 'reminders', 'siri', 'claude', 'backup', 'privacy'];
+  const ROWS = ['assistant', 'log', 'reminders', 'siri', 'claude', 'account', 'backup', 'privacy'];
   // Senza il server queste funzioni non partono: il foglio lo dice in cima, come «Promemoria e Siri».
   const NOTICES = {
-    file: 'Promemoria, Siri, Claude e assistente funzionano nell\'app pubblicata (https), non aprendo il file dal computer.',
+    file: 'Promemoria, Siri, Claude, assistente e accesso funzionano nell\'app pubblicata (https), non aprendo il file dal computer.',
     unconfigured: 'Il server di Aura non è ancora configurato.'
   };
   let ctx = null;
@@ -142,6 +142,7 @@
     els.reminders.addEventListener('click', () => ctx.openRemote());
     els.siri.addEventListener('click', () => ctx.openRemote('siri'));
     els.claude.addEventListener('click', () => ctx.openClaude());
+    els.account.addEventListener('click', () => ctx.openAccount()); // accesso con Google, prova tecnica (js/ui-account.js)
     els.backup.addEventListener('click', () => ctx.openBackup());
     els.privacy.addEventListener('click', openPrivacy);
     els.tour.addEventListener('click', () => ctx.openTour()); // «Rivedi il tour» (js/ui-avatar.js), sopra a questo foglio
