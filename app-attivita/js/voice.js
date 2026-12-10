@@ -12,7 +12,7 @@
     maxMs: 30000,         // la registrazione si ferma da sola a 30 secondi
     warnMs: 25000,        // da qui «ancora 5 secondi»: c'è il tempo di chiudere la frase
     minMs: 500,           // una registrazione più corta è un tocco per sbaglio: non si manda
-    holdMs: 600,          // un rilascio dopo almeno tanto dalla pressione è «tenere premuto»: si invia
+    holdMs: 600,          // un rilascio dopo almeno tanto da quando Aura ascolta è «tenere premuto»: si invia
     longPressMs: 450,     // sul volto di Aura: tenendolo premuto così a lungo, si comincia a parlare
     slopPx: 12,           // sul volto: spostandosi di più prima del tempo, è uno scorrimento, non una pressione
     awayPx: 80,           // tenendo premuto: allontanandosi di tanto dal punto di partenza, il rilascio annulla
@@ -81,7 +81,8 @@
   }
 
   /**
-   * Il dito si è alzato (o il sistema ha interrotto il tocco: `cancelled`). Restituisce:
+   * Il dito si è alzato (o il sistema ha interrotto il tocco: `cancelled`). `heldMs`: da quanto Aura ascolta (non da
+   * quando il dito si è appoggiato: vedi released in js/ui-voice.js). Restituisce:
    * - 'cancel': tenendo premuto ci si è allontanati dal punto di partenza;
    * - 'tap': il microfono non era ancora pronto (di solito per la finestra del permesso di iOS), oppure è stato un tocco
    *   breve: si continua ad ascoltare, e si invia con un tocco;

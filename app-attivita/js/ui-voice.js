@@ -174,7 +174,6 @@
   /** Segue il dito che tiene premuto (sul microfono o sul volto), anche se esce dal pulsante o se si apre il foglio. */
   function follow(s, pointer) {
     s.pointerId = pointer.id;
-    s.downAt = pointer.at;
     s.x = pointer.x;
     s.y = pointer.y;
     const onMove = event => {
@@ -202,12 +201,18 @@
     s.unfollow = unfollow;
   }
 
-  /** Il dito si è alzato, o il sistema ha interrotto il tocco (`cancelled`): inviare, annullare o continuare ad ascoltare. */
+  /**
+   * Il dito si è alzato, o il sistema ha interrotto il tocco (`cancelled`): inviare, annullare o continuare ad ascoltare.
+   * Il tempo tenuto premuto si conta da quando Aura ascolta, non da quando il dito si è appoggiato: sul volto Aura
+   * comincia dopo mezzo secondo, e il microfono può metterci un po' ad aprirsi. Così un dito alzato appena Aura ascolta
+   * non manda una registrazione troppo breve: Aura continua ad ascoltare, e si invia con un tocco.
+   */
   function released(s, cancelled) {
     pressUpAt = performance.now();
     if (!cancelled) unlockSpeech(); // dentro il tocco: così la risposta, che arriva dopo, potrà parlare
     if (session !== s || s.mode !== 'hold' || s.sending) return;
-    const action = V.release({ ready: s.ready, heldMs: performance.now() - s.downAt, away: s.away, cancelled });
+    const heldMs = s.ready ? performance.now() - s.startedAt : 0;
+    const action = V.release({ ready: s.ready, heldMs, away: s.away, cancelled });
     if (action === 'cancel') {
       cancel(s, V.TEXTS.cancelled);
     } else if (action === 'send') {
@@ -347,7 +352,7 @@
 
   function onMicPointerDown(event) {
     if (event.button !== 0 || session || !canRecord() || !ctx.available() || !ctx.isActive() || ctx.busy()) return;
-    start('hold', { id: event.pointerId, at: performance.now(), x: event.clientX, y: event.clientY });
+    start('hold', { id: event.pointerId, x: event.clientX, y: event.clientY });
   }
 
   /**
@@ -377,7 +382,7 @@
     avatarTook = false;
     if (event.button !== 0 || !avatarCanListen()) return;
     clearPress();
-    press = { id: event.pointerId, x: event.clientX, y: event.clientY, at: performance.now() };
+    press = { id: event.pointerId, x: event.clientX, y: event.clientY };
     press.timer = setTimeout(onLongPress, V.VOICE.longPressMs);
   }
 
@@ -393,7 +398,8 @@
 
   /**
    * Tenuto premuto: si apre il foglio «Aura» con «Cosa devo ricordarti?» e Aura comincia ad ascoltare. Il dito resta
-   * quello del volto: rilasciandolo si invia (o si continua ad ascoltare, se il microfono non era ancora pronto).
+   * quello del volto: rilasciandolo si invia (o si continua ad ascoltare, se il microfono non era ancora pronto o se
+   * Aura ascoltava da meno di VOICE.holdMs: vedi released).
    */
   function onLongPress() {
     const p = press;

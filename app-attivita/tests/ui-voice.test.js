@@ -418,16 +418,15 @@
       await wait(V.VOICE.minMs + 10);
       mic.click();
     };
-    // Troppo breve: il dito tenuto a lungo mentre il microfono si apriva e alzato appena Aura ascolta.
-    const gate = deferred();
-    fake.gum = () => gate.promise;
+    // Troppo breve: con i tempi veri i gesti non ci arrivano (si invia solo dopo almeno mezzo secondo di ascolto). Per
+    // provare la protezione, il tempo minimo diventa più lungo di quello per tenere premuto.
+    V.VOICE.minMs = V.VOICE.holdMs * 3;
     pointer('pointerdown', mic, 15);
-    await wait(V.VOICE.holdMs + 10);
-    gate.resolve(newStream());
     await until(recording, 'la registrazione');
+    await wait(V.VOICE.holdMs + 10);
     pointer('pointerup', document.body, 15);
     await until(() => log.status.includes(V.TEXTS.short), 'la frase della registrazione troppo breve');
-    fake.gum = null;
+    V.VOICE.minMs = FAST.minMs;
     fake.bytes = 0;
     await tapAndSend();
     await until(() => log.status.includes(V.TEXTS.empty), 'la frase della registrazione vuota');
@@ -496,6 +495,39 @@
     assertEqual(ui.tookAvatarTap(), true, 'il clic che segue il rilascio è già gestito');
     assertEqual(ui.tookAvatarTap(), false, 'una volta sola');
     await until(() => log.heard.length === 1, 'il testo capito');
+  });
+
+  voiceTest('il dito alzato appena Aura comincia ad ascoltare non manda una registrazione troppo breve: Aura continua ad ascoltare, sul microfono e sul volto', async ({ ui, log, el, mic }) => {
+    // Sul microfono: il dito resta giù mentre il microfono si apre (piano), e si alza appena Aura ascolta.
+    let gate = deferred();
+    fake.gum = () => gate.promise;
+    pointer('pointerdown', mic, 17);
+    await wait(V.VOICE.holdMs + 20); // più del tempo per tenere premuto, ma Aura non ascolta ancora
+    gate.resolve(newStream());
+    await until(recording, 'la registrazione');
+    pointer('pointerup', document.body, 17);
+    assert(recording(), 'il microfono: continua ad ascoltare');
+    assertEqual(mic.dataset.state, 'tap', 'il microfono: si invia con un tocco');
+    await wait(V.VOICE.clickMs + 10);
+    mic.click();
+    await until(() => log.heard.length === 1, 'il testo capito');
+    // Sul volto: Aura comincia ad ascoltare dopo la pressione lunga e il microfono che si apre; il dito si alza subito.
+    gate = deferred();
+    await wait(V.VOICE.clickMs + 10);
+    pointer('pointerdown', el('aura-avatar'), 18);
+    await until(() => log.opened === 1, 'il foglio si apre', 1000);
+    await wait(V.VOICE.holdMs + 20);
+    gate.resolve(newStream());
+    await until(recording, 'Aura ascolta');
+    pointer('pointerup', document.body, 18);
+    assert(recording(), 'il volto: continua ad ascoltare');
+    assertEqual(mic.dataset.state, 'tap', 'il volto: si invia con un tocco');
+    assertEqual(ui.tookAvatarTap(), true, 'il clic che segue il rilascio non riapre il foglio');
+    await wait(V.VOICE.clickMs + 10);
+    mic.click();
+    await until(() => log.heard.length === 2, 'il secondo testo capito');
+    assertEqual(fake.calls.length, 2);
+    assert(!log.status.includes(V.TEXTS.short), 'mai «Troppo breve»');
   });
 
   voiceTest('la risposta a voce: solo dopo un messaggio a voce, a foglio aperto e con le risposte a voce accese; «Ascolta» la ripete', async ({ ui, ctx, el }) => {
