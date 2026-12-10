@@ -58,7 +58,7 @@
   function defaults() {
     return {
       code: null,                                           // codice segreto del dispositivo
-      reminders: { enabled: false, lead: RM.DEFAULT_LEAD }, // promemoria push
+      reminders: { enabled: false, lead: RM.DEFAULT_LEAD }, // promemoria push; `end: true` con l'avviso alla fine
       vapidKey: null,                                       // chiave del server usata per la sottoscrizione
       sent: emptySent(),
       inbox: [],                                            // frasi di Siri e di Claude ritirate dal server, da mostrare
@@ -120,6 +120,9 @@
       enabled: Boolean(code) && reminders.enabled === true,
       lead: RM.LEADS.includes(reminders.lead) ? reminders.lead : RM.DEFAULT_LEAD
     };
+    // L'avviso alla fine del tempo previsto (passo 4 di P-002), spento all'inizio: `end` c'è solo quando è acceso, così le
+    // impostazioni salvate prima restano uguali.
+    if (reminders.end === true) result.reminders.end = true;
     result.vapidKey = typeof raw.vapidKey === 'string' && raw.vapidKey.length <= 200 ? raw.vapidKey : null;
     result.sent = {
       endpoint: typeof sent.endpoint === 'string' ? sent.endpoint : null,

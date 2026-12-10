@@ -2341,13 +2341,15 @@ button {
 /* Righe di chip in colonne uguali, così nessun chip resta da solo su una riga. Le durate: 6 in una riga, 3 + 3 sotto
    i 360 px. I minuti di «Cosa faccio adesso?»: 4 + 3, tutti e 7 in una riga quando il foglio è largo. Gli anticipi
    dei promemoria: 3 + 3, tutti e 6 in una riga quando il foglio è largo. «Si ripete»: sempre 2 + 2, perché nel
-   foglio largo del computer (520 px) «Ogni settimana» in quattro colonne andrebbe a capo. */
+   foglio largo del computer (520 px) «Ogni settimana» in quattro colonne andrebbe a capo. «Quante volte avvisarti»:
+   sempre 3 in una riga. */
 .chips--grid { display: grid; grid-template-columns: repeat(var(--chip-cols), minmax(0, 1fr)); }
 .chips--grid .chip { min-width: 0; padding: 0 4px; font-size: calc(15 * var(--px-ui)); } /* colonne fisse: crescono meno */
 .chips--durations { --chip-cols: 6; }
 .chips--minutes { --chip-cols: 4; }
 .chips--leads { --chip-cols: 3; }
 .chips--repeat { --chip-cols: 2; }
+.chips--alerts { --chip-cols: 3; }
 @media (max-width: 359px) {
   .chips--durations { --chip-cols: 3; }
 }
@@ -2868,6 +2870,7 @@ button.setting:not(:disabled):active { background: var(--hover); }
 .panel__text { font-size: calc(15 * var(--px)); color: var(--text-2); }
 .panel__field { margin: 16px 0 0; }
 .panel > .panel__field { margin-top: 16px; }
+.panel > .panel__switch { margin-top: 8px; }
 .panel__actions { display: flex; flex-wrap: wrap; gap: 8px; }
 .panel > .panel__actions { margin-top: 16px; }
 .panel__note { margin: 12px 0 0; font-size: calc(13 * var(--px)); color: var(--text-3); }

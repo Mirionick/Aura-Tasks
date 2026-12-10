@@ -409,6 +409,130 @@ test('fine del focus: i 15 minuti di LIMITS.late contano dalla fine, non dall\'i
   assert.deepEqual(late.rows('SELECT task_id FROM reminders'), []);
 });
 
+/* ---------- Promemoria completi (P-002, passo 4): più avvisi per attività e avviso alla fine ---------- */
+
+/**
+ * Gli avvisi di un'attività come li scrive l'app (Aura.reminders.planReminders): il primo con l'id dell'attività, gli
+ * altri con «--» e il loro nome; prima dell'inizio `at` è l'inizio, all'inizio e dopo è l'avviso stesso; la fine ha
+ * `at`, `fireAt` e `time` alla fine e «Tempo finito: » nel titolo.
+ */
+function notice(id, startMinutes, offset, { title = 'Riunione', end = false } = {}) {
+  const start = reminder(id, startMinutes, { lead: 0, title });
+  const moment = start.at + offset * MINUTE;
+  if (end) return { ...reminder(id, startMinutes + offset, { lead: 0, title: 'Tempo finito: ' + title }), at: moment, fireAt: moment };
+  return { ...start, at: Math.max(start.at, moment), fireAt: moment };
+}
+
+test('avvisi in più (passo 4): ognuno parte una volta alla sua ora, con il suo tag; rimandare l\'elenco non li rifà partire', async () => {
+  const s = setup();
+  // Attività alle 9:30, tre avvisi con 10 minuti di anticipo (9:20, 9:25, 9:30); un'altra alle 9:40 con «All'ora» e tre avvisi
+  const list = [
+    notice('t1', 30, -10), { ...notice('t1', 30, -5), id: 't1--2' }, { ...notice('t1', 30, 0), id: 't1--3' },
+    notice('t2', 40, 0), { ...notice('t2', 40, 5), id: 't2--dopo5' }, { ...notice('t2', 40, 10), id: 't2--dopo10' }
+  ];
+  const subscription = await device(s, CODE_A, { reminders: list });
+  assert.equal(s.rows('SELECT * FROM reminders').length, 6, 'tutti accettati');
+  const sent = [];
+  for (let minute = 0; minute <= 55; minute++) {
+    s.deps.now = NOW + minute * MINUTE;
+    await s.tick();
+    while (sent.length < s.pushes.length) {
+      const message = JSON.parse(await decryptPayload(s.pushes[sent.length].init.body, subscription));
+      sent.push([minute, message.tag, message.body]);
+    }
+    if (minute === 26) {
+      // L'app rimanda lo stesso elenco (per esempio dopo una modifica di un'altra attività): niente riparte
+      assert.equal((await s.call('PUT', '/api/reminders', { code: CODE_A, body: { reminders: list } })).status, 200);
+    }
+  }
+  assert.deepEqual(sent, [
+    [20, 'aura-t1', 'Tra 10 minuti, alle 09:30'],
+    [25, 'aura-t1--2', 'Tra 5 minuti, alle 09:30'],
+    [30, 'aura-t1--3', 'Adesso, alle 09:30'],
+    [40, 'aura-t2', 'Adesso, alle 09:40'],
+    // Il server scrive «Adesso, alle 09:40»: la riga la cambia il service worker dell'app, dal nome «dopo»
+    [45, 'aura-t2--dopo5', 'Adesso, alle 09:40'],
+    [50, 'aura-t2--dopo10', 'Adesso, alle 09:40']
+  ]);
+  assert.deepEqual(JSON.parse(await decryptPayload(s.pushes[1].init.body, subscription)).url, './?task=t1--2');
+});
+
+test('avviso alla fine (condizione 2): attività alle 9:00 di 45 minuti, `at` alle 9:45; i 15 minuti contano dalla fine, con il confine esatto', async () => {
+  const end = notice('t1', 0, 45, { end: true });
+  assert.deepEqual(end, { id: 't1', at: NOW + 45 * MINUTE, fireAt: NOW + 45 * MINUTE, title: 'Tempo finito: Riunione', time: '09:45' });
+  const fine = { ...end, id: 't1--fine' };
+
+  // Elenco arrivato alle 8:45, con due avvisi all'inizio, e Cron fermo fino alle 9:16, oltre 15 minuti dall'inizio:
+  // gli avvisi dell'inizio sono troppo vecchi e si scartano, la fine no
+  const s = setup();
+  const subscription = await device(s, CODE_A, { reminders: [notice('t1', 0, -10), { ...notice('t1', 0, 0), id: 't1--2' }, fine] });
+  s.deps.now = NOW + 16 * MINUTE;
+  await s.tick();
+  assert.equal(s.pushes.length, 0);
+  assert.deepEqual(s.rows('SELECT task_id, sent_at FROM reminders'), [{ task_id: 't1--fine', sent_at: null }], 'la fine resta, da mandare');
+  s.deps.now = NOW + 45 * MINUTE;
+  await s.tick();
+  assert.equal(s.pushes.length, 1);
+  assert.deepEqual(JSON.parse(await decryptPayload(s.pushes[0].init.body, subscription)),
+    { title: 'Tempo finito: Riunione', body: 'Adesso, alle 09:45', tag: 'aura-t1--fine', url: './?task=t1--fine' });
+
+  // Alle 10:00:00 in punto (15 minuti dopo la fine, un'ora dopo l'inizio): parte ancora, con il TTL minimo
+  const edge = setup();
+  await device(edge, CODE_A, { reminders: [fine] });
+  edge.deps.now = NOW + 60 * MINUTE;
+  await edge.tick();
+  assert.equal(edge.pushes.length, 1);
+  assert.equal(edge.pushes[0].init.headers.TTL, '60');
+
+  // Un secondo dopo il confine: non parte più e il server lo cancella
+  const late = setup();
+  await device(late, CODE_A, { reminders: [fine] });
+  late.deps.now = NOW + 60 * MINUTE + 1000;
+  await late.tick();
+  assert.equal(late.pushes.length, 0);
+  assert.deepEqual(late.rows('SELECT task_id FROM reminders'), []);
+});
+
+test('coda del Cron (condizione 5): un picco realistico parte tutto, al massimo 4 minuti dopo, senza scarti', async () => {
+  // Cinque dispositivi con dieci attività ciascuno alle 10:00, tre avvisi (9:50, 9:55, 10:00) e la fine alle 10:30:
+  // 200 avvisi, 50 nello stesso minuto. Il Cron ne manda 10 per giro, uno al minuto.
+  const s = setup();
+  const codes = ['C', 'D', 'E', 'F', 'G'].map(letter => 'codiceDiProva' + letter + '_0123456789abcdefXYZ');
+  for (const code of codes) {
+    const list = [];
+    for (let i = 0; i < 10; i++) {
+      const id = 'a' + i;
+      list.push(notice(id, 60, -10), { ...notice(id, 60, -5), id: id + '--2' }, { ...notice(id, 60, 0), id: id + '--3' },
+        { ...notice(id, 60, 30, { end: true }), id: id + '--fine' });
+    }
+    await device(s, code, { reminders: list });
+  }
+  assert.equal(s.rows('SELECT * FROM reminders').length, 200);
+  const lags = [];
+  for (let minute = 50; minute <= 110; minute++) {
+    s.deps.now = NOW + minute * MINUTE;
+    await s.tick();
+    s.rows('SELECT fire_at FROM reminders WHERE sent_at = ?', s.deps.now).forEach(row => lags.push(s.deps.now - row.fire_at));
+  }
+  assert.equal(s.pushes.length, 200, 'tutti mandati');
+  assert.equal(lags.length, 200);
+  assert.equal(Math.max(...lags), 4 * MINUTE, '50 avvisi nello stesso minuto: 5 giri');
+  assert.ok(Math.max(...lags) < LIMITS.late);
+
+  // Il limite: con `at` uguale all'avviso (all'inizio, dopo, alla fine) ne partono fino a 160 nello stesso minuto,
+  // 10 a giro per i 16 giri dentro i 15 minuti
+  const peak = setup();
+  for (const code of codes.slice(0, 4)) {
+    await device(peak, code, { reminders: Array.from({ length: 40 }, (_, i) => ({ ...notice('b' + i, 60, 30, { end: true }), id: 'b' + i + '--fine' })) });
+  }
+  for (let minute = 90; minute <= 106; minute++) {
+    peak.deps.now = NOW + minute * MINUTE;
+    await peak.tick();
+  }
+  assert.equal(peak.pushes.length, 160);
+  assert.equal(peak.rows('SELECT * FROM reminders WHERE sent_at IS NULL').length, 0);
+});
+
 test('Cron: sottoscrizione scaduta (410) → via sottoscrizione e promemoria di quel dispositivo', async () => {
   const s = setup();
   await device(s, CODE_A, { reminders: [reminder('a1', 10), reminder('a2', 90)] });

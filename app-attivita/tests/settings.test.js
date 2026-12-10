@@ -69,6 +69,13 @@
     assertEqual(state({ reminders: { enabled: true, lead: 15 }, push: 'denied' }).state, 'Attivi · 15 minuti prima');
   });
 
+  test('impostazioni: con l\'avviso alla fine (P-002, passo 4) la riga lo dice', () => {
+    const state = fields => S.describe(info(fields)).reminders;
+    assertEqual(state({ reminders: { enabled: true, lead: 10, end: true } }), { state: 'Attivi · 10 minuti prima e alla fine', tone: 'on' });
+    assertEqual(state({ reminders: { enabled: true, lead: 0, end: true } }).state, 'Attivi · all\'ora esatta e alla fine');
+    assertEqual(state({ reminders: { enabled: false, lead: 10, end: true } }).state, 'Spenti', 'spenti: niente');
+  });
+
   test('impostazioni: la riga di Siri dice se il codice c\'è', () => {
     assertEqual(S.describe(info({ connected: true })).siri, { state: 'Codice creato', tone: 'on' });
     assertEqual(S.describe(info({ connected: false })).siri, { state: 'Da configurare', tone: 'off' });

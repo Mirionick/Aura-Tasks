@@ -97,7 +97,7 @@
     // Ripetizione (v7): regola valida solo con un giorno; serie non valida → l'id dell'attività (vedi Aura.repeat.sanitize).
     const { repeat, seriesId } = RP.sanitize({ id, date, repeat: raw.repeat, seriesId: raw.seriesId });
 
-    return {
+    const task = {
       ...raw,
       id,
       title,
@@ -112,6 +112,10 @@
       repeat,
       seriesId
     };
+    // Quante volte avvisare (P-002, passo 4): resta solo 2 o 3, con un'ora; altrimenti il campo sparisce e vale 1.
+    // È facoltativo, quindi non cambia la versione dello schema.
+    if ('alerts' in task && T.alertsOf(task) === 1) delete task.alerts;
+    return task;
   }
 
   /**

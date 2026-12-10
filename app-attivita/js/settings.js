@@ -42,7 +42,7 @@
    * - availability: 'ok', 'file' oppure 'unconfigured' (Aura.remote.availability);
    * - theme: 'auto', 'light' o 'dark';
    * - assistant: { enabled, autoAdd, autoEdit }; logCount: righe dell'elenco dell'assistente;
-   * - reminders: { enabled, lead }; push: null se le notifiche si possono attivare, altrimenti il motivo;
+   * - reminders: { enabled, lead, end }; push: null se le notifiche si possono attivare, altrimenti il motivo;
    * - connected: il dispositivo ha un codice sul server; dataLabel: «12 attività · 340 punti»;
    * - claude: { links, checking } — quanti collegamenti di Claude ci sono (null finché non si sa) e se lo si sta
    *   chiedendo al server adesso. Lo stato sta solo in memoria (js/ui-claude.js).
@@ -55,7 +55,7 @@
     const assistantOn = available && info.assistant.enabled === true;
 
     let reminders = { state: 'Spenti', tone: 'off' };
-    if (info.reminders.enabled) reminders = { state: 'Attivi · ' + RM.leadLabel(info.reminders.lead), tone: 'on' };
+    if (info.reminders.enabled) reminders = { state: 'Attivi · ' + RM.noticesLabel(info.reminders), tone: 'on' };
     else if (!available) reminders = { state: missing, tone: 'off' };
     else if (info.push) reminders = { state: PUSH_TROUBLE[info.push] || 'Spenti', tone: 'off' };
 

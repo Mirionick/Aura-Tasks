@@ -110,6 +110,9 @@
     repeatHint: byId('repeat-hint'),
     repeatSkip: byId('repeat-skip'),
     timeHint: byId('time-hint'),
+    alertsField: byId('alerts-field'),
+    alertsChips: byId('alerts-chips'),
+    alertsHint: byId('alerts-hint'),
     inboxNote: byId('inbox-note'),
     inboxNoteText: byId('inbox-note-text'),
     footnoteText: byId('footnote-text'),
@@ -119,6 +122,8 @@
     remoteNotice: byId('remote-notice'),
     reminderStatus: byId('reminder-status'),
     reminderLeads: byId('reminder-leads'),
+    reminderEnd: byId('reminder-end'),
+    reminderCut: byId('reminder-cut'),
     reminderOn: byId('reminder-on'),
     reminderTest: byId('reminder-test'),
     reminderOff: byId('reminder-off'),
@@ -1026,6 +1031,7 @@
   let repeatRule = null;    // «Si ripete»: la regola scelta nel foglio, oppure null («Mai»)
   let repeatFollows = true; // true se la regola prende il giorno dalla data: cambiando data, cambia anche lei
   let repeatKept = false;   // una volta completata: il campo non si vede e la regola resta quella salvata
+  let alertsCount = 1;      // «Quante volte avvisarti» (P-002, passo 4): 1, 2 o 3
 
   /** Svuota il foglio. In modifica cambiano titolo e pulsante, e spariscono la frase libera e la riga di Siri. */
   function resetAddSheet(editing) {
@@ -1046,6 +1052,7 @@
     repeatFollows = true;
     repeatKept = false;
     els.repeatField.hidden = false;
+    alertsCount = 1;
   }
 
   /**
@@ -1091,7 +1098,8 @@
       energy: fields.energy,
       date: fields.date || '',
       time: fields.time || '',
-      repeat: fields.repeat
+      repeat: fields.repeat,
+      alerts: fields.alerts
     });
     // Una volta completata tiene la sua regola, ma la regola vive in quella da fare: qui «Si ripete» non si vede.
     els.repeatField.hidden = task.done;
@@ -1181,7 +1189,8 @@
       date: els.dateInput.value,
       time: els.timeInput.value,
       // Una volta completata tiene la regola salvata; senza giorno, però, non si ripete (una regola vuole un giorno).
-      repeat: repeatKept && !utils.isISODate(els.dateInput.value) ? null : repeatRule
+      repeat: repeatKept && !utils.isISODate(els.dateInput.value) ? null : repeatRule,
+      alerts: alertsCount // senza un'ora non vale: validateInput lo toglie
     };
   }
 
@@ -1192,6 +1201,7 @@
     if (radio) radio.checked = true;
     els.dateInput.value = values.date;
     els.timeInput.value = values.time;
+    alertsCount = T.ALERTS.includes(values.alerts) ? values.alerts : 1;
     repeatRule = values.repeat || null;
     repeatFollows = followsDate(repeatRule, values.date);
     syncDuration();
@@ -1231,6 +1241,7 @@
     els.durationChips.querySelectorAll('[data-minutes]').forEach(chip => {
       chip.setAttribute('aria-pressed', String(Number(chip.dataset.minutes) === value));
     });
+    syncAlerts(); // con «All'ora» e con l'avviso alla fine gli orari degli avvisi dipendono dalla durata
   }
 
   /** Pulsanti − e +: passi da 5 minuti, agganciati ai multipli di 5. */
@@ -1345,6 +1356,38 @@
     els.timeLabel.textContent = valid ? 'Alle ' + value : 'Scegli un orario';
     els.timeClear.setAttribute('aria-pressed', String(!valid));
     els.timeHint.hidden = !els.timeField.disabled;
+    syncAlerts();
+  }
+
+  /* ---------- Quante volte avvisare (P-002, passo 4) ---------- */
+
+  /**
+   * «Quante volte avvisarti» c'è solo con un'ora. La riga sotto dice quando arrivano gli avvisi, con l'anticipo e
+   * l'avviso alla fine scelti nei promemoria e la durata scritta nel foglio; con i promemoria spenti, dove accenderli.
+   */
+  function syncAlerts() {
+    const withTime = !els.timeField.disabled && utils.isTime(els.timeInput.value);
+    els.alertsField.hidden = !withTime;
+    els.alertsChips.querySelectorAll('[data-alerts]').forEach(chip => {
+      chip.setAttribute('aria-pressed', String(Number(chip.dataset.alerts) === alertsCount));
+    });
+    let hint = '';
+    if (withTime && !remote.reminders.enabled) {
+      hint = 'I promemoria sono spenti: li accendi dalla campanella in alto.';
+    } else if (withTime) {
+      const duration = Math.round(Number(els.duration.value));
+      const plan = RM.alertPlan({ alerts: alertsCount, lead: remote.reminders.lead, duration, end: remote.reminders.end === true });
+      hint = 'Ti avviso ' + RM.planLabel(plan) + '.';
+    }
+    // Solo se cambia: la riga è una regione «live», e riscriverla uguale (a ogni lettera della frase) la ripeterebbe
+    if (els.alertsHint.textContent !== hint) els.alertsHint.textContent = hint;
+  }
+
+  function pickAlerts(count) {
+    if (!T.ALERTS.includes(count)) return;
+    phraseBase = null; // una scelta fatta a mano: la frase non la riporta indietro
+    alertsCount = count;
+    syncAlerts();
   }
 
   function pickDatePreset(preset) {
@@ -1736,13 +1779,20 @@
 
     let status = { text: 'Spenti', tone: 'off' };
     if (messages.reminders) status = messages.reminders;
-    else if (enabled) status = { text: 'Attivi · ' + RM.leadLabel(remote.reminders.lead), tone: 'on' };
+    else if (enabled) status = { text: 'Attivi · ' + RM.noticesLabel(remote.reminders), tone: 'on' };
     else if (available && !support.ok) status = { text: SUPPORT_NOTES[support.reason], tone: 'warn' };
     els.reminderStatus.textContent = status.text;
     els.reminderStatus.dataset.tone = status.tone;
     els.reminderLeads.querySelectorAll('[data-lead]').forEach(chip => {
       chip.setAttribute('aria-pressed', String(Number(chip.dataset.lead) === remote.reminders.lead));
     });
+    els.reminderEnd.checked = remote.reminders.end === true;
+    // Avvisi rimasti fuori per i limiti del server: non si tolgono mai in silenzio
+    const cut = enabled ? reminderPlan().cut : 0;
+    const cutText = cut === 1 ? 'Per ora il server tiene solo gli avvisi più vicini: un altro lo riceve quando riapri Aura.'
+      : cut > 1 ? 'Per ora il server tiene solo gli avvisi più vicini: altri ' + cut + ' li riceve quando riapri Aura.' : '';
+    els.reminderCut.hidden = !cutText;
+    if (els.reminderCut.textContent !== cutText) els.reminderCut.textContent = cutText;
     els.reminderOn.hidden = enabled;
     els.reminderTest.hidden = !enabled;
     els.reminderOff.hidden = !enabled;
@@ -2018,6 +2068,7 @@
     }
     remote = Object.assign(R.defaults(), { inbox: previous.inbox, done: previous.done });
     remote.reminders.lead = previous.reminders.lead;
+    if (previous.reminders.end === true) remote.reminders.end = true; // come l'anticipo, la scelta resta
     saveRemote();
     messages.siri = null;
     if (claudeCtl) claudeCtl.forget(); // il server ha tolto anche i collegamenti di Claude
@@ -2187,11 +2238,18 @@
     return syncChain;
   }
 
+  /**
+   * L'elenco dei promemoria di adesso, e quanti avvisi restano fuori per i limiti del server (Aura.reminders.planReminders).
+   * Con il focus in corso c'è anche la sua fine (fase 2b delle tre modalità).
+   */
+  function reminderPlan() {
+    const focus = focusCtl ? focusCtl.getSession() : null;
+    return RM.planReminders(state.tasks, { lead: remote.reminders.lead, now: Date.now(), focus, end: remote.reminders.end === true });
+  }
+
   async function sendReminders(force) {
     if (!remote.reminders.enabled || !remote.code || R.availability() !== 'ok' || navigator.onLine === false) return;
-    // Con il focus in corso c'è anche la sua fine (fase 2b delle tre modalità)
-    const focus = focusCtl ? focusCtl.getSession() : null;
-    const list = RM.buildReminders(state.tasks, { lead: remote.reminders.lead, now: Date.now(), focus });
+    const { list } = reminderPlan();
     const key = RM.listKey(list);
     if (!force && key === remote.sent.key) return;
     const result = await withDevice(code => R.api.putReminders(code, list));
@@ -2519,6 +2577,10 @@
     const button = event.target.closest('[data-day]');
     if (button) toggleRepeatDay(Number(button.dataset.day));
   });
+  els.alertsChips.addEventListener('click', event => {
+    const chip = event.target.closest('[data-alerts]');
+    if (chip) pickAlerts(Number(chip.dataset.alerts));
+  });
 
   // Barra delle schede: un tocco sulla scheda già aperta torna in cima.
   els.tabbar.addEventListener('click', event => {
@@ -2606,6 +2668,13 @@
     saveRemote();
     syncRemoteUI();
     syncReminders(false); // con i promemoria attivi il server riceve subito i nuovi orari
+  });
+  els.reminderEnd.addEventListener('change', () => {
+    if (els.reminderEnd.checked) remote.reminders.end = true;
+    else delete remote.reminders.end;
+    saveRemote();
+    syncRemoteUI();
+    syncReminders(false); // con i promemoria attivi il server riceve subito gli avvisi alla fine, o li toglie
   });
   els.siriSetup.addEventListener('click', onSiriSetup);
   els.siriShow.addEventListener('click', () => {

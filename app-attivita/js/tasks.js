@@ -19,6 +19,17 @@
   const LIMITS = { titleMax: 120, durationMin: 1, durationMax: 600 };
   const DEFAULTS = { duration: 30, energy: 'medium' };
 
+  /**
+   * Quante volte avvisare prima di un'attività con giorno e ora (P-002, passo 4): 1, 2 o 3. Il campo `alerts` si salva
+   * solo quando vale 2 o 3, e solo con l'ora: senza vale 1, come prima. Così i dati di prima restano uguali.
+   */
+  const ALERTS = [1, 2, 3];
+
+  /** Quante volte avvisare per questa attività: 2 o 3 se li ha scelti (con un'ora), altrimenti 1. */
+  function alertsOf(task) {
+    return task && task.time && (task.alerts === 2 || task.alerts === 3) ? task.alerts : 1;
+  }
+
   /** Sezioni della lista, nell'ordine in cui compaiono. */
   const SECTIONS = [
     { key: 'overdue', title: 'In ritardo' },
@@ -64,7 +75,11 @@
     if (input.repeat && !repeat) errors.repeat = 'La ripetizione non è valida.';
     else if (repeat && !date) errors.repeat = 'Per ripeterla scegli anche il giorno.';
 
-    return { value: { title, duration, energy, date, time, repeat }, errors };
+    const value = { title, duration, energy, date, time, repeat };
+    // Quante volte avvisare: c'è solo con 2 o 3 e con un'ora valida (alertsOf); un valore diverso vale 1, senza errori.
+    const alerts = alertsOf({ time: time && !errors.time ? time : null, alerts: Number(input.alerts) });
+    if (alerts > 1) value.alerts = alerts;
+    return { value, errors };
   }
 
   /**
@@ -74,7 +89,7 @@
   function createTask(value, now) {
     const id = utils.uid();
     const repeat = value.date && value.repeat ? value.repeat : null;
-    return {
+    const task = {
       id,
       title: value.title,
       duration: value.duration,
@@ -88,18 +103,29 @@
       repeat,
       seriesId: repeat ? id : null
     };
+    return withAlerts(task, value.alerts);
+  }
+
+  /** L'attività con `alerts` solo se vale 2 o 3 e ha un'ora (alertsOf); altrimenti senza il campo. Non cambia l'originale. */
+  function withAlerts(task, alerts) {
+    const count = alertsOf({ time: task.time, alerts });
+    if (count === 1 && !('alerts' in task)) return task;
+    const next = { ...task };
+    if (count > 1) next.alerts = count;
+    else delete next.alerts;
+    return next;
   }
 
   /** Campi che il foglio "Modifica attività" può cambiare. Tutto il resto (completamento e punti compresi) resta com'è. */
-  const EDITABLE_FIELDS = ['title', 'duration', 'energy', 'date', 'time', 'repeat'];
+  const EDITABLE_FIELDS = ['title', 'duration', 'energy', 'date', 'time', 'repeat', 'alerts'];
 
   /**
    * I campi modificabili di un'attività, nella stessa forma di validateInput().value. L'ora e la ripetizione ci sono solo
-   * con un giorno.
+   * con un giorno; quante volte avvisare (`alerts`) solo con un'ora, e solo quando vale 2 o 3.
    */
   function editableFields(task) {
     const date = task.date || null;
-    return {
+    const fields = {
       title: task.title,
       duration: task.duration,
       energy: task.energy,
@@ -107,14 +133,19 @@
       time: date && task.time ? task.time : null,
       repeat: date && task.repeat ? task.repeat : null
     };
+    const alerts = alertsOf({ time: fields.time, alerts: task.alerts });
+    if (alerts > 1) fields.alerts = alerts;
+    return fields;
   }
 
   /**
    * true se due insiemi di campi modificabili sono uguali: un campo assente vale null, e le regole delle ripetizioni si
-   * confrontano con Aura.repeat.same() (sono oggetti). Lo usano anche l'assistente e il suo «Annulla».
+   * confrontano con Aura.repeat.same() (sono oggetti); `alerts` assente vale 1. Lo usano anche l'assistente e il suo
+   * «Annulla».
    */
   function sameFields(a, b) {
     return Boolean(a && b) && EDITABLE_FIELDS.every(field => {
+      if (field === 'alerts') return alertsOf(a) === alertsOf(b);
       const x = a[field] == null ? null : a[field];
       const y = b[field] == null ? null : b[field];
       return field === 'repeat' ? RP.same(x, y) : x === y;
@@ -133,7 +164,8 @@
     const index = tasks.findIndex(task => task.id === id);
     if (index === -1) return { tasks, previous: null, changed: false };
     const previous = tasks[index];
-    const next = { ...previous, ...editableFields(value) };
+    const fields = editableFields(value);
+    const next = withAlerts({ ...previous, ...fields }, fields.alerts);
     if (sameFields(next, previous)) return { tasks, previous, changed: false };
     if (next.repeat && !next.done && (!next.seriesId || openInSeries(tasks, next.seriesId, id))) {
       next.seriesId = openInSeries(tasks, id, id) ? utils.uid() : id; // il suo id, se non lo usa già un'altra serie
@@ -158,11 +190,11 @@
   }
 
   /**
-   * La prossima volta di una ripetizione completata adesso (P-005, passo 5.1): stesso titolo, durata, energia, ora e
-   * regola, la stessa serie, un id nuovo e il giorno di Aura.repeat.afterDone().
+   * La prossima volta di una ripetizione completata adesso (P-005, passo 5.1): stesso titolo, durata, energia, ora,
+   * regola e numero di avvisi, la stessa serie, un id nuovo e il giorno di Aura.repeat.afterDone().
    */
   function nextOccurrence(task, now) {
-    return {
+    return withAlerts({
       id: utils.uid(),
       title: task.title,
       duration: task.duration,
@@ -175,7 +207,7 @@
       pointsAwarded: null,
       repeat: task.repeat,
       seriesId: task.seriesId || task.id
-    };
+    }, alertsOf(task));
   }
 
   /**
@@ -345,6 +377,8 @@
     TABS,
     TAB_SECTIONS,
     EDITABLE_FIELDS,
+    ALERTS,
+    alertsOf,
     validateInput,
     createTask,
     editableFields,
