@@ -704,6 +704,17 @@
           <p class="field__error" id="err-time" hidden></p>
         </fieldset>
 
+        <!-- Quante volte avvisare (P-002, passo 4): solo con un'ora. L'anticipo è uno per tutte, nel foglio dei promemoria -->
+        <fieldset class="field" id="alerts-field" hidden>
+          <legend class="field__label">Quante volte avvisarti</legend>
+          <div class="chips chips--grid chips--alerts" id="alerts-chips">
+            <button class="chip" type="button" data-alerts="1" aria-pressed="true">1 volta</button>
+            <button class="chip" type="button" data-alerts="2" aria-pressed="false">2 volte</button>
+            <button class="chip" type="button" data-alerts="3" aria-pressed="false">3 volte</button>
+          </div>
+          <p class="field__hint" id="alerts-hint" aria-live="polite"></p>
+        </fieldset>
+
         <!-- «Si ripete» (P-005, passo 5.1): senza un giorno, sceglierla mette il primo giorno giusto da oggi -->
         <fieldset class="field field--repeat" id="repeat-field">
           <legend class="field__label">Si ripete</legend>
@@ -1217,7 +1228,7 @@
             <svg class="icon" aria-hidden="true" focusable="false"><use href="#i-bell"></use></svg>
             Promemoria
           </h3>
-          <p class="panel__text">Un avviso prima delle attività con giorno e ora e quando finisce il tempo del focus, anche ad app chiusa.</p>
+          <p class="panel__text">Un avviso prima delle attività con giorno e ora (fino a tre, se lo scegli nell'attività) e quando finisce il tempo del focus, anche ad app chiusa.</p>
           <p class="status" id="reminder-status" data-tone="off" role="status">Spenti</p>
           <fieldset class="field panel__field">
             <legend class="field__label">Quanto prima avvisarti</legend>
@@ -1230,6 +1241,16 @@
               <button class="chip" type="button" data-lead="60" aria-pressed="false" aria-label="Un'ora prima">1 ora</button>
             </div>
           </fieldset>
+          <!-- Avviso alla fine del tempo previsto (P-002, passo 4), spento all'inizio -->
+          <label class="switch-row panel__switch">
+            <span class="switch-row__text">
+              Avvisami anche alla fine
+              <span class="switch-row__hint">Quando finisce il tempo previsto dell'attività</span>
+            </span>
+            <input class="switch-row__input" id="reminder-end" type="checkbox" role="switch"><span class="switch" aria-hidden="true"></span>
+          </label>
+          <!-- Più avvisi di quanti il server ne tiene: lo si dice, sempre (condizione 4 del passo 4 di P-002) -->
+          <p class="panel__note" id="reminder-cut" hidden></p>
           <div class="panel__actions">
             <button class="btn btn--primary btn--block" id="reminder-on" type="button">
               <svg class="icon" aria-hidden="true" focusable="false"><use href="#i-bell"></use></svg>
@@ -1238,7 +1259,7 @@
             <button class="btn btn--soft" id="reminder-test" type="button" hidden>Prova una notifica</button>
             <button class="btn btn--ghost" id="reminder-off" type="button" hidden>Disattiva</button>
           </div>
-          <p class="panel__note" data-privacy="reminders">Al server di Aura arrivano solo il titolo e l'ora delle attività con promemoria e, durante un focus, il titolo dell'attività con l'ora in cui finisce il tempo. Si cancellano quando l'ora è passata.</p>
+          <p class="panel__note" data-privacy="reminders">Al server di Aura arrivano solo il titolo e l'ora delle attività con promemoria, l'ora dei loro avvisi (anche di quello alla fine, se lo scegli) e, durante un focus, il titolo dell'attività con l'ora in cui finisce il tempo. Si cancellano quando l'ora è passata.</p>
         </section>
 
         <section class="panel" aria-labelledby="siri-title">

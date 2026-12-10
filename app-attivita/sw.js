@@ -8,7 +8,7 @@
 
 // Quando aggiungi, togli o rinomini un file dell'app: aggiorna APP_FILES e aumenta la versione.
 // La stessa versione va in VERSION di js/update.js: la pagina la confronta con le cache (lo controlla la CI).
-const CACHE_VERSION = 'aura-tasks-v30';
+const CACHE_VERSION = 'aura-tasks-v31';
 const APP_FILES = [
   './',
   './index.html',
@@ -152,6 +152,14 @@ function withTimeout(promise, ms) {
 const FOCUS_TAG = 'aura-focus-';
 const FOCUS_BODY = 'Tocca per completarla o per aggiungere 5 minuti.';
 
+// Avvisi in più di un'attività (P-002, passo 4): l'id del promemoria, «--» e il nome dell'avviso (noticeId in
+// js/reminders.js), quindi il tag della notifica è «aura-<id>--2», «aura-<id>--dopo5», «aura-<id>--fine»…
+// Con «All'ora» gli avvisi dopo l'inizio arrivano dal server con «Adesso, alle 10:00»: qui diventa «In programma dalle
+// 10:00», che resta giusto anche cinque o dieci minuti dopo. Se la riga non finisce con l'ora, resta quella del server.
+const NOTICE_NAME = /--(?:[23]|dopo\d{1,3}|fine)$/;
+const AFTER_NAME = /--dopo\d{1,3}$/;
+const AFTER_BODY = 'In programma dalle ';
+
 // Ogni push va mostrato: su iPhone un push senza notifica fa perdere la sottoscrizione.
 self.addEventListener('push', event => {
   let message = {};
@@ -160,14 +168,32 @@ self.addEventListener('push', event => {
   } catch (err) {
     message = { body: event.data ? event.data.text() : '' };
   }
-  const focusEnd = typeof message.tag === 'string' && message.tag.startsWith(FOCUS_TAG);
+  const tag = message.tag || 'aura';
+  const focusEnd = typeof tag === 'string' && tag.startsWith(FOCUS_TAG);
+  let body = message.body || '';
+  if (focusEnd) {
+    body = FOCUS_BODY;
+  } else if (typeof tag === 'string' && AFTER_NAME.test(tag)) {
+    const time = /(\d{2}:\d{2})$/.exec(body);
+    if (time) body = AFTER_BODY + time[1];
+  }
   event.waitUntil(self.registration.showNotification(message.title || 'Aura', {
-    body: focusEnd ? FOCUS_BODY : (message.body || ''),
-    tag: message.tag || 'aura',
+    body,
+    tag,
     icon: new URL('icons/icon-192.png', self.registration.scope).href,
     data: { url: focusEnd ? './' : (message.url || './') }
-  }));
+  }).then(() => (focusEnd ? null : closeEarlier(tag))));
 });
+
+// Le notifiche arrivate prima per la stessa attività si tolgono: resta l'ultima, che dice l'ora giusta. Dove il browser
+// non lo permette restano, e si tolgono a mano come le altre.
+function closeEarlier(tag) {
+  if (typeof tag !== 'string' || !tag.startsWith('aura-') || typeof self.registration.getNotifications !== 'function') return null;
+  const base = tag.replace(NOTICE_NAME, '');
+  return self.registration.getNotifications().then(list => list.forEach(notice => {
+    if (notice.tag !== tag && (notice.tag === base || notice.tag.startsWith(base + '--'))) notice.close();
+  })).catch(() => {});
+}
 
 // Tocco sulla notifica: porta in primo piano Aura (o la apre) e mostra l'attività. Per la fine del focus basta portarla in
 // primo piano: il focus si vede già (o si riapre all'avvio).

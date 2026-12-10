@@ -38,14 +38,24 @@ Tutto è **facoltativo**. Finché l'utente non tocca "Attiva i promemoria" o "Cr
 - Le guide al Comando Rapido stanno nel foglio, con i pulsanti "Copia", e in `server/README.md`. Il link `?add=` resta valido come alternativa senza server.
 
 **Promemoria**
-- `Aura.reminders.buildReminders(tasks, { lead, now })` produce l'elenco per il server:
-  - include le attività non completate, con giorno e ora, ancora future;
+- `Aura.reminders.planReminders(tasks, { lead, now, focus, end })` produce l'elenco per il server (`list`) e il numero degli avvisi rimasti fuori per i limiti (`cut`); `buildReminders()` dà solo l'elenco:
+  - include le attività non completate, con giorno e ora, che hanno ancora un avviso da mandare;
   - `at` = ora dell'attività in ora locale (giusta anche nei giorni del cambio d'ora);
   - `fireAt = at − anticipo`;
-  - al massimo 100;
-  - `id` = `reminderId(id dell'attività)`: di solito l'id dell'attività. Diventa `x-` e 16 cifre esadecimali (due FNV-1a a 32 bit dell'id, sempre le stesse) quando il server non lo accetterebbe (`ITEM_ID`: con un id sbagliato rifiuta tutto l'elenco), o quando comincia con `focus-` (della fine del focus) o con `x-` (delle impronte). Succede solo con un backup scritto a mano: gli id fatti da Aura non sono mai così.
-- **Fine del focus** (fase 2b di [tre-modalita.md](tre-modalita.md)): con un focus in corso, `buildReminders(tasks, { lead, now, focus })` aggiunge un elemento per la fine (`focusReminder`): id `focus-<id dell'attività>`, `at` e `fireAt` uguali all'ora in cui finisce il tempo, titolo «Tempo finito: …». Niente in pausa, a tempo finito, per un'attività completata o con un id che il server non accetterebbe. Sta oltre i 100: il server ne accetta 200. Il server non lo distingue dagli altri.
+  - al massimo 100 attività, le più vicine; gli avvisi in più e quello alla fine sono sotto;
+  - `id` = `reminderId(id dell'attività)`: di solito l'id dell'attività. Diventa `x-` e 16 cifre esadecimali (due FNV-1a a 32 bit dell'id, sempre le stesse) quando il server non lo accetterebbe (`ITEM_ID`: con un id sbagliato rifiuta tutto l'elenco), quando comincia con `focus-` (della fine del focus) o con `x-` (delle impronte), o quando contiene `--` (degli avvisi in più). Succede solo con un backup scritto a mano: gli id fatti da Aura non sono mai così.
+- **Fine del focus** (fase 2b di [tre-modalita.md](tre-modalita.md)): con un focus in corso, `buildReminders(tasks, { lead, now, focus })` aggiunge un elemento per la fine (`focusReminder`): id `focus-<id dell'attività>`, `at` e `fireAt` uguali all'ora in cui finisce il tempo, titolo «Tempo finito: …». Niente in pausa, a tempo finito, per un'attività completata o con un id che il server non accetterebbe. Sta oltre i 199 avvisi delle attività: il server ne accetta 200. Il server non lo distingue dagli altri.
 - **Anticipo**: uno per tutte le attività (`LEADS`: 0, 5, 10, 15, 30, 60; predefinito 10).
+- **Quante volte avvisare** (P-002, passo 4): nel foglio dell'attività, solo con l'ora, «Quante volte avvisarti»: 1, 2 o 3 volte. La riga sotto dice quando, con l'anticipo di adesso: «Ti avviso 10 minuti prima, 5 minuti prima e all'ora.» (`planLabel(alertPlan(…))`); a promemoria spenti dice come accenderli.
+  - La scelta sta nel campo `alerts` dell'attività, 2 o 3, solo con l'ora; senza il campo vale 1 (vedi la guida tecnica, «Modello dei dati»). Passa alle volte successive di un'attività che si ripete e viaggia nei backup.
+  - Gli avvisi vanno dall'anticipo all'inizio, a distanze uguali arrotondate al minuto, l'ultimo all'inizio (`alertPlan()`): con 10 minuti e 3 volte a 10, 5 e 0 minuti; con 5 minuti a 5, 3 e 0; con 15 a 15, 8 e 0; con un'ora a 60, 30 e 0. Con 2 volte, all'anticipo e all'inizio.
+  - Con «All'ora» (anticipo 0) il primo è all'inizio e gli altri 5 e 10 minuti dopo, solo se cadono prima della fine del tempo previsto, o proprio alla fine se l'avviso alla fine è spento. Il service worker cambia la loro riga in «In programma dalle 18:00».
+- **Avviso alla fine** (P-002, passo 4): l'interruttore «Avvisami anche alla fine» nel foglio «Promemoria e Siri», spento all'inizio, aggiunge per ogni attività con promemoria un avviso quando finisce il tempo previsto (ora + durata). In `aura-tasks:remote` è `reminders.end: true`, presente solo se acceso.
+  - `at` e `fireAt` sono l'istante di fine, così il server lo manda fino a 15 minuti dopo la fine e non dopo l'inizio. `time` è l'ora di fine, calcolata dall'istante in ora locale e non sommando minuti alla stringa: il server scrive «Adesso, alle 10:30». Il titolo è «Tempo finito: …», al massimo 120 caratteri.
+  - Non c'è per l'attività in focus, che ha già la fine del focus.
+- **Id degli avvisi** (`noticeId()`): il primo avviso ha l'id di sempre (`reminderId()`), così il server continua la voce che ha già. Gli altri hanno lo stesso id, `--` e il nome: `--2` e `--3` (prima o all'inizio), `--dopo5` e `--dopo10` (dopo l'inizio), `--fine`. Se così passerebbe i 64 caratteri, al posto dell'id c'è la sua impronta `x-…`. Ogni id resta in `[A-Za-z0-9_-]{1,64}`, è diverso da quelli delle altre attività e non comincia mai con `focus-`. Due avvisi della stessa attività non cadono mai nello stesso minuto: lo prova un test su tutte le combinazioni di anticipo, volte, durata e avviso alla fine.
+- **Avvisi già passati**: nell'elenco restano solo gli avvisi con `at` ancora da venire. Se più avvisi di un'attività hanno già passato il loro `fireAt` (un'attività aggiunta o spostata a ridosso dell'ora), resta solo il più recente, che il server manda al primo giro: niente raffica, e niente doppioni, perché quelli già mandati restano segnati.
+- **Limiti** (condizione 4 della revisione di ChatGPT): il server tiene al massimo 200 voci per dispositivo e corpi fino a 64 KB, e con una voce in più rifiuta tutto l'elenco. L'app manda al massimo 199 avvisi, i più vicini (`MAX_NOTICES`), più la fine del focus; se l'elenco passa comunque i 64 KB (titoli lunghi con caratteri di più byte), toglie i più lontani (`MAX_BODY`). Nessun avviso si perde in silenzio: il foglio «Promemoria e Siri» dice «Per ora il server tiene solo gli avvisi più vicini: altri N li riceve quando riapri Aura.», e a ogni invio l'elenco si rifà con gli avvisi più vicini di quel momento.
 - **Invio dell'elenco**:
   - l'elenco completo va in `PUT /api/reminders` 2 secondi dopo ogni `commit()`, subito a ogni cambio del focus (inizio, pausa, Riprendi, +5 min, chiusura, tempo finito con Aura davanti), all'avvio, al ritorno nell'app e quando torna internet;
   - parte solo se l'impronta (`listKey`) è cambiata, e un invio alla volta;
@@ -55,10 +65,13 @@ Tutto è **facoltativo**. Finché l'utente non tocca "Attiva i promemoria" o "Cr
   - se siamo già dentro l'anticipo, l'avviso parte al primo giro;
   - un promemoria inviato resta **segnato** (`sent_at`) fino all'ora dell'attività, così rimandare l'elenco non lo fa ripartire. Riparte solo se cambia `fire_at`;
   - 404/410 cancellano la sottoscrizione; gli altri errori si ritentano fino a 5 volte;
-  - passati 15 minuti dall'ora dell'attività, il promemoria si scarta.
+  - passati 15 minuti dall'ora dell'attività (dal suo `at`), il promemoria si scarta;
+  - gli avvisi in più e quello alla fine sono voci come le altre, ognuna con il suo `sent_at`: il server non è cambiato e non va ripubblicato, il database neppure;
+  - **coda del Cron** (condizione 5): 10 avvisi al minuto per tutto il server, in ordine di `fire_at`. I test del server provano 200 avvisi di 5 dispositivi, tutti mandati con al massimo 4 minuti di ritardo, e 160 avvisi alla fine nello stesso minuto, tutti mandati entro i 15 minuti. Oltre 160 avvisi con lo stesso `at`, sommando tutti i dispositivi, gli ultimi si scarterebbero: con gli utenti di oggi non succede.
 - **Notifica**:
   - titolo = titolo dell'attività; testo "Tra 10 minuti, alle 10:00";
-  - toccandola si apre o torna in primo piano Aura con `?task=` e l'id del promemoria, e la card si evidenzia (`showReminder` in `app.js`). L'attività la ritrova `Aura.reminders.taskOfReminder()`: prima quella il cui promemoria ha quell'id, poi, solo se non c'è, quella che ha quell'id, come nelle notifiche di prima della fase 2b. In quest'ordine anche quando un'attività di un backup ha per id l'impronta di un'altra (nota di Codex);
+  - toccandola si apre o torna in primo piano Aura con `?task=` e l'id del promemoria, e la card si evidenzia (`showReminder` in `app.js`). L'attività la ritrova `Aura.reminders.taskOfReminder()`: prima quella il cui promemoria ha quell'id; poi, per un avviso in più (`--` e un nome di Aura), quella del suo primo avviso, dall'id del promemoria o dall'impronta; poi, solo se non c'è, quella che ha quell'id, come nelle notifiche di prima della fase 2b. In quest'ordine anche quando un'attività di un backup ha per id l'impronta di un'altra (nota di Codex);
+  - avvisi in più: quando ne arriva uno, il service worker toglie le notifiche già arrivate della stessa attività (tag con lo stesso id, o con lo stesso id, `--` e un nome), così resta solo l'ultima. La fine del focus e la notifica di prova non tolgono niente. Dove `getNotifications()` non c'è, restano tutte;
   - fine del focus: il service worker la riconosce dal tag `aura-focus-` e cambia la riga in «Tocca per completarla o per aggiungere 5 minuti.»; toccandola Aura si apre senza `?task=`, con il focus. A ogni cambio del focus l'app toglie le notifiche della fine già arrivate.
 - **iPhone**:
   - le notifiche funzionano solo con Aura installata sulla schermata Home e aperta dall'icona, con iOS 16.4 o successivo;
@@ -68,6 +81,7 @@ Tutto è **facoltativo**. Finché l'utente non tocca "Attiva i promemoria" o "Cr
 
 **Limiti noti**
 - L'elenco arriva al server solo quando l'app ha internet: un'attività aggiunta offline non avvisa finché l'app non si riapre online.
+- Allo stesso modo, un'attività completata, spostata o cancellata offline può ancora mandare un avviso già programmato, anche uno in più o quello alla fine: la garanzia «non avvisa più» vale da quando il server riceve il nuovo elenco (condizione 6 del passo 4).
 - Il codice va copiato dall'app installata, che su iPhone ha un archivio separato da Safari.
 
 **Limiti del piano gratuito**: 100.000 richieste al giorno, 10 ms di CPU per richiesta, 50 sottorichieste, D1 con 100.000 scritture al giorno. Il server ha i suoi limiti:

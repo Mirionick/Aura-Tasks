@@ -17,8 +17,8 @@
 **Card**: il titolo sta dentro `<button class="task__edit" data-action="edit">`, il cui `::after` (`position: absolute; inset: 0` dentro `.task__body`) copre tutto il corpo della card. Per il lettore di schermo è "Modifica: Dentista".
 
 **Logica** (`js/tasks.js`):
-- `editableFields(task)`: titolo, durata, energia, giorno e ora;
-- `updateTask(tasks, id, value)` → `{ tasks, previous, changed }`. Cambia **solo** quei 5 campi; `id`, `createdAt`, completamento, **`pointsAwarded`** e campi sconosciuti restano.
+- `editableFields(task)`: titolo, durata, energia, giorno, ora, ripetizione (`repeat`, P-005) e quante volte avvisare (`alerts`, P-002 passo 4: c'è solo se è più di 1, con l'ora);
+- `updateTask(tasks, id, value)` → `{ tasks, previous, changed }`. Cambia **solo** quei campi, e toglie `alerts` se torna a 1 o se l'ora sparisce; `id`, `createdAt`, completamento, **`pointsAwarded`** e campi sconosciuti restano.
 
 **Punti**: modificare un'attività **non cambia i punti già assegnati**.
 - `commit()` lascia il registro com'è, e `pointsAwarded` resta quello del completamento: togliendo la spunta si tolgono esattamente quei punti.
@@ -27,6 +27,6 @@
 **`app.js`**
 - `openEditSheet(id)` imposta `editingId` a ogni apertura; `openAddSheet()` torna alla modalità "nuova", quindi Siri, `?add=` e "+" non cambiano.
 - Il minimo del calendario comprende il giorno di un'attività in ritardo.
-- "Annulla" rimette i 5 campi con `updateTask`, quindi resta coerente anche se nel frattempo l'attività è stata completata.
+- "Annulla" rimette quei campi con `updateTask`, quindi resta coerente anche se nel frattempo l'attività è stata completata.
 - Una card in animazione (`busy`) non si apre.
 - Con i promemoria attivi, `commit()` rimanda già l'elenco al server con il titolo o l'ora nuovi.

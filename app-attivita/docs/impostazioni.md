@@ -14,7 +14,7 @@ Un indice a gruppi. Ogni riga ha icona, nome, **stato di adesso** e freccia, e a
 |---|---|---|
 | Assistente e permessi | «Spento», oppure «Acceso · chiede sempre», «Acceso · aggiunge da solo», «Acceso · cambia da solo», «Acceso · aggiunge e cambia da solo» | foglio «Assistente», dall'inizio; lì c'è anche l'interruttore «La sera, chiedimi com'è andata» (P-002, passo 2; [aura-volto.md](aura-volto.md), «La sera») |
 | Cosa ha fatto l'assistente | «Ancora niente», «1 azione negli ultimi 30 giorni», «7 azioni negli ultimi 30 giorni» | foglio «Assistente», dall'elenco |
-| Promemoria | «Attivi · 10 minuti prima» (l'anticipo scelto), «Spenti», oppure perché non si possono attivare: «Spenti · serve Aura sulla schermata Home», «Non supportati da questo browser», «Spenti · notifiche bloccate» | foglio «Promemoria e Siri», dall'inizio |
+| Promemoria | «Attivi · 10 minuti prima» (l'anticipo scelto; «Attivi · 10 minuti prima e alla fine» con l'avviso alla fine, P-002 passo 4), «Spenti», oppure perché non si possono attivare: «Spenti · serve Aura sulla schermata Home», «Non supportati da questo browser», «Spenti · notifiche bloccate» | foglio «Promemoria e Siri», dall'inizio |
 | Comando Rapido di Siri | «Codice creato» oppure «Da configurare» | foglio «Promemoria e Siri», dal riquadro del Comando Rapido |
 | Claude (P-006, passo 6.2) | «Collegato» oppure «Da collegare»; «Controllo…» mentre chiede lo stato al server, «Stato non disponibile» se non riesce a saperlo | foglio «Claude» ([connettore-claude.md](connettore-claude.md)) |
 | Tema | il tema scelto e che cosa fa: «Automatico: segue le impostazioni del telefono», «Chiaro: luminoso, ideale di giorno», «Scuro: riposante per gli occhi, perfetto la sera» | nessun foglio: le tre scelte sono nella riga |

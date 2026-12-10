@@ -8,21 +8,42 @@
 (function (Aura) {
   'use strict';
 
-  const { utils, focus: F } = Aura;
+  const { utils, focus: F, tasks: T } = Aura;
 
   const MINUTE_MS = 60 * 1000;
   /** Anticipi possibili, in minuti. 0 = all'ora esatta dell'attività. */
   const LEADS = [0, 5, 10, 15, 30, 60];
   const DEFAULT_LEAD = 10;
+  /** Attività con promemoria nell'elenco: le 100 più vicine, come prima del passo 4 di P-002. */
   const MAX_REMINDERS = 100;
+  /**
+   * Avvisi nell'elenco (passo 4 di P-002): il server ne accetta 200 per dispositivo (LIMITS.reminders in
+   * server/src/index.js), e uno resta per la fine del focus.
+   */
+  const MAX_NOTICES = 199;
+  /** Byte del corpo di PUT /api/reminders che il server accetta (LIMITS.largeBody): oltre, rifiuta tutto. */
+  const MAX_BODY = 64 * 1024;
   const TITLE_MAX = 120;
   /** Fine del focus (tre modalità, fase 2b): l'id dell'elemento è «focus-<id dell'attività>», il titolo comincia così. */
   const FOCUS_PREFIX = 'focus-';
+  /** Comincia così anche il titolo dell'avviso alla fine del tempo previsto di un'attività (passo 4 di P-002). */
   const FOCUS_TITLE = 'Tempo finito: ';
   /** Gli id che il server accetta (ITEM_ID in server/src/index.js): con uno solo diverso rifiuta tutto l'elenco. */
   const SERVER_ID = /^[A-Za-z0-9_-]{1,64}$/;
   /** Promemoria di un'attività con un id che non si può mandare così com'è: «x-» e l'impronta dell'id (reminderId). */
   const HASH_PREFIX = 'x-';
+  /**
+   * Gli avvisi in più di un'attività (passo 4 di P-002) hanno l'id del promemoria, «--» e il loro nome (noticeId):
+   * - «2» e «3»: il secondo e il terzo avviso, prima dell'inizio o all'inizio;
+   * - «dopo5» e «dopo10»: con «All'ora», quelli dopo l'inizio (il service worker ne cambia la riga sotto il titolo);
+   * - «fine»: l'avviso alla fine del tempo previsto.
+   * L'id del promemoria di un'attività non contiene mai «--» (reminderId), quindi l'id di un avviso si legge sempre
+   * all'indietro (taskOfReminder). Il primo avviso ha l'id del promemoria di sempre: il server lo riconosce.
+   */
+  const NOTICE_SEP = '--';
+  const NOTICE_NAME = /^(?:[23]|dopo\d{1,3}|fine)$/;
+  /** Con «All'ora» (anticipo 0) gli avvisi in più vengono dopo l'inizio, ogni 5 minuti. */
+  const AFTER_STEP = 5;
 
   /** FNV-1a a 32 bit di un testo, con il seme dato. */
   function fnv1a(text, seed) {
@@ -34,30 +55,56 @@
     return hash;
   }
 
-  /**
-   * Id del promemoria di un'attività. Di solito è l'id dell'attività. Diventa «x-» e 16 cifre esadecimali, sempre le stesse
-   * per lo stesso id, quando l'id (per esempio di un backup scritto a mano):
-   * - il server non lo accetterebbe, e rifiuterebbe tutto l'elenco;
-   * - comincia con «focus-», che è della fine del focus (tag «aura-focus-» nel service worker);
-   * - comincia con «x-», così un id passato com'è non è mai uguale all'impronta di un altro.
-   * Il tocco sulla notifica ritrova l'attività dall'id del promemoria con taskOfReminder.
-   */
-  function reminderId(taskId) {
-    const id = String(taskId);
-    if (SERVER_ID.test(id) && !id.startsWith(FOCUS_PREFIX) && !id.startsWith(HASH_PREFIX)) return id;
+  /** L'impronta di un id: «x-» e 16 cifre esadecimali (due FNV-1a a 32 bit), sempre le stesse per lo stesso id. */
+  function hashId(id) {
     const hex = seed => fnv1a(id, seed).toString(16).padStart(8, '0');
     return HASH_PREFIX + hex(0x811c9dc5) + hex(0x050c5d1f);
   }
 
   /**
+   * Id del promemoria di un'attività. Di solito è l'id dell'attività. Diventa la sua impronta (hashId) quando l'id (per
+   * esempio di un backup scritto a mano):
+   * - il server non lo accetterebbe, e rifiuterebbe tutto l'elenco;
+   * - comincia con «focus-», che è della fine del focus (tag «aura-focus-» nel service worker);
+   * - comincia con «x-», così un id passato com'è non è mai uguale all'impronta di un altro;
+   * - contiene «--», che negli avvisi in più separa l'id del promemoria dal nome dell'avviso (noticeId).
+   * Il tocco sulla notifica ritrova l'attività dall'id del promemoria con taskOfReminder.
+   */
+  function reminderId(taskId) {
+    const id = String(taskId);
+    if (SERVER_ID.test(id) && !id.startsWith(FOCUS_PREFIX) && !id.startsWith(HASH_PREFIX) && !id.includes(NOTICE_SEP)) return id;
+    return hashId(id);
+  }
+
+  /**
+   * Id di un avviso di un'attività (passo 4 di P-002): per il primo (`name` vuoto) l'id del promemoria; per gli altri
+   * l'id del promemoria, «--» e il nome. Se così passerebbe i 64 caratteri, al posto dell'id del promemoria c'è la sua
+   * impronta. Sempre accettato dal server.
+   */
+  function noticeId(taskId, name) {
+    const base = reminderId(taskId);
+    if (!name) return base;
+    const id = base + NOTICE_SEP + name;
+    return id.length <= 64 ? id : hashId(String(taskId)) + NOTICE_SEP + name;
+  }
+
+  /**
    * L'attività di una notifica toccata, dall'id del suo promemoria (il `?task=` della notifica); null se non c'è.
    * Prima per reminderId: un'attività di un backup può avere come id proprio l'impronta di un'altra, e il tocco deve aprire
-   * quella della notifica (nota di Codex). Poi per id, solo se nessuna impronta corrisponde: le notifiche arrivate prima
-   * della fase 2b avevano sempre l'id dell'attività.
+   * quella della notifica (nota di Codex). Poi, per un avviso in più (noticeId), l'attività del suo promemoria. Poi per
+   * id, solo se niente corrisponde: le notifiche arrivate prima della fase 2b avevano sempre l'id dell'attività.
    */
   function taskOfReminder(tasks, id) {
     if (!id) return null;
-    return tasks.find(task => reminderId(task.id) === id) || tasks.find(task => task.id === id) || null;
+    const own = tasks.find(task => reminderId(task.id) === id);
+    if (own) return own;
+    const cut = id.indexOf(NOTICE_SEP);
+    if (cut > 0 && NOTICE_NAME.test(id.slice(cut + NOTICE_SEP.length))) {
+      const base = id.slice(0, cut);
+      const owner = tasks.find(task => reminderId(task.id) === base || hashId(String(task.id)) === base);
+      if (owner) return owner;
+    }
+    return tasks.find(task => task.id === id) || null;
   }
 
   /** Istante (ms) di un'attività con giorno e ora, in ora locale; null se manca uno dei due. */
@@ -72,27 +119,130 @@
   const byFireAt = (a, b) => a.fireAt - b.fireAt || (a.id < b.id ? -1 : a.id > b.id ? 1 : 0);
 
   /**
-   * Elenco per il server: attività non completate, con giorno e ora, ancora da venire.
-   * - `id`: reminderId dell'attività, che il server accetta sempre e che non comincia mai con «focus-».
-   * - `at`: ora dell'attività; `fireAt`: quando avvisare, cioè `at` meno l'anticipo (in ms).
-   * - Se l'avviso cade nel passato (attività aggiunta a ridosso dell'ora), il server avvisa al giro successivo.
-   * - Ordinato per avviso, al massimo MAX_REMINDERS.
-   * - `focus`: il focus in corso, se c'è. La sua fine è un elemento in più (focusReminder), anche oltre i MAX_REMINDERS:
-   *   il server ne accetta 200.
+   * Quando avvisare per un'attività (passo 4 di P-002), in minuti dal suo inizio: negativi prima, 0 all'inizio.
+   * - `alerts` avvisi (1, 2 o 3) dall'anticipo all'inizio, a distanze uguali arrotondate al minuto, l'ultimo all'inizio:
+   *   con 10 minuti e 3 volte a −10, −5 e 0; con 2 volte a −10 e 0; con 1 solo, all'anticipo, come prima.
+   * - Con l'anticipo 0 («All'ora») quelli in più vengono dopo l'inizio, ogni 5 minuti, dentro la durata prevista.
+   * - Con `end`, anche alla fine della durata prevista; un avviso in più che cadrebbe lì lascia il posto a questo.
+   * Due avvisi non cadono mai nello stesso minuto. Restituisce [{ name, minutes, end }] in ordine di tempo: `name` è il
+   * nome dell'avviso nel suo id (noticeId), vuoto per il primo.
+   */
+  function alertPlan({ alerts = 1, lead = DEFAULT_LEAD, duration = T.DEFAULTS.duration, end = false } = {}) {
+    const count = T.ALERTS.includes(alerts) ? alerts : 1;
+    const before = LEADS.includes(lead) ? lead : DEFAULT_LEAD;
+    const length = Number.isInteger(duration) && duration >= T.LIMITS.durationMin && duration <= T.LIMITS.durationMax
+      ? duration : T.DEFAULTS.duration;
+    const plan = [];
+    for (let k = 0; k < count; k++) {
+      if (before > 0) {
+        const ahead = count === 1 ? before : Math.round(before * (count - 1 - k) / (count - 1));
+        plan.push({ name: k === 0 ? '' : String(k + 1), minutes: ahead === 0 ? 0 : -ahead, end: false });
+      } else {
+        const minutes = k * AFTER_STEP;
+        if (minutes < length || (minutes === length && !end)) plan.push({ name: k === 0 ? '' : 'dopo' + minutes, minutes, end: false });
+      }
+    }
+    if (end) plan.push({ name: 'fine', minutes: length, end: true });
+    return plan;
+  }
+
+  /** «10 minuti prima, 5 minuti prima e all'ora», «all'ora e 5 minuti dopo», «… e alla fine»: un piano di alertPlan a parole. */
+  function planLabel(plan) {
+    const parts = plan.map(item => {
+      if (item.end) return 'alla fine';
+      if (item.minutes === 0) return 'all\'ora';
+      const amount = Math.abs(item.minutes);
+      return (amount === 60 ? 'un\'ora' : amount + ' minuti') + (item.minutes < 0 ? ' prima' : ' dopo');
+    });
+    return parts.length > 1 ? parts.slice(0, -1).join(', ') + ' e ' + parts[parts.length - 1] : parts.join('');
+  }
+
+  /**
+   * Un avviso del piano come elemento dell'elenco per il server.
+   * - Prima dell'inizio `at` è l'inizio e `fireAt` l'avviso, come il promemoria di sempre.
+   * - All'inizio e dopo, `at` e `fireAt` sono l'avviso: il server vuole `fireAt` ≤ `at`, e scarta un elemento 15 minuti
+   *   dopo il suo `at`. `time` resta l'ora dell'attività: la riga sotto il titolo la dice.
+   * - Alla fine: `at`, `fireAt` e `time` sono la fine, con l'ora presa dall'istante in ora locale; il titolo comincia con
+   *   «Tempo finito: ».
+   */
+  function toNotice(task, start, item) {
+    const moment = start + item.minutes * MINUTE_MS;
+    const id = noticeId(task.id, item.name);
+    if (item.end) {
+      return { id, at: moment, fireAt: moment, title: (FOCUS_TITLE + task.title).slice(0, TITLE_MAX), time: utils.formatTime(new Date(moment)) };
+    }
+    return { id, at: Math.max(start, moment), fireAt: moment, title: task.title.slice(0, TITLE_MAX), time: task.time };
+  }
+
+  /**
+   * Toglie dalla fine dell'elenco (gli avvisi più lontani) finché il corpo di PUT /api/reminders sta in MAX_BODY byte,
+   * tranne `keep` (la fine del focus). Restituisce quanti ne ha tolti.
+   */
+  function fitBody(list, keep) {
+    const encoder = new TextEncoder();
+    const sizes = list.map(item => encoder.encode(JSON.stringify(item)).length);
+    const total = () => '{"reminders":[]}'.length + sizes.reduce((sum, size) => sum + size, 0) + Math.max(0, sizes.length - 1);
+    let removed = 0;
+    for (let i = list.length - 1; i >= 0 && total() > MAX_BODY; i--) {
+      if (list[i] === keep) continue;
+      list.splice(i, 1);
+      sizes.splice(i, 1);
+      removed++;
+    }
+    return removed;
+  }
+
+  /**
+   * Elenco per il server e quanti avvisi restano fuori per i limiti: { list, cut }.
+   * - Attività non completate, con giorno e ora. Per ognuna gli avvisi di alertPlan, con l'anticipo `lead`, il numero di
+   *   avvisi scelto nell'attività (`alerts`, Aura.tasks.alertsOf) e, con `end`, l'avviso alla fine. Solo quelli con `at`
+   *   ancora da venire.
+   * - Se più avvisi di un'attività sono già passati (aggiunta o spostata a ridosso dell'ora), resta solo l'ultimo, che il
+   *   server manda al primo giro: niente raffica.
+   * - Al massimo MAX_REMINDERS attività e MAX_NOTICES avvisi, i più vicini, e un corpo che il server accetta (fitBody).
+   *   Gli altri non si perdono: si mandano quando l'elenco si rifà, più avanti; `cut` dice quanti sono, e l'app lo scrive.
+   * - `focus`: il focus in corso, se c'è. La sua fine è un elemento in più (focusReminder), oltre i limiti: il server ne
+   *   accetta 200. Durante il suo focus un'attività non ha l'avviso della fine prevista, che sarebbe un doppione.
    * `now` (Date o ms) è un parametro, così i test non dipendono dall'orologio.
    */
-  function buildReminders(tasks, { lead, now, focus = null }) {
+  function planReminders(tasks, { lead, now, focus = null, end = false }) {
     const nowMs = typeof now === 'number' ? now : now.getTime();
-    const leadMs = (LEADS.includes(lead) ? lead : DEFAULT_LEAD) * MINUTE_MS;
-    const list = tasks
-      .filter(task => !task.done)
-      .map(task => ({ task, at: taskMoment(task) }))
-      .filter(item => item.at !== null && item.at > nowMs)
-      .map(({ task, at }) => ({ id: reminderId(task.id), at, fireAt: at - leadMs, title: task.title.slice(0, TITLE_MAX), time: task.time }))
-      .sort(byFireAt)
-      .slice(0, MAX_REMINDERS);
-    const end = focusReminder(focus, tasks, nowMs);
-    return end ? list.concat(end).sort(byFireAt) : list;
+    const before = LEADS.includes(lead) ? lead : DEFAULT_LEAD;
+    const focusEnd = focusReminder(focus, tasks, nowMs);
+    const notices = [];
+    tasks.forEach(task => {
+      const start = task.done ? null : taskMoment(task);
+      if (start === null) return;
+      const withEnd = end === true && !(focusEnd && focus.taskId === task.id);
+      const own = alertPlan({ alerts: T.alertsOf(task), lead: before, duration: task.duration, end: withEnd })
+        .map(item => toNotice(task, start, item))
+        .filter(notice => notice.at > nowMs);
+      const past = own.filter(notice => notice.fireAt <= nowMs);
+      own.forEach(notice => {
+        if (notice.fireAt > nowMs || notice === past[past.length - 1]) notices.push({ notice, taskId: task.id });
+      });
+    });
+    notices.sort((a, b) => byFireAt(a.notice, b.notice));
+    const chosen = new Set();
+    const list = [];
+    let cut = 0;
+    notices.forEach(({ notice, taskId }) => {
+      if (list.length >= MAX_NOTICES || (!chosen.has(taskId) && chosen.size >= MAX_REMINDERS)) {
+        cut++;
+        return;
+      }
+      chosen.add(taskId);
+      list.push(notice);
+    });
+    if (focusEnd) list.push(focusEnd);
+    list.sort(byFireAt);
+    cut += fitBody(list, focusEnd);
+    return { list, cut };
+  }
+
+  /** L'elenco di planReminders, senza il conto degli avvisi rimasti fuori. */
+  function buildReminders(tasks, options) {
+    return planReminders(tasks, options).list;
   }
 
   /**
@@ -125,7 +275,13 @@
     return lead + ' minuti prima';
   }
 
+  /** Le impostazioni dei promemoria a parole: «10 minuti prima», con l'avviso alla fine «10 minuti prima e alla fine». */
+  function noticesLabel({ lead, end }) {
+    return leadLabel(lead) + (end === true ? ' e alla fine' : '');
+  }
+
   Aura.reminders = {
-    LEADS, DEFAULT_LEAD, MAX_REMINDERS, FOCUS_PREFIX, taskMoment, reminderId, taskOfReminder, buildReminders, focusReminder, listKey, leadLabel
+    LEADS, DEFAULT_LEAD, MAX_REMINDERS, MAX_NOTICES, MAX_BODY, FOCUS_PREFIX, taskMoment, reminderId, noticeId, taskOfReminder,
+    alertPlan, planLabel, planReminders, buildReminders, focusReminder, listKey, leadLabel, noticesLabel
   };
 })(window.Aura = window.Aura || {});
