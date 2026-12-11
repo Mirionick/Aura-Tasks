@@ -3017,7 +3017,9 @@
       sync: syncCtl.brief()
     }),
     onInstallChange: () => { if (settingsCtl) settingsCtl.sync(); }, // la riga «Aura sul computer»
-    onWide: () => { if (agendaCtl) agendaCtl.refreshSide(); } // «La tua giornata» compare o sparisce
+    // «La tua giornata» compare o sparisce; l'Agenda passa dalla disposizione del telefono a quella del computer (con
+    // «Mese | Settimana») e viceversa
+    onWide: () => { if (agendaCtl) agendaCtl.render(new Date()); }
   });
   // La rotella e i fogli «Impostazioni» e «Privacy»: un indice che apre i fogli qui sopra.
   settingsCtl = SettingsUI.init({
@@ -3063,7 +3065,9 @@
     setPrefs,
     setEdited: id => { editedId = id; },
     isActive: () => activeTab === 'agenda',
-    isWide: () => sideReady && computerCtl.isWide() // sul computer, «La tua giornata» accanto alla lista di Focus
+    isWide: () => sideReady && computerCtl.isWide(), // sul computer, «La tua giornata» accanto alla lista di Focus
+    // Sul computer, subito: con «Settimana» la settimana su sette colonne è l'Agenda, e si disegna già alla prima volta
+    wideLayout: () => computerCtl.isWide()
   });
 
   // Motivazione: livello, «La tua settimana» con l'obiettivo salvato (prefs.weeklyGoal) e «I tuoi numeri», a ogni render().

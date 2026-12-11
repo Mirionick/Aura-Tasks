@@ -1,11 +1,13 @@
 /*
- * Aura Tasks — Aura sul computer (P-007, passo 7.1; specifica in docs/computer.md).
+ * Aura Tasks — Aura sul computer (P-007, passi 7.1 e 7.2; specifica in docs/computer.md).
  * Questo foglio si carica con media="(min-width: 1200px)" (index.html): sotto i 1200 px non vale niente e l'app resta
  * quella del telefono, pixel per pixel. Gli elementi sono gli stessi, nello stesso ordine, disposti per lo schermo grande:
  * - la barra delle schede diventa la barra laterale a sinistra, con «Nuova attività» in cima e l'account in fondo;
  * - intestazione e contenuto fino a 1160 px;
- * - Focus: la lista e, a destra, «La tua giornata» (js/ui-agenda.js); Agenda: il calendario fermo a sinistra e il resto
- *   a destra; Motivazione: le card su due colonne, nello stesso ordine di lettura del telefono.
+ * - Focus: la lista e, a destra, «La tua giornata» (js/ui-agenda.js); Agenda: «Mese | Settimana», con il mese il
+ *   calendario fermo a sinistra e il resto a destra, con la settimana sette colonne e «Da pianificare» sotto (passo 7.2),
+ *   e le card da trascinare con il mouse (js/ui-drag.js); Motivazione: le card su due colonne, nello stesso ordine di
+ *   lettura del telefono.
  * Come in style.css: nelle animazioni solo transform e opacity; le misure del testo passano da var(--px).
  */
 
@@ -153,12 +155,12 @@ dialog .toast { left: 50%; }
 .music__list { gap: 6px; }
 .mood { padding-inline: 8px; }
 
-/* ---------- Agenda: il calendario fermo a sinistra, il giorno scelto e il resto a destra ---------- */
+/* ---------- Agenda: il calendario fermo a sinistra, la barra, il giorno scelto e il resto a destra ---------- */
 
 #tab-agenda {
   display: grid;
   grid-template-columns: var(--cal-w) minmax(0, 1fr);
-  grid-template-rows: repeat(3, auto) 1fr;
+  grid-template-rows: repeat(4, auto) 1fr;
   column-gap: var(--columns-gap);
   align-items: start;
 }
@@ -168,7 +170,218 @@ dialog .toast { left: 50%; }
   top: 20px;
   grid-column: 1;
   grid-row: 1 / -1;
+  padding-bottom: 8px; /* al posto della maniglia */
 }
+/* «Solo la settimana» lascia il posto a «Mese | Settimana»: sul computer il calendario ha sempre tutto il mese */
+.cal__handle { display: none; }
+
+/* La barra in cima all'Agenda (passo 7.2), una card come il calendario, sul bordo dell'intestazione come lui: con il mese
+   a destra, all'altezza del calendario, con l'invito a trascinare; con la settimana su tutta la larghezza, con il titolo
+   della settimana, «Oggi» e le frecce */
+.agenda-bar {
+  position: relative;
+  z-index: 1;
+  display: flex;
+  align-items: center;
+  gap: 4px 10px;
+  min-height: var(--tap);
+  margin: calc(-14px - var(--cta-h) / 2) 0 16px;
+  padding: 0 6px 0 16px;
+  border: 1px solid var(--card-border);
+  border-radius: var(--radius);
+  background: var(--surface);
+  box-shadow: var(--shadow-card);
+}
+.agenda-bar__title {
+  flex: 1;
+  min-width: 0;
+  font-size: calc(17 * var(--px-ui));
+  font-weight: 800;
+  letter-spacing: -.01em;
+}
+.agenda-bar__hint {
+  display: none;
+  flex: 1;
+  min-width: 0;
+  margin: 0;
+  color: var(--text-3);
+  font-size: calc(13 * var(--px));
+  line-height: 1.3;
+  text-wrap: balance;
+}
+.agenda-bar__nav { display: flex; align-items: center; gap: 2px; }
+/* L'invito a trascinare solo dove c'è un mouse o un trackpad: con il dito non si trascina */
+@media (any-pointer: fine) {
+  .agenda-bar__hint { display: block; }
+}
+/* Senza l'invito (con il dito) «Mese | Settimana» resta a destra */
+.seg { display: flex; flex: none; gap: 2px; margin-left: auto; padding: 3px; border-radius: 999px; background: var(--field-bg); }
+.seg__btn {
+  min-height: 34px;
+  padding: 0 16px;
+  border: 0;
+  border-radius: 999px;
+  background: none;
+  color: var(--text-2);
+  font-size: calc(14 * var(--px-ui));
+  font-weight: 700;
+  transition: background-color var(--dur-color) var(--ease-out), color var(--dur-color) var(--ease-out);
+}
+.seg__btn[aria-pressed="true"] { background: var(--surface); box-shadow: var(--shadow-card-hover); color: var(--accent-text); }
+.seg__btn:focus-visible { outline: 2px solid var(--accent-text); outline-offset: 2px; }
+@media (hover: hover) {
+  .seg__btn:not([aria-pressed="true"]):hover { color: var(--text); }
+}
+
+/* ---------- Agenda con la settimana: sette colonne su tutta la larghezza, «Da pianificare» sotto ---------- */
+
+#tab-agenda.is-week { display: block; }
+.wk {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  gap: 8px;
+  margin-bottom: 24px;
+}
+.wk-col {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  min-width: 0;
+  min-height: 320px;
+  padding: 10px 6px 6px; /* a 1200 px una colonna è larga 119 px: il posto va alle card */
+  border: 1px solid var(--card-border);
+  border-radius: var(--radius);
+  background: var(--surface);
+  box-shadow: var(--shadow-card);
+}
+.wk-col.is-past { background: var(--field-bg); box-shadow: none; }
+.wk-col.is-today { border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent), var(--shadow-card); }
+.wk-col__head { padding: 0 3px; font-size: calc(14.5 * var(--px)); line-height: 1.3; }
+.wk-col__day { display: flex; align-items: center; gap: 6px; }
+.wk-col__name { color: var(--text-2); font-weight: 700; }
+.wk-col__num { font-weight: 800; font-variant-numeric: tabular-nums; }
+.wk-col.is-today .wk-col__num { padding: 0 8px; border-radius: 999px; background: var(--accent); color: var(--on-accent); }
+.wk-col__info { margin: 0; padding: 0 3px; color: var(--text-3); font-size: calc(12.5 * var(--px)); line-height: 1.35; text-wrap: balance; }
+.wk-list { display: grid; gap: 8px; margin: 0; padding: 0; list-style: none; }
+.wk-col__foot { margin-top: auto; }
+.wk-add {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  width: 100%;
+  min-height: 36px;
+  padding: 4px 6px;
+  border: 1.5px dashed var(--border-strong);
+  border-radius: var(--radius-sm);
+  background: none;
+  color: var(--text-2);
+  font-size: calc(13 * var(--px));
+  font-weight: 700;
+}
+/* Con il dito (un iPad da 12,9" in orizzontale ha questa disposizione) «Mese», «Settimana» e «Aggiungi» sono alti 44 px */
+@media (any-pointer: coarse) {
+  .seg__btn,
+  .wk-add { min-height: var(--tap); }
+}
+.wk-add .icon { width: 14px; height: 14px; }
+@media (hover: hover) {
+  .wk-add:hover { background: var(--hover); color: var(--accent-text); }
+}
+
+/* La card della settimana: un pulsante che apre la modifica, e si trascina con il mouse */
+.wk-card {
+  position: relative;
+  display: grid;
+  gap: 2px;
+  width: 100%;
+  padding: 7px 8px 8px;
+  border: 1px solid var(--card-border);
+  border-radius: var(--radius-sm);
+  background: var(--surface);
+  color: var(--text);
+  text-align: left;
+}
+.wk-card__time { color: var(--accent-text); font-size: calc(12.5 * var(--px)); font-weight: 800; font-variant-numeric: tabular-nums; }
+/* Nelle colonne strette una parola lunga («presentazione») va a capo con il trattino, dove il browser lo sa fare */
+/* A 1200 px una card è stretta: le parole lunghe vanno a capo con il trattino, ma solo da 8 lettere e con almeno 4 per parte
+   («presenta-zione», non «nu-mero») */
+.wk-card__title { font-size: calc(14 * var(--px)); font-weight: 700; line-height: 1.25; overflow-wrap: break-word; -webkit-hyphens: auto; hyphens: auto; hyphenate-limit-chars: 8 4 4; text-wrap: pretty; }
+.wk-card__meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 2px 4px;
+  color: var(--text-2);
+  font-size: calc(12.5 * var(--px));
+  font-weight: 600;
+  line-height: 1.3;
+}
+.wk-card__meta .icon { width: 13px; height: 13px; color: var(--accent-text); }
+.wk-card.is-late .wk-card__time { color: var(--danger); }
+.wk-card.is-overdue { border-color: var(--danger); }
+.wk-card.is-overdue .wk-card__meta { color: var(--danger); }
+.wk-card.is-done { background: none; }
+.wk-card.is-done .wk-card__time { color: var(--text-3); }
+.wk-card.is-done .wk-card__title { color: var(--text-3); text-decoration: line-through; text-decoration-thickness: 1.5px; }
+/* «Torna: …»: un'anteprima, tratteggiata come nel giorno scelto */
+.wk-card--return { border: 1.5px dashed var(--border-strong); background: none; }
+.wk-card--return .wk-card__title { font-size: calc(13.5 * var(--px)); }
+/* Il bagliore della card appena lasciata in un altro giorno: un livello che sfuma, come per le card modificate */
+.wk-card::after {
+  content: "";
+  position: absolute;
+  inset: -1px;
+  border-radius: inherit;
+  box-shadow: 0 0 0 2px var(--accent), 0 6px 18px var(--focus-ring);
+  opacity: 0;
+  pointer-events: none;
+}
+.wk-card.is-landed::after { animation: glow-fade var(--dur-glow) var(--ease-out); }
+@media (hover: hover) {
+  .wk-card:hover { border-color: var(--border-strong); }
+  .wk-card--return:hover { background: var(--hover); }
+}
+
+/* «Da pianificare» con la settimana: una card larga, con le card piccole in fila; si vede anche vuota */
+#agenda-unplanned.is-week {
+  padding: 12px 14px 14px;
+  border: 1px solid var(--card-border);
+  border-radius: var(--radius);
+  background: var(--surface);
+  box-shadow: var(--shadow-card);
+}
+#agenda-unplanned.is-week .task-list { grid-template-columns: repeat(auto-fill, minmax(170px, 1fr)); gap: 10px; }
+.wk-empty { padding: 2px 4px; color: var(--text-3); font-size: calc(13.5 * var(--px)); }
+.wk-hint { display: none; margin: 0 0 0 auto; color: var(--text-3); font-size: calc(13 * var(--px)); }
+@media (any-pointer: fine) {
+  .wk-hint { display: block; }
+}
+
+/* ---------- Trascinare con il mouse (js/ui-drag.js) ---------- */
+
+/* La card da cui si parte resta al suo posto, tenue; quella che segue il mouse sta sopra tutto, e non riceve il mouse */
+.wk-card.is-drag-source,
+.task.is-drag-source { opacity: .35; }
+.drag-chip {
+  position: fixed;
+  z-index: 60;
+  top: 0;
+  left: 0;
+  pointer-events: none;
+  will-change: transform;
+}
+.drag-chip__card { border-color: var(--accent); box-shadow: var(--shadow-dialog); }
+/* Dove si può lasciare: il posto si accende */
+.wk-col.is-drop { background: var(--accent-soft); outline: 2px dashed var(--accent); outline-offset: -2px; }
+#agenda-unplanned.is-drop { background: var(--accent-soft); outline: 2px dashed var(--accent); outline-offset: -2px; }
+#agenda-unplanned:not(.is-week).is-drop { border-radius: var(--radius); box-shadow: 0 0 0 8px var(--accent-soft); outline-offset: 6px; }
+.cal__day.is-drop .cal__num { background: var(--accent-soft); box-shadow: inset 0 0 0 2px var(--accent); color: var(--accent-text); }
+/* Mentre si trascina niente testo selezionato; il puntatore dice se lì la card resta */
+html.is-dragging,
+html.is-dragging * { cursor: grabbing !important; -webkit-user-select: none; user-select: none; }
+html.is-dragging.is-refused,
+html.is-dragging.is-refused * { cursor: no-drop !important; }
 
 /* ---------- Motivazione: le card su due colonne ---------- */
 

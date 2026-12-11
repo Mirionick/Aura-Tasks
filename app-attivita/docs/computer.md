@@ -1,8 +1,10 @@
-# Aura sul computer (passo 7.1 realizzato, gratuito; da provare sul computer)
+# Aura sul computer (passi 7.1 e 7.2 realizzati, gratuiti; da provare sul computer)
 
 Passo 7.1 di [P-007](../../docs/proposte/P-007.md): sul computer, con la finestra larga **almeno 1200 px**, Aura si dispone per lo schermo grande. È la stessa app, allo stesso indirizzo, con gli stessi dati: cambia solo la disposizione. Sotto i 1200 px (telefono, iPad in verticale, finestre strette) resta identica, pixel per pixel.
 
 La disposizione è un foglio di stile a parte, `css/pc.css`. Gli elementi nuovi sono tre, tutti nascosti sotto i 1200 px: «La tua giornata» in Focus, il fondo della barra laterale e la riga «Aura sul computer» delle Impostazioni, con il suo foglio. La logica pura sta in `js/computer.js` (`Aura.computer`), la pagina in `js/ui-computer.js` (`Aura.computerUI`) e, per «La tua giornata», in `js/ui-agenda.js`.
+
+Il passo 7.2 aggiunge all'Agenda «Mese | Settimana», la settimana su sette colonne e il trascinamento con il mouse: la logica in `js/agenda.js`, la pagina in `js/ui-agenda.js`, il gesto in `js/ui-drag.js` (`Aura.dragUI`).
 
 ## Quando vale
 - **Da 1200 px di larghezza** della finestra, in px CSS: un portatile o un monitor, e l'iPad da 12,9 pollici in orizzontale (1366 px). L'iPad da 11 pollici in orizzontale (1194 px) resta con la disposizione del telefono: a 1024 px due colonne erano troppo strette (il giorno largo 250 px).
@@ -37,7 +39,33 @@ Fino a 1160 px di larghezza, al centro dello spazio a destra della barra. In bas
 - **La griglia**: due colonne, e le righe della lista al massimo sei, più l'ultima flessibile (`grid-template-rows: repeat(6, auto) 1fr`), che prende l'altezza in più di «La tua giornata» (su tutte le righe, `grid-row: 1 / -1`): così tra i blocchi della lista non si aprono spazi.
 
 ## Agenda
-Il calendario a sinistra, largo 420 px, fermo mentre si scorre (`sticky`); a destra il giorno scelto, «Prossimi giorni» e «Da pianificare». L'ordine degli elementi non cambia: con la tastiera e con il lettore di schermo prima il calendario, poi il giorno.
+In cima, a cavallo del bordo dell'intestazione come il calendario, una barra (`#agenda-bar`, solo sul computer) con **«Mese | Settimana»** a destra: due pulsanti con `aria-pressed`, nel gruppo «Vista dell'Agenda». La scelta resta su questo dispositivo (`prefs.agendaWideView`, `'month'` o `'week'`), fuori dal backup e dalla sincronizzazione, e a parte da «Solo la settimana» del telefono (`prefs.agendaView`): l'una non cambia l'altra.
+
+- **Mese** (la disposizione del passo 7.1): il calendario a sinistra, largo 420 px, fermo mentre si scorre (`sticky`); a destra il giorno scelto, «Prossimi giorni» e «Da pianificare». Il calendario mostra sempre tutto il mese: la maniglia «Solo la settimana» del telefono qui non c'è, al suo posto c'è «Settimana». Nella barra, con il mouse, «Trascina un'attività su un giorno del calendario.» L'ordine degli elementi non cambia: con la tastiera e con il lettore di schermo prima il calendario, poi il giorno.
+- **Settimana**: le sette colonne, qui sotto.
+
+## La settimana
+- **Sette colonne**, da lunedì a domenica, su tutta la larghezza (`#wk`), al posto di calendario, giorno e «Prossimi giorni», che restano nascosti (`hidden`) e non si disegnano. Nella barra il titolo («7 – 13 dicembre»; «28 dicembre 2026 – 3 gennaio 2027» a cavallo di due anni; l'anno solo se non è quello di oggi), le frecce «Settimana prima» e «Settimana dopo», e «Oggi», solo fuori dalla settimana di oggi. Il titolo è una regione `aria-live`: con le frecce si sente la settimana nuova.
+- **Ogni colonna** (`weekColumns()` di `js/agenda.js`, con `dayTasks()` come il giorno dell'Agenda): in cima «Gio 10» (oggi con il numero in una pillola viola; per il lettore di schermo «Giovedì 10 dicembre, oggi»); poi i numeri del giorno («4 attività · 3 h 25 min», e «1 completata» nei giorni passati; altrimenti «Libero», o «Nessuna attività» in un giorno passato); poi le card, prima quelle senza ora e poi quelle con l'ora, in ordine; poi le righe «Torna: …» del passo 5.3 di P-005, tratteggiate, che aprono la volta da fare. In fondo, da oggi in poi, «Aggiungi» («Aggiungi un'attività per domani» per il lettore di schermo), che apre «Nuova attività» con quel giorno.
+- **La card** (`weekCard()`): l'ora (rossa se è passata), il titolo, la durata e l'energia («1 h · Alta») con ↻ se si ripete; in un giorno passato «in ritardo» e il bordo rosso; le completate barrate, con solo la durata. È un pulsante che apre la modifica e dice tutto in una frase («Modifica: Palestra, alle 18:00, 1 h, energia alta, si ripete ogni lunedì e giovedì»). Le righe vanno a capo solo dopo «·» (dentro «3 h 25 min» gli spazi non si spezzano), e i titoli lunghi con il trattino solo nelle parole da 8 lettere in su, con almeno 4 lettere per parte.
+- **Le completate di oggi** non ci sono, come nel giorno dell'Agenda: stanno in Focus, in «Completate oggi».
+- **«Da pianificare»** sotto le colonne, sempre visibile anche vuota («Nessuna attività senza giorno.»), con le card piccole in righe; con il mouse c'è «Trascina un'attività su un giorno: c'è sempre «Annulla».»
+- **«Nuova attività»** propone oggi, se la settimana mostrata è quella di oggi; il lunedì di una settimana che deve venire; nessun giorno in una settimana passata (`weekPreset()`).
+- **I movimenti**: cambiando settimana le colonne scivolano di lato, come il calendario; le chiavi `data-flip` della settimana cominciano con `wk:`. Quando passa l'ora di un'attività di oggi, `app.js` ridisegna tutto e la sua ora diventa rossa; negli altri minuti la settimana resta com'è (`tick()` non la tocca).
+- **A 1200 px** una colonna è larga 119 px: dentro c'è poco margine (6 px per lato), e il posto va alle card.
+- **Con il dito** (l'iPad da 12,9 pollici in orizzontale ha questa disposizione) «Mese», «Settimana» e «Aggiungi» sono alti 44 px; con il mouse 34 e 36.
+- **Sotto i 1200 px** la settimana non si disegna e la barra non si vede: il telefono resta com'è, con la sua scelta. Allargando la finestra la settimana si disegna subito (`ctx.onWide` ridisegna tutta l'Agenda).
+
+## Trascinare con il mouse
+- **Il gesto** (`js/ui-drag.js`): si preme su una card da fare, nella settimana, in «Da pianificare» o nel giorno scelto del mese, e dopo 6 px parte il trascinamento (`dragStarted()`); prima è un clic, e la card si apre come sempre. Una copia della card segue il mouse (larga al massimo 260 px); quella vera resta al suo posto, sbiadita. Il posto dove si può lasciare si accende: la colonna, il giorno del calendario, «Da pianificare». Sopra un giorno del calendario, più piccolo della card, la copia va sotto a destra del mouse, così il giorno acceso si vede.
+- **Solo con il mouse o il trackpad** (`dragAccepts()`: `pointerType` `'mouse'`, tasto sinistro): con il dito e con la penna si scorre la pagina e si scorrono le card come sempre (passo 5.2 di P-005).
+- **Lasciata su un giorno** cambia solo il giorno (`moveTask()`): ora, durata, energia e promemoria restano, come con «Metti a…». L'avviso dice «Spostata a domani» («Pianificata per mar 24» se era senza giorno), con «Annulla», che riporta tutto com'era. Su «Da pianificare» toglie giorno, ora e promemoria, come togliere il giorno nel foglio di modifica: «Ora è in «Da pianificare»», con «Annulla».
+- **Dove non resta** (`dropRefusal()`): un giorno passato (le attività in ritardo si portano a oggi o dopo) e lo stesso giorno; le completate non si trascinano proprio. Un'attività che si ripete non si lascia su «Da pianificare»: la zona non si accende, il puntatore dice di no, la card torna al suo posto e l'avviso spiega «Si ripete, quindi ha sempre un giorno. Per smettere, aprila e in «Si ripete» scegli «Mai».» Di un'attività che si ripete si sposta solo quella volta: la serie resta la stessa (`seriesId`).
+- **Esc** durante il trascinamento, la finestra che perde il fuoco, o la card lasciata fuori da ogni posto: torna al suo posto.
+- **Il clic** che il browser manda subito dopo il tasto lasciato non apre la card. Il browser lo manda nello stesso giro di `pointerup`, quindi lo si ignora solo fino al giro dopo: un clic che arriva poi, anche subito, per esempio su «Annulla», vale come sempre.
+- **Il movimento**: la copia si solleva un poco (2 gradi, 103%). Lasciata su una colonna, la card scivola al suo posto da dove è stata lasciata; sul calendario la copia rimpicciolisce e sfuma nel giorno; tornando, scivola al suo posto. Con «Riduci movimento» niente di tutto questo: la card cambia posto e basta.
+- **Senza il mouse** si cambia il giorno come prima: con il foglio di modifica (il campo del giorno) e, con il mese, «Metti a…» in «Da pianificare». Ogni spostamento si fa anche con un clic, come chiede WCAG 2.5.7. Il passo 7.3 aggiunge la tastiera.
+- **Un ridisegno a metà** (un minuto che passa, la sincronizzazione) non ferma il trascinamento: la card da cui si è partiti si ritrova (`refresh()`).
 
 ## Motivazione
 Le card su due colonne (`columns: 2`), nello stesso ordine di lettura del telefono: prima tutta la colonna di sinistra, poi quella di destra. Una card non si spezza tra due colonne. Da «I tuoi numeri» in giù (i numeri, le completate e la nota del backup) tutta la larghezza, con lo stesso spazio di 24 px sopra «I tuoi numeri» che c'è tra le card.
@@ -62,11 +90,12 @@ Le card su due colonne (`columns: 2`), nello stesso ordine di lettura del telefo
 
 ## Accessibilità e movimento
 - Gli elementi sono gli stessi del telefono, nello stesso ordine: con la tastiera prima l'intestazione, poi il contenuto, poi le schede, «Nuova attività» e l'account. «La tua giornata» viene dopo la lista di Focus.
+- Nella settimana, con la tastiera: «Mese», «Settimana», «Oggi» (fuori dalla settimana di oggi) e le frecce, poi le card giorno per giorno, ciascuna colonna con il suo «Aggiungi» in fondo, poi «Da pianificare». Invio apre la modifica, ed Esc riporta il fuoco sulla card. Premuto «Oggi», il pulsante sparisce e il fuoco passa alla freccia accanto, anche con il mese.
 - Le misure del testo passano da `var(--px)`, come in `style.css`: crescono con «Dimensione testo» e con lo zoom. La CI lo controlla in tutti i fogli di stile (`check_font_sizes()`).
 - Nelle animazioni solo `transform` e `opacity`: la pillola scivola in verticale con `translateY`.
 
 ## Codice
-- `css/pc.css`: la disposizione, con `media="(min-width: 1200px)"`. In `css/style.css` solo `.side-foot` e `.settings__pc` nascosti (li mostra `pc.css`).
+- `css/pc.css`: la disposizione, con `media="(min-width: 1200px)"`. In `css/style.css` solo `.side-foot`, `.settings__pc`, `.agenda-bar` e `.wk` nascosti (li mostra `pc.css`).
 - `js/computer.js` (logica pura, testata): `WIDE`, `TEXTS`, `footer({ account, signedIn, sync })`, `install({ standalone, installed, canPrompt })`.
 - `js/ui-computer.js`: gli ascoltatori di `beforeinstallprompt` e `appinstalled`, il fondo della barra laterale, il foglio, `isWide()` e il cambio di larghezza. Avviato da `app.js` con `Aura.computerUI.init()`, dopo `ui-sync.js`; restituisce `isWide`, `installInfo`, `open`, `render`, `renderFooter`.
 - `js/ui-agenda.js`: `dayBlocks()` (i blocchi di un giorno, con il prefisso delle chiavi), usata dal giorno scelto e da `renderSide()`; `tick()` muove la linea dell'ora in tutti e due; `refreshSide()` disegna solo «La tua giornata», per l'apertura e per il cambio di larghezza.
@@ -77,12 +106,25 @@ Le card su due colonne (`columns: 2`), nello stesso ordine di lettura del telefo
 - `sw.js`: `css/pc.css`, `js/computer.js` e `js/ui-computer.js` tra i file offline.
 - Niente dati nuovi: schema, backup, server e CSP non cambiano.
 
+Passo 7.2:
+- `js/agenda.js` (logica pura, testata): `weekColumns()`, `weekPreset()`, `isInWeek()` (che cosa si vede con la settimana), `dragAccepts()`, `dragStarted()` (`AGENDA.dragStart`, 6 px), `dropRefusal()`, `moveTask()`, e i testi: `weekTitle()`, `weekdayName()`, `columnLabel()`, `columnInfo()`, `addLabel()`, `weekCard()`, `moveText()`, `REPEAT_NEEDS_DAY`.
+- `js/ui-drag.js` (`Aura.dragUI.init(context)`, che restituisce `refresh` e `active`): solo il gesto. Che cosa si trascina, dove si lascia e che cosa succede glielo dice `js/ui-agenda.js` (`source`, `zone`, `check`, `drop`, `refuse`, `chip`, `find`, `compact`). Ascolta `pointerdown` sull'Agenda e, durante il gesto, i movimenti su tutta la finestra, senza catturare il puntatore.
+- `js/ui-agenda.js`: la scelta (`view.wide`), `weekOn()` e `calMode()` (sul computer il calendario è sempre il mese), `renderBar()`, `renderWeek()`, `renderWeekUnplanned()`, `setWide()`, `dropTask()` e `refuseDrop()`; `init()` restituisce anche `isDragging`.
+- `js/storage.js`: `agendaWideView` in `sanitizePrefs()`.
+- `js/app.js`: passa a `js/ui-agenda.js` anche `wideLayout()`, vero da subito con la finestra larga, perché la settimana si disegna con il primo disegno della pagina (`isWide()` resta per «La tua giornata»); con il cambio di larghezza si ridisegna tutta l'Agenda.
+- `js/ui-computer.js`: con i Safari meno recenti il cambio di larghezza si ascolta con `addListener`, come in `js/theme.js`.
+- `index.html`: la barra `#agenda-bar`, `#wk`, `data-drop-unplanned` e il suggerimento in «Da pianificare», lo script `js/ui-drag.js`.
+- `sw.js`: `js/ui-drag.js` tra i file offline.
+- Niente dati nuovi oltre la preferenza del dispositivo: schema, backup, sincronizzazione, server e CSP non cambiano.
+
 ## Test
 - `tests/computer.test.js`: la misura, il fondo della barra (senza accesso, con accesso, senza server), l'installazione nei quattro casi e chi vince.
 - `tests/ui-computer.test.js`: il fondo nella pagina, il foglio senza offerta, l'offerta rifiutata o non aperta, l'installazione riuscita.
 - `tests/ui-agenda.test.js`: «La tua giornata» nascosta e vuota sotto i 1200 px; uguale al giorno dell'Agenda (stessi blocchi, righe, card e testi, con le chiavi `side:`); resta su oggi quando si sceglie un altro giorno; il «+»; la linea dell'ora ogni minuto; compare e sparisce con la finestra, anche con `refreshSide()`, che non tocca il giorno dell'Agenda; la giornata libera.
 - `tests/settings.test.js` (la riga) e `tests/ui-sync.test.js` (lo stato in breve, con `onChange`).
 - `.github/scripts/test_ci_checks.py`: `check_wide_layout()` (la stessa misura in `index.html` e in `js/computer.js`) e `check_font_sizes()` in ogni foglio di stile.
+- Passo 7.2, `tests/agenda.test.js`: le colonne della settimana, il giorno di «Nuova attività» e che cosa si vede; quando parte il trascinamento e con che cosa; i rifiuti; lo spostamento (solo il giorno; «Da pianificare» toglie anche ora e promemoria; «Annulla»; una ripetizione resta nella sua serie); le frasi; la preferenza `agendaWideView`.
+- Passo 7.2, `tests/ui-agenda.test.js`, con eventi del puntatore finti su una pagina visibile: le sette colonne e sotto i 1200 px niente; «Mese | Settimana» ricordato, a parte dal telefono, con il mese tutto il calendario; frecce, «Oggi» e il giorno proposto; «Aggiungi», la modifica e «Torna: …»; il trascinamento su un altro giorno con «Annulla» e il clic finale ignorato; da e verso «Da pianificare»; i rifiuti (ripetizione, dito, giorno passato, completata); Esc, lo stesso giorno, un clic semplice; il giorno del calendario del mese, con la copia della card di lato.
 
 ## Risultati del passo 7.1
 Prove dell'11 dicembre 2026 in Chromium 158 con Playwright 1.63, con l'orologio finto (giovedì 10 dicembre 2026, ore 9) e nove attività di esempio, nei due temi. La base è il passo 5.3 (versione 38).
@@ -104,6 +146,28 @@ Prove dell'11 dicembre 2026 in Chromium 158 con Playwright 1.63, con l'orologio 
 - **Test**: 614 test dell'app superati su 614 (19 nuovi) con il fuso di Roma, Los Angeles, Kiritimati, Calcutta e UTC, e nel controllo della CI; 53 test dei controlli della CI su 53 (6 nuovi).
 - **Non provato**: Edge e Chrome veri su Windows, l'installazione vera, Safari sul Mac e la sincronizzazione con il server pubblicato. Vedi qui sotto.
 
+## Risultati del passo 7.2
+Prove dell'11 dicembre 2026 in Chromium 158 con Playwright 1.63, con l'orologio finto (giovedì 10 dicembre 2026, ore 9) e nove attività di esempio, nei due temi, con il mouse vero di Playwright (non eventi finti). La base è il passo 7.1 (versione 39).
+
+- **Il telefono non cambia**: 208 controlli superati su 208 con «Mese» scelto per il computer, e 208 su 208 con «Settimana». Da 320 a 1199 px le schede e le Impostazioni sono identiche alla base, pixel per pixel, nei due temi.
+- **Il computer, 120 controlli superati su 120**, a 1200, 1280, 1440 e 1920 px nei due temi, con il mese e con la settimana, anche con un giorno di sette attività e titoli lunghissimi («Precipitevolissimevolmente», una frase di 90 caratteri): nessuno scorrimento di lato, niente fuori dal contenuto né tagliato, sette colonne larghe uguali e allineate, la barra e «Da pianificare» larghe come le colonne, i pulsanti alti almeno 24 px.
+- **Comportamento, 105 controlli superati su 105** (skill browser-qa e accessibility), con e senza «Riduci movimento»: da oggi a domani, con la copia che segue il mouse, la colonna accesa, la card nel posto nuovo, l'avviso e «Annulla» cliccato subito; il clic del rilascio che non apre la modifica e un clic semplice subito dopo che la apre; la ripetizione su «Da pianificare» (zona spenta, puntatore che dice di no, l'avviso, la card che torna); un giorno passato rifiutato e l'attività in ritardo portata a oggi; da «Da pianificare» a sabato; un'attività con l'ora su «Da pianificare» e «Annulla» che riporta giorno e ora; Esc, lo stesso giorno, fuori da ogni posto, la finestra che perde il fuoco; il mese, con un giorno del calendario acceso e uno passato spento; il dito, che non trascina; «Mese | Settimana» ricordato a parte dal telefono, frecce, «Oggi», il giorno proposto da «Nuova attività» e da «Aggiungi»; l'ordine del tasto Tab, il contorno del fuoco, Invio ed Esc che riporta il fuoco; la finestra che passa da 1280 a 1100, 1200 e 720 px.
+- **Le liste delle tre skill, 15 controlli superati su 15**: nessuna violazione della CSP vera (senza scorciatoie di prova) cambiando vista e trascinando; con la spaziatura del testo di WCAG 1.4.12 a 1200 e 1440 px niente tagliato né sovrapposto; i bersagli (sotto); il fuoco in «Da pianificare» non coperto.
+- **axe-core 4.10.2** (WCAG 2.0, 2.1 e 2.2, livelli A e AA) sull'Agenda con il mese (contro la base), con la settimana di oggi e con quella dopo, a 1200 e 1440 px nei due temi: nessuna violazione, 20 controlli su 20.
+- **Skill make-interfaces-feel-better**, prima e dopo:
+
+| Che cosa | Prima | Dopo |
+|---|---|---|
+| La copia trascinata sopra un giorno del calendario | copriva il giorno acceso | va sotto a destra del mouse: il giorno acceso si vede |
+| «Attività numero 1» in una colonna di 1200 px | «Attività nu-mero 1» | «Attività» e «numero 1» su due righe: il trattino solo nelle parole da 8 lettere, 4 per parte |
+| I numeri della colonna e la riga della card | a capo anche dentro «3 h 25 min» | a capo solo dopo «·» |
+| «Mese», «Settimana» e «Aggiungi» con il dito | alti 34 e 36 px | 44 px |
+
+  I raggi sono concentrici: la card (10 px) sta nella colonna (16 px) con 1 px di bordo e 6 di margine, 1 px dal calcolo esatto. Le ore e i numeri dei giorni hanno le cifre della stessa larghezza (`tabular-nums`); niente `transition: all`.
+- **Velocità** a 1440 × 900 con 240 attività in più, contro la base; mediana di 5 prove, senza orologio finto. Il clic sulla scheda Agenda (Event Timing): con la CPU normale 64 ms la base, 56 il ramo con il mese, 32 con la settimana; con la CPU 4 volte più lenta 272, 264 e 104. Durante il trascinamento nessun movimento oltre i 16 ms; il rilascio, che salva e ridisegna, 40 ms (136 con la CPU 4 volte più lenta).
+- **Test**: 632 test dell'app superati su 632 (18 nuovi) con il fuso di Roma, New York, Auckland, San Paolo e UTC, e nel controllo della CI.
+- **Non provato**: Edge e Chrome veri su Windows con un mouse e un trackpad veri, Safari sul Mac, l'iPad da 12,9 pollici con il dito. Vedi qui sotto.
+
 ## Da verificare sul computer
 Con Edge e Chrome su Windows, dall'indirizzo dell'app pubblicata:
 1. La finestra a tutto schermo: barra laterale a sinistra, «La tua giornata» accanto alla lista, l'Agenda con il calendario a sinistra, Motivazione su due colonne. Stringendo la finestra sotto i 1200 px torna la colonna del telefono, e allargandola di nuovo la disposizione del computer.
@@ -111,3 +175,6 @@ Con Edge e Chrome su Windows, dall'indirizzo dell'app pubblicata:
 3. Impostazioni › «Aura sul computer»: in Edge e in Chrome il pulsante «Installa Aura» (o i passi dal menu); installata, Aura si apre nella sua finestra con l'icona nella barra delle applicazioni, e la riga dice «Installata: la stai usando».
 4. Con l'accesso con Google: le stesse attività dell'iPhone; in fondo alla barra «Sincronizzato alle …».
 5. Promemoria sul computer, se li attivi: arrivano come notifiche di Windows.
+6. Agenda › «Settimana»: i sette giorni uno accanto all'altro. Con il mouse porta un'attività da oggi a domani: si sposta, e «Annulla» la riporta. Porta su «Da pianificare» un'attività che si ripete: torna al suo posto e l'avviso spiega perché. Lo stesso con il trackpad.
+7. Agenda › «Mese»: porta un'attività del giorno su un altro giorno del calendario; il giorno si accende mentre ci passi sopra.
+8. Ricaricando la pagina, l'Agenda è ancora su «Settimana» (o «Mese»), e sull'iPhone resta com'era.

@@ -61,6 +61,7 @@
   <script src="js/ui-account.js" defer></script>
   <script src="js/ui-sync.js" defer></script>
   <script src="js/ui-computer.js" defer></script>
+  <script src="js/ui-drag.js" defer></script>
   <script src="js/ui-agenda.js" defer></script>
   <script src="js/ui-motivation.js" defer></script>
   <script src="js/ui-rewards.js" defer></script>
@@ -363,6 +364,28 @@
          del bordo dell'intestazione; sotto, il giorno scelto, «Prossimi giorni» e «Da pianificare». Li scrive js/ui-agenda.js,
          con la logica di js/agenda.js (vedi docs/tre-modalita.md, «Agenda a calendario»). -->
     <section class="tab" id="tab-agenda" aria-label="Agenda" hidden>
+      <!-- Sul computer (P-007, passo 7.2; vedi docs/computer.md): «Mese | Settimana» e, con «Settimana», i sette giorni uno
+           accanto all'altro (js/ui-agenda.js), poi «Da pianificare». Sotto i 1200 px nascosti: li mostra css/pc.css. -->
+      <div class="agenda-bar" id="agenda-bar">
+        <h2 class="agenda-bar__title" id="wk-title" aria-live="polite" hidden></h2>
+        <!-- Con il mese, solo con il mouse o il trackpad (css/pc.css) -->
+        <p class="agenda-bar__hint" id="month-hint">Trascina un'attività su un giorno del calendario.</p>
+        <div class="seg" role="group" aria-label="Vista dell'Agenda">
+          <button class="seg__btn" id="view-month" type="button" aria-pressed="true">Mese</button>
+          <button class="seg__btn" id="view-week" type="button" aria-pressed="false">Settimana</button>
+        </div>
+        <div class="agenda-bar__nav" id="wk-nav" hidden>
+          <button class="cal__today" id="wk-today" type="button" hidden><span>Oggi</span></button>
+          <button class="icon-btn cal__nav" id="wk-prev" type="button" aria-label="Settimana prima">
+            <svg class="icon cal__back" aria-hidden="true" focusable="false"><use href="#i-arrow-right"></use></svg>
+          </button>
+          <button class="icon-btn cal__nav" id="wk-next" type="button" aria-label="Settimana dopo">
+            <svg class="icon" aria-hidden="true" focusable="false"><use href="#i-arrow-right"></use></svg>
+          </button>
+        </div>
+      </div>
+      <div class="wk" id="wk" role="group" aria-labelledby="wk-title" hidden></div>
+
       <div class="cal" id="cal" data-flip="agenda-cal">
         <div class="cal__head">
           <h2 class="cal__month" id="cal-month" aria-live="polite"></h2>
@@ -399,10 +422,12 @@
         <ul class="task-list" id="agenda-upcoming-list"></ul>
       </section>
 
-      <section class="section" id="agenda-unplanned" aria-labelledby="agenda-unplanned-title" data-flip="agenda-unplanned" hidden>
+      <section class="section" id="agenda-unplanned" aria-labelledby="agenda-unplanned-title" data-flip="agenda-unplanned" data-drop-unplanned hidden>
         <div class="section__header">
           <h2 class="section__title" id="agenda-unplanned-title">Da pianificare</h2>
           <span class="section__info" id="agenda-unplanned-info"></span>
+          <!-- Con la settimana sul computer, solo con il mouse o il trackpad (css/pc.css) -->
+          <p class="wk-hint" id="wk-hint" hidden>Trascina un'attività su un giorno: c'è sempre «Annulla».</p>
         </div>
         <ul class="task-list" id="agenda-unplanned-list"></ul>
       </section>

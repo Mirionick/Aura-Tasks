@@ -116,7 +116,9 @@
     els.install.addEventListener('click', onInstall);
     els.account.addEventListener('click', () => ctx.openAccount());
     wide = window.matchMedia(C.WIDE);
-    if (wide.addEventListener) wide.addEventListener('change', () => ctx.onWide(isWide())); // finestra allargata o stretta
+    const onWide = () => ctx.onWide(isWide()); // finestra allargata o stretta
+    if (wide.addEventListener) wide.addEventListener('change', onWide);
+    else if (wide.addListener) wide.addListener(onWide); // Safari meno recenti, come in js/theme.js
     changed = render;
     render();
     return { isWide, installInfo, open, render, renderFooter };
