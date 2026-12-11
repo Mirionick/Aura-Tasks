@@ -26,7 +26,7 @@
     damaged: 'Il backup è danneggiato: mancano le attività.'
   };
   // Per cambiare lo schema: aumenta questo numero e aggiungi un passo in migrate() (vedi CLAUDE.md).
-  const SCHEMA_VERSION = 8;
+  const SCHEMA_VERSION = 9;
 
   const isCount = value => Number.isInteger(value) && value >= 0;
 
@@ -70,6 +70,12 @@
       // v8: «Sfide di oggi» (P-003, passo 3.5): le sfide di ogni giorno nel registro (stats.challenges). Le aggiunge vuote
       // sanitizeStats(); quelle di oggi nascono alla prima apertura (Aura.challenges.refresh). Il resto resta intatto.
       state.version = 8;
+    }
+    if (state.version === 8) {
+      // v9: eventi nel registro (passo 5b di P-002, docs/sincronizzazione.md): i completamenti (stats.done), i focus finiti
+      // (stats.focusLog) e i numeri di prima che non vengono da un evento (stats.legacy). Li aggiunge vuoti sanitizeStats()
+      // e li riempie Aura.points.settle() in fromData(), con le attività: giorni, minuti, totale e record restano identici.
+      state.version = 9;
     }
     return state;
   }
@@ -123,8 +129,10 @@
    * non validi si ricalcolano dai giorni (e dai giorni riparati; il totale anche dalle sfide). I punti delle sfide fatte
    * che la pulizia toglie escono anche da un totale valido. I minuti di focus (v4)
    * passano da Aura.focus.sanitizeMinutes, i riscatti dei premi (v5) da Aura.rewards.sanitizeSpent, gli acquisti del
-   * negozio (v6) da Aura.shop.sanitizeShop, le sfide (v8) da Aura.challenges.sanitize. I campi sconosciuti vengono
-   * conservati.
+   * negozio (v6) da Aura.shop.sanitizeShop, le sfide (v8) da Aura.challenges.sanitize; i completamenti (v9) da
+   * Aura.points.sanitizeDone, i focus finiti da Aura.focus.sanitizeLog e i dati di prima da Aura.points.sanitizeLegacy.
+   * Giorni, minuti, totale e record letti qui servono solo a non perdere niente: fromData() li ricava di nuovo dagli eventi
+   * (Aura.points.settle). I campi sconosciuti vengono conservati.
    */
   function sanitizeStats(raw) {
     const rawDays = raw.days && typeof raw.days === 'object' ? raw.days : {};
@@ -153,7 +161,10 @@
       focus: F.sanitizeMinutes(raw.focus),
       spent: RW.sanitizeSpent(raw.spent),
       shop,
-      challenges
+      challenges,
+      done: P.sanitizeDone(raw.done),
+      focusLog: F.sanitizeLog(raw.focusLog),
+      legacy: P.sanitizeLegacy(raw.legacy)
     };
   }
 
@@ -182,7 +193,9 @@
     state.rewards = RW.sanitizeRewards(state.rewards);
     // Registro mancante (dati appena portati dalla v1) o illeggibile: si ricostruisce dalle attività completate.
     const hasStats = state.stats && typeof state.stats === 'object' && !Array.isArray(state.stats);
-    state.stats = hasStats ? sanitizeStats(state.stats) : P.rebuildStats(state.tasks);
+    // Poi attività e completamenti si mettono d'accordo, e i numeri si ricavano dagli eventi (v9; con i dati della v8 è
+    // la migrazione).
+    state.stats = P.settle(hasStats ? sanitizeStats(state.stats) : P.rebuildStats(state.tasks), state.tasks);
     // Quello che è in uso nel negozio (v6): solo cose comprate, altrimenti i valori di partenza.
     state.look = SH.sanitizeLook(state.look, state.stats.shop);
     // Mai abbassare la versione: i dati scritti da una versione più nuova dell'app restano intatti.

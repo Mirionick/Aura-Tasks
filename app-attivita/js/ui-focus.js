@@ -442,20 +442,20 @@
   }
 
   /**
-   * Registra i minuti di una sessione chiusa. Restituisce { applied, challenge }: quanti minuti sono entrati davvero (per
-   * «Annulla») e il risultato di Aura.challenges.refresh, con la sfida del focus se l'hanno fatta questi minuti (per
-   * l'avviso; null senza minuti).
+   * Registra i minuti di una sessione chiusa (un focus nel registro, Aura.focus.addMinutes). Restituisce
+   * { applied, entry, challenge }: quanti minuti sono entrati davvero, il focus registrato (per «Annulla», che lo toglie
+   * per id; null senza minuti) e il risultato di Aura.challenges.refresh, con la sfida del focus se l'hanno fatta questi
+   * minuti (per l'avviso; null senza minuti).
    */
   function recordMinutes(result) {
-    if (!result.minutes) return { applied: 0, challenge: null };
+    const none = { applied: 0, entry: null, challenge: null };
+    if (!result.minutes) return none;
     const state = ctx.getState();
-    const before = F.minutesOn(state.stats, result.day);
-    const stats = F.recordMinutes(state.stats, result.day, result.minutes);
-    const applied = F.minutesOn(stats, result.day) - before;
-    if (!applied) return { applied: 0, challenge: null };
+    const { stats, entry } = F.addMinutes(state.stats, result.day, result.minutes);
+    if (!entry) return none;
     const challenge = C.refresh(stats, state.tasks, Date.now());
     ctx.commit(state.tasks, challenge.stats);
-    return { applied, challenge };
+    return { applied: entry.minutes, entry, challenge };
   }
 
   /** «Esci», Esc o «indietro»: la sessione si chiude e i minuti restano. «Annulla» la riapre com'era. */
@@ -466,23 +466,24 @@
     }
     const result = endSession();
     ctx.closeSheet(els.focusSheet);
-    const { applied, challenge } = recordMinutes(result);
+    const { applied, entry, challenge } = recordMinutes(result);
     // «Focus terminato · 25 min · 🎯 Sfida fatta +10»: la sfida del focus fatta adesso, con i suoi punti
     const gained = C.gainedText(challenge);
     let message = applied ? 'Focus terminato · ' + utils.formatDuration(applied) : 'Focus terminato';
     if (gained) message += ' · ' + gained + ' +' + challenge.points;
     ctx.showToast(message, {
       action: 'Annulla',
-      onAction: () => undoExit(result.previous, result.day, applied)
+      onAction: () => undoExit(result.previous, entry)
     });
   }
 
-  function undoExit(previous, day, applied) {
+  /** «Annulla» dopo «Esci»: il focus registrato (`entry`, oppure null) esce dal registro e la sessione riprende com'era. */
+  function undoExit(previous, entry) {
     const task = taskOf(previous);
     if (session || !task || task.done) return; // nel frattempo è cambiato qualcosa: non si torna indietro
-    if (applied) {
+    if (entry) {
       const state = ctx.getState();
-      ctx.commit(state.tasks, F.recordMinutes(state.stats, day, -applied));
+      ctx.commit(state.tasks, F.removeMinutes(state.stats, entry.id));
     }
     session = previous;
     ended = false;

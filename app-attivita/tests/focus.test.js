@@ -66,17 +66,47 @@
     assertEqual(F.sessionResult(s, before + 90 * MIN), { minutes: 90, day: '2026-10-25' });
   });
 
-  test('focus.recordMinutes: aggiunge e toglie minuti a un giorno, senza toccare punti e serie', () => {
+  test('focus.addMinutes e removeMinutes: un focus finito è un evento; i minuti del giorno si ricavano, senza toccare punti e serie', () => {
     const stats = { ...P.emptyStats(), totalPoints: 24, days: { '2026-11-10': { done: 1, points: 24 } } };
-    const once = F.recordMinutes(stats, '2026-11-10', 25);
-    const twice = F.recordMinutes(once, '2026-11-10', 10);
-    assertEqual([F.minutesOn(twice, '2026-11-10'), F.totalMinutes(twice), twice.totalPoints, twice.days], [35, 35, 24, stats.days]);
-    assertEqual(stats.focus, {}, 'il registro di prima non cambia');
-    assertEqual(F.recordMinutes(twice, '2026-11-10', -35).focus, {}, 'tornato a 0, il giorno sparisce');
-    assertEqual(F.recordMinutes(stats, '2026-11-10', 2000).focus, { '2026-11-10': 1440 }, 'al massimo un giorno intero');
-    assertEqual(F.recordMinutes(stats, 'ieri', 10), stats, 'giorno non valido');
-    assertEqual(F.recordMinutes(stats, '2026-11-10', 0), stats, 'niente da registrare');
+    const once = F.addMinutes(stats, '2026-11-10', 25, 'f1');
+    const twice = F.addMinutes(once.stats, '2026-11-10', 10, 'f2');
+    assertEqual(once.entry, { id: 'f1', day: '2026-11-10', minutes: 25 }, 'l\'evento registrato');
+    assertEqual(twice.stats.focusLog.map(entry => entry.id), ['f1', 'f2']);
+    assertEqual([F.minutesOn(twice.stats, '2026-11-10'), F.totalMinutes(twice.stats), twice.stats.totalPoints, twice.stats.days], [35, 35, 24, stats.days]);
+    assertEqual([stats.focus, stats.focusLog], [{}, []], 'il registro di prima non cambia');
+    const undone = F.removeMinutes(twice.stats, 'f1');
+    assertEqual([undone.focus, undone.focusLog.map(entry => entry.id)], [{ '2026-11-10': 10 }, ['f2']], '«Annulla» toglie proprio quel focus');
+    assertEqual(F.removeMinutes(F.removeMinutes(undone, 'f2'), 'f2').focus, {}, 'tornato a 0, il giorno sparisce; un focus già tolto non cambia niente');
+    assert(F.removeMinutes(undone, 'mai visto') === undone, 'id che non c\'è: lo stesso registro');
+    const full = F.addMinutes(stats, '2026-11-10', 2000);
+    assertEqual([full.stats.focus, full.entry.minutes], [{ '2026-11-10': 1440 }, 1440], 'al massimo un giorno intero');
+    const over = F.addMinutes(full.stats, '2026-11-10', 5);
+    assert(over.entry === null && over.stats === full.stats, 'giorno già pieno: niente');
+    assert(F.addMinutes(stats, 'ieri', 10).stats === stats, 'giorno non valido');
+    assert(F.addMinutes(stats, '2026-11-10', 0).entry === null, 'niente da registrare');
+    assert(F.addMinutes(stats, '2026-11-10', 2.5).entry === null, 'minuti non interi');
+    assert(typeof F.addMinutes(stats, '2026-11-10', 5).entry.id === 'string', 'senza id ne riceve uno nuovo');
+    const legacy = { ...stats, legacy: { days: {}, focus: { '2026-11-10': 30 }, points: 0 }, focus: { '2026-11-10': 30 } };
+    assertEqual(F.addMinutes(legacy, '2026-11-10', 15, 'f3').stats.focus, { '2026-11-10': 45 }, 'con i minuti di prima della v9');
     assertEqual(F.minutesOn({ totalPoints: 0, days: {} }, '2026-11-10'), 0, 'registro senza focus (v3)');
+    assertEqual(F.FOCUS.maxDayMinutes, P.FOCUS_DAY_MAX, 'lo stesso massimo in js/points.js');
+  });
+
+  test('focus.sanitizeLog: eventi con id, giorno valido e minuti interi tra 1 e 1440; un id ripetuto resta una volta', () => {
+    const log = F.sanitizeLog([
+      { id: 'a', day: '2026-11-10', minutes: 25, extra: 1 },
+      { id: 'a', day: '2026-11-11', minutes: 10 },
+      { id: 'b', day: '2026-02-30', minutes: 10 },
+      { id: 'c', day: '2026-11-10', minutes: 0 },
+      { id: 'd', day: '2026-11-10', minutes: 1441 },
+      { id: 'e', day: '2026-11-10', minutes: 12.5 },
+      { id: '', day: '2026-11-10', minutes: 5 },
+      { day: '2026-11-10', minutes: 5 },
+      null, 'testo', [1],
+      { id: 'f', day: '2026-11-12', minutes: 1440 }
+    ]);
+    assertEqual(log, [{ id: 'a', day: '2026-11-10', minutes: 25, extra: 1 }, { id: 'f', day: '2026-11-12', minutes: 1440 }]);
+    ['manca', null, {}, 7].forEach(value => assertEqual(F.sanitizeLog(value), [], String(value)));
   });
 
   test('focus.clockLabel: mm:ss, con le ore se servono, arrotondato per eccesso', () => {

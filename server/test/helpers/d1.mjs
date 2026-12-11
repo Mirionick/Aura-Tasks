@@ -1,6 +1,7 @@
 /*
  * D1 finto per i test: le stesse chiamate di Cloudflare D1 (prepare/bind/first/all/run/batch)
  * su un vero SQLite in memoria (node:sqlite). Così i test eseguono l'SQL vero del server.
+ * Come D1, batch() restituisce per ogni istruzione le righe lette (`results`) e le righe cambiate (`meta.changes`).
  * `executed` registra ogni istruzione eseguita dal server, per controllare quali query girano.
  */
 import { readFileSync } from 'node:fs';
@@ -19,6 +20,8 @@ export function createD1(schemaPath) {
       return db.prepare(sql);
     };
     const run = () => prepared().run(...params);
+    // Le istruzioni che restituiscono righe: SELECT e quelle con RETURNING.
+    const returnsRows = /^\s*select\b/i.test(sql) || /\breturning\b/i.test(sql);
     return {
       bind: (...values) => statement(sql, values),
       async first(column) {
@@ -32,7 +35,13 @@ export function createD1(schemaPath) {
       async run() {
         return { success: true, meta: { changes: Number(run().changes) } };
       },
-      runNow: run
+      runNow: run,
+      inBatch() {
+        if (!returnsRows) return { results: [], success: true, meta: { changes: Number(run().changes) } };
+        const results = prepared().all(...params).map(plainRow);
+        const changes = /^\s*select\b/i.test(sql) ? 0 : Number(db.prepare('SELECT changes() AS n').get().n);
+        return { results, success: true, meta: { changes } };
+      }
     };
   }
 
@@ -42,7 +51,7 @@ export function createD1(schemaPath) {
       // Come D1: tutte le istruzioni o nessuna.
       db.exec('BEGIN');
       try {
-        const results = statements.map(item => ({ success: true, meta: { changes: Number(item.runNow().changes) } }));
+        const results = statements.map(item => item.inBatch());
         db.exec('COMMIT');
         return results;
       } catch (err) {
