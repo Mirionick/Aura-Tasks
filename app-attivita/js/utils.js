@@ -118,6 +118,25 @@
     return Date.now().toString(36) + '-' + Math.random().toString(36).slice(2, 10);
   }
 
+  /** FNV-1a a 32 bit di un testo, con il seme dato. */
+  function fnv1a(text, seed) {
+    let hash = seed;
+    for (let i = 0; i < text.length; i++) {
+      hash ^= text.charCodeAt(i);
+      hash = Math.imul(hash, 0x01000193) >>> 0;
+    }
+    return hash;
+  }
+
+  /**
+   * L'impronta di un testo: 16 cifre esadecimali (due FNV-1a a 32 bit con semi diversi), sempre le stesse per lo stesso
+   * testo. Non è una protezione: serve a ricavare un id corto e stabile (promemoria, volta dopo di una ripetizione).
+   */
+  function fingerprint(text) {
+    const hex = seed => fnv1a(String(text), seed).toString(16).padStart(8, '0');
+    return hex(0x811c9dc5) + hex(0x050c5d1f);
+  }
+
   Aura.utils = {
     DAY_MS,
     toISODate,
@@ -135,6 +154,8 @@
     formatNumber,
     capitalize,
     greeting,
-    uid
+    uid,
+    fnv1a,
+    fingerprint
   };
 })(window.Aura = window.Aura || {});

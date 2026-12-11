@@ -30,7 +30,11 @@
         totalPoints: 24, bestStreak: 1, milestones: [], days: { '2026-11-03': { done: 1, points: 24 } }, focus: { '2026-11-03': 25 },
         spent: [{ id: 's', rewardId: 'r', title: 'Pizza del venerdì', cost: 20, at: NOW - 600e3 }],
         shop: [],
-        challenges: {}
+        challenges: {},
+        // v9: gli eventi da cui si ricavano giorni, minuti e totale
+        done: { b: { day: '2026-11-03', points: 24, at: NOW - 3600e3 } },
+        focusLog: [{ id: 'f', day: '2026-11-03', minutes: 25 }],
+        legacy: { days: {}, focus: {}, points: 0 }
       },
       look: { aurora: 'aurora', confetti: 'classic', sound: 'none', at: 0 },
       future: { x: 1 }
@@ -137,9 +141,45 @@
     [[v2, null], [v3, '18:00'], [v4, '18:00'], [v5, '18:00']].forEach(([data, time]) => {
       const { state, error } = storage.readBackup(wrap(data));
       assertEqual([error, state.version, state.tasks[0].time, state.tasks[0].pointsAwarded], [null, storage.SCHEMA_VERSION, time, 24], 'v' + data.version);
-      assertEqual(state.stats, { ...stats, focus: {}, spent: [], shop: [], challenges: {} }, 'registro della v' + data.version);
+      assertEqual(state.stats, {
+        ...stats, focus: {}, spent: [], shop: [], challenges: {},
+        done: { a: { day: '2026-11-02', points: 24, at: done.completedAt } }, focusLog: [], legacy: { days: {}, focus: {}, points: 0 }
+      }, 'registro della v' + data.version + ', più gli eventi (v9)');
       assertEqual([state.rewards, state.look], [[], { aurora: 'aurora', confetti: 'classic', sound: 'none', at: 0 }], 'nessun premio, i colori di partenza e nessun suono nella v' + data.version);
     });
+  });
+
+  test('readBackup: un backup della v8 arriva alla v9 con gli stessi numeri; i completamenti diventano eventi', () => {
+    const at = (day, hour) => new Date(2026, 11, day, hour).getTime();
+    const items = [{ kind: 'count', target: 2 }, { kind: 'focus', target: 25 }, { kind: 'any', target: 1 }].map(item => ({ ...item, done: at(10, 20) }));
+    const stats = {
+      // Il 9 anche un'attività completata e poi eliminata (13 punti); il 10 tutte e tre le sfide fatte (3 × 10 + 20)
+      totalPoints: 24 + 13 + 44 + 50, bestStreak: 2, milestones: [],
+      days: { '2026-12-09': { done: 2, points: 37 }, '2026-12-10': { done: 1, points: 44 } },
+      focus: { '2026-12-09': 25, '2026-12-10': 50 },
+      spent: [], shop: [],
+      challenges: { '2026-12-10': { at: at(10, 8), items } }
+    };
+    const v8 = {
+      version: 8,
+      tasks: [
+        task({ id: 'a', title: 'Spesa', done: true, completedAt: at(9, 18), pointsAwarded: 24 }),
+        task({ id: 'b', title: 'Palestra', duration: 60, energy: 'high', done: true, completedAt: at(10, 9), pointsAwarded: 44 }),
+        task({ id: 'c', title: 'Email' })
+      ],
+      rewards: [],
+      stats,
+      look: { aurora: 'aurora', confetti: 'classic', sound: 'none', at: 0 }
+    };
+    const { state, error } = storage.readBackup(wrap(v8));
+    assertEqual([error, state.version], [null, 9]);
+    const numbers = s => [s.days, s.focus, s.totalPoints, s.bestStreak, s.milestones];
+    assertEqual(numbers(state.stats), numbers(stats), 'giorni, minuti, totale, record e traguardi identici');
+    assertEqual(state.stats.done, { a: { day: '2026-12-09', points: 24, at: at(9, 18) }, b: { day: '2026-12-10', points: 44, at: at(10, 9) } });
+    assertEqual([state.stats.focusLog, state.stats.legacy], [[], {
+      days: { '2026-12-09': { done: 1, points: 13 } }, focus: { '2026-12-09': 25, '2026-12-10': 50 }, points: 0
+    }], 'quello che gli eventi non spiegano resta nei dati di prima');
+    assertEqual(storage.readBackup(storage.backupFile(state, NOW).text).state, state, 'esportato e importato di nuovo non cambia');
   });
 
   test('readBackup: i minuti di focus del file passano dagli stessi controlli', () => {
@@ -148,9 +188,9 @@
   });
 
   test('readBackup: versione più nuova e campi sconosciuti restano; quelli accanto a "data" no', () => {
-    const newer = { version: 9, future: 'ok', tasks: [task({ id: 'a', extra: 1 })], stats: { ...P.emptyStats(), level: 3 } };
+    const newer = { version: storage.SCHEMA_VERSION + 1, future: 'ok', tasks: [task({ id: 'a', extra: 1 })], stats: { ...P.emptyStats(), level: 3 } };
     const { state } = storage.readBackup(wrap(newer, { code: 'codice-finto-di-prova', remote: { code: 'codice-finto' } }));
-    assertEqual([state.version, state.future, state.tasks[0].extra, state.stats.level], [9, 'ok', 1, 3]);
+    assertEqual([state.version, state.future, state.tasks[0].extra, state.stats.level], [storage.SCHEMA_VERSION + 1, 'ok', 1, 3]);
     assert(!('code' in state) && !('remote' in state), 'i campi accanto a "data" vengono ignorati');
   });
 

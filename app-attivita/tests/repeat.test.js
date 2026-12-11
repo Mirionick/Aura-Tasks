@@ -222,6 +222,27 @@
     assertEqual([alone.tasks.length, alone.tasks[0].repeat], [1, MON_THU], 'la prossima non c\'è più: torna con la regola');
   });
 
+  test('tasks.nextId: la prossima ha l\'id che si ricava da serie e giorno, lo stesso su due dispositivi; se c\'è già, un altro', () => {
+    // Due dispositivi che completano la stessa volta senza internet creano la stessa attività (dati v9, passo 5b di P-002)
+    const phone = T.toggleDone([repeating()], 'a', true, NOW, 44).next;
+    const computer = T.toggleDone([repeating()], 'a', true, NOW + 3600e3, 44).next;
+    assertEqual([phone.id, computer.id], ['a_20261119', 'a_20261119'], 'la serie, «_» e il giorno senza trattini');
+    assertEqual(T.nextId('3f2c-9a', '2026-12-01', 'x', []), '3f2c-9a_20261201');
+    assertEqual(T.nextId('x'.repeat(55), '2026-11-19', 'a', []), 'x'.repeat(55) + '_20261119', '64 caratteri vanno ancora bene');
+    // Un testo che non va bene come id dei promemoria (più di 64 caratteri, lettere accentate): «r-» e la sua impronta
+    assertEqual(T.nextId('x'.repeat(56), '2026-11-19', 'a', []), 'r-' + utils.fingerprint('x'.repeat(56) + '_20261119'));
+    const accented = T.nextId('città', '2026-11-19', 'a', []);
+    assertEqual(accented, 'r-' + utils.fingerprint('città_20261119'));
+    assert(/^r-[0-9a-f]{16}$/.test(accented), 'un id valido per i promemoria: ' + accented);
+    // C'è già (una volta spostata a mano su quel giorno): «r-» e l'impronta con l'id della volta completata; poi un id nuovo
+    const second = T.nextId('a', '2026-11-19', 'a', [{ id: 'a_20261119' }]);
+    assertEqual(second, 'r-' + utils.fingerprint('a_20261119|a'));
+    const third = T.nextId('a', '2026-11-19', 'a', [{ id: 'a_20261119' }, { id: second }]);
+    assert(!['a_20261119', second].includes(third) && /^[A-Za-z0-9_-]{1,64}$/.test(third), 'un id nuovo: ' + third);
+    const moved = repeating({ id: 'a_20261119', date: '2026-11-19', repeat: null, seriesId: null });
+    assertEqual(T.toggleDone([repeating(), moved], 'a', true, NOW, 44).next.id, second, 'completando, l\'id che c\'è già non si ripete');
+  });
+
   test('points.setDone e «Annulla»: punti una volta sola, la prossima nel risultato; annullare rimette tutto com\'era', () => {
     const state = { tasks: [repeating()], stats: P.emptyStats() };
     const result = P.setDone(state, 'a', true, NOW);
@@ -270,11 +291,12 @@
   });
 
   test('backup: esporta e importa regole e serie', () => {
+    const tasks = [repeating({ done: true, completedAt: NOW, pointsAwarded: 44 }), repeating({ id: 'b', date: '2026-11-19' })];
     const state = {
       version: storage.SCHEMA_VERSION,
-      tasks: [repeating({ done: true, completedAt: NOW, pointsAwarded: 44 }), repeating({ id: 'b', date: '2026-11-19' })],
+      tasks,
       rewards: [],
-      stats: P.emptyStats(),
+      stats: P.settle(P.emptyStats(), tasks), // v9: con l'evento del completamento di «a»
       look: { aurora: 'aurora', confetti: 'classic', sound: 'none', at: 0 }
     };
     const file = storage.backupFile(state, NOW);

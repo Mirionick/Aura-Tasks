@@ -181,6 +181,8 @@
       assertEqual(RM.reminderId(id), hashed, 'sempre la stessa per ' + JSON.stringify(id));
     });
     assert(RM.reminderId('focus-a1') !== RM.reminderId('focus-a2'), 'id diversi, impronte diverse');
+    // La stessa impronta delle versioni di prima (ora la fa Aura.utils.fingerprint): i promemoria già sul server restano quelli
+    assertEqual([RM.reminderId('id con spazi'), window.Aura.utils.fingerprint('id con spazi')], ['x-dc939e8336ca38f1', 'dc939e8336ca38f1']);
     // Un id che sembra già un'impronta non resta com'è: non può essere uguale all'impronta di un altro
     const look = RM.reminderId('focus-a1');
     assert(RM.reminderId(look) !== look);
@@ -502,8 +504,9 @@
     assert(!('alerts' in storage.sanitizeTask({ ...raw, time: null, alerts: 3 })), 'senza ora');
     assert(!('alerts' in storage.sanitizeTask({ ...raw, date: null, alerts: 3 })), 'senza giorno l\'ora non c\'è');
     assert(!('alerts' in storage.sanitizeTask(raw)), 'i dati di prima restano uguali');
-    const state = storage.parse(JSON.stringify({ version: storage.SCHEMA_VERSION, tasks: [{ ...raw, alerts: 2 }] }));
-    assertEqual([state.version, state.tasks[0].alerts], [8, 2], 'facoltativo: lo schema resta alla versione 8');
+    // Facoltativo: è arrivato con la versione 8 dei dati senza cambiarla, e le migrazioni dopo lo lasciano com'è.
+    const state = storage.parse(JSON.stringify({ version: 8, tasks: [{ ...raw, alerts: 2 }] }));
+    assertEqual([state.version, state.tasks[0].alerts], [storage.SCHEMA_VERSION, 2], 'dalla versione 8 all\'ultima');
   });
 
   test('impostazioni: l\'avviso alla fine si salva solo acceso; le altre restano uguali', () => {

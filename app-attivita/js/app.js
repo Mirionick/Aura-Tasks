@@ -693,8 +693,8 @@
    * L'avviso dice anche il livello nuovo («✨ Livello Stella»), le sfide di oggi fatte adesso («🎯 Sfida fatta», con i loro
    * punti nel totale; `challenge` è il risultato di C.refresh, vedi js/challenges.js), la settimana che diventa una
    * costellazione (una volta per settimana, vedi js/ui-motivation.js) e il premio che si può riscattare da adesso
-   * (js/ui-rewards.js). `focus` ({ minutes, day }): minuti di focus registrati insieme, detti nell'avviso e tolti anche
-   * da «Annulla», che toglie anche le sfide (commitState() le rivaluta).
+   * (js/ui-rewards.js). `focus` ({ minutes, day, id }): il focus registrato insieme (Aura.focus.addMinutes), detto
+   * nell'avviso e tolto anche da «Annulla», per id, che toglie anche le sfide (commitState() le rivaluta).
    */
   function celebrate(id, result, firstToday, focus, challenge) {
     const milestone = result.reached.length ? Math.max(...result.reached) : 0;
@@ -742,7 +742,7 @@
         const next = result.next && state.tasks.find(t => t.id === result.next.id && !t.done && T.sameFields(t, result.next));
         const tasks = next ? T.removeTask(state.tasks, next.id).tasks : state.tasks;
         const undo = P.setDone({ ...state, tasks }, id, false, Date.now());
-        commit(undo.tasks, focus ? F.recordMinutes(undo.stats, focus.day, -focus.minutes) : undo.stats);
+        commit(undo.tasks, focus ? F.removeMinutes(undo.stats, focus.id) : undo.stats);
       }
     });
   }
@@ -760,7 +760,7 @@
 
   /**
    * Completa un'attività senza la spunta: «Fatto» di «Cosa faccio adesso?» e «Completa» del focus.
-   * Stessi punti, stessa festa e stesso «Annulla» della spunta. `focus` ({ minutes, day }) registra i minuti di focus
+   * Stessi punti, stessa festa e stesso «Annulla» della spunta. `focus` ({ minutes, day }) registra il focus
    * nello stesso salvataggio; `delay` è il tempo di chiusura del foglio, così la card si vede scivolare.
    * Restituisce false se l'attività non c'è, è già completata o si sta animando.
    */
@@ -772,10 +772,9 @@
     let stats = result.stats;
     let focusInfo = null;
     if (focus && focus.minutes) {
-      const before = F.minutesOn(stats, focus.day);
-      stats = F.recordMinutes(stats, focus.day, focus.minutes);
-      const applied = F.minutesOn(stats, focus.day) - before;
-      if (applied) focusInfo = { minutes: applied, day: focus.day };
+      const added = F.addMinutes(stats, focus.day, focus.minutes);
+      stats = added.stats;
+      if (added.entry) focusInfo = { minutes: added.entry.minutes, day: focus.day, id: added.entry.id };
     }
     const challenge = C.refresh(stats, result.tasks, Date.now()); // con i minuti di focus, anche la sfida del focus
     const check = TABS[activeTab].section.querySelector('.task[data-id="' + CSS.escape(id) + '"] .check');

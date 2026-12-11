@@ -46,10 +46,11 @@
     const full = !R.canAdd(state.rewards);
     els.add.hidden = full;
     els.full.hidden = !full;
+    if (full) els.full.textContent = R.fullText(state.rewards.length);
     renderLog(R.history(state, utils.toISODate(now)));
   }
 
-  /** I premi, ridisegnati da capo (al massimo 30). Il focus resta sul pulsante che lo aveva, se c'è ancora. */
+  /** I premi, ridisegnati da capo (di solito al massimo 30). Il focus resta sul pulsante che lo aveva, se c'è ancora. */
   function renderList(rows) {
     const active = document.activeElement;
     const focused = active && els.list.contains(active) && active.dataset.prize

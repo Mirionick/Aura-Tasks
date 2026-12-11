@@ -4,6 +4,7 @@
  * l'attività da fare più vecchia (oppure una sfida di tempo). Stanno nel registro, stats.challenges (schema v8):
  * { 'AAAA-MM-GG': { at, items: [{ kind, target, taskId?, done?, by? }] } }. I punti (10 per sfida, 20 in più con tutte
  * e tre; regole in Aura.points.POINTS) entrano in totalPoints quando una sfida diventa fatta ed escono quando torna da fare.
+ * Dalla versione 9 dei dati i giorni restano tutti: i punti delle sfide si ricavano da qui (Aura.points.deriveTotal).
  * Specifica in docs/punti-e-serie.md, «Sfide di oggi». Niente DOM, niente localStorage: `now` è sempre un parametro.
  */
 (function (Aura) {
@@ -14,8 +15,6 @@
   const HOUR_MS = 60 * 60 * 1000;
 
   const CHALLENGES = {
-    keepDays: 30,                                  // giorni di sfide conservati, i più recenti; i più vecchi finché si
-                                                   // possono ancora disfare (vedi stillOpen)
     count: { lookback: 7, min: 2, max: 6, fallback: 2 },
     focus: { first: 10, regular: 25 },             // minuti: 10 finché il registro non ha minuti di focus
     oldest: { minAgeDays: 3 },                     // un'attività da fare creata almeno 3 giorni fa
@@ -153,35 +152,16 @@
     return item.kind === 'before' ? { ...item, done: now, by: check.by } : { ...item, done: now };
   }
 
-  /**
-   * Un giorno passato da tenere anche oltre i 30 più recenti: ha una sfida fatta che si può ancora disfare, perché
-   * un'attività completata quel giorno è ancora nell'elenco. Togliendole la spunta, anche dopo mesi, la sfida torna da
-   * fare e i suoi punti escono dal totale, come per un giorno recente. Il focus no: i minuti di un giorno passato non si
-   * tolgono più. `index` è completedByDay(tasks).
-   */
-  function stillOpen(entry, day, index) {
-    return index.has(day) && entry.items.some(item => item.done && item.kind !== 'focus');
-  }
-
-  /**
-   * I giorni da tenere quando nascono le sfide di oggi: oggi, i 30 più recenti e, prima, tutti quelli che si possono
-   * ancora disfare (stillOpen). Nessun tetto: un giorno vecchio resta solo con un'attività completata quel giorno ancora
-   * nell'elenco, quindi i giorni non sono mai più dell'elenco. Un giorno tolto non ha più niente da disfare: i suoi
-   * punti restano in totalPoints.
-   */
-  function keptDays(challenges, today, index) {
-    return Object.keys(challenges).concat(today).sort().reverse()
-      .filter((day, i) => day === today || i < CHALLENGES.keepDays || stillOpen(challenges[day], day, index));
-  }
-
   // L'ultimo registro già al passo, con le sue attività e il suo giorno: con gli stessi dati refresh() non cambierebbe
   // niente (l'ora conta solo per le sfide che diventano fatte), e app.js lo chiede due volte a ogni tocco: prima per
   // l'avviso, poi in commitState(). I dati non si modificano mai sul posto, quindi bastano gli oggetti.
   let settled = null;
 
   /**
-   * Dopo ogni modifica dei dati, all'apertura e a un giorno nuovo: fa nascere le sfide di oggi se mancano (e tiene i
-   * giorni di keptDays), rivaluta quelle di tutti i giorni e sposta i punti in totalPoints.
+   * Dopo ogni modifica dei dati, all'apertura e a un giorno nuovo: fa nascere le sfide di oggi se mancano, rivaluta quelle
+   * di tutti i giorni e sposta i punti in totalPoints. I giorni restano tutti (dati v9): crescono di uno al giorno, e un
+   * completamento tolto anche dopo mesi disfa ancora le sfide di quel giorno, con i loro punti. Il totale cambia di quanto
+   * cambiano i punti delle sfide, come lo ricava Aura.points.deriveTotal.
    * Restituisce { stats, gained, all, points }: `gained` sono le sfide di oggi fatte adesso, `all` è true se adesso sono
    * fatte tutte e tre, `points` i punti aggiunti (o tolti, se negativi). Se non cambia niente, `stats` è lo stesso oggetto.
    */
@@ -194,8 +174,11 @@
     let challenges = stats.challenges && typeof stats.challenges === 'object' ? stats.challenges : {};
     let changed = false;
     if (!challenges[today]) {
+      // Dal più recente, come prima della versione 9 (quando i giorni più vecchi uscivano).
       const next = {};
-      keptDays(challenges, today, index).forEach(day => { next[day] = day === today ? create(stats, tasks, now) : challenges[day]; });
+      Object.keys(challenges).concat(today).sort().reverse().forEach(day => {
+        next[day] = day === today ? create(stats, tasks, now) : challenges[day];
+      });
       challenges = next;
       changed = true;
     }
@@ -257,8 +240,7 @@
 
   /**
    * stats.challenges letto (dall'archivio o da un backup) → valido. Tiene un giorno solo se la data è valida, `at` è un
-   * istante e le tre sfide sono valide e in ordine; quali giorni tenere oltre i 30 più recenti lo decide refresh(), che
-   * conosce le attività. Un `done` o un `by` non validi si tolgono. I campi sconosciuti restano.
+   * istante e le tre sfide sono valide e in ordine. Un `done` o un `by` non validi si tolgono. I campi sconosciuti restano.
    */
   function sanitize(raw) {
     if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return {};

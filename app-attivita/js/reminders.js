@@ -45,20 +45,12 @@
   /** Con «All'ora» (anticipo 0) gli avvisi in più vengono dopo l'inizio, ogni 5 minuti. */
   const AFTER_STEP = 5;
 
-  /** FNV-1a a 32 bit di un testo, con il seme dato. */
-  function fnv1a(text, seed) {
-    let hash = seed;
-    for (let i = 0; i < text.length; i++) {
-      hash ^= text.charCodeAt(i);
-      hash = Math.imul(hash, 0x01000193) >>> 0;
-    }
-    return hash;
-  }
-
-  /** L'impronta di un id: «x-» e 16 cifre esadecimali (due FNV-1a a 32 bit), sempre le stesse per lo stesso id. */
+  /**
+   * L'impronta di un id: «x-» e 16 cifre esadecimali (le due FNV-1a a 32 bit di Aura.utils.fingerprint), sempre le stesse
+   * per lo stesso id.
+   */
   function hashId(id) {
-    const hex = seed => fnv1a(id, seed).toString(16).padStart(8, '0');
-    return HASH_PREFIX + hex(0x811c9dc5) + hex(0x050c5d1f);
+    return HASH_PREFIX + utils.fingerprint(id);
   }
 
   /**
@@ -265,7 +257,7 @@
 
   /** Impronta breve di un elenco: se non cambia, non serve rimandarlo al server. */
   function listKey(list) {
-    return list.length + ':' + fnv1a(JSON.stringify(list), 0x811c9dc5).toString(16);
+    return list.length + ':' + utils.fnv1a(JSON.stringify(list), 0x811c9dc5).toString(16);
   }
 
   /** 0 → "all'ora esatta", 10 → "10 minuti prima", 60 → "un'ora prima". */
