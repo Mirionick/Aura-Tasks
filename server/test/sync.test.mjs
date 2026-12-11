@@ -325,7 +325,7 @@ test('pulizia oraria: le cancellazioni di oltre 180 giorni se ne vanno; chi è f
   const at = Date.UTC(2027, 5, 11, 9, 0); // 182 giorni dopo, a un'ora piena
   await runCron(s.env, { now: at, fetch: s.deps.fetch });
   assert.deepEqual(s.rows('SELECT id, rev, deleted FROM sync_records ORDER BY rev'), [{ id: 'd', rev: 4, deleted: 0 }, { id: 'c', rev: 7, deleted: 1 }]);
-  assert.deepEqual(s.counters(a.id), { seq: 7, prunedSeq: 6, records: 2, writesDay: '2026-12-21', writes: 1 });
+  assert.deepEqual(s.counters(a.id), { seq: 8, prunedSeq: 6, records: 2, writesDay: '2026-12-21', writes: 1 }, 'la pulizia porta avanti anche il seq');
 
   s.deps.now = at;
   const stopped = (await a.get(4)).data;
@@ -341,9 +341,30 @@ test('pulizia oraria: le cancellazioni di oltre 180 giorni se ne vanno; chi è f
   let res = await a.post([change('task', 'a', 5, { title: 'di nuovo' })]);
   assert.deepEqual(res.data.results[0], { kind: 'task', id: 'a', status: 'conflict', rev: 0, current: null });
   res = await a.post([change('task', 'a', 0, { title: 'di nuovo' })]);
-  assert.deepEqual(res.data.results[0], { kind: 'task', id: 'a', status: 'ok', rev: 8 });
+  assert.deepEqual(res.data.results[0], { kind: 'task', id: 'a', status: 'ok', rev: 9 });
   assert.equal(s.counters(a.id).records, 3);
   assert.equal(s.counters(a.id).prunedSeq, 6);
+});
+
+test('pulizia oraria tra la lettura e la scrittura di un invio: l\'invio si rifà e non ricrea la cancellazione tolta', async () => {
+  const s = setup();
+  const a = account(s);
+  await a.post([change('task', 'a', 0, { title: 'a' })]);
+  await a.post([change('task', 'a', 1, null)]); // rev 2: una cancellazione, che conta tra i record
+  const at = Date.UTC(2027, 5, 11, 9, 0); // 182 giorni dopo, a un'ora piena
+  s.deps.now = at;
+  await a.get(2); // la sessione segna l'uso di oggi: nell'invio qui sotto il primo batch è la lettura, il secondo la scrittura
+  // Lo stesso id rinasce (per esempio la volta dopo di una ripetizione, con l'id ricavato) proprio mentre parte la pulizia
+  const db = interleaved(s.env.DB, () => runCron(s.env, { now: at, fetch: s.deps.fetch }));
+  let res = await a.post([change('task', 'a', 2, { title: 'di nuovo' })], { db });
+  assert.deepEqual(res.data.results[0], { kind: 'task', id: 'a', status: 'conflict', rev: 0, current: null },
+    'riletto dopo la pulizia: per il server il record non c\'è più');
+  assert.equal(s.rows('SELECT COUNT(*) AS n FROM sync_records')[0].n, 0, 'la cancellazione tolta non torna');
+  assert.deepEqual(s.counters(a.id), { seq: 3, prunedSeq: 2, records: 0, writesDay: '2026-12-11', writes: 2 },
+    'la pulizia porta avanti il seq: l\'invio letto prima non passa la guardia');
+  res = await a.post([change('task', 'a', 0, { title: 'di nuovo' })]);
+  assert.deepEqual(res.data.results[0], { kind: 'task', id: 'a', status: 'ok', rev: 4 });
+  assert.equal(s.counters(a.id).records, s.rows('SELECT COUNT(*) AS n FROM sync_records')[0].n, 'il conto dei record torna');
 });
 
 /* ---------- Limiti ---------- */
