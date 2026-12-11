@@ -16,12 +16,13 @@
 
   /**
    * Registro con un completamento da 100 punti in ciascuno dei giorni `done` (offset da oggi: 0 = oggi), più `extra`
-   * punti guadagnati, i riscatti dei premi `spent` e gli acquisti `shop`.
+   * punti guadagnati, i riscatti dei premi `spent` e gli acquisti `shop`. È come lo dà parse(): quei giorni e quei punti,
+   * che non vengono da un'attività dell'elenco, stanno nei dati di prima (v9, P.settle).
    */
   function statsWith({ done = [], extra = 0, spent = [], shop = [] } = {}) {
     const days = {};
     done.forEach(offset => { days[day(offset)] = { done: 1, points: 100 }; });
-    return { ...P.emptyStats(), totalPoints: done.length * 100 + extra, days, spent, shop };
+    return P.settle({ ...P.emptyStats(), totalPoints: done.length * 100 + extra, days, spent, shop }, []);
   }
 
   function bought(item, overrides) {
@@ -333,13 +334,17 @@
   /* ---------- Dati: migrazione e backup ---------- */
 
   test('migrazione: i dati della v5 arrivano all\'ultima versione con il negozio vuoto e i colori di partenza; il resto è intatto', () => {
+    const at = NOW - 86400e3; // completata il 19 novembre, come dice il registro
     const stats = { totalPoints: 24, bestStreak: 1, milestones: [], days: { '2026-11-19': { done: 1, points: 24 } }, focus: {}, spent: [], level: 2 };
-    const tasks = [{ id: 'a', title: 'Fatta', duration: 30, energy: 'medium', date: '2026-11-19', time: null, done: true, createdAt: 1, completedAt: 5, pointsAwarded: 24 }];
+    const tasks = [{ id: 'a', title: 'Fatta', duration: 30, energy: 'medium', date: '2026-11-19', time: null, done: true, createdAt: 1, completedAt: at, pointsAwarded: 24 }];
     const rewards = [{ id: 'p', title: 'Pizza', emoji: '🍕', cost: 400, createdAt: 1 }];
     const state = storage.parse(JSON.stringify({ version: 5, future: 'ok', tasks, rewards, stats }));
     assertEqual(state.version, storage.SCHEMA_VERSION);
     assertEqual([state.tasks, state.rewards, state.future, state.look], [tasks.map(task => ({ ...task, repeat: null, seriesId: null })), rewards, 'ok', LOOK]);
-    assertEqual(state.stats, { ...stats, shop: [], challenges: {} }, 'registro identico, più gli acquisti e le sfide vuoti');
+    assertEqual(state.stats, {
+      ...stats, shop: [], challenges: {},
+      done: { a: { day: '2026-11-19', points: 24, at } }, focusLog: [], legacy: { days: {}, focus: {}, points: 0 }
+    }, 'registro identico, più gli acquisti e le sfide vuoti, e gli eventi (v9)');
     assertEqual(storage.parse(JSON.stringify({ version: 1, tasks: [] })).look, LOOK, 'anche dalla v1');
   });
 

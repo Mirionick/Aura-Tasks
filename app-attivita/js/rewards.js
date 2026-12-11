@@ -92,11 +92,15 @@
     };
   }
 
-  /** L'elenco dei premi ripulito: un id doppio diventa nuovo, e si tengono al massimo i primi 30. Non un elenco → []. */
+  /**
+   * L'elenco dei premi ripulito: un id doppio diventa nuovo. Si tengono tutti, anche oltre 30 (dati v9): il limite vale
+   * solo per aggiungere un premio (canAdd), e i premi che arrivano da un backup o, con l'accesso, da un altro dispositivo
+   * non si nascondono. Non un elenco → [].
+   */
   function sanitizeRewards(raw) {
     if (!Array.isArray(raw)) return [];
     const seen = new Set();
-    return raw.map(sanitizeReward).filter(Boolean).slice(0, REWARDS.max).map(reward => {
+    return raw.map(sanitizeReward).filter(Boolean).map(reward => {
       const unique = seen.has(reward.id) ? { ...reward, id: utils.uid() } : reward;
       seen.add(unique.id);
       return unique;
@@ -212,6 +216,16 @@
     return rewards.length < REWARDS.max;
   }
 
+  /**
+   * La frase al posto di «Aggiungi un premio» quando non c'è posto: con 30 premi, eliminarne uno; con di più (da un
+   * backup o da un altro dispositivo), quanti eliminarne per scendere sotto i 30.
+   */
+  function fullText(count) {
+    if (count <= REWARDS.max) return 'Hai ' + REWARDS.max + ' premi, il massimo: per aggiungerne un altro, eliminane uno.';
+    return 'Hai ' + count + ' premi, più del massimo di ' + REWARDS.max + ': per aggiungerne un altro, eliminane ' +
+      (count - REWARDS.max + 1) + '.';
+  }
+
   /** Aggiunge un premio da dati già controllati con validateInput(): { rewards, reward }; con 30 premi reward è null. */
   function addReward(rewards, value, now) {
     if (!canAdd(rewards)) return { rewards, reward: null };
@@ -244,9 +258,12 @@
     return { rewards: rewards.filter((_, i) => i !== index), removed: rewards[index], index };
   }
 
-  /** «Annulla» dopo l'eliminazione: il premio torna dov'era (o in fondo). Se c'è già, o non c'è più posto, niente. */
+  /**
+   * «Annulla» dopo l'eliminazione: il premio torna dov'era (o in fondo), anche oltre 30 (dati v9): annullare non è
+   * aggiungere. Se c'è già, niente.
+   */
   function restoreReward(rewards, reward, index) {
-    if (rewards.some(item => item.id === reward.id) || !canAdd(rewards)) return rewards;
+    if (rewards.some(item => item.id === reward.id)) return rewards;
     const next = rewards.slice();
     next.splice(Math.min(Math.max(index, 0), next.length), 0, reward);
     return next;
@@ -344,6 +361,7 @@
     newlyReady,
     validateInput,
     canAdd,
+    fullText,
     addReward,
     updateReward,
     removeReward,

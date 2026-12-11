@@ -19,10 +19,13 @@
     return { id: 's1', rewardId: 'pizza', title: 'Pizza del venerdì', cost: 400, at: NOW - 3600e3, ...overrides };
   }
 
-  /** Stato con i premi e un registro con `total` punti guadagnati (in un giorno solo) e i riscatti `spent`. */
+  /**
+   * Stato con i premi e un registro con `total` punti guadagnati (in un giorno solo) e i riscatti `spent`. Il registro è
+   * come lo dà parse(): quei punti, che non vengono da un'attività dell'elenco, stanno nei dati di prima (v9, P.settle).
+   */
   function stateWith(rewards, total, spent) {
     const days = total ? { [TODAY]: { done: 1, points: total } } : {};
-    return { rewards, stats: { ...P.emptyStats(), totalPoints: total, days, spent: spent || [] } };
+    return { rewards, stats: P.settle({ ...P.emptyStats(), totalPoints: total, days, spent: spent || [] }, []) };
   }
 
   /* ---------- Regole ---------- */
@@ -136,8 +139,13 @@
     const full = R.addReward(rewards, { title: 'Uno di troppo', emoji: '🎁', cost: 100 }, NOW);
     assertEqual([full.reward, full.rewards === rewards], [null, true]);
     const removed = R.removeReward(rewards, rewards[3].id);
-    assertEqual(R.restoreReward(R.addReward(removed.rewards, { title: 'Al suo posto', emoji: '🎁', cost: 100 }, NOW).rewards,
-      removed.removed, removed.index).length, 30, 'con 30 premi «Annulla» non ne aggiunge un 31°');
+    const restored = R.restoreReward(R.addReward(removed.rewards, { title: 'Al suo posto', emoji: '🎁', cost: 100 }, NOW).rewards,
+      removed.removed, removed.index);
+    assertEqual([restored.length, restored[3].id, R.canAdd(restored)], [31, removed.removed.id, false],
+      'con 30 premi «Annulla» rimette comunque quello eliminato, al suo posto: annullare non è aggiungere (dati v9)');
+    assert(R.restoreReward(restored, removed.removed, 0) === restored, 'già rimesso: niente');
+    assertEqual(R.fullText(30), 'Hai 30 premi, il massimo: per aggiungerne un altro, eliminane uno.');
+    assertEqual(R.fullText(31), 'Hai 31 premi, più del massimo di 30: per aggiungerne un altro, eliminane 2.');
   });
 
   test('updateReward: cambiano nome, emoji e prezzo; i riscatti di prima restano come sono stati fatti', () => {
@@ -200,7 +208,7 @@
 
   /* ---------- Dati letti: pulizia, migrazione, backup ---------- */
 
-  test('sanitizeRewards: puliti come le attività, al massimo 30', () => {
+  test('sanitizeRewards: puliti come le attività, e tenuti tutti anche oltre 30 (dati v9)', () => {
     const list = R.sanitizeRewards([
       { id: 'a', title: '  Pizza   del venerdì  ', emoji: '🍕', cost: 400, createdAt: 5, extra: 1 },
       { id: 'a', title: 'Doppio', emoji: '✈', cost: 12.4, createdAt: 6 },
@@ -218,7 +226,8 @@
     assertEqual([list[2].title.length, list[2].emoji, list[2].cost], [60, '🎁', 10]);
     assertEqual(list[3].cost, 100000);
     const many = Array.from({ length: 35 }, (_, i) => reward({ id: 'r' + i }));
-    assertEqual(R.sanitizeRewards(many).map(r => r.id), many.slice(0, 30).map(r => r.id));
+    assertEqual(R.sanitizeRewards(many).map(r => r.id), many.map(r => r.id), 'un backup o un altro dispositivo con 35 premi: restano tutti');
+    assert(!R.canAdd(R.sanitizeRewards(many)), '«Aggiungi» resta spento');
     [undefined, null, {}, 'testo', 5].forEach(raw => assertEqual(R.sanitizeRewards(raw), [], JSON.stringify(raw)));
   });
 
@@ -241,12 +250,16 @@
   });
 
   test('migrazione: i dati della v4 arrivano all\'ultima versione con premi e riscatti vuoti; il resto è intatto', () => {
+    const at = NOW - 86400e3; // completata il 18 novembre, come dice il registro
     const stats = { totalPoints: 24, bestStreak: 1, milestones: [], days: { '2026-11-18': { done: 1, points: 24 } }, focus: { '2026-11-18': 25 }, level: 2 };
-    const tasks = [{ id: 'a', title: 'Fatta', duration: 30, energy: 'medium', date: '2026-11-18', time: null, done: true, createdAt: 1, completedAt: 5, pointsAwarded: 24 }];
+    const tasks = [{ id: 'a', title: 'Fatta', duration: 30, energy: 'medium', date: '2026-11-18', time: null, done: true, createdAt: 1, completedAt: at, pointsAwarded: 24 }];
     const state = storage.parse(JSON.stringify({ version: 4, future: 'ok', tasks, stats }));
     assertEqual(state.version, storage.SCHEMA_VERSION);
     assertEqual([state.tasks, state.rewards, state.future], [tasks.map(task => ({ ...task, repeat: null, seriesId: null })), [], 'ok']);
-    assertEqual(state.stats, { ...stats, spent: [], shop: [], challenges: {} }, 'registro identico, più i riscatti, gli acquisti e le sfide vuoti');
+    assertEqual(state.stats, {
+      ...stats, spent: [], shop: [], challenges: {},
+      done: { a: { day: '2026-11-18', points: 24, at } }, focusLog: [], legacy: { days: {}, focus: { '2026-11-18': 25 }, points: 0 }
+    }, 'registro identico, più i riscatti, gli acquisti e le sfide vuoti, e gli eventi (v9): i minuti di prima nei dati di prima');
     assertEqual(storage.parse(JSON.stringify({ version: 1, tasks: [] })).rewards, [], 'anche dalla v1');
   });
 
@@ -262,7 +275,7 @@
       version: storage.SCHEMA_VERSION,
       tasks: [],
       rewards: [reward(), reward({ id: 'film', title: 'Serata al cinema', emoji: '🎬', cost: 800, createdAt: 2 })],
-      stats: { ...P.emptyStats(), totalPoints: 900, days: { [TODAY]: { done: 3, points: 900 } }, spent: [spentEntry()] },
+      stats: P.settle({ ...P.emptyStats(), totalPoints: 900, days: { [TODAY]: { done: 3, points: 900 } }, spent: [spentEntry()] }, []),
       look: { aurora: 'aurora', confetti: 'classic', sound: 'none', at: 0 }
     };
     const file = storage.backupFile(state, NOW);

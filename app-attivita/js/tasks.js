@@ -189,24 +189,46 @@
     return tasks.find(task => !task.done && task.repeat && task.seriesId === seriesId && task.id !== exceptId) || null;
   }
 
+  /** Gli id che i promemoria mandano al server così come sono (vedi Aura.reminders.reminderId). */
+  const PLAIN_ID = /^[A-Za-z0-9_-]{1,64}$/;
+
+  /**
+   * L'id della volta dopo di una ripetizione (passo 5b di P-002; vedi docs/sincronizzazione.md, «Ripetizioni»). Si ricava,
+   * così due dispositivi che completano la stessa volta senza internet creano la stessa attività: la serie, «_» e il giorno
+   * senza trattini (`3f2c…_20261211`), oppure, se così non è un id valido per i promemoria, «r-» e l'impronta di quel testo
+   * (Aura.utils.fingerprint). Se l'id c'è già nell'elenco `tasks` (una volta spostata a mano sul giorno di quella dopo), «r-»
+   * e l'impronta di quel testo con l'id della volta completata; se c'è anche questo, un id nuovo.
+   */
+  function nextId(seriesId, date, completedId, tasks) {
+    const plain = seriesId + '_' + String(date || '').replace(/-/g, '');
+    const first = PLAIN_ID.test(plain) ? plain : 'r-' + utils.fingerprint(plain);
+    const taken = id => tasks.some(task => task.id === id);
+    if (!taken(first)) return first;
+    const second = 'r-' + utils.fingerprint(plain + '|' + completedId);
+    return taken(second) ? utils.uid() : second;
+  }
+
   /**
    * La prossima volta di una ripetizione completata adesso (P-005, passo 5.1): stesso titolo, durata, energia, ora,
-   * regola e numero di avvisi, la stessa serie, un id nuovo e il giorno di Aura.repeat.afterDone().
+   * regola e numero di avvisi, la stessa serie, il giorno di Aura.repeat.afterDone() e l'id che si ricava da serie e
+   * giorno (nextId). `tasks` è l'elenco in cui arriva, per non ripetere un id che c'è già.
    */
-  function nextOccurrence(task, now) {
+  function nextOccurrence(task, now, tasks = []) {
+    const seriesId = task.seriesId || task.id;
+    const date = RP.afterDone(task.repeat, task.date, utils.todayISO(now));
     return withAlerts({
-      id: utils.uid(),
+      id: nextId(seriesId, date, task.id, tasks),
       title: task.title,
       duration: task.duration,
       energy: task.energy,
-      date: RP.afterDone(task.repeat, task.date, utils.todayISO(now)),
+      date,
       time: task.time || null,
       done: false,
       createdAt: now,
       completedAt: null,
       pointsAwarded: null,
       repeat: task.repeat,
-      seriesId: task.seriesId || task.id
+      seriesId
     }, alertsOf(task));
   }
 
@@ -227,7 +249,7 @@
     const other = openInSeries(list, seriesId, id);
     if (done) {
       if (other) return { tasks: list, next: null };
-      const next = nextOccurrence({ ...task, seriesId }, now);
+      const next = nextOccurrence({ ...task, seriesId }, now, list);
       return { tasks: list.concat(next), next };
     }
     return { tasks: other ? list.map(t => (t.id === id ? { ...t, repeat: null } : t)) : list, next: null };
@@ -386,6 +408,7 @@
     updateTask,
     setDone,
     openInSeries,
+    nextId,
     nextOccurrence,
     toggleDone,
     skipOccurrence,
