@@ -1,0 +1,186 @@
+/*
+ * Aura Tasks — Aura sul computer (P-007, passo 7.1; specifica in docs/computer.md).
+ * Questo foglio si carica con media="(min-width: 1200px)" (index.html): sotto i 1200 px non vale niente e l'app resta
+ * quella del telefono, pixel per pixel. Gli elementi sono gli stessi, nello stesso ordine, disposti per lo schermo grande:
+ * - la barra delle schede diventa la barra laterale a sinistra, con «Nuova attività» in cima e l'account in fondo;
+ * - intestazione e contenuto fino a 1160 px;
+ * - Focus: la lista e, a destra, «La tua giornata» (js/ui-agenda.js); Agenda: il calendario fermo a sinistra e il resto
+ *   a destra; Motivazione: le card su due colonne, nello stesso ordine di lettura del telefono.
+ * Come in style.css: nelle animazioni solo transform e opacity; le misure del testo passano da var(--px).
+ */
+
+:root {
+  --side-w: 236px;       /* la barra laterale */
+  --content-max: 1160px; /* intestazione e contenuto */
+  --side-day-w: clamp(320px, 26.7vw, 380px); /* «La tua giornata» in Focus: 320 a 1200 px, così le cinque card della
+                                               musica nella lista restano intere («Ambient»); 380 da 1424 px */
+  --cal-w: 420px;        /* il calendario dell'Agenda */
+  --columns-gap: 36px;
+}
+
+body { padding-left: var(--side-w); }
+
+/* ---------- Barra laterale: la barra delle schede, in verticale ---------- */
+
+.tabbar {
+  top: 0;
+  right: auto;
+  width: var(--side-w);
+  padding: 96px 14px 20px; /* sopra c'è «Nuova attività» */
+  border-top: 0;
+  border-right: 1px solid var(--border);
+  box-shadow: none;
+}
+.tabbar__inner {
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-rows: repeat(3, 48px);
+  max-width: none;
+  height: auto;
+}
+/* La pillola scivola in verticale, sempre con transform */
+.tabbar__indicator { width: 100%; height: calc(100% / 3); }
+.tabbar[data-active="agenda"] .tabbar__indicator { transform: translateY(100%); }
+.tabbar[data-active="motivation"] .tabbar__indicator { transform: translateY(200%); }
+.tabbar__pill { inset: 3px 0; border-radius: 14px; }
+.tabbar__tab {
+  flex-direction: row;
+  justify-content: flex-start;
+  gap: 14px;
+  padding: 0 16px;
+  border-radius: 14px;
+  font-size: calc(15 * var(--px));
+}
+@media (hover: hover) {
+  .tabbar__tab:not([aria-current]):hover { background: var(--hover); }
+}
+
+/* «Nuova attività» in cima alla barra laterale, sopra di lei */
+.fab {
+  z-index: 36;
+  top: 22px;
+  right: auto;
+  bottom: auto;
+  left: 14px;
+  justify-content: center;
+  width: calc(var(--side-w) - 28px);
+  height: 52px;
+}
+
+/* In fondo alla barra laterale: l'account con la sincronizzazione (js/ui-computer.js) */
+.side-foot {
+  position: fixed;
+  z-index: 36;
+  bottom: 16px;
+  left: 14px;
+  display: block;
+  width: calc(var(--side-w) - 28px);
+}
+.side-account {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  width: 100%;
+  min-height: 52px;
+  padding: 9px 12px;
+  border: 0;
+  border-radius: 14px;
+  background: none;
+  color: var(--text);
+  text-align: left;
+}
+.side-account:disabled { cursor: default; }
+/* Il pallino dice lo stato a colpo d'occhio, all'altezza di «Account»; le parole sotto lo dicono a tutti */
+.side-account__dot {
+  flex: none;
+  width: 10px;
+  height: 10px;
+  margin: calc((14.5 * var(--px) * 1.25 - 10px) / 2) 2px 0;
+  border-radius: 50%;
+  background: var(--text-3);
+  box-shadow: 0 0 0 3px var(--field-bg);
+}
+.side-account__dot[data-tone="on"] { background: var(--low); box-shadow: 0 0 0 3px var(--low-soft); }
+.side-account__dot[data-tone="warn"] { background: var(--medium); box-shadow: 0 0 0 3px var(--medium-soft); }
+.side-account__dot[data-tone="busy"] { background: var(--accent-text); box-shadow: 0 0 0 3px var(--accent-soft); }
+.side-account__text { display: grid; gap: 1px; min-width: 0; }
+.side-account__name { font-size: calc(14.5 * var(--px)); font-weight: 750; line-height: 1.25; }
+.side-account__state { color: var(--text-2); font-size: calc(13 * var(--px)); font-weight: 600; line-height: 1.3; }
+@media (hover: hover) {
+  .side-account:not(:disabled):hover { background: var(--hover); }
+}
+
+/* ---------- Intestazione e contenuto ---------- */
+
+.hero { padding-inline: 40px; }
+.hero__inner { max-width: calc(var(--content-max) - 80px); }
+.content {
+  max-width: var(--content-max);
+  padding: 14px 40px 64px; /* in basso non c'è più la barra delle schede né «Nuova attività» */
+}
+/* Con la tastiera il browser porta in vista l'elemento con il fuoco: in basso non c'è più niente di fisso */
+.content :is(a[href], button, input, select, textarea, summary, [tabindex="0"]) { scroll-margin: 12px 0 24px; }
+
+/* Gli avvisi al centro dello spazio del contenuto, in basso; dentro un foglio, al centro della finestra come il foglio */
+.toast { left: calc(var(--side-w) + (100% - var(--side-w)) / 2); bottom: 28px; }
+dialog .toast { left: 50%; }
+
+/* ---------- Focus: la lista e «La tua giornata» ---------- */
+
+/* Le righe della lista sono al massimo sei (la riga di Aura, la musica, le sezioni, Focus vuoto, «Completate oggi»);
+   l'ultima riga, flessibile, prende quello che «La tua giornata» ha in più: così non apre spazi tra i blocchi della lista */
+#tab-focus {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) var(--side-day-w);
+  grid-template-rows: repeat(6, auto) 1fr;
+  column-gap: var(--columns-gap);
+  align-items: start;
+}
+#tab-focus > * { grid-column: 1; }
+#tab-focus > .day-side {
+  position: sticky;
+  top: 20px;
+  grid-column: 2;
+  grid-row: 1 / -1;
+  max-height: calc(100vh - 40px);
+  margin: 0 -8px; /* spazio per le ombre delle card, che lo scorrimento interno taglierebbe */
+  padding: 2px 8px 12px;
+  overflow-y: auto;
+}
+/* Nella colonna stretta «Libero dalle 12:40 alle 18:00 · 5 h 20 min» va a capo: due righe pari, senza «h» da sola */
+#day-side .sched__free-text { text-wrap: balance; }
+/* Le cinque card della musica nella lista, un po' più strette che sotto la colonna del telefono: qualche px in più per il
+   nome, così «Ambient» resta intero a 1200 px anche con la spaziatura del testo di WCAG 1.4.12 */
+.music__list { gap: 6px; }
+.mood { padding-inline: 8px; }
+
+/* ---------- Agenda: il calendario fermo a sinistra, il giorno scelto e il resto a destra ---------- */
+
+#tab-agenda {
+  display: grid;
+  grid-template-columns: var(--cal-w) minmax(0, 1fr);
+  grid-template-rows: repeat(3, auto) 1fr;
+  column-gap: var(--columns-gap);
+  align-items: start;
+}
+#tab-agenda > * { grid-column: 2; }
+#tab-agenda > .cal {
+  position: sticky;
+  top: 20px;
+  grid-column: 1;
+  grid-row: 1 / -1;
+}
+
+/* ---------- Motivazione: le card su due colonne ---------- */
+
+/* Una colonna dopo l'altra: l'ordine di lettura resta quello del telefono. Da «I tuoi numeri» in giù (le completate e la
+   nota del backup) tutta la larghezza. Il margine sotto l'ultima card di una colonna si perde dove le colonne finiscono:
+   «I tuoi numeri» lo rimette sopra di sé. */
+#tab-motivation { columns: 2; column-gap: 28px; }
+#tab-motivation > * { margin: 0 0 24px; break-inside: avoid; }
+#tab-motivation > .nums { margin-top: 24px; }
+#tab-motivation > .nums,
+#tab-motivation > .nums ~ * { column-span: all; }
+
+/* ---------- Impostazioni ---------- */
+
+.settings__pc { display: block; } /* la riga «Aura sul computer» */

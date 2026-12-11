@@ -6,7 +6,7 @@
 (function (Aura) {
   'use strict';
 
-  const { reminders: RM } = Aura;
+  const { reminders: RM, computer: CO } = Aura;
 
   // I tre temi: nome e, in poche parole, che cosa fa.
   const THEMES = {
@@ -50,7 +50,9 @@
    * - connected: il dispositivo ha un codice sul server; dataLabel: «12 attività · 340 punti»;
    * - claude: { links, checking } — quanti collegamenti di Claude ci sono (null finché non si sa) e se lo si sta
    *   chiedendo al server adesso. Lo stato sta solo in memoria (js/ui-claude.js);
-   * - account: { signedIn } — c'è l'accesso con Google su questo dispositivo (js/ui-account.js).
+   * - account: { signedIn } — c'è l'accesso con Google su questo dispositivo (js/ui-account.js);
+   * - computer: { standalone, installed, canPrompt } — Aura installata dal browser, per la riga «Aura sul computer»,
+   *   che c'è solo con la finestra larga (P-007, passo 7.1; vedi Aura.computer.install).
    * Restituisce, per ogni riga, `state` (il testo) e dove serve `tone` ('on' = in uso) e `disabled`.
    */
   function describe(info) {
@@ -85,6 +87,7 @@
     let account = { state: 'Facoltativo · i dati su tutti i tuoi dispositivi', tone: 'off', disabled: false };
     if (!available) account = { state: missing, tone: 'off', disabled: true };
     else if (signedIn) account = { state: 'Accesso fatto con Google', tone: 'on', disabled: false };
+    const install = CO.install(info.computer);
 
     return {
       // Senza server il foglio «Assistente» non si apre, come l'ingranaggio del foglio «Aura».
@@ -96,6 +99,7 @@
       siri,
       claude,
       account,
+      computer: { state: install.row, tone: install.tone },
       theme: { state: theme.label + ': ' + theme.hint },
       backup: { state: info.dataLabel },
       // `line` è la frase intera in cima al foglio «Privacy»; verde ('on') solo quando al server non arriva niente,

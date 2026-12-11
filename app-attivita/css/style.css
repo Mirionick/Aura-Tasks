@@ -2325,6 +2325,11 @@ button {
   .fab:hover { filter: brightness(1.07); transform: translateY(-1px); }
 }
 
+/* Solo sul computer, con la finestra larga (css/pc.css; P-007, passo 7.1): il fondo della barra laterale con l'account e la
+   riga «Aura sul computer» delle Impostazioni */
+.side-foot,
+.settings__pc { display: none; }
+
 .field { min-width: 0; margin: 0 0 20px; padding: 0; border: 0; }
 
 .field__label {
