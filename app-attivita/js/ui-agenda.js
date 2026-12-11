@@ -1,14 +1,15 @@
 /*
  * Aura Tasks — scheda Agenda a calendario (P-003, passo 3.2; vedi docs/tre-modalita.md, «Agenda a calendario»).
  * Il calendario del mese (o della settimana del giorno scelto) con i puntini; sotto, il giorno scelto con «In giornata» e
- * «Con orario» (spazi liberi con il «+», linea dell'ora, sovrapposizioni), «Prossimi giorni» e «Da pianificare» con «Metti a…».
+ * «Con orario» (spazi liberi con il «+», linea dell'ora, sovrapposizioni) e le attività che si ripetono e tornano quel
+ * giorno («Torna: …», P-005 passo 5.3), «Prossimi giorni» e «Da pianificare» con «Metti a…».
  * Tocca la pagina come app.js, che con init() gli passa quello che serve: stato, commit, card, avvisi, foglio «Nuova attività»,
  * preferenze. La logica sta in js/agenda.js; qui solo disegno, gesti e movimenti (Aura.motion, solo transform e opacity).
  */
 (function (Aura) {
   'use strict';
 
-  const { utils, tasks: T, agenda: A, motion: M } = Aura;
+  const { utils, tasks: T, agenda: A, motion: M, repeat: R } = Aura;
 
   const byId = id => document.getElementById(id);
   const SVG = 'http://www.w3.org/2000/svg';
@@ -40,15 +41,16 @@
       view.today = today;
     }
     const tasks = ctx.getState().tasks;
-    renderCalendar(tasks, today);
-    renderDay(tasks, now, today);
+    const returns = A.returnsByDay(tasks, today);
+    renderCalendar(tasks, today, returns);
+    renderDay(tasks, now, today, returns);
     const plan = A.planDate(view.selected, today);
     renderList(els.upcoming, els.upcomingInfo, els.upcomingList, A.upcoming(tasks, today, view.selected), now, { showDate: true });
     renderList(els.unplanned, els.unplannedInfo, els.unplannedList, A.unplanned(tasks), now, { plan, today });
   }
 
-  function renderCalendar(tasks, today) {
-    const cal = A.calendar(tasks, view, today);
+  function renderCalendar(tasks, today, returns) {
+    const cal = A.calendar(tasks, view, today, returns);
     const title = A.monthTitle(cal.month);
     if (els.month.textContent !== title) els.month.textContent = title; // annunciato (aria-live) solo quando cambia
     const focused = els.grid.contains(document.activeElement) ? document.activeElement.dataset.date : null;
@@ -92,6 +94,12 @@
       dot.className = 'cal__dot cal__dot--' + kind;
       dots.appendChild(dot);
     });
+    if (cell.returns) {
+      // Un'attività che si ripete torna quel giorno: un cerchietto vuoto, uno solo, dopo i puntini delle attività vere
+      const ring = document.createElement('span');
+      ring.className = 'cal__dot cal__dot--repeat';
+      dots.appendChild(ring);
+    }
     button.append(number, dots);
     return button;
   }
@@ -104,8 +112,11 @@
     return blank;
   }
 
-  /** Il giorno scelto: titolo, numeri, «In giornata» e «Con orario», oppure la frase del giorno libero. */
-  function renderDay(tasks, now, today) {
+  /**
+   * Il giorno scelto: titolo, numeri, «In giornata» e «Con orario», oppure la frase del giorno libero; sotto, le attività
+   * che si ripetono e tornano quel giorno (`returns`, da A.returnsByDay()).
+   */
+  function renderDay(tasks, now, today, returns) {
     const spot = focusSpot();
     const day = view.selected;
     const info = A.dayTasks(tasks, day, today);
@@ -133,6 +144,8 @@
       rows.forEach(row => list.appendChild(scheduleRow(row, now)));
       blocks.push(group('Con orario', 'timed', list));
     }
+    const back = returns[day] || [];
+    if (back.length) blocks.push(returnBlock(back));
     els.dayBody.replaceChildren(...blocks);
     shownSchedule = scheduleKey(rows);
     restoreFocus(spot);
@@ -151,6 +164,38 @@
     const row = Array.from(els.dayBody.querySelectorAll('[data-flip]')).find(el => el.dataset.flip === spot.key);
     const target = row && spot.index >= 0 ? row.querySelectorAll(FOCUSABLE)[spot.index] : null;
     if (target) target.focus({ preventScroll: true });
+  }
+
+  /**
+   * Le attività che si ripetono e tornano nel giorno scelto (P-005, passo 5.3): una riga per serie, «Torna: Palestra · 18:00»
+   * con la regola sotto. Sono anteprime, non attività: niente spunta né promemoria; un tocco apre la modifica di quella da fare.
+   */
+  function returnBlock(list) {
+    const block = document.createElement('ul');
+    block.className = 'day__block returns';
+    block.dataset.flip = 'day:returns';
+    block.setAttribute('aria-label', 'Attività che si ripetono e tornano in questo giorno');
+    list.forEach(task => {
+      const li = document.createElement('li');
+      const button = document.createElement('button');
+      button.type = 'button';
+      button.className = 'returns__row';
+      button.dataset.openTask = task.id;
+      button.setAttribute('aria-label', A.returnSpoken(task));
+      const text = document.createElement('span');
+      text.className = 'returns__text';
+      const title = document.createElement('span');
+      title.className = 'returns__title';
+      title.textContent = A.returnText(task);
+      const rule = document.createElement('span');
+      rule.className = 'returns__rule';
+      rule.textContent = R.label(task.repeat);
+      text.append(title, rule);
+      button.append(icon('i-repeat'), text);
+      li.appendChild(button);
+      block.appendChild(li);
+    });
+    return block;
   }
 
   /** Un gruppo del giorno scelto: titolo piccolo e lista, che scivolano insieme (data-flip). */
@@ -280,7 +325,7 @@
     const info = A.dayTasks(tasks, today, today);
     const rows = info.timed.length ? A.schedule(info.timed, today, now) : [];
     if (scheduleKey(rows) !== shownSchedule) {
-      renderDay(tasks, now, today);
+      renderDay(tasks, now, today, A.returnsByDay(tasks, today));
       return;
     }
     const line = rows.find(row => row.kind === 'now');
@@ -461,7 +506,13 @@
         return;
       }
       const add = event.target.closest('[data-add-time]');
-      if (add) ctx.openAddSheet(null, null, { date: view.selected, time: add.dataset.addTime });
+      if (add) {
+        ctx.openAddSheet(null, null, { date: view.selected, time: add.dataset.addTime });
+        return;
+      }
+      // «Torna: …» (P-005, passo 5.3): la modifica della volta da fare di quella serie
+      const back = event.target.closest('[data-open-task]');
+      if (back) ctx.openEdit(back.dataset.openTask);
     });
 
     return { render, tick, isVisible, addPreset };

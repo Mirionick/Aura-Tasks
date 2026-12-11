@@ -1,21 +1,23 @@
 /*
  * Aura Tasks — logica dell'Agenda a calendario (P-003, passo 3.2; vedi docs/tre-modalita.md, «Agenda a calendario»).
  * Solo funzioni pure: griglia del mese e settimana del giorno scelto, con i puntini; il giorno scelto diviso tra
- * «In giornata» e «Con orario», con spazi liberi, linea dell'ora e sovrapposizioni; «Prossimi giorni», «Da pianificare»
- * e le frasi. Niente DOM, niente localStorage: l'interfaccia sta in js/ui-agenda.js.
+ * «In giornata» e «Con orario», con spazi liberi, linea dell'ora e sovrapposizioni; le volte in cui torneranno le attività
+ * che si ripetono (P-005, passo 5.3); «Prossimi giorni», «Da pianificare» e le frasi. Niente DOM, niente localStorage:
+ * l'interfaccia sta in js/ui-agenda.js.
  * Date 'YYYY-MM-DD' e mesi 'YYYY-MM', sempre in ora locale (vedi utils.js); orari in minuti dalla mezzanotte.
  */
 (function (Aura) {
   'use strict';
 
-  const { utils, tasks: T } = Aura;
+  const { utils, tasks: T, repeat: R } = Aura;
 
   /** Scelte e soglie dell'Agenda. `views`: viste del calendario, salvate in prefs.agendaView (la prima è quella di partenza). */
   const AGENDA = {
     views: ['month', 'week'],
     maxDots: 3,  // puntini sotto un giorno, al massimo
     minFree: 30, // minuti: uno spazio libero più corto non si mostra
-    nowStep: 5   // oggi gli spazi liberi partono da adesso, arrotondato ai 5 minuti dopo
+    nowStep: 5,  // oggi gli spazi liberi partono da adesso, arrotondato ai 5 minuti dopo
+    returnWeeks: 8 // le volte in cui tornano le attività che si ripetono: al massimo fino a 8 settimane da oggi
   };
   const DAY_MINUTES = 24 * 60;
 
@@ -85,6 +87,40 @@
   }
 
   /**
+   * Le volte in cui torneranno le attività che si ripetono (P-005, passo 5.3): anteprime calcolate dalla regola, non
+   * attività. Per ogni serie, dalla sua volta da fare, i giorni della regola come se la si completasse adesso: il primo è
+   * quello che darebbe Aura.repeat.afterDone() (dopo il più tardi tra il suo giorno e oggi), poi uno dopo l'altro, fino a
+   * 8 settimane da oggi. Restituisce { 'YYYY-MM-DD': [la volta da fare di ogni serie che torna quel giorno, in ordine d'ora] }.
+   * Con due volte da fare nella stessa serie (può succedere dopo una sincronizzazione) si parte dalla più avanti, e nessuna
+   * anteprima cade nel giorno di un'attività da fare della stessa serie.
+   */
+  function returnsByDay(tasks, today) {
+    const horizon = utils.addDays(today, 7 * AGENDA.returnWeeks);
+    const series = new Map(); // serie → { task: la volta da fare più avanti, taken: giorni con un'attività da fare della serie }
+    const entry = key => {
+      if (!series.has(key)) series.set(key, { task: null, taken: new Set() });
+      return series.get(key);
+    };
+    tasks.forEach(task => {
+      if (task.done || !task.date || !(task.seriesId || task.repeat)) return;
+      const item = entry(task.seriesId || task.id);
+      item.taken.add(task.date);
+      if (task.repeat && (!item.task || task.date > item.task.date)) item.task = task;
+    });
+    const days = Object.create(null);
+    series.forEach(({ task, taken }) => {
+      if (!task) return;
+      for (let day = R.afterDone(task.repeat, task.date, today); day && day <= horizon; day = R.nextAfter(task.repeat, day)) {
+        if (taken.has(day)) continue;
+        if (!days[day]) days[day] = [];
+        days[day].push(task);
+      }
+    });
+    Object.keys(days).forEach(day => days[day].sort(T.compareByTime));
+    return days;
+  }
+
+  /**
    * I puntini di un giorno: fino a tre, uno per attività da fare (`list`, in ordine d'ora), del colore della sua energia
    * ('low', 'medium', 'high'); in un giorno passato sono tutti 'late' (rossi: in ritardo).
    */
@@ -95,10 +131,11 @@
   /**
    * Il calendario da disegnare. `view`: { mode: 'month' | 'week', month: 'YYYY-MM', selected: giorno scelto }.
    * Restituisce { month, rows }: `month` è il mese del titolo; `rows` sono le settimane, ognuna di sette caselle:
-   * null (un giorno di un altro mese, vuoto) oppure { date, day, isToday, isSelected, isPast, count, dots }.
+   * null (un giorno di un altro mese, vuoto) oppure { date, day, isToday, isSelected, isPast, count, dots, returns }.
+   * `returns`: quante attività che si ripetono tornano quel giorno (da returnsByDay(), che si può passare già fatto).
    * Nella vista settimana c'è una riga sola, la settimana del giorno scelto, con tutti e sette i giorni.
    */
-  function calendar(tasks, view, today) {
+  function calendar(tasks, view, today, returns = returnsByDay(tasks, today)) {
     const byDay = openByDay(tasks);
     const week = view.mode === 'week';
     const cell = date => {
@@ -112,7 +149,8 @@
         isSelected: date === view.selected,
         isPast,
         count: list.length,
-        dots: dots(list, isPast)
+        dots: dots(list, isPast),
+        returns: (returns[date] || []).length
       };
     };
     const rows = week ? [weekOf(view.selected)] : monthWeeks(view.month);
@@ -282,13 +320,29 @@
     return 'Giornata libera. Con «Nuova attività» aggiungi qualcosa per ' + dayWords(day, today) + '.';
   }
 
-  /** Quello che il lettore di schermo dice di un giorno del calendario: "Giovedì 19 novembre, oggi, 3 attività". */
+  /**
+   * Quello che il lettore di schermo dice di un giorno del calendario: "Giovedì 19 novembre, oggi, 3 attività", e
+   * "…, libero, torna un'attività che si ripete" nei giorni in cui ne torna qualcuna.
+   */
   function cellLabel(cell, today) {
     const parts = [utils.capitalize(longLabel(cell.date, today))];
     if (cell.isToday) parts.push('oggi');
     if (cell.count) parts.push(cell.count + ' attività' + (cell.isPast ? ' in ritardo' : ''));
     else parts.push(cell.isPast ? 'nessuna attività' : 'libero');
+    if (cell.returns) parts.push(cell.returns === 1 ? 'torna un\'attività che si ripete' : 'tornano ' + cell.returns + ' attività che si ripetono');
     return parts.join(', ');
+  }
+
+  /** La riga di una volta che tornerà, nel giorno scelto: "Torna: Palestra · 18:00" (senza ora, "Torna: Palestra"). */
+  function returnText(task) {
+    return 'Torna: ' + task.title + (task.time ? ' · ' + task.time : '');
+  }
+
+  /** La stessa riga per il lettore di schermo, con la regola e che cosa fa: "Torna: Palestra alle 18:00, ogni giovedì. Apri quella da fare". */
+  function returnSpoken(task) {
+    const rule = R.label(task.repeat);
+    return 'Torna: ' + task.title + (task.time ? ' alle ' + task.time : '') + ', ' + rule.charAt(0).toLowerCase() + rule.slice(1) +
+      '. Apri quella da fare';
   }
 
   /** "Libero dalle 09:30 alle 11:30 · 2 h". */
@@ -305,6 +359,7 @@
     weekOf,
     monthWeeks,
     openByDay,
+    returnsByDay,
     dots,
     calendar,
     navigate,
@@ -324,6 +379,8 @@
     dayInfo,
     emptyText,
     cellLabel,
+    returnText,
+    returnSpoken,
     freeLabel
   };
 })(window.Aura = window.Aura || {});

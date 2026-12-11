@@ -1,4 +1,4 @@
-# Attività che si ripetono (passo 5.1 realizzato, gratuito; da provare sull'iPhone)
+# Attività che si ripetono (passi 5.1 e 5.3 realizzati, gratuiti; da provare sull'iPhone)
 
 Passo 5.1 di [P-005](../../docs/proposte/P-005.md): un'attività può ripetersi ogni giorno, ogni settimana nei giorni scelti oppure ogni mese. Ce n'è sempre **una sola da fare per volta**: quando la completi, Aura prepara la prossima. Tutto resta sul telefono, dentro Aura, senza calendari esterni.
 
@@ -43,6 +43,13 @@ Logica pura in `js/repeat.js` (`Aura.repeat`): le regole, il giorno della prossi
 - Dopo l'ora, una piccola icona ↻ del colore dell'accento (`.meta--repeat`). Il lettore di schermo legge la regola: «Si ripete ogni lunedì e giovedì».
 - Solo sulle attività da fare: in «Completate» non c'è.
 
+## In Agenda (passo 5.3)
+- Nel calendario, dopo i puntini, un **cerchietto vuoto** nei giorni in cui tornerà un'attività che si ripete: uno solo per giorno, anche se ne tornano di più. È diverso dai puntini pieni delle attività vere e non entra nei numeri del giorno. Il lettore di schermo lo dice: «Sabato 12 dicembre, libero, torna un'attività che si ripete» («tornano 2 attività che si ripetono»).
+- Nel giorno scelto, sotto le attività, una riga per ogni serie che torna: **«Torna: Palestra · 18:00»** (senza ora, «Torna: Palestra»), con la regola sotto («Ogni lunedì e giovedì»). Ha il bordo tratteggiato degli spazi liberi perché è un'anteprima, non un'attività: non si completa e non manda promemoria. Un tocco apre la modifica di quella da fare; il lettore di schermo dice «Torna: Palestra alle 18:00, ogni lunedì e giovedì. Apri quella da fare».
+- **Quali giorni**: quelli della regola dopo la volta da fare, come se la si completasse adesso. Il primo è quello che direbbe l'avviso del completamento (il primo giorno della regola dopo il più tardi tra il suo giorno e oggi), poi uno dopo l'altro, **fino a 8 settimane** da oggi (`AGENDA.returnWeeks`). Mai oggi né un giorno passato: una volta in ritardo torna dal primo giorno della regola dopo oggi. Completandola, la prossima diventa vera e le anteprime ripartono da lì.
+- Con due volte da fare nella stessa serie (può succedere dopo una sincronizzazione) si parte dalla più avanti, e nessuna anteprima cade nel giorno di un'attività da fare della stessa serie.
+- Niente dati nuovi: tutto si calcola dalla regola della volta da fare (`Aura.agenda.returnsByDay()`, in `js/agenda.js`; la pagina in `js/ui-agenda.js`).
+
 ## Nella frase e con Siri
 - In «Scrivi in una frase» e nelle frasi di Siri: «ogni giorno» e «tutti i giorni», «ogni lunedì» (anche «ogni lunedì e giovedì», «ogni lun, mer e ven»), «ogni settimana» (nel giorno della data, o di oggi), «ogni mese» (nel giorno della data, o di oggi). Esempio: «palestra ogni lunedì e giovedì alle 18» compila il primo lunedì o giovedì da oggi in poi (oggi compreso, se non sono ancora le 18), le 18:00 e la regola. Vedi [linguaggio-naturale.md](linguaggio-naturale.md).
 - Il riepilogo della frase lo dice: «Capito: Domani · ogni lunedì e giovedì · alle 18:00».
@@ -61,7 +68,7 @@ Il promemoria push riguarda solo la volta da fare, come ogni attività con giorn
 La prossima entra come ogni card nuova, con la tecnica FLIP di `js/motion.js`. I giorni e le chip usano gli stessi passaggi di colore e di scala delle altre chip; con «Riduci movimento» non si muove niente.
 
 ## Test
-`tests/repeat.test.js`: le regole e la loro pulizia; il giorno dopo con i mesi corti, gli anni bisestili e il cambio dell'ora; completare e saltare con gli esempi di P-005 e, per tutte le 162 combinazioni di regola, giorno e oggi, mai nel passato; i testi; la validazione, la creazione e la modifica; una sola prossima per serie; togliere la spunta; punti e «Annulla»; la migrazione dalla v6; il backup.
+`tests/repeat.test.js`: le regole e la loro pulizia; il giorno dopo con i mesi corti, gli anni bisestili e il cambio dell'ora; completare e saltare con gli esempi di P-005 e, per tutte le 162 combinazioni di regola, giorno e oggi, mai nel passato; i testi; la validazione, la creazione e la modifica; una sola prossima per serie; togliere la spunta; punti e «Annulla»; la migrazione dalla v6; il backup. Per il passo 5.3, `tests/agenda.test.js`: i giorni in cui torna una serie fino a 8 settimane, una volta in ritardo e una futura, le completate e le serie ferme, due volte da fare nella stessa serie, le caselle del calendario e le frasi.
 
 ## Risultati del passo 5.1
 - **Prove**: 324 test dell'app in Chromium headless con il fuso di Roma, New York, Auckland, San Paolo e UTC; 70 del server.
@@ -78,8 +85,21 @@ La prossima entra come ogni card nuova, con la tecnica FLIP di `js/motion.js`. I
 | «Salta questa volta» | la stessa icona ↻ della card | un'icona sua: una freccia che salta |
 | Focus con la tastiera nel foglio | il contorno di «Mai» e «Ogni giorno» tagliato dal bordo che scorre | 12 px di margine (`scroll-padding-block`): il contorno si vede intero |
 
+## Risultati del passo 5.3
+- **Prove**: 595 test dell'app (5 nuovi in `tests/agenda.test.js`) in Chromium headless con il fuso di Roma, New York, Auckland, San Paolo e UTC, e con lo script della CI. 14 versioni di `js/agenda.js` rotte apposta, una alla volta, fanno fallire tutte almeno un test.
+- **Nel browser** (Chromium 158 con Playwright 1.63, contesto «iPhone 13», orologio finto, giovedì 10 dicembre 2026): 25 controlli in ognuno dei due temi. I cerchietti di dicembre (Palestra il lunedì e il giovedì da lunedì 14, un Bucato in ritardo i sabati da domani), mai oggi né nel passato, fino a giovedì 4 febbraio; la riga sotto le attività del giorno, alta 59 px; il tocco che apre la modifica della volta di oggi; completare quella di oggi (lunedì diventa vero, i cerchietti ripartono da giovedì 17); la vista settimana; senza ripetizioni nessun cerchietto e nessuna riga; axe-core senza problemi; nessun errore nella console.
+- **Skill browser-qa**: senza attività che si ripetono l'Agenda è identica pixel per pixel alla base, nei due temi, a 390 e 1440 px (la barra delle schede, che il passo non tocca, fuori dal confronto: tra due aperture uguali a volte cambia di qualche pixel sul bordo della pillola). Il tocco su un giorno, con 60 attività e 8 serie, dura come nella base (mediana di 5: 79 contro 78 ms; con la CPU 4 volte più lenta 174 contro 171 ms).
+- **Skill accessibility**: con Tab le righe arrivano dopo le card del giorno, in ordine d'ora; contorno visibile e non coperto da «Nuova attività»; Invio e Spazio aprono la modifica, Esc riporta il focus sulla riga; con la spaziatura del testo di WCAG 1.4.12 e un titolo lungo, a 320, 375, 768 e 1440 px niente tagliato e niente fuori dalla pagina.
+- **Skill make-interfaces-feel-better**, prima e dopo:
+
+| Che cosa | Prima | Dopo |
+|---|---|---|
+| La riga sotto «Giornata libera» | attaccata alla frase: i due bordi tratteggiati si toccavano | 12 px tra i due |
+| Un titolo lungo | a capo dove capita, con l'ora in cifre proporzionali | a capo senza parole sole (`text-wrap: pretty`), ora in cifre tabellari |
+
 ## Da verificare sull'iPhone
 - «palestra ogni lunedì e giovedì alle 18» scritta nella frase e detta a Siri: i campi compilati e il riepilogo.
 - Completare una ripetizione: l'avviso «torna …», la prossima nel giorno giusto (in Agenda, se è un altro giorno), «Annulla»; con i promemoria attivi, il promemoria della prossima.
 - «Salta questa volta» nel foglio di modifica, e «Annulla».
+- In Agenda (passo 5.3): i cerchietti nei giorni in cui torna una ripetizione e, toccando quel giorno, la riga «Torna: …», che apre quella da fare; nei due temi.
 - I giorni della settimana con il pollice, nei due temi, con «Riduci movimento» e con «Dimensione testo» più grande.
