@@ -2,8 +2,9 @@
  * Aura Tasks — logica dell'Agenda a calendario (P-003, passo 3.2; vedi docs/tre-modalita.md, «Agenda a calendario»).
  * Solo funzioni pure: griglia del mese e settimana del giorno scelto, con i puntini; il giorno scelto diviso tra
  * «In giornata» e «Con orario», con spazi liberi, linea dell'ora e sovrapposizioni; le volte in cui torneranno le attività
- * che si ripetono (P-005, passo 5.3); «Prossimi giorni», «Da pianificare» e le frasi. Niente DOM, niente localStorage:
- * l'interfaccia sta in js/ui-agenda.js.
+ * che si ripetono (P-005, passo 5.3); «Prossimi giorni», «Da pianificare» e le frasi. Sul computer (P-007, passo 7.2) la
+ * settimana su sette colonne e le regole per trascinare un'attività con il mouse (vedi docs/computer.md). Niente DOM,
+ * niente localStorage: l'interfaccia sta in js/ui-agenda.js e js/ui-drag.js.
  * Date 'YYYY-MM-DD' e mesi 'YYYY-MM', sempre in ora locale (vedi utils.js); orari in minuti dalla mezzanotte.
  */
 (function (Aura) {
@@ -11,13 +12,17 @@
 
   const { utils, tasks: T, repeat: R } = Aura;
 
-  /** Scelte e soglie dell'Agenda. `views`: viste del calendario, salvate in prefs.agendaView (la prima è quella di partenza). */
+  /**
+   * Scelte e soglie dell'Agenda. `views`: viste del calendario, salvate in prefs.agendaView (la prima è quella di partenza);
+   * sul computer le stesse due, «Mese» e «Settimana», in prefs.agendaWideView (P-007, passo 7.2).
+   */
   const AGENDA = {
     views: ['month', 'week'],
     maxDots: 3,  // puntini sotto un giorno, al massimo
     minFree: 30, // minuti: uno spazio libero più corto non si mostra
     nowStep: 5,  // oggi gli spazi liberi partono da adesso, arrotondato ai 5 minuti dopo
-    returnWeeks: 8 // le volte in cui tornano le attività che si ripetono: al massimo fino a 8 settimane da oggi
+    returnWeeks: 8, // le volte in cui tornano le attività che si ripetono: al massimo fino a 8 settimane da oggi
+    dragStart: 6   // px: con il tasto premuto, il mouse che si sposta di meno fa ancora un clic; da qui si trascina
   };
   const DAY_MINUTES = 24 * 60;
 
@@ -26,6 +31,8 @@
   const longDayWithYear = new Intl.DateTimeFormat('it-IT', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' });
   const shortDay = new Intl.DateTimeFormat('it-IT', { weekday: 'short', day: 'numeric' });
   const shortDayWithMonth = new Intl.DateTimeFormat('it-IT', { weekday: 'short', day: 'numeric', month: 'short' });
+  const weekdayShort = new Intl.DateTimeFormat('it-IT', { weekday: 'short' });
+  const monthLong = new Intl.DateTimeFormat('it-IT', { month: 'long' });
 
   const pad2 = n => String(n).padStart(2, '0');
 
@@ -272,6 +279,92 @@
     return !task.date || task.date > today || task.date === selected;
   }
 
+  /* ---------- La settimana sul computer (P-007, passo 7.2) ---------- */
+
+  /**
+   * Le sette colonne della settimana di `day`, da lunedì: la vista «Settimana» sul computer. Per ogni giorno
+   * { date, isToday, isPast, info, tasks, returns }: `info` è dayTasks() (i numeri del giorno); `tasks` le sue attività
+   * nell'ordine del giorno scelto, prima quelle di «In giornata» e poi quelle di «Con orario», in ordine d'ora (in un giorno
+   * passato anche le completate); `returns` le attività che si ripetono e tornano quel giorno (da returnsByDay(), che si
+   * può passare già fatto).
+   */
+  function weekColumns(tasks, day, today, returns = returnsByDay(tasks, today)) {
+    return weekOf(day).map(date => {
+      const info = dayTasks(tasks, date, today);
+      return { date, isToday: date === today, isPast: date < today, info, tasks: info.untimed.concat(info.timed), returns: returns[date] || [] };
+    });
+  }
+
+  /**
+   * Il giorno che «Nuova attività» propone con la settimana, dove nessun giorno è scelto: oggi, se è nella settimana di
+   * `day`; il lunedì di una settimana che deve ancora venire; nessuno (null) in una settimana passata.
+   */
+  function weekPreset(day, today) {
+    const monday = mondayOf(day);
+    if (monday > today) return monday;
+    return utils.addDays(monday, 6) >= today ? today : null;
+  }
+
+  /**
+   * true se l'attività si vede con la settimana di `day` sul computer: da fare senza giorno («Da pianificare») o in un
+   * giorno della settimana (anche in ritardo), completata in un giorno passato della settimana.
+   */
+  function isInWeek(task, today, day) {
+    const monday = mondayOf(day);
+    const inside = date => Boolean(date) && date >= monday && date <= utils.addDays(monday, 6);
+    if (task.done) {
+      const done = doneDay(task);
+      return inside(done) && done < today;
+    }
+    return !task.date || inside(task.date);
+  }
+
+  /* ---------- Trascinare con il mouse (P-007, passo 7.2) ---------- */
+
+  /**
+   * true se il tasto premuto può far partire un trascinamento: solo il mouse o il trackpad, con il tasto principale. Con il
+   * dito e con la penna si scorre la pagina e si scorrono le card, come sempre (P-005, passo 5.2).
+   */
+  function dragAccepts(pointer) {
+    return Boolean(pointer) && pointer.pointerType === 'mouse' && pointer.button === 0 && pointer.isPrimary !== false;
+  }
+
+  /** true quando il mouse, con il tasto premuto, si è spostato di almeno 6 px dal punto di partenza: allora si trascina. */
+  function dragStarted(dx, dy) {
+    return Math.hypot(dx, dy) >= AGENDA.dragStart;
+  }
+
+  /**
+   * Perché un'attività trascinata non si lascia su `date`, un giorno 'YYYY-MM-DD' oppure null («Da pianificare»); null se
+   * si può. I motivi: 'gone' (non c'è più), 'done' (completata: non si trascina), 'invalid' (non è un giorno), 'same' (è
+   * già lì), 'past' (un giorno passato: quelle in ritardo vanno su oggi o dopo), 'repeat' (si ripete: ha sempre un giorno,
+   * e senza smetterebbe di ripetersi, P-005 passo 5.1).
+   */
+  function dropRefusal(task, date, today) {
+    if (!task) return 'gone';
+    if (task.done) return 'done';
+    if (date === null) {
+      if (!task.date) return 'same';
+      return task.repeat ? 'repeat' : null;
+    }
+    if (typeof date !== 'string' || !utils.isISODate(date)) return 'invalid';
+    if (date === task.date) return 'same';
+    return date < today ? 'past' : null;
+  }
+
+  /**
+   * Sposta un'attività trascinata su `date` (null: «Da pianificare»). Cambia solo il giorno, come «Metti a…»: ora, durata,
+   * energia, promemoria e regola restano; di un'attività che si ripete si sposta solo quella volta, come cambiandone il
+   * giorno nel foglio di modifica. Senza giorno se ne va anche l'ora, che da sola non c'è (anche nel foglio di modifica).
+   * Restituisce { tasks, previous, changed, refusal }: con un motivo di dropRefusal() `tasks` è lo stesso elenco ricevuto.
+   */
+  function moveTask(tasks, id, date, today) {
+    const task = tasks.find(item => item.id === id) || null;
+    const refusal = dropRefusal(task, date, today);
+    if (refusal) return { tasks, previous: task, changed: false, refusal };
+    return { ...T.updateTask(tasks, id, { ...T.editableFields(task), date }), refusal: null };
+  }
+
   /* ---------- Frasi ---------- */
 
   const longLabel = (day, today) =>
@@ -350,6 +443,88 @@
     return 'Libero dalle ' + formatMinutes(from) + ' alle ' + formatMinutes(to) + ' · ' + utils.formatDuration(to - from);
   }
 
+  /**
+   * Il titolo della settimana di `day`: "7 – 13 dicembre", "30 novembre – 6 dicembre"; con l'anno se non è quello di oggi,
+   * "4 – 10 gennaio 2027", e a cavallo di due anni su tutti e due, "28 dicembre 2026 – 3 gennaio 2027".
+   */
+  function weekTitle(day, today) {
+    const monday = mondayOf(day);
+    const sunday = utils.addDays(monday, 6);
+    const month = iso => ' ' + monthLong.format(utils.parseISODate(iso));
+    const first = Number(monday.slice(8));
+    const last = Number(sunday.slice(8)) + month(sunday);
+    if (monday.slice(0, 4) !== sunday.slice(0, 4)) return first + month(monday) + ' ' + monday.slice(0, 4) + ' – ' + last + ' ' + sunday.slice(0, 4);
+    const year = sunday.slice(0, 4) === today.slice(0, 4) ? '' : ' ' + sunday.slice(0, 4);
+    return (monthOf(monday) === monthOf(sunday) ? first : first + month(monday)) + ' – ' + last + year;
+  }
+
+  /** Il nome breve del giorno, in cima alla sua colonna: "Gio". */
+  function weekdayName(day) {
+    return utils.capitalize(weekdayShort.format(utils.parseISODate(day)).replace('.', ''));
+  }
+
+  /** Il giorno di una colonna per il lettore di schermo: "Giovedì 10 dicembre, oggi" (", domani", ", ieri"). */
+  function columnLabel(day, today) {
+    const diff = utils.daysBetween(today, day);
+    const label = utils.capitalize(longLabel(day, today));
+    return label + (diff === 0 ? ', oggi' : diff === 1 ? ', domani' : diff === -1 ? ', ieri' : '');
+  }
+
+  /**
+   * Le parti di una riga corta, unite da « · », che nelle colonne strette vanno a capo solo dopo un «·»: mai un «·» a
+   * inizio riga, mai «3 h» staccato da «25 min» (spazi unificatori, U+00A0, dentro le parti e prima di ogni «·»).
+   */
+  const joinTight = parts => parts.map(part => part.replace(/ /g, '\u00a0')).join('\u00a0· ');
+
+  /** La riga sotto il nome del giorno: i numeri del giorno (dayInfo()), oppure "Libero" ("Nessuna attività" se è passato). */
+  function columnInfo(info, day, today) {
+    const text = dayInfo(info);
+    return text ? joinTight(text.split(' · ')) : day < today ? 'Nessuna attività' : 'Libero';
+  }
+
+  /** «Aggiungi» in fondo a una colonna, per il lettore di schermo: "Aggiungi un'attività per venerdì 11 dicembre". */
+  function addLabel(day, today) {
+    return 'Aggiungi un\'attività per ' + dayWords(day, today);
+  }
+
+  /**
+   * La card di un'attività nella settimana (e in «Da pianificare» con la settimana): { time, late, overdue, meta, repeat,
+   * label }. `late`: da fare in un giorno passato (`overdue`, la card è rossa), oppure di oggi con l'ora già passata (l'ora
+   * diventa rossa). `meta`: "1 h 30 min ·
+   * Alta", con "in ritardo" in un giorno passato; di una completata solo la durata. `repeat`: il simbolo ↻. `label`: quello
+   * che dice il lettore di schermo, che apre la modifica: "Modifica: Palestra, alle 18:00, 1 h, energia alta, si ripete
+   * ogni lunedì e giovedì".
+   */
+  function weekCard(task, now) {
+    const today = utils.toISODate(now);
+    const overdue = !task.done && Boolean(task.date) && task.date < today;
+    const passed = T.isTimePassed(task, now);
+    const energy = T.ENERGY[task.energy].label;
+    const duration = utils.formatDuration(task.duration);
+    const meta = task.done ? [duration] : [duration, energy].concat(overdue ? ['in ritardo'] : []);
+    const spoken = ['Modifica: ' + task.title];
+    if (task.time) spoken.push((passed ? 'in ritardo, era alle ' : 'alle ') + task.time);
+    spoken.push(duration);
+    if (!task.done) spoken.push('energia ' + energy.toLowerCase());
+    const repeat = !task.done && Boolean(task.repeat);
+    if (repeat) {
+      const rule = R.spokenLabel(task.repeat);
+      spoken.push(rule.charAt(0).toLowerCase() + rule.slice(1));
+    }
+    if (overdue) spoken.push('in ritardo');
+    if (task.done) spoken.push('completata');
+    return { time: task.time || '', late: overdue || passed, overdue, meta: joinTight(meta), repeat, label: spoken.join(', ') };
+  }
+
+  /** L'avviso dopo uno spostamento: "Spostata a ven 11", "Pianificata per oggi" (da «Da pianificare»), "Ora è in «Da pianificare»". */
+  function moveText(from, to, today) {
+    if (!to) return 'Ora è in «Da pianificare»';
+    return (from ? 'Spostata a ' : 'Pianificata per ') + dayShort(to, today);
+  }
+
+  /** L'avviso quando un'attività che si ripete arriva su «Da pianificare»: lì non resta (dropRefusal(), 'repeat'). */
+  const REPEAT_NEEDS_DAY = 'Si ripete, quindi ha sempre un giorno. Per smettere, aprila e in «Si ripete» scegli «Mai».';
+
   Aura.agenda = {
     AGENDA,
     monthOf,
@@ -381,6 +556,21 @@
     cellLabel,
     returnText,
     returnSpoken,
-    freeLabel
+    freeLabel,
+    weekColumns,
+    weekPreset,
+    isInWeek,
+    dragAccepts,
+    dragStarted,
+    dropRefusal,
+    moveTask,
+    weekTitle,
+    weekdayName,
+    columnLabel,
+    columnInfo,
+    addLabel,
+    weekCard,
+    moveText,
+    REPEAT_NEEDS_DAY
   };
 })(window.Aura = window.Aura || {});

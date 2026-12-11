@@ -4,14 +4,16 @@
  * «Con orario» (spazi liberi con il «+», linea dell'ora, sovrapposizioni) e le attività che si ripetono e tornano quel
  * giorno («Torna: …», P-005 passo 5.3), «Prossimi giorni» e «Da pianificare» con «Metti a…».
  * Sul computer, con la finestra larga (P-007, passo 7.1), anche «La tua giornata» accanto alla lista di Focus: il giorno di
- * oggi disegnato allo stesso modo (vedi docs/computer.md).
+ * oggi disegnato allo stesso modo (vedi docs/computer.md). Lì l'Agenda ha anche «Mese | Settimana»: con «Settimana» i sette
+ * giorni stanno uno accanto all'altro, e con il mouse le card si portano su un altro giorno o su «Da pianificare» (passo
+ * 7.2; il gesto sta in js/ui-drag.js).
  * Tocca la pagina come app.js, che con init() gli passa quello che serve: stato, commit, card, avvisi, foglio «Nuova attività»,
  * preferenze. La logica sta in js/agenda.js; qui solo disegno, gesti e movimenti (Aura.motion, solo transform e opacity).
  */
 (function (Aura) {
   'use strict';
 
-  const { utils, tasks: T, agenda: A, motion: M, repeat: R } = Aura;
+  const { utils, tasks: T, agenda: A, motion: M, repeat: R, dragUI: D } = Aura;
 
   const byId = id => document.getElementById(id);
   const SVG = 'http://www.w3.org/2000/svg';
@@ -23,8 +25,10 @@
 
   let ctx = null;
   const els = {};
-  // Stato della scheda: vista (salvata in prefs.agendaView), mese mostrato, giorno scelto e il giorno di oggi all'ultimo disegno.
-  const view = { mode: 'month', month: null, selected: null, today: null };
+  // Stato della scheda: vista del telefono (prefs.agendaView), vista del computer (`wide`, prefs.agendaWideView: «Mese» o
+  // «Settimana»), mese mostrato, giorno scelto e il giorno di oggi all'ultimo disegno. Con la settimana sul computer il giorno
+  // scelto dice solo quale settimana si vede.
+  const view = { mode: 'month', wide: 'month', month: null, selected: null, today: null };
   let shownSchedule = ''; // impronta delle righe di «Con orario» disegnate: ogni minuto si ridisegnano solo se cambiano
   let shownSide = '';     // la stessa impronta per «La tua giornata» (sul computer)
   let sideDay = null;     // il giorno di «La tua giornata»: oggi, all'ultimo disegno
@@ -33,6 +37,15 @@
   const SIDE = 'side:';
   let swipe = null;       // dove si è appoggiato il dito sul calendario: { x, y }
   let swipedAt = 0;       // quando è finito l'ultimo scorrimento di lato
+  let dragCtl = null;     // trascinare con il mouse (js/ui-drag.js)
+  let landedId = null;    // attività appena lasciata su un altro giorno: nella settimana la sua card ha il bagliore
+  // Davanti alle chiavi data-flip della settimana: la stessa attività ha una card anche nel giorno scelto (nascosto) e in Focus
+  const WEEK = 'wk:';
+
+  /** La vista del calendario: sul computer «Mese» ha sempre tutto il mese (la maniglia non c'è); sul telefono la scelta. */
+  const calMode = () => (ctx.wideLayout() ? 'month' : view.mode);
+  /** true se si vede la settimana su sette colonne: sul computer, con «Settimana». */
+  const weekOn = () => view.wide === 'week' && ctx.wideLayout();
 
   /* ---------- Disegno ---------- */
 
@@ -49,16 +62,33 @@
     }
     const tasks = ctx.getState().tasks;
     const returns = A.returnsByDay(tasks, today);
-    renderCalendar(tasks, today, returns);
-    renderDay(tasks, now, today, returns);
+    const week = weekOn();
+    renderBar(today, week);
+    // Con la settimana il calendario, il giorno scelto e «Prossimi giorni» non si vedono e non si disegnano
+    els.tab.classList.toggle('is-week', week);
+    els.cal.hidden = week;
+    els.day.hidden = week;
+    els.week.hidden = !week;
+    if (week) {
+      renderWeek(tasks, now, today, returns);
+      els.upcoming.hidden = true;
+      if (els.upcomingList.firstChild) els.upcomingList.replaceChildren();
+      renderWeekUnplanned(tasks, now);
+    } else {
+      if (els.week.firstChild) els.week.replaceChildren();
+      renderCalendar(tasks, today, returns);
+      renderDay(tasks, now, today, returns);
+      const plan = A.planDate(view.selected, today);
+      renderList(els.upcoming, els.upcomingInfo, els.upcomingList, A.upcoming(tasks, today, view.selected), now, { showDate: true });
+      renderList(els.unplanned, els.unplannedInfo, els.unplannedList, A.unplanned(tasks), now, { plan, today });
+    }
     renderSide(tasks, now, today, returns);
-    const plan = A.planDate(view.selected, today);
-    renderList(els.upcoming, els.upcomingInfo, els.upcomingList, A.upcoming(tasks, today, view.selected), now, { showDate: true });
-    renderList(els.unplanned, els.unplannedInfo, els.unplannedList, A.unplanned(tasks), now, { plan, today });
+    landedId = null;
+    if (dragCtl) dragCtl.refresh();
   }
 
   function renderCalendar(tasks, today, returns) {
-    const cal = A.calendar(tasks, view, today, returns);
+    const cal = A.calendar(tasks, { ...view, mode: calMode() }, today, returns);
     const title = A.monthTitle(cal.month);
     if (els.month.textContent !== title) els.month.textContent = title; // annunciato (aria-live) solo quando cambia
     const focused = els.grid.contains(document.activeElement) ? document.activeElement.dataset.date : null;
@@ -75,7 +105,7 @@
       again.focus({ preventScroll: true }); // il giorno toccato è stato ridisegnato: il fuoco resta lì
     }
 
-    const week = view.mode === 'week';
+    const week = calMode() === 'week';
     els.cal.classList.toggle('is-week', week);
     els.today.hidden = view.selected === today && view.month === A.monthOf(today);
     els.handle.setAttribute('aria-expanded', String(!week));
@@ -204,6 +234,168 @@
     const tasks = ctx.getState().tasks;
     // Con la finestra stretta renderSide() la lascia vuota: le ripetizioni che tornano si contano solo se serve
     renderSide(tasks, now, today, ctx.isWide() ? A.returnsByDay(tasks, today) : {});
+  }
+
+  /* ---------- La settimana sul computer (P-007, passo 7.2) ---------- */
+
+  /**
+   * La barra in cima all'Agenda, sul computer: «Mese | Settimana»; con la settimana anche il suo titolo («7 – 13 dicembre»,
+   * annunciato quando cambia), «Oggi» (se la settimana non è questa) e le frecce.
+   */
+  function renderBar(today, week) {
+    els.viewMonth.setAttribute('aria-pressed', String(view.wide !== 'week'));
+    els.viewWeek.setAttribute('aria-pressed', String(view.wide === 'week'));
+    els.wkTitle.hidden = !week;
+    els.wkNav.hidden = !week;
+    els.monthHint.hidden = week;
+    if (!week) return;
+    const title = A.weekTitle(view.selected, today);
+    if (els.wkTitle.textContent !== title) els.wkTitle.textContent = title;
+    els.wkToday.hidden = A.mondayOf(view.selected) === A.mondayOf(today);
+  }
+
+  /** I sette giorni della settimana del giorno scelto, uno accanto all'altro. */
+  function renderWeek(tasks, now, today, returns) {
+    const spot = focusSpot(els.week);
+    els.week.replaceChildren(...A.weekColumns(tasks, view.selected, today, returns).map(column => weekColumn(column, now, today)));
+    restoreFocus(els.week, spot);
+  }
+
+  /**
+   * Una colonna: il giorno («Gio 10», per il lettore di schermo «Giovedì 10 dicembre, oggi»), i suoi numeri, le card delle
+   * attività, le righe «Torna: …» e, da oggi in poi, «Aggiungi». Ci si lascia una card trascinata (data-drop-day).
+   */
+  function weekColumn(column, now, today) {
+    const col = document.createElement('section');
+    col.className = 'wk-col' + (column.isToday ? ' is-today' : '') + (column.isPast ? ' is-past' : '');
+    col.dataset.dropDay = column.date;
+    const head = document.createElement('h3');
+    head.className = 'wk-col__head';
+    const seen = document.createElement('span');
+    seen.className = 'wk-col__day';
+    seen.setAttribute('aria-hidden', 'true');
+    const name = document.createElement('span');
+    name.className = 'wk-col__name';
+    name.textContent = A.weekdayName(column.date);
+    const number = document.createElement('span');
+    number.className = 'wk-col__num';
+    number.textContent = Number(column.date.slice(8));
+    seen.append(name, number);
+    const spoken = document.createElement('span');
+    spoken.className = 'sr-only';
+    spoken.textContent = A.columnLabel(column.date, today);
+    head.append(seen, spoken);
+    const info = document.createElement('p');
+    info.className = 'wk-col__info';
+    info.textContent = A.columnInfo(column.info, column.date, today);
+    col.append(head, info);
+    if (column.tasks.length || column.returns.length) {
+      const list = document.createElement('ul');
+      list.className = 'wk-list';
+      column.tasks.forEach(task => list.appendChild(weekItem(task, now)));
+      column.returns.forEach(task => list.appendChild(weekReturn(task, column.date)));
+      col.appendChild(list);
+    }
+    if (!column.isPast) {
+      // La chiave sta sul contenitore: il fuoco sul pulsante si ritrova dopo un ridisegno (focusSpot), e scivola con le card
+      const foot = document.createElement('div');
+      foot.className = 'wk-col__foot';
+      foot.dataset.flip = WEEK + 'add:' + column.date;
+      const add = document.createElement('button');
+      add.type = 'button';
+      add.className = 'wk-add';
+      add.dataset.addDay = column.date;
+      add.setAttribute('aria-label', A.addLabel(column.date, today));
+      const text = document.createElement('span');
+      text.textContent = 'Aggiungi';
+      add.append(icon('i-plus'), text);
+      foot.appendChild(add);
+      col.appendChild(foot);
+    }
+    return col;
+  }
+
+  /** La card di un'attività nella settimana: un pulsante che apre la modifica; se è da fare, si trascina con il mouse. */
+  function weekItem(task, now) {
+    const li = document.createElement('li');
+    li.dataset.flip = WEEK + 'task:' + task.id;
+    const card = weekCard(task, now, 'button');
+    card.dataset.openTask = task.id;
+    if (!task.done) card.dataset.drag = task.id;
+    if (task.id === landedId) card.classList.add('is-landed');
+    li.appendChild(card);
+    return li;
+  }
+
+  /**
+   * L'interno della card: l'ora (rossa se è passata o se il giorno è passato), il titolo e «1 h 30 min · Alta», con ↻ se si
+   * ripete. `tag` 'button' per la settimana, 'div' per la card che segue il mouse (js/ui-drag.js).
+   */
+  function weekCard(task, now, tag) {
+    const info = A.weekCard(task, now);
+    const card = document.createElement(tag);
+    if (tag === 'button') {
+      card.type = 'button';
+      card.setAttribute('aria-label', info.label);
+    }
+    card.className = 'wk-card' + (task.done ? ' is-done' : '') + (info.late ? ' is-late' : '') + (info.overdue ? ' is-overdue' : '');
+    if (info.time) {
+      const time = document.createElement('span');
+      time.className = 'wk-card__time';
+      time.textContent = info.time;
+      card.appendChild(time);
+    }
+    const title = document.createElement('span');
+    title.className = 'wk-card__title';
+    title.textContent = task.title;
+    const meta = document.createElement('span');
+    meta.className = 'wk-card__meta';
+    meta.textContent = info.meta;
+    if (info.repeat) meta.appendChild(icon('i-repeat'));
+    card.append(title, meta);
+    return card;
+  }
+
+  /** Una riga «Torna: …» nella settimana (P-005, passo 5.3): apre la modifica della volta da fare; non si trascina. */
+  function weekReturn(task, day) {
+    const li = document.createElement('li');
+    li.dataset.flip = WEEK + 'returns:' + day + ':' + task.id;
+    const button = document.createElement('button');
+    button.type = 'button';
+    button.className = 'wk-card wk-card--return';
+    button.dataset.openTask = task.id;
+    button.setAttribute('aria-label', A.returnSpoken(task));
+    const title = document.createElement('span');
+    title.className = 'wk-card__title';
+    title.textContent = A.returnText(task);
+    const rule = document.createElement('span');
+    rule.className = 'wk-card__meta';
+    rule.textContent = R.label(task.repeat);
+    button.append(title, rule);
+    li.appendChild(button);
+    return li;
+  }
+
+  /**
+   * «Da pianificare» con la settimana: le card piccole come nelle colonne, da trascinare su un giorno; si vede anche vuota,
+   * perché ci si può lasciare una card per toglierle il giorno.
+   */
+  function renderWeekUnplanned(tasks, now) {
+    const list = A.unplanned(tasks);
+    els.unplanned.classList.add('is-week');
+    els.unplanned.hidden = false;
+    els.wkHint.hidden = false;
+    els.unplannedInfo.textContent = list.length ? list.length + ' attività · ' + utils.formatDuration(T.totalMinutes(list)) : '';
+    const spot = focusSpot(els.unplannedList);
+    if (list.length) els.unplannedList.replaceChildren(...list.map(task => weekItem(task, now)));
+    else {
+      const empty = document.createElement('li');
+      empty.className = 'wk-empty';
+      empty.dataset.flip = WEEK + 'unplanned:empty';
+      empty.textContent = 'Nessuna attività senza giorno.';
+      els.unplannedList.replaceChildren(empty);
+    }
+    restoreFocus(els.unplannedList, spot);
   }
 
   // Se il fuoco era dentro un giorno (per esempio sul «+» di uno spazio libero), dopo il ridisegno torna allo stesso
@@ -336,6 +528,10 @@
 
   /** «Prossimi giorni» e «Da pianificare»: nascoste se vuote. `plan`: il giorno di «Metti a…» (null: niente pulsante). */
   function renderList(section, info, list, tasks, now, { showDate = false, plan = null, today = null } = {}) {
+    if (section === els.unplanned) {
+      section.classList.remove('is-week');
+      els.wkHint.hidden = true;
+    }
     section.hidden = tasks.length === 0;
     info.textContent = tasks.length ? tasks.length + ' attività · ' + utils.formatDuration(T.totalMinutes(tasks)) : '';
     list.replaceChildren(...tasks.map(task => {
@@ -377,7 +573,7 @@
   function tick(now) {
     const today = utils.toISODate(now);
     if (view.today !== today) return;
-    const day = view.selected === today;
+    const day = view.selected === today && !weekOn(); // con la settimana il giorno scelto non si vede
     const side = ctx.isWide() && sideDay === today;
     if (!day && !side) return;
     const tasks = ctx.getState().tasks;
@@ -414,6 +610,12 @@
     const tops = below.map(el => (el.hidden ? null : el.getBoundingClientRect().top));
     render(new Date());
     if (!ctx.isActive() || !M.canAnimate()) return;
+    if (weekOn()) {
+      // La settimana nuova entra dalla parte verso cui si va; «Da pianificare» scivola se l'altezza cambia
+      M.slideIn(els.week, (slide || 0) * SLIDE);
+      if (tops[1] !== null && !els.unplanned.hidden) M.shiftIn(els.unplanned, tops[1] - els.unplanned.getBoundingClientRect().top);
+      return;
+    }
     if (slide !== null) M.slideIn(els.grid, slide * SLIDE);
     M.slideIn(els.day, 0);
     below.forEach((el, i) => {
@@ -428,20 +630,27 @@
     redraw();
   }
 
+  /** La vista che si vede, per le frecce e per «Oggi»: con la settimana sul computer si va di sette giorni in sette. */
+  const shownMode = () => (weekOn() ? 'week' : calMode());
+
   /** Frecce e scorrimento di lato: il mese o la settimana prima (-1) o dopo (+1). */
   function go(step) {
-    Object.assign(view, A.navigate(view, step, utils.todayISO()));
+    Object.assign(view, A.navigate({ ...view, mode: shownMode() }, step, utils.todayISO()));
     redraw({ slide: step });
   }
 
   /** «Oggi»: torna a oggi, dal mese o dalla settimana in cui si è. */
-  function goToday() {
+  function goToday(event) {
+    // Arrivati a oggi «Oggi» si nasconde: se aveva il fuoco, il fuoco passa alla freccia accanto invece di perdersi
+    const button = event ? event.currentTarget : null;
+    const focused = Boolean(button) && document.activeElement === button;
     const today = utils.todayISO();
     const step = Math.sign(utils.daysBetween(view.selected, today));
-    const sameView = view.mode === 'week' ? A.mondayOf(today) === A.mondayOf(view.selected) : A.monthOf(today) === view.month;
+    const sameView = shownMode() === 'week' ? A.mondayOf(today) === A.mondayOf(view.selected) : A.monthOf(today) === view.month;
     view.selected = today;
     view.month = A.monthOf(today);
     redraw({ slide: sameView ? null : step });
+    if (focused && button.hidden) (button === els.wkToday ? els.wkPrev : els.prev).focus();
   }
 
   /**
@@ -458,6 +667,68 @@
     if (!before) return;
     M.play(els.main, before);
     M.slideIn(els.grid, 0);
+  }
+
+  /**
+   * «Mese | Settimana», sul computer: la scelta si ricorda (prefs.agendaWideView), a parte da quella del telefono. La
+   * settimana è quella del giorno scelto; tornando al mese, il mese del giorno scelto. Quello che compare sfuma.
+   */
+  function setWide(mode) {
+    if (view.wide === mode) return;
+    view.wide = mode;
+    view.month = A.monthOf(view.selected || utils.todayISO());
+    ctx.setPrefs({ agendaWideView: mode });
+    render(new Date());
+    if (!ctx.isActive() || !M.canAnimate()) return;
+    (weekOn() ? [els.week, els.unplanned] : [els.cal, els.day]).forEach(el => { if (!el.hidden) M.slideIn(el, 0); });
+  }
+
+  /**
+   * Una card trascinata con il mouse e lasciata su un giorno (`date`) o su «Da pianificare» (null): cambia solo il giorno
+   * (Aura.agenda.moveTask), con l'avviso e «Annulla». Restituisce true se l'ha spostata.
+   */
+  function dropTask(id, date) {
+    const today = utils.todayISO();
+    const result = A.moveTask(ctx.getState().tasks, id, date, today);
+    if (!result.changed) return false;
+    ctx.setEdited(id); // nel mese la card arriva con il bagliore della modifica
+    landedId = id;     // nella settimana anche
+    if (!ctx.commit(result.tasks)) return false;
+    ctx.showToast(A.moveText(result.previous.date, date, today), {
+      action: 'Annulla',
+      onAction: () => {
+        const undo = T.updateTask(ctx.getState().tasks, id, T.editableFields(result.previous));
+        if (undo.changed) ctx.commit(undo.tasks);
+      }
+    });
+    return true;
+  }
+
+  /** Lasciata dove non resta: su «Da pianificare» un'attività che si ripete, e l'avviso spiega perché. */
+  function refuseDrop(id, date, refusal) {
+    if (refusal === 'repeat') ctx.showToast(A.REPEAT_NEEDS_DAY, { duration: 6000 });
+  }
+
+  /** La card da cui parte un trascinamento: una da fare, nella settimana o nell'Agenda del mese; mai «Torna: …». */
+  function dragSource(el) {
+    const node = el.closest('[data-drag], .task');
+    if (!node || !els.tab.contains(node) || node.closest('.motion-ghosts')) return null;
+    const id = node.dataset.drag || node.dataset.id;
+    const task = ctx.getState().tasks.find(item => item.id === id);
+    return task && !task.done ? { id, node } : null;
+  }
+
+  /** Dove si può lasciare: una colonna della settimana, un giorno del calendario, «Da pianificare». */
+  function dropZone(el) {
+    const day = el.closest('[data-drop-day], .cal__day');
+    if (day && els.tab.contains(day)) return { date: day.dataset.dropDay || day.dataset.date, el: day };
+    const plan = el.closest('[data-drop-unplanned]');
+    return plan && els.tab.contains(plan) ? { date: null, el: plan } : null;
+  }
+
+  /** La card di un'attività nell'Agenda, per il trascinamento (gli id sono confrontati come testo, senza selettori). */
+  function findCard(id) {
+    return Array.from(els.tab.querySelectorAll('[data-drag], .task')).find(node => (node.dataset.drag || node.dataset.id) === id) || null;
   }
 
   /** «Metti a…»: dà a un'attività senza giorno il giorno scelto. L'avviso ha «Annulla». */
@@ -522,14 +793,19 @@
 
   /* ---------- Per app.js ---------- */
 
-  /** true se l'attività si vede adesso nell'Agenda (dipende anche dal giorno scelto). */
+  /** true se l'attività si vede adesso nell'Agenda (dipende anche dal giorno scelto, o dalla settimana sul computer). */
   function isVisible(task, today) {
+    if (weekOn()) return A.isInWeek(task, today, view.selected || today);
     return A.isInAgenda(task, today, view.selected || today);
   }
 
-  /** I campi che «Nuova attività» propone dall'Agenda: il giorno scelto, mai uno passato (allora nessuno). */
+  /**
+   * I campi che «Nuova attività» propone dall'Agenda: il giorno scelto, mai uno passato (allora nessuno). Con la settimana
+   * sul computer, dove nessun giorno è scelto, oggi o il lunedì di una settimana che deve venire (Aura.agenda.weekPreset).
+   */
   function addPreset() {
-    const date = A.planDate(view.selected || utils.todayISO(), utils.todayISO());
+    const today = utils.todayISO();
+    const date = weekOn() ? A.weekPreset(view.selected || today, today) : A.planDate(view.selected || today, today);
     return date ? { date } : null;
   }
 
@@ -558,9 +834,20 @@
       unplannedList: byId('agenda-unplanned-list'),
       side: byId('day-side'),
       sideInfo: byId('day-side-info'),
-      sideBody: byId('day-side-body')
+      sideBody: byId('day-side-body'),
+      viewMonth: byId('view-month'),
+      viewWeek: byId('view-week'),
+      wkTitle: byId('wk-title'),
+      wkNav: byId('wk-nav'),
+      wkToday: byId('wk-today'),
+      wkPrev: byId('wk-prev'),
+      wkNext: byId('wk-next'),
+      week: byId('wk'),
+      wkHint: byId('wk-hint'),
+      monthHint: byId('month-hint')
     });
-    view.mode = ctx.getPrefs().agendaView;
+    // Il primo disegno sceglie oggi (render())
+    Object.assign(view, { mode: ctx.getPrefs().agendaView, wide: ctx.getPrefs().agendaWideView, month: null, selected: null, today: null });
 
     els.prev.addEventListener('click', () => go(-1));
     els.next.addEventListener('click', () => go(1));
@@ -571,6 +858,28 @@
     els.grid.addEventListener('pointerdown', onPointerDown);
     els.grid.addEventListener('pointerup', onPointerUp);
     els.grid.addEventListener('pointercancel', () => { swipe = null; });
+    // Sul computer: «Mese | Settimana» e le frecce della settimana
+    els.viewMonth.addEventListener('click', () => setWide('month'));
+    els.viewWeek.addEventListener('click', () => setWide('week'));
+    els.wkPrev.addEventListener('click', () => go(-1));
+    els.wkNext.addEventListener('click', () => go(1));
+    els.wkToday.addEventListener('click', goToday);
+    // Trascinare con il mouse, sul computer: una card su un altro giorno o su «Da pianificare»
+    dragCtl = D.init({
+      root: els.tab,
+      enabled: () => ctx.wideLayout(),
+      source: dragSource,
+      zone: dropZone,
+      check: (id, date) => A.dropRefusal(ctx.getState().tasks.find(item => item.id === id), date, utils.todayISO()),
+      drop: dropTask,
+      refuse: refuseDrop,
+      chip: id => {
+        const task = ctx.getState().tasks.find(item => item.id === id);
+        return task ? weekCard(task, new Date(), 'div') : null;
+      },
+      find: findCard,
+      compact: node => node.classList.contains('wk-card')
+    });
     // «Metti a…» e il «+» degli spazi liberi (spunta, modifica e cestino delle card li gestisce app.js, su tutta la lista).
     els.tab.addEventListener('click', event => {
       const plan = event.target.closest('[data-plan]');
@@ -583,7 +892,13 @@
         ctx.openAddSheet(null, null, { date: view.selected, time: add.dataset.addTime });
         return;
       }
-      // «Torna: …» (P-005, passo 5.3): la modifica della volta da fare di quella serie
+      // «Aggiungi» in fondo a una colonna della settimana: «Nuova attività» per quel giorno
+      const addDay = event.target.closest('[data-add-day]');
+      if (addDay) {
+        ctx.openAddSheet(null, null, { date: addDay.dataset.addDay });
+        return;
+      }
+      // «Torna: …» (P-005, passo 5.3) e le card della settimana: la modifica (di una serie, la volta da fare)
       const back = event.target.closest('[data-open-task]');
       if (back) ctx.openEdit(back.dataset.openTask);
     });
@@ -599,7 +914,7 @@
       if (back) ctx.openEdit(back.dataset.openTask);
     });
 
-    return { render, tick, isVisible, addPreset, refreshSide };
+    return { render, tick, isVisible, addPreset, refreshSide, isDragging: () => dragCtl.active() };
   }
 
   Aura.agendaUI = { init };

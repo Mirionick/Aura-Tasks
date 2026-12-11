@@ -497,12 +497,12 @@
   const AVATAR_START = { introAt: null, greetOn: null, eveningOn: null, evening: true };
 
   test('storage.sanitizePrefs: valori non validi tornano a quelli di partenza, i campi sconosciuti restano', () => {
-    const defaults = { lastTab: 'focus', lastTabAt: 0, suggest: { minutes: 30, energy: 'medium' }, assistant: ASSISTANT_OFF, agendaView: 'month', weeklyGoal: null, music: MUSIC_START, avatar: AVATAR_START, withoutAccount: false };
+    const defaults = { lastTab: 'focus', lastTabAt: 0, suggest: { minutes: 30, energy: 'medium' }, assistant: ASSISTANT_OFF, agendaView: 'month', agendaWideView: 'month', weeklyGoal: null, music: MUSIC_START, avatar: AVATAR_START, withoutAccount: false };
     [null, undefined, 'testo', [], 5].forEach(raw => assertEqual(storage.sanitizePrefs(raw), defaults, 'prefs: ' + JSON.stringify(raw)));
     const messy = storage.sanitizePrefs({ lastTab: 'boh', lastTabAt: -5, suggest: { minutes: 25, energy: 'tanta', extra: 1 }, weeklyGoal: 10, withoutAccount: 'sì' });
-    assertEqual(messy, { lastTab: 'focus', lastTabAt: 0, suggest: { minutes: 30, energy: 'medium', extra: 1 }, weeklyGoal: 10, withoutAccount: false, assistant: ASSISTANT_OFF, agendaView: 'month', music: MUSIC_START, avatar: AVATAR_START });
+    assertEqual(messy, { lastTab: 'focus', lastTabAt: 0, suggest: { minutes: 30, energy: 'medium', extra: 1 }, weeklyGoal: 10, withoutAccount: false, assistant: ASSISTANT_OFF, agendaView: 'month', agendaWideView: 'month', music: MUSIC_START, avatar: AVATAR_START });
     const good = {
-      lastTab: 'agenda', lastTabAt: 1793258400000, suggest: { minutes: null, energy: 'high' }, assistant: ASSISTANT_OFF, agendaView: 'week', weeklyGoal: 20,
+      lastTab: 'agenda', lastTabAt: 1793258400000, suggest: { minutes: null, energy: 'high' }, assistant: ASSISTANT_OFF, agendaView: 'week', agendaWideView: 'week', weeklyGoal: 20,
       music: { service: 'spotify', remind: null, mood: 'piano', folded: true },
       avatar: { introAt: 1793258400000, greetOn: '2026-11-01', eveningOn: '2026-10-31', evening: false },
       withoutAccount: true
@@ -521,7 +521,7 @@
     const area = fakeArea();
     assertEqual(storage.loadPrefs(area).lastTab, 'focus', 'niente salvato');
     assert(storage.savePrefs({ lastTab: 'motivation', lastTabAt: 1000, suggest: { minutes: 45, energy: 'low' } }, area));
-    assertEqual(storage.loadPrefs(area), { lastTab: 'motivation', lastTabAt: 1000, suggest: { minutes: 45, energy: 'low' }, assistant: ASSISTANT_OFF, agendaView: 'month', weeklyGoal: null, music: MUSIC_START, avatar: AVATAR_START, withoutAccount: false });
+    assertEqual(storage.loadPrefs(area), { lastTab: 'motivation', lastTabAt: 1000, suggest: { minutes: 45, energy: 'low' }, assistant: ASSISTANT_OFF, agendaView: 'month', agendaWideView: 'month', weeklyGoal: null, music: MUSIC_START, avatar: AVATAR_START, withoutAccount: false });
     area.items.set(storage.PREFS_KEY, '{rotto');
     assertEqual(storage.loadPrefs(area).lastTab, 'focus', 'testo illeggibile');
     const broken = fakeArea({}, true);

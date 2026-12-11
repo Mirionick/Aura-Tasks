@@ -517,7 +517,7 @@ Da [P-003](../../docs/proposte/P-003.md), passo 3.2 (v16): un calendario, con il
   - oggi ha l'anello; il giorno scelto è pieno, del colore dell'accento; i giorni passati hanno il numero più tenue;
   - sotto ogni giorno fino a tre puntini, uno per attività da fare, del colore della sua energia; nei giorni passati sono rossi (in ritardo);
   - dal passo 5.3 di P-005, dopo i puntini un cerchietto vuoto nei giorni in cui torna un'attività che si ripete, fino a 8 settimane da oggi; nel giorno scelto, sotto le attività, la riga «Torna: Palestra · 18:00», che apre quella da fare (vedi [ripetizioni.md](ripetizioni.md), «In Agenda»).
-- **Maniglia** in fondo al calendario: «Solo la settimana» lo riduce alla settimana del giorno scelto, e allora frecce e dito spostano il giorno scelto di 7 giorni; «Tutto il mese» lo riapre. All'inizio si vede il mese; la scelta si ricorda.
+- **Maniglia** in fondo al calendario: «Solo la settimana» lo riduce alla settimana del giorno scelto, e allora frecce e dito spostano il giorno scelto di 7 giorni; «Tutto il mese» lo riapre. All'inizio si vede il mese; la scelta si ricorda. Sul computer la maniglia non c'è: al suo posto «Mese | Settimana», con una scelta a parte (vedi [computer.md](computer.md), «Agenda»).
 - **Il giorno scelto**, sotto il calendario:
   - il titolo («Oggi · giovedì 19 novembre»; «Domani · …» e «Ieri · …»; l'anno solo se non è quello di oggi), quante attività da fare e quanto tempo; nei giorni passati anche quante completate;
   - «In giornata»: le attività senza orario, prima quelle da fare, poi in ordine di creazione;
@@ -610,6 +610,7 @@ Non realizzato: P-003 lo ha sostituito (vedi «Rapporto con il piano di prima» 
   - I backup della v1, v2 e v3 si importano ancora: passano dalle stesse migrazioni.
 - **Preferenze**: `aura-tasks:prefs = { lastTab, lastTabAt, suggest: { minutes, energy }, agendaView, weeklyGoal, music }`.
   - `agendaView` (P-003, passo 3.2): `'month'` o `'week'`, la vista del calendario dell'Agenda; un valore diverso torna `'month'`.
+  - `agendaWideView` (P-007, passo 7.2): lo stesso per «Mese | Settimana» sul computer (vedi [computer.md](computer.md)).
   - `weeklyGoal` (P-003, passo 3.3): l'obiettivo della settimana, 5, 10, 15, 20, 30 o 50 attività, oppure `null` (all'inizio); un valore diverso torna `null`.
   - `music` (P-004, passo 4.2): `{ service, remind, mood, folded }`, il servizio scelto, il rimando dell'avviso, l'ultimo umore e il carosello ridotto (vedi [musica.md](musica.md), «Dati»).
   - È senza versione, come `aura-tasks:remote`, e fuori dal backup, come il tema.

@@ -330,6 +330,174 @@
     assertEqual([A.toMinutes('00:00'), A.toMinutes('23:59'), A.formatMinutes(0), A.formatMinutes(1439), A.formatMinutes(1440)], [0, 1439, '00:00', '23:59', '00:00']);
   });
 
+  /* ---------- La settimana sul computer e il trascinamento (P-007, passo 7.2) ---------- */
+
+  test('agenda.weekColumns: sette colonne da lunedì, nell\'ordine del giorno scelto; le completate solo nei giorni passati', () => {
+    const at = (day, hour) => new Date(Number(day.slice(0, 4)), Number(day.slice(5, 7)) - 1, Number(day.slice(8)), hour).getTime();
+    const tasks = [
+      make({ date: TODAY, time: '18:00', title: 'Sera' }),
+      make({ date: TODAY, title: 'In giornata' }),
+      make({ date: TODAY, time: '09:00', title: 'Mattina' }),
+      make({ date: '2026-11-17', title: 'Fatta', done: true, completedAt: at('2026-11-17', 10) }),
+      make({ date: '2026-11-18', title: 'In ritardo' }),
+      make({ date: TODAY, title: 'Fatta oggi', done: true, completedAt: at(TODAY, 8) }),
+      make({ date: '2026-11-23', title: 'Settimana dopo' }),
+      make({ title: 'Senza giorno' }),
+      make({ date: '2026-11-20', time: '07:00', title: 'Corsa', repeat: { every: 'week', days: [5, 7] }, seriesId: 'corsa' })
+    ];
+    const columns = A.weekColumns(tasks, '2026-11-21', TODAY);
+    assertEqual(columns.map(column => column.date), ['2026-11-16', '2026-11-17', '2026-11-18', TODAY, '2026-11-20', '2026-11-21', '2026-11-22']);
+    assertEqual(columns.map(column => (column.isToday ? 'oggi' : column.isPast ? 'passato' : 'dopo')), ['passato', 'passato', 'passato', 'oggi', 'dopo', 'dopo', 'dopo']);
+    const titles = columns.map(column => column.tasks.map(task => task.title));
+    assertEqual(titles, [[], ['Fatta'], ['In ritardo'], ['In giornata', 'Mattina', 'Sera'], ['Corsa'], [], []], 'prima «In giornata», poi in ordine d\'ora');
+    assertEqual([columns[3].info.openCount, columns[3].info.openMinutes, columns[3].info.doneCount], [3, 90, 0], 'la completata di oggi non c\'è, come nel giorno scelto');
+    assertEqual(columns[1].info.doneCount, 1);
+    // La corsa torna domenica (la volta da fare è venerdì): solo l'anteprima, e mai nel giorno dell'attività vera
+    assertEqual(columns.map(column => column.returns.map(task => task.title)), [[], [], [], [], [], [], ['Corsa']]);
+    assertEqual(A.weekColumns(tasks, TODAY, TODAY, {}).map(column => column.returns.length), [0, 0, 0, 0, 0, 0, 0], 'le ripetizioni già contate');
+    // Qualunque giorno della settimana dà la stessa settimana
+    assertEqual(A.weekColumns(tasks, '2026-11-16', TODAY).map(column => column.date), columns.map(column => column.date));
+  });
+
+  test('agenda.weekPreset e isInWeek: il giorno di «Nuova attività» e che cosa si vede con la settimana', () => {
+    assertEqual(A.weekPreset(TODAY, TODAY), TODAY, 'la settimana di oggi: oggi');
+    assertEqual(A.weekPreset('2026-11-16', TODAY), TODAY, 'anche dal suo lunedì');
+    assertEqual(A.weekPreset('2026-11-26', TODAY), '2026-11-23', 'una settimana che deve venire: il suo lunedì');
+    assertEqual(A.weekPreset('2026-11-12', TODAY), null, 'una settimana passata: nessuno');
+    assertEqual(A.weekPreset('2026-11-22', '2026-11-22'), '2026-11-22', 'di domenica, la domenica');
+    const week = '2026-11-20';
+    const done = (date, day, hour = 10) => make({ date, done: true, completedAt: new Date(2026, 10, day, hour).getTime() });
+    assert(A.isInWeek(make({}), TODAY, week), 'senza giorno: «Da pianificare»');
+    assert(A.isInWeek(make({ date: '2026-11-16' }), TODAY, week), 'in ritardo, nella settimana');
+    assert(A.isInWeek(make({ date: '2026-11-22' }), TODAY, week), 'domenica');
+    assert(!A.isInWeek(make({ date: '2026-11-23' }), TODAY, week), 'la settimana dopo');
+    assert(!A.isInWeek(make({ date: '2026-11-15' }), TODAY, week), 'la settimana prima');
+    assert(A.isInWeek(done('2026-11-17', 17), TODAY, week), 'completata in un giorno passato');
+    assert(A.isInWeek(done(null, 18), TODAY, week), 'completata senza giorno: il giorno in cui è stata completata');
+    assert(!A.isInWeek(done(TODAY, 19), TODAY, week), 'completata oggi: non nella colonna di oggi');
+  });
+
+  test('agenda.dragAccepts e dragStarted: solo il mouse con il tasto principale, e da 6 px', () => {
+    assert(A.dragAccepts({ pointerType: 'mouse', button: 0, isPrimary: true }));
+    assert(A.dragAccepts({ pointerType: 'mouse', button: 0 }), 'senza isPrimary');
+    assert(!A.dragAccepts({ pointerType: 'touch', button: 0, isPrimary: true }), 'il dito scorre la pagina e le card');
+    assert(!A.dragAccepts({ pointerType: 'pen', button: 0, isPrimary: true }), 'la penna come il dito');
+    assert(!A.dragAccepts({ pointerType: 'mouse', button: 2, isPrimary: true }), 'il tasto destro');
+    assert(!A.dragAccepts({ pointerType: 'mouse', button: 0, isPrimary: false }));
+    assert(!A.dragAccepts(null));
+    assertEqual([A.dragStarted(0, 0), A.dragStarted(5, 0), A.dragStarted(3, 4), A.dragStarted(0, -6), A.dragStarted(-4, 4.5)], [false, false, false, true, true]);
+  });
+
+  test('agenda.dropRefusal: mai una completata, mai nel passato né sul suo giorno, mai una ripetizione su «Da pianificare»', () => {
+    const open = make({ date: TODAY, time: '10:00' });
+    const late = make({ date: '2026-11-17' });
+    const plain = make({});
+    const repeat = make({ date: TODAY, repeat: { every: 'day' }, seriesId: 'serie' });
+    const done = make({ date: TODAY, done: true, completedAt: 1 });
+    assertEqual(A.dropRefusal(open, '2026-11-20', TODAY), null);
+    assertEqual(A.dropRefusal(open, null, TODAY), null, 'su «Da pianificare»');
+    assertEqual(A.dropRefusal(open, TODAY, TODAY), 'same');
+    assertEqual(A.dropRefusal(open, '2026-11-18', TODAY), 'past');
+    assertEqual(A.dropRefusal(late, TODAY, TODAY), null, 'in ritardo: su oggi');
+    assertEqual(A.dropRefusal(late, '2026-11-25', TODAY), null, 'o dopo');
+    assertEqual(A.dropRefusal(late, '2026-11-18', TODAY), 'past', 'ma non su un altro giorno passato');
+    assertEqual(A.dropRefusal(plain, TODAY, TODAY), null, 'da «Da pianificare» su oggi');
+    assertEqual(A.dropRefusal(plain, null, TODAY), 'same');
+    assertEqual(A.dropRefusal(repeat, '2026-11-21', TODAY), null, 'una ripetizione su un altro giorno');
+    assertEqual(A.dropRefusal(repeat, null, TODAY), 'repeat');
+    assertEqual(A.dropRefusal(done, '2026-11-20', TODAY), 'done');
+    assertEqual(A.dropRefusal(done, null, TODAY), 'done');
+    assertEqual(A.dropRefusal(null, TODAY, TODAY), 'gone');
+    assertEqual([A.dropRefusal(open, '2026-02-30', TODAY), A.dropRefusal(open, undefined, TODAY), A.dropRefusal(open, 20261120, TODAY)], ['invalid', 'invalid', 'invalid']);
+  });
+
+  test('agenda.moveTask: cambia solo il giorno; «Da pianificare» toglie giorno e ora; i campi di prima rimettono tutto', () => {
+    const { tasks: T } = window.Aura;
+    const task = make({ date: TODAY, time: '10:00', duration: 45, energy: 'high', alerts: 2, title: 'Riunione', repeat: null, seriesId: null, extra: 'resta' });
+    const other = make({ date: TODAY });
+    const list = [task, other];
+    const moved = A.moveTask(list, task.id, '2026-11-24', TODAY);
+    assert(moved.changed && moved.refusal === null);
+    assertEqual(moved.previous, task);
+    const after = moved.tasks.find(item => item.id === task.id);
+    assertEqual(after, { ...task, date: '2026-11-24' }, 'ora, durata, energia, promemoria e campi sconosciuti restano');
+    assert(moved.tasks[1] === other, 'le altre non cambiano');
+    const undo = T.updateTask(moved.tasks, task.id, T.editableFields(moved.previous));
+    assertEqual(undo.tasks.find(item => item.id === task.id), task, '«Annulla» la rimette com\'era');
+
+    const away = A.moveTask(list, task.id, null, TODAY);
+    const none = away.tasks.find(item => item.id === task.id);
+    assertEqual([none.date, none.time, 'alerts' in none, none.duration, none.energy, none.title], [null, null, false, 45, 'high', 'Riunione'], 'senza giorno niente ora né promemoria');
+    assertEqual(A.moveText(TODAY, null, TODAY), 'Ora è in «Da pianificare»');
+    const back = T.updateTask(away.tasks, task.id, T.editableFields(away.previous));
+    const sorted = item => Object.keys(item).sort().reduce((copy, key) => ({ ...copy, [key]: item[key] }), {});
+    assertEqual(sorted(back.tasks.find(item => item.id === task.id)), sorted(task), '«Annulla» rimette giorno, ora e promemoria');
+
+    ['2026-11-18', TODAY].forEach(date => {
+      const refused = A.moveTask(list, task.id, date, TODAY);
+      assert(refused.tasks === list && !refused.changed, date);
+    });
+    assertEqual(A.moveTask(list, task.id, '2026-11-18', TODAY).refusal, 'past');
+    assertEqual(A.moveTask(list, 'nessuna', TODAY, TODAY), { tasks: list, previous: null, changed: false, refusal: 'gone' });
+  });
+
+  test('agenda.moveTask: di un\'attività che si ripete si sposta solo quella volta; su «Da pianificare» resta dov\'è', () => {
+    const rule = { every: 'week', days: [4] };
+    const gym = make({ date: TODAY, time: '18:00', title: 'Palestra', repeat: rule, seriesId: 'palestra' });
+    const list = [gym];
+    const moved = A.moveTask(list, gym.id, '2026-11-21', TODAY);
+    const after = moved.tasks[0];
+    assertEqual([after.date, after.time, after.repeat, after.seriesId], ['2026-11-21', '18:00', rule, 'palestra'], 'stessa regola e stessa serie');
+    // Da lì la serie riprende come sempre: completata sabato, torna giovedì
+    assertEqual(window.Aura.repeat.afterDone(after.repeat, after.date, TODAY), '2026-11-26');
+    const refused = A.moveTask(list, gym.id, null, TODAY);
+    assertEqual([refused.changed, refused.refusal, refused.tasks === list], [false, 'repeat', true]);
+    assertEqual(A.REPEAT_NEEDS_DAY, 'Si ripete, quindi ha sempre un giorno. Per smettere, aprila e in «Si ripete» scegli «Mai».');
+  });
+
+  test('agenda: frasi della settimana (titolo, colonne, card e avvisi)', () => {
+    assertEqual(A.weekTitle(TODAY, TODAY), '16 – 22 novembre');
+    assertEqual(A.weekTitle('2026-12-01', TODAY), '30 novembre – 6 dicembre');
+    assertEqual(A.weekTitle('2026-12-31', TODAY), '28 dicembre 2026 – 3 gennaio 2027', 'a cavallo di due anni');
+    assertEqual(A.weekTitle('2027-01-07', TODAY), '4 – 10 gennaio 2027', 'un altro anno');
+    assertEqual(A.weekTitle('2027-01-07', '2027-01-02'), '4 – 10 gennaio');
+    assertEqual(['2026-11-16', '2026-11-17', '2026-11-18', TODAY, '2026-11-20', '2026-11-21', '2026-11-22'].map(A.weekdayName), ['Lun', 'Mar', 'Mer', 'Gio', 'Ven', 'Sab', 'Dom']);
+    assertEqual(A.columnLabel(TODAY, TODAY), 'Giovedì 19 novembre, oggi');
+    assertEqual(A.columnLabel('2026-11-20', TODAY), 'Venerdì 20 novembre, domani');
+    assertEqual(A.columnLabel('2026-11-18', TODAY), 'Mercoledì 18 novembre, ieri');
+    assertEqual(A.columnLabel('2027-01-04', TODAY), 'Lunedì 4 gennaio 2027');
+    const info = (openCount, openMinutes, doneCount) => ({ openCount, openMinutes, doneCount });
+    const nb = text => text.split(' · ').map(part => part.replace(/ /g, '\u00a0')).join('\u00a0· ');
+    assertEqual(A.columnInfo(info(4, 205, 0), TODAY, TODAY), '4\u00a0attività\u00a0· 3\u00a0h\u00a025\u00a0min', 'a capo solo dopo «·»');
+    assertEqual(A.columnInfo(info(2, 30, 1), '2026-11-18', TODAY), nb('2 attività · 30 min · 1 completata'));
+    assertEqual(A.columnInfo(info(0, 0, 0), '2026-11-20', TODAY), 'Libero');
+    assertEqual(A.columnInfo(info(0, 0, 0), TODAY, TODAY), 'Libero');
+    assertEqual(A.columnInfo(info(0, 0, 0), '2026-11-18', TODAY), 'Nessuna attività');
+    assertEqual(A.columnInfo(info(0, 0, 2), '2026-11-18', TODAY), '2\u00a0completate');
+    assertEqual(A.addLabel('2026-11-20', TODAY), 'Aggiungi un\'attività per domani');
+    assertEqual(A.addLabel('2026-11-21', TODAY), 'Aggiungi un\'attività per sabato 21 novembre');
+    const now = new Date(2026, 10, 19, 15, 0);
+    const card = fields => A.weekCard(make({ title: 'Palestra', duration: 60, energy: 'high', ...fields }), now);
+    assertEqual(card({ date: TODAY, time: '18:00', repeat: { every: 'week', days: [1, 4] } }), {
+      time: '18:00', late: false, overdue: false, meta: nb('1 h · Alta'), repeat: true,
+      label: 'Modifica: Palestra, alle 18:00, 1 h, energia alta, si ripete ogni lunedì e giovedì'
+    });
+    assertEqual(card({ date: TODAY, time: '09:00' }), {
+      time: '09:00', late: true, overdue: false, meta: nb('1 h · Alta'), repeat: false, label: 'Modifica: Palestra, in ritardo, era alle 09:00, 1 h, energia alta'
+    }, 'oggi, con l\'ora passata');
+    assertEqual(card({ date: '2026-11-18', energy: 'low', duration: 20 }), {
+      time: '', late: true, overdue: true, meta: nb('20 min · Bassa · in ritardo'), repeat: false, label: 'Modifica: Palestra, 20 min, energia bassa, in ritardo'
+    }, 'in un giorno passato');
+    assertEqual(card({ date: '2026-11-17', time: '19:00', done: true, completedAt: 1, repeat: { every: 'day' } }), {
+      time: '19:00', late: false, overdue: false, meta: nb('1 h'), repeat: false, label: 'Modifica: Palestra, alle 19:00, 1 h, completata'
+    }, 'completata: solo la durata');
+    assertEqual(card({}).meta, nb('1 h · Alta'), 'senza giorno');
+    assertEqual(A.moveText(TODAY, '2026-11-20', TODAY), 'Spostata a domani');
+    assertEqual(A.moveText('2026-11-17', TODAY, TODAY), 'Spostata a oggi');
+    assertEqual(A.moveText(null, '2026-11-24', TODAY), 'Pianificata per mar 24');
+    assertEqual(A.moveText(TODAY, '2026-12-03', TODAY), 'Spostata a gio 3 dic');
+  });
+
   /* ---------- Preferenza della vista ---------- */
 
   test('storage.sanitizePrefs: la vista dell\'Agenda è «month» o «week»; altrimenti torna al mese', () => {
@@ -337,5 +505,13 @@
     assertEqual(storage.sanitizePrefs({ agendaView: 'month' }).agendaView, 'month');
     ['giorno', 1, null, ['week']].forEach(value => assertEqual(storage.sanitizePrefs({ agendaView: value }).agendaView, 'month', JSON.stringify(value)));
     assertEqual(storage.sanitizePrefs(null).agendaView, 'month', 'di partenza');
+  });
+
+  test('storage.sanitizePrefs: sul computer «Mese» o «Settimana» (agendaWideView), a parte dalla vista del telefono', () => {
+    assertEqual(storage.sanitizePrefs({ agendaWideView: 'week' }).agendaWideView, 'week');
+    assertEqual(storage.sanitizePrefs({ agendaWideView: 'week' }).agendaView, 'month', 'il telefono resta sul mese');
+    assertEqual(storage.sanitizePrefs({ agendaView: 'week' }).agendaWideView, 'month', 'e il computer sul suo');
+    ['giorno', 2, null, ['week'], { week: true }].forEach(value => assertEqual(storage.sanitizePrefs({ agendaWideView: value }).agendaWideView, 'month', JSON.stringify(value)));
+    assertEqual(storage.sanitizePrefs(undefined).agendaWideView, 'month', 'di partenza');
   });
 })();

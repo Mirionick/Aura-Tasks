@@ -1,36 +1,62 @@
 /*
- * Test di «La tua giornata» nella pagina (js/ui-agenda.js, P-007 passo 7.1; specifica in docs/computer.md): sul computer,
- * accanto alla lista di Focus, il giorno di oggi disegnato come il giorno dell'Agenda. Con una scheda Agenda finta che ha
- * gli stessi id di quella vera, fuori dallo schermo, e con le card finte al posto di quelle di app.js. La finestra larga
- * è finta anche lei (`isWide`): la pagina dei test non è larga 1200 px.
+ * Test dell'Agenda sul computer nella pagina (js/ui-agenda.js e js/ui-drag.js, P-007 passi 7.1 e 7.2; specifica in
+ * docs/computer.md): «La tua giornata» accanto alla lista di Focus, il giorno di oggi disegnato come il giorno dell'Agenda;
+ * «Mese | Settimana» e la settimana su sette colonne; trascinare una card con il mouse. Con una scheda Agenda finta che ha
+ * gli stessi id di quella vera e con le card finte al posto di quelle di app.js. La finestra larga è finta anche lei
+ * (`isWide`, `wideLayout`): la pagina dei test non è larga 1200 px. Per trascinare la scheda finta sta sullo schermo, con
+ * qualche regola di stile sua al posto di css/pc.css, perché il mouse finto trovi le card e i giorni (elementFromPoint).
  */
 (function () {
   'use strict';
 
   const { test, assert, assertEqual } = window.AuraTest;
-  const { agendaUI: UI, utils } = window.Aura;
+  const { agendaUI: UI, agenda: A, utils } = window.Aura;
 
   const IDS = [
     'cal-month', 'cal-today', 'cal-prev', 'cal-next', 'cal-grid', 'cal-handle', 'cal-handle-text',
     'agenda-day-title', 'agenda-day-info', 'agenda-day-body', 'agenda-upcoming-info', 'agenda-upcoming-list',
-    'agenda-unplanned-info', 'agenda-unplanned-list', 'day-side-info', 'day-side-body'
+    'agenda-unplanned-info', 'wk-hint', 'agenda-unplanned-list', 'day-side-info', 'day-side-body',
+    'wk-title', 'month-hint', 'view-month', 'view-week', 'wk-today', 'wk-prev', 'wk-next'
   ];
+  const BUTTONS = ['cal-today', 'cal-prev', 'cal-next', 'cal-handle', 'view-month', 'view-week', 'wk-today', 'wk-prev', 'wk-next'];
+  // Al posto di css/pc.css, per trascinare: la settimana in sette colonne, il calendario in sette, la card che segue il mouse
+  // sopra tutto e senza mouse (come in pc.css), e [hidden] che vince sulle regole qui sotto. Tutto piccolo: il punto dove si
+  // lascia la card deve stare nella finestra, e quella di Chrome senza testa della CI è di 780 × 380 px.
+  const STYLE = '#agenda-finta [hidden] { display: none !important; }' +
+    '#agenda-finta h2, #agenda-finta h3, #agenda-finta p, #agenda-finta ul { margin: 0; padding: 0; font-size: 12px; }' +
+    '#agenda-finta svg { width: 12px; height: 12px; }' +
+    '#agenda-finta .sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }' +
+    '#agenda-finta .wk { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 4px; }' +
+    '#agenda-finta .cal__grid { display: grid; grid-template-columns: repeat(7, 40px); }' +
+    '#agenda-finta .wk-card, #agenda-finta .task { display: block; width: 100%; min-height: 40px; }' +
+    '.drag-chip { position: fixed; top: 0; left: 0; z-index: 99999; pointer-events: none; }';
 
   const task = (id, title, fields = {}) => ({
     id, title, duration: 30, energy: 'medium', date: null, time: null, done: false, createdAt: Date.now() - 60000,
     completedAt: null, pointsAwarded: null, repeat: null, seriesId: null, ...fields
   });
 
-  /** La scheda Agenda e «La tua giornata» con gli stessi id di quelle vere, dentro un «main» finto fuori dallo schermo. */
-  function fixture() {
+  /**
+   * La scheda Agenda e «La tua giornata» con gli stessi id di quelle vere, dentro un «main» finto: fuori dallo schermo,
+   * oppure (`visible`) sopra la pagina dei test, larga 760 px, per trascinare con il mouse finto.
+   */
+  function fixture(visible = false) {
     const old = document.getElementById('agenda-finta');
     if (old) old.remove();
     const box = document.createElement('div');
     box.id = 'agenda-finta';
     box.style.position = 'fixed';
-    box.style.left = '-10000px';
+    box.style.left = visible ? '0' : '-10000px';
     box.style.top = '0';
-    box.style.width = '400px';
+    box.style.width = visible ? '760px' : '400px';
+    if (visible) {
+      box.style.zIndex = '9999';
+      box.style.background = '#fff';
+      box.style.font = '12px sans-serif';
+    }
+    const style = document.createElement('style');
+    style.textContent = STYLE;
+    box.appendChild(style);
     const main = document.createElement('main');
     main.id = 'main';
     const focus = document.createElement('section');
@@ -47,15 +73,31 @@
     upcoming.id = 'agenda-upcoming';
     const unplanned = document.createElement('section');
     unplanned.id = 'agenda-unplanned';
+    unplanned.dataset.dropUnplanned = '';
+    unplanned.hidden = true;
+    const bar = document.createElement('div');
+    bar.id = 'agenda-bar';
+    const nav = document.createElement('div');
+    nav.id = 'wk-nav';
+    const week = document.createElement('div');
+    week.id = 'wk';
+    week.className = 'wk';
+    week.hidden = true;
     IDS.forEach(id => {
-      const el = document.createElement(id.endsWith('-list') ? 'ul' : id === 'cal-grid' || id.endsWith('-body') ? 'div' : id === 'cal-today' || id === 'cal-prev' || id === 'cal-next' || id === 'cal-handle' ? 'button' : 'span');
+      const el = document.createElement(id.endsWith('-list') ? 'ul' : id === 'cal-grid' || id.endsWith('-body') ? 'div' : BUTTONS.includes(id) ? 'button' : 'span');
       el.id = id;
+      if (id === 'cal-grid') el.className = 'cal__grid';
+      if (BUTTONS.includes(id)) el.type = 'button';
+      if (id === 'wk-hint' || id === 'wk-title' || id === 'wk-today') el.hidden = true;
       const home = id.startsWith('cal-') ? cal : id.startsWith('agenda-day') ? day : id.startsWith('agenda-upcoming') ? upcoming
-        : id.startsWith('agenda-unplanned') ? unplanned : side;
+        : id.startsWith('agenda-unplanned') || id === 'wk-hint' ? unplanned : id === 'wk-today' || id === 'wk-prev' || id === 'wk-next' ? nav
+          : id === 'wk-title' || id === 'month-hint' || id.startsWith('view-') ? bar : side;
       home.appendChild(el);
     });
+    bar.appendChild(nav);
     focus.appendChild(side);
-    tab.append(cal, day, upcoming, unplanned);
+    if (visible) focus.style.display = 'none'; // per trascinare basta l'Agenda, tutta sullo schermo
+    tab.append(bar, week, cal, day, upcoming, unplanned);
     main.append(focus, tab);
     box.appendChild(main);
     document.body.appendChild(box);
@@ -80,28 +122,44 @@
     return li;
   }
 
-  /** Un test: `ui` è ui-agenda.js avviato sulla scheda finta; `app.wide` dice se la finestra è larga. */
+  /**
+   * ui-agenda.js avviato sulla scheda finta. `app.wide` dice se la finestra è larga; `app.commits` conta i salvataggi,
+   * che ridisegnano la scheda come commit() di app.js; `app.toasts` raccoglie gli avvisi, con «Annulla» (`onAction`).
+   */
+  function start({ visible = false, prefs = {} } = {}) {
+    const { box, side } = fixture(visible);
+    const app = { tasks: [], wide: true, added: [], edited: [], toasts: [], commits: 0, saved: true, prefs: { agendaView: 'month', agendaWideView: 'month', ...prefs } };
+    const ui = UI.init({
+      getState: () => ({ tasks: app.tasks }),
+      commit: next => {
+        if (!app.saved) return false;
+        app.tasks = next;
+        app.commits += 1;
+        ui.render(app.now || new Date());
+        return true;
+      },
+      buildTask,
+      showToast: (message, options = {}) => app.toasts.push({ message, ...options }),
+      openAddSheet: (a, b, preset) => app.added.push(preset),
+      openEdit: id => app.edited.push(id),
+      getPrefs: () => app.prefs,
+      setPrefs: change => { app.prefs = { ...app.prefs, ...change }; },
+      setEdited: () => {},
+      isActive: () => false, // niente movimenti
+      isWide: () => app.wide,
+      wideLayout: () => app.wide
+    });
+    return { ui, app, box, side, el: id => document.getElementById(id) };
+  }
+
+  /** Un test di «La tua giornata». */
   function sideTest(name, body) {
     test('«La tua giornata» (sul computer): ' + name, async () => {
-      const { box, side } = fixture();
-      const app = { tasks: [], wide: true, added: [], edited: [], prefs: { agendaView: 'month' } };
-      const ui = UI.init({
-        getState: () => ({ tasks: app.tasks }),
-        commit: next => { app.tasks = next; return true; },
-        buildTask,
-        showToast: () => {},
-        openAddSheet: (a, b, preset) => app.added.push(preset),
-        openEdit: id => app.edited.push(id),
-        getPrefs: () => app.prefs,
-        setPrefs: change => { app.prefs = { ...app.prefs, ...change }; },
-        setEdited: () => {},
-        isActive: () => false, // niente movimenti
-        isWide: () => app.wide
-      });
+      const page = start();
       try {
-        await body({ ui, app, side, el: id => document.getElementById(id) });
+        await body(page);
       } finally {
-        box.remove();
+        page.box.remove();
       }
     });
   }
@@ -240,4 +298,314 @@
     assertEqual(el('day-side-info').textContent, '');
     assertEqual(el('day-side-body').firstElementChild.dataset.flip, 'side:day:empty');
   });
+
+  /* ---------- La settimana sul computer (P-007, passo 7.2) ---------- */
+
+  /** Un test della settimana o del trascinamento; `options` per start() (di partenza «Settimana», fuori dallo schermo). */
+  function weekTest(name, body, options = {}) {
+    test('Agenda sul computer: ' + name, async () => {
+      const page = start({ ...options, prefs: { agendaWideView: 'week', ...(options.prefs || {}) } });
+      try {
+        await body(page);
+      } finally {
+        page.box.remove();
+      }
+    });
+  }
+
+  const columnOf = (el, date) => Array.from(el('wk').querySelectorAll('.wk-col')).find(col => col.dataset.dropDay === date) || null;
+  const cardOf = (root, id) => Array.from(root.querySelectorAll('[data-open-task]')).find(node => node.dataset.openTask === id && !node.classList.contains('wk-card--return')) || null;
+  const titlesIn = node => Array.from(node.querySelectorAll('.wk-card:not(.wk-card--return) .wk-card__title'), title => title.textContent);
+
+  weekTest('sette colonne da lunedì, con le card, i numeri, «Torna: …» e «Aggiungi» da oggi in poi', async ({ ui, app, el }) => {
+    const now = todayAt(10);
+    const today = utils.toISODate(now);
+    app.tasks = [
+      task('a', 'Riunione', { date: today, time: '11:00', duration: 60, energy: 'high' }),
+      task('c', 'Spesa', { date: today, duration: 45 }),
+      task('d', 'Palestra', { date: today, time: '18:00', duration: 60, repeat: { every: 'day' }, seriesId: 'd' }),
+      task('e', 'Senza giorno')
+    ];
+    ui.render(now);
+    assert(!el('wk').hidden && el('cal').hidden && el('agenda-day').hidden && el('agenda-upcoming').hidden, 'la settimana al posto del mese');
+    const days = A.weekOf(today);
+    const columns = Array.from(el('wk').querySelectorAll('.wk-col'));
+    assertEqual(columns.map(col => col.dataset.dropDay), days);
+    const mine = columnOf(el, today);
+    assert(mine.classList.contains('is-today') && !mine.classList.contains('is-past'));
+    assertEqual(titlesIn(mine), ['Spesa', 'Riunione', 'Palestra'], 'prima «In giornata», poi in ordine d\'ora');
+    assertEqual(mine.querySelector('.wk-col__info').textContent, '3\u00a0attività\u00a0· 2\u00a0h\u00a045\u00a0min');
+    assertEqual(mine.querySelector('.wk-col__head').textContent, A.weekdayName(today) + Number(today.slice(8)) + A.columnLabel(today, today));
+    assertEqual(mine.querySelector('.wk-card__time').textContent, '11:00', 'l\'ora sopra il titolo');
+    assertEqual(cardOf(mine, 'a').getAttribute('aria-label'), 'Modifica: Riunione, alle 11:00, 1 h, energia alta');
+    assert(cardOf(mine, 'd').querySelector('.wk-card__meta .icon'), '↻ sulla ripetizione');
+    days.forEach(day => {
+      const col = columnOf(el, day);
+      const returns = Array.from(col.querySelectorAll('.wk-card--return'), node => node.textContent);
+      assertEqual(returns, day > today ? ['Torna: Palestra · 18:00Ogni giorno'] : [], 'le volte in cui torna: ' + day);
+      assertEqual(Boolean(col.querySelector('[data-add-day]')), day >= today, '«Aggiungi» da oggi in poi: ' + day);
+      assertEqual(col.classList.contains('is-past'), day < today);
+      if (day !== today) assertEqual(col.querySelector('.wk-col__info').textContent, day < today ? 'Nessuna attività' : 'Libero');
+    });
+    // La barra: il titolo della settimana, «Settimana» premuto, le frecce; «Oggi» no (è questa settimana)
+    assertEqual(el('wk-title').textContent, A.weekTitle(today, today));
+    assert(!el('wk-title').hidden && !el('wk-nav').hidden && el('wk-today').hidden && el('month-hint').hidden);
+    assertEqual([el('view-month').getAttribute('aria-pressed'), el('view-week').getAttribute('aria-pressed')], ['false', 'true']);
+    // «Da pianificare»: le card piccole, da trascinare, e l'invito
+    assert(!el('agenda-unplanned').hidden && el('agenda-unplanned').classList.contains('is-week') && !el('wk-hint').hidden);
+    assertEqual(titlesIn(el('agenda-unplanned-list')), ['Senza giorno']);
+    assertEqual(cardOf(el('agenda-unplanned-list'), 'e').dataset.drag, 'e');
+    assertEqual(el('agenda-unplanned-info').textContent, '1 attività · 30 min');
+    // Le chiavi data-flip della settimana sono sue: la stessa attività ha una card anche in Focus
+    const keys = Array.from(el('tab-agenda').querySelectorAll('.wk [data-flip], #agenda-unplanned-list [data-flip]'), node => node.dataset.flip);
+    assert(keys.length >= 5 && keys.every(key => key.startsWith('wk:')), keys.join(', '));
+    assertEqual(el('agenda-day-body').children.length, 0, 'il giorno scelto non si disegna');
+  });
+
+  weekTest('sotto i 1200 px niente settimana: l\'Agenda del telefono, anche con «Settimana» scelta', async ({ ui, app, el }) => {
+    const now = todayAt(10);
+    app.tasks = dayTasks(utils.toISODate(now));
+    ui.render(now);
+    assert(!el('wk').hidden);
+    app.wide = false;
+    ui.render(now);
+    assert(el('wk').hidden && el('wk').children.length === 0, 'vuota');
+    assert(!el('cal').hidden && !el('agenda-day').hidden && el('agenda-day-body').children.length > 0, 'il mese e il giorno scelto');
+    assert(!el('agenda-unplanned').classList.contains('is-week') && el('wk-hint').hidden, '«Da pianificare» come sul telefono');
+    assertEqual(el('agenda-unplanned-list').querySelectorAll('.wk-card').length, 0);
+    assertEqual(app.prefs.agendaWideView, 'week', 'la scelta resta per quando la finestra torna larga');
+  });
+
+  weekTest('«Mese | Settimana»: la scelta si ricorda, a parte da quella del telefono; con il mese tutto il calendario', async ({ ui, app, el }) => {
+    const today = utils.todayISO();
+    app.tasks = dayTasks(today);
+    ui.render(new Date());
+    assert(el('wk').hidden, 'il mese di partenza');
+    assertEqual([el('view-month').getAttribute('aria-pressed'), el('view-week').getAttribute('aria-pressed')], ['true', 'false']);
+    assert(el('wk-title').hidden && el('wk-nav').hidden && !el('month-hint').hidden, 'con il mese l\'invito a trascinare sui giorni');
+    // Sul computer il calendario ha tutto il mese anche con «Solo la settimana» scelto sul telefono
+    assert(el('cal-grid').querySelectorAll('.cal__day').length >= 28, 'tutto il mese');
+    el('view-week').click();
+    assertEqual([app.prefs.agendaWideView, app.prefs.agendaView], ['week', 'week']);
+    assert(!el('wk').hidden && el('cal').hidden);
+    assertEqual(el('wk').querySelectorAll('.wk-col').length, 7);
+    el('view-month').click();
+    assertEqual([app.prefs.agendaWideView, app.prefs.agendaView], ['month', 'week']);
+    assert(el('wk').hidden && !el('cal').hidden && el('wk').children.length === 0);
+  }, { prefs: { agendaWideView: 'month', agendaView: 'week' } });
+
+  weekTest('le frecce vanno di settimana in settimana; «Oggi» torna a questa; «Nuova attività» propone il giorno giusto', async ({ ui, app, el }) => {
+    const today = utils.todayISO();
+    const monday = A.mondayOf(today);
+    app.tasks = [];
+    ui.render(new Date());
+    assertEqual(ui.addPreset(), { date: today }, 'nella settimana di oggi: oggi');
+    el('wk-next').click();
+    assertEqual(el('wk-title').textContent, A.weekTitle(utils.addDays(monday, 7), today));
+    assertEqual(el('wk').querySelector('.wk-col').dataset.dropDay, utils.addDays(monday, 7));
+    assert(!el('wk-today').hidden, '«Oggi» da un\'altra settimana');
+    assertEqual(ui.addPreset(), { date: utils.addDays(monday, 7) }, 'una settimana che viene: il suo lunedì');
+    el('wk-today').focus();
+    el('wk-today').click();
+    assertEqual(el('wk').querySelector('.wk-col').dataset.dropDay, monday);
+    assert(el('wk-today').hidden);
+    assertEqual(document.activeElement, el('wk-prev'), '«Oggi» sparisce: il fuoco passa alla freccia accanto');
+    el('wk-prev').click();
+    assertEqual(el('wk').querySelector('.wk-col').dataset.dropDay, utils.addDays(monday, -7));
+    assertEqual(el('wk').querySelectorAll('[data-add-day]').length, 0, 'una settimana passata: niente «Aggiungi»');
+    assertEqual(ui.addPreset(), null, 'e niente giorno per «Nuova attività»');
+    // Lo stesso con il mese
+    el('view-month').click();
+    el('cal-next').click();
+    el('cal-today').focus();
+    el('cal-today').click();
+    assert(el('cal-today').hidden);
+    assertEqual(document.activeElement, el('cal-prev'), 'con il mese: alla freccia «Mese prima»');
+  });
+
+  weekTest('«Aggiungi» apre «Nuova attività» per quel giorno; una card apre la modifica, «Torna: …» la volta da fare', async ({ ui, app, el }) => {
+    const today = utils.todayISO();
+    app.tasks = [task('d', 'Palestra', { date: today, time: '18:00', repeat: { every: 'day' }, seriesId: 'd' }), task('e', 'Senza giorno')];
+    ui.render(new Date());
+    el('wk-next').click(); // tutti giorni che vengono
+    const day = utils.addDays(A.mondayOf(today), 9); // mercoledì della settimana dopo
+    columnOf(el, day).querySelector('[data-add-day]').click();
+    assertEqual(app.added, [{ date: day }]);
+    columnOf(el, day).querySelector('.wk-card--return').click();
+    cardOf(el('agenda-unplanned-list'), 'e').click();
+    assertEqual(app.edited, ['d', 'e']);
+    // Che cosa si vede con la settimana (per l'avviso «ora in …» di app.js)
+    const shown = A.weekOf(day);
+    assert(ui.isVisible(task('x', 'Mercoledì', { date: day }), today) && ui.isVisible(task('y', 'Senza giorno'), today));
+    assert(!ui.isVisible(task('z', 'Oggi', { date: today }), today) || shown.includes(today), 'oggi è in un\'altra settimana');
+  });
+
+  /* ---------- Trascinare con il mouse ---------- */
+
+  const POINTER = { bubbles: true, cancelable: true, pointerId: 1, isPrimary: true, button: 0, buttons: 1 };
+  const center = node => {
+    const rect = node.getBoundingClientRect();
+    return { x: rect.left + rect.width / 2, y: rect.top + Math.min(rect.height / 2, 14) };
+  };
+
+  /**
+   * Il mouse finto (o il dito, `pointerType`): preme su `from`, si sposta di 3 px (ancora un clic), poi di 12 (si
+   * trascina), arriva su `to` e lascia; poi il clic che il browser manda, su `clickOn` (di partenza l'elemento sotto il
+   * mouse; con il dito che scorre nessun clic). Con `escape` preme Esc prima di lasciare.
+   */
+  function dragTo(from, to, { pointerType = 'mouse', escape = false, clickOn = null, during = null } = {}) {
+    const a = center(from);
+    const b = center(to);
+    // Dove si lascia la card si cerca con document.elementFromPoint(), che fuori dalla finestra non trova niente
+    assert(b.x >= 0 && b.y >= 0 && b.x < innerWidth && b.y < innerHeight,
+      'il punto d\'arrivo (' + Math.round(b.x) + ', ' + Math.round(b.y) + ') sta nella finestra dei test (' + innerWidth + ' × ' + innerHeight + ')');
+    from.dispatchEvent(new PointerEvent('pointerdown', { ...POINTER, pointerType, clientX: a.x, clientY: a.y }));
+    const move = (x, y) => document.body.dispatchEvent(new PointerEvent('pointermove', { ...POINTER, pointerType, clientX: x, clientY: y }));
+    move(a.x + 3, a.y);
+    move(a.x + 12, a.y + 4);
+    move(b.x, b.y);
+    if (during) during();
+    if (escape) window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true }));
+    const under = document.elementFromPoint(b.x, b.y) || document.body;
+    under.dispatchEvent(new PointerEvent('pointerup', { ...POINTER, pointerType, buttons: 0, clientX: b.x, clientY: b.y }));
+    if (pointerType !== 'mouse') return;
+    (clickOn || under).dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true, clientX: b.x, clientY: b.y }));
+  }
+
+  /** La settimana dopo (tutti giorni che vengono), con un'attività lunedì alle 9 e una senza giorno. */
+  function nextWeek({ ui, app, el }) {
+    const today = utils.todayISO();
+    const monday = utils.addDays(A.mondayOf(today), 7);
+    app.tasks = [
+      task('a', 'Riunione', { date: monday, time: '09:00', duration: 60, energy: 'high', alerts: 2 }),
+      task('p', 'Leggere'),
+      task('r', 'Palestra', { date: monday, time: '18:00', repeat: { every: 'week', days: [1] }, seriesId: 'r' })
+    ];
+    ui.render(new Date());
+    el('wk-next').click();
+    return { today, monday, day: n => utils.addDays(monday, n) };
+  }
+
+  weekTest('trascinare su un altro giorno cambia solo il giorno, con l\'avviso e «Annulla»; il clic finale non apre niente', async page => {
+    const { ui, app, el } = page;
+    const { today, monday, day } = nextWeek(page);
+    const before = app.tasks[0];
+    let aside = null;
+    const shifted = () => { aside = document.querySelector('.drag-chip > div').style.transform; };
+    dragTo(cardOf(columnOf(el, monday), 'a'), columnOf(el, day(2)), { clickOn: el('tab-agenda'), during: shifted });
+    assertEqual(aside, '', 'su una colonna la card resta sotto il mouse');
+    const moved = app.tasks.find(item => item.id === 'a');
+    assertEqual(moved, { ...before, date: day(2) }, 'ora, durata, energia e promemoria restano');
+    assertEqual(app.commits, 1);
+    assertEqual(titlesIn(columnOf(el, day(2))), ['Riunione'], 'la card nella colonna nuova');
+    assertEqual(titlesIn(columnOf(el, monday)), ['Palestra']);
+    assertEqual(app.toasts.map(toast => [toast.message, toast.action]), [['Spostata a ' + A.dayShort(day(2), today), 'Annulla']]);
+    assertEqual(app.edited, [], 'il clic alla fine del trascinamento non apre la modifica');
+    assert(!document.documentElement.classList.contains('is-dragging') && !document.querySelector('.drag-chip'), 'la pagina come prima');
+    assert(cardOf(columnOf(el, day(2)), 'a').classList.contains('is-landed'), 'con il bagliore');
+    app.toasts[0].onAction();
+    assertEqual(app.tasks.find(item => item.id === 'a'), before, '«Annulla» la rimette lunedì');
+    ui.render(new Date());
+    assert(!cardOf(columnOf(el, monday), 'a').classList.contains('is-landed'), 'il bagliore una volta sola');
+  }, { visible: true });
+
+  weekTest('da «Da pianificare» su un giorno, e su «Da pianificare», che toglie giorno e ora', async page => {
+    const { app, el } = page;
+    const { today, monday, day } = nextWeek(page);
+    dragTo(cardOf(el('agenda-unplanned-list'), 'p'), columnOf(el, day(1)));
+    assertEqual(app.tasks.find(item => item.id === 'p').date, day(1));
+    assertEqual(app.toasts[0].message, 'Pianificata per ' + A.dayShort(day(1), today));
+    dragTo(cardOf(columnOf(el, monday), 'a'), el('agenda-unplanned'));
+    const away = app.tasks.find(item => item.id === 'a');
+    assertEqual([away.date, away.time, 'alerts' in away, away.duration, away.energy], [null, null, false, 60, 'high']);
+    assertEqual(app.toasts[1].message, 'Ora è in «Da pianificare»');
+    assertEqual(titlesIn(el('agenda-unplanned-list')), ['Riunione']);
+    app.toasts[1].onAction();
+    const back = app.tasks.find(item => item.id === 'a');
+    assertEqual([back.date, back.time, back.alerts], [monday, '09:00', 2], '«Annulla» rimette giorno, ora e promemoria');
+  }, { visible: true });
+
+  weekTest('mai su un giorno passato né una ripetizione su «Da pianificare»; le completate e il dito non trascinano', async page => {
+    const { app, el } = page;
+    const { monday } = nextWeek(page);
+    // Una ripetizione su «Da pianificare»: resta dov'è, e l'avviso spiega perché
+    dragTo(cardOf(columnOf(el, monday), 'r'), el('agenda-unplanned'));
+    assertEqual(app.tasks.find(item => item.id === 'r').date, monday);
+    assertEqual(app.toasts.map(toast => toast.message), [A.REPEAT_NEEDS_DAY]);
+    assertEqual(app.commits, 0);
+    // Con il dito niente trascinamento (si scorre la pagina). La card di prima può star ancora tornando al suo posto.
+    const chips = document.querySelectorAll('.drag-chip').length;
+    dragTo(cardOf(columnOf(el, monday), 'a'), el('agenda-unplanned'), { pointerType: 'touch' });
+    assertEqual(app.tasks.find(item => item.id === 'a').date, monday);
+    assert(document.querySelectorAll('.drag-chip').length <= chips, 'nessuna card che segue il dito');
+    assert(!document.documentElement.classList.contains('is-dragging'));
+    // Una settimana passata: nessun giorno accoglie la card
+    el('wk-today').click();
+    el('wk-prev').click();
+    const past = el('wk').querySelector('.wk-col');
+    assert(past.classList.contains('is-past'));
+    dragTo(cardOf(el('agenda-unplanned-list'), 'p'), past);
+    assertEqual(app.tasks.find(item => item.id === 'p').date, null);
+    assertEqual([app.commits, app.toasts.length], [0, 1], 'niente salvato, nessun altro avviso');
+    // Una completata in un giorno passato non ha data-drag
+    app.tasks = app.tasks.concat(task('f', 'Fatta', { date: past.dataset.dropDay, done: true, completedAt: Date.now() - 86400000 * 8 }));
+    page.ui.render(new Date());
+    const done = cardOf(el('wk').querySelector('.wk-col'), 'f');
+    assert(done && !done.dataset.drag && done.classList.contains('is-done'));
+    dragTo(done, el('agenda-unplanned'), { clickOn: el('tab-agenda') }); // il clic va a ciò che contiene tutti e due
+    assertEqual(app.tasks.find(item => item.id === 'f').date, past.dataset.dropDay);
+    assert(!document.documentElement.classList.contains('is-dragging'), 'una completata non si trascina');
+    assertEqual(app.commits, 0);
+  }, { visible: true });
+
+  weekTest('Esc riporta la card al suo posto, e il suo clic non conta; un clic senza spostarsi apre la modifica', async page => {
+    const { app, el } = page;
+    const { monday, day } = nextWeek(page);
+    const card = cardOf(columnOf(el, monday), 'a');
+    dragTo(card, columnOf(el, day(3)), { escape: true, clickOn: card });
+    assertEqual(app.tasks.find(item => item.id === 'a').date, monday);
+    assertEqual([app.commits, app.toasts.length, app.edited.length], [0, 0, 0]);
+    assert(!document.documentElement.classList.contains('is-dragging'));
+    // Lasciata sul suo giorno: torna al suo posto, e il clic non apre la modifica
+    dragTo(card, columnOf(el, monday), { clickOn: card });
+    assertEqual([app.commits, app.edited.length], [0, 0]);
+    // Un clic (giù e su nello stesso punto): la modifica
+    const at = center(card);
+    card.dispatchEvent(new PointerEvent('pointerdown', { ...POINTER, pointerType: 'mouse', clientX: at.x, clientY: at.y }));
+    card.dispatchEvent(new PointerEvent('pointerup', { ...POINTER, pointerType: 'mouse', buttons: 0, clientX: at.x, clientY: at.y }));
+    card.click();
+    assertEqual(app.edited, ['a']);
+  }, { visible: true });
+
+  weekTest('con il mese: una card del giorno scelto su un giorno del calendario', async page => {
+    const { ui, app, el } = page;
+    const today = utils.todayISO();
+    app.tasks = [task('a', 'Riunione', { date: today, time: '09:00', duration: 60 })];
+    ui.render(new Date());
+    const target = Array.from(el('cal-grid').querySelectorAll('.cal__day')).find(button => button.dataset.date > today);
+    if (!target) return; // l'ultimo giorno del mese: nel calendario non c'è un giorno dopo
+    const date = target.dataset.date;
+    const card = el('agenda-day-body').querySelector('.task');
+    let aside = null;
+    let lit = null;
+    dragTo(card, target, {
+      during: () => {
+        aside = document.querySelector('.drag-chip > div').style.transform;
+        lit = target.classList.contains('is-drop');
+      }
+    });
+    assert(/^translate\(/.test(aside), 'sopra un giorno del calendario la card va di lato, e il giorno acceso si vede: ' + aside);
+    assert(lit, 'il giorno acceso');
+    assertEqual(app.tasks[0].date, date);
+    assertEqual(app.tasks[0].time, '09:00');
+    assertEqual(app.toasts[0].message, 'Spostata a ' + A.dayShort(date, today));
+    // Su un giorno passato del calendario no
+    const past = Array.from(el('cal-grid').querySelectorAll('.cal__day')).find(button => button.dataset.date < today);
+    if (!past) return; // il primo giorno del mese
+    app.tasks = [task('b', 'Bucato', { date: today })];
+    ui.render(new Date());
+    dragTo(el('agenda-day-body').querySelector('.task'), Array.from(el('cal-grid').querySelectorAll('.cal__day')).find(button => button.dataset.date < today));
+    assertEqual(app.tasks[0].date, today);
+    assertEqual(app.toasts.length, 1);
+  }, { visible: true, prefs: { agendaWideView: 'month' } });
 })();
