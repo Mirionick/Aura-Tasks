@@ -38,6 +38,15 @@ export const ACCOUNT_TEXTS = {
   signedOut: 'L\'accesso non vale più: accedi di nuovo con Google.'
 };
 
+/** Sincronizzazione (sync.js): risposte all'app, che mostra le sue righe di stato. */
+export const SYNC_TEXTS = {
+  invalid: 'Dati della sincronizzazione non validi.',
+  tooBig: 'Un dato è troppo grande per la sincronizzazione.',
+  full: 'Sincronizzazione ferma: troppi dati sul server.',
+  tooManyToday: 'Sincronizzazione ferma fino a domani: troppe modifiche oggi.',
+  busy: 'Il server è occupato: la sincronizzazione riprova tra poco.'
+};
+
 export const LIMIT_TEXTS = {
   tooMany: 'Troppe richieste da questa rete: riprova tra un minuto',
   dailyCap: 'Oggi il server di Aura ha già accolto il massimo di nuovi dispositivi: riprova domani'

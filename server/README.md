@@ -1,12 +1,13 @@
 # Server di Aura
 
-Un piccolo server su **Cloudflare Workers**, piano gratuito, per cinque funzioni dell'app. Tutte sono facoltative:
+Un piccolo server su **Cloudflare Workers**, piano gratuito, per sei funzioni dell'app. Tutte sono facoltative:
 
 - **Promemoria**: una notifica push prima delle attività con giorno e ora, anche ad app chiusa. Il Cron controlla ogni minuto.
 - **Casella del Comando Rapido di Siri**: il comando scrive la frase dettata; quando apri Aura, l'app la ritira e mostra il foglio "Nuova attività" già compilato.
 - **Assistente** (vedi `app-attivita/docs/assistente.md`): risponde ai messaggi e trascrive la voce con **Workers AI**. Le risposte le usa l'app quando l'utente accende l'assistente; la trascrizione, il microfono del foglio «Aura» (dall'app v33).
 - **Connettore per Claude** (vedi `app-attivita/docs/connettore-claude.md`): nelle chat con Claude si dice «mettilo su Aura» e le attività arrivano nella casella di Siri, «Da Claude». Claude può solo aggiungere. Ci si collega una volta con un codice che l'app mostra per 10 minuti.
-- **Accesso con Google, prova tecnica** (vedi `app-attivita/docs/accesso-google.md`): un account di Aura legato a Google, per provare che Google riporta dentro l'app installata. Per ora non porta nessuna attività sul server.
+- **Accesso con Google, prova tecnica** (vedi `app-attivita/docs/accesso-google.md`): un account di Aura legato a Google, per provare che Google riporta dentro l'app installata.
+- **Sincronizzazione** (vedi `app-attivita/docs/sincronizzazione.md`): con l'accesso fatto, i dati di Aura restano uguali su tutti i dispositivi dello stesso account. Il server li conserva e dà le versioni; l'unione la fa l'app (dalla terza PR del passo 5b: fino ad allora le tabelle restano vuote).
 
 Ogni dispositivo ha un **codice segreto casuale**, generato dall'app. Senza un codice valido il server rifiuta.
 
@@ -18,7 +19,8 @@ Il server conserva solo:
 - le **frasi di Siri**, cancellate quando l'app le ritira (al massimo dopo 30 giorni);
 - per l'assistente: **solo conteggi** per dispositivo e per giorno (messaggi, proposte all'apertura, millisecondi di voce, neuroni), cancellati dopo due giorni;
 - per il connettore di Claude: le **impronte SHA-256** dei token e dei codici, mai i valori; le date del collegamento e dell'ultimo uso; le registrazioni automatiche di Claude (id, indirizzo di ritorno, nome, date); **solo conteggi** delle frasi per dispositivo e per giorno, cancellati dopo due giorni. Le frasi di Claude stanno nella casella di Siri e se ne vanno come quelle;
-- per l'accesso con Google: l'id dell'account, un **HMAC** dell'identificativo Google fatto con `ACCOUNT_KEY`, da cui non si risale a Google, con le date di creazione e dell'ultimo uso; le **impronte SHA-256** delle sessioni, con le loro date; per 10 minuti al massimo, gli accessi in corso. Niente email, niente nome.
+- per l'accesso con Google: l'id dell'account, un **HMAC** dell'identificativo Google fatto con `ACCOUNT_KEY`, da cui non si risale a Google, con le date di creazione e dell'ultimo uso; le **impronte SHA-256** delle sessioni, con le loro date; per 10 minuti al massimo, gli accessi in corso. Niente email, niente nome;
+- per la sincronizzazione, solo con l'accesso fatto: i **dati dell'app** dell'account (attività, premi, completamenti, minuti di focus, riscatti, acquisti, sfide, traguardi, aspetto e dati di prima), in record JSON di al massimo 4 KB, ognuno con la sua versione, l'ora dell'ultimo cambio e gli identificativi degli ultimi 8 invii; le **cancellazioni**, senza contenuto, per 180 giorni; per l'account, un segno casuale e i contatori. Il server non legge i record e non li scrive nel registro, ma **non sono cifrati**: chi gestisce il server potrebbe leggerli. Se ne vanno con «Elimina l'account e i dati dal server», o da soli dopo un anno senza usare l'account. Tema, preferenze e dati dell'assistente non arrivano.
 
 Tutto il resto resta sul telefono.
 
@@ -113,7 +115,9 @@ Il codice del dispositivo viaggia nell'intestazione `Authorization: Bearer <codi
 | `GET /api/account/config` | L'accesso con Google è attivo su questo server? `{ google }` |
 | `POST /api/account/session` | Il codice di passaggio e il verificatore dell'app (`{ code, verifier }`) diventano una sessione: `{ session, expiresAt, since }` |
 | `GET /api/account` · `POST /api/account/refresh` | Con la **sessione** al posto del codice del dispositivo: stato (`{ since, expiresAt, refreshAt }`) · token nuovo al posto di quello presentato |
-| `DELETE /api/account/session` · `DELETE /api/account` | «Esci» (solo questa sessione) · «Elimina l'account dal server» (tutte le sessioni) |
+| `DELETE /api/account/session` · `DELETE /api/account` | «Esci» (solo questa sessione) · «Elimina l'account e i dati dal server» (tutte le sessioni e tutti i dati sincronizzati) |
+| `GET /api/sync?since=N` | Con la **sessione**: i record cambiati dopo la versione `N`, cancellazioni comprese, in ordine di versione, 500 per pagina: `{ tag, seq, full, more, changes }` |
+| `POST /api/sync` | Con la **sessione**: fino a 200 modifiche `{ op, kind, id, baseRev, deleted?, body? }`; per ognuna `ok` con la versione nuova, oppure `conflict` con il record di adesso: `{ seq, results }`. Forma e regole in `app-attivita/docs/sincronizzazione.md` |
 
 `GET /api/inbox` dice da dove viene ogni frase: `source` è `"siri"` oppure `"claude"`. Gli indirizzi per Claude stanno fuori da `/api/` e non hanno CORS: `POST /mcp` (il connettore), i metadati in `/.well-known/…`, la pagina `/oauth/authorize`, `POST /oauth/token` e `POST /oauth/register`. Forma e regole in `app-attivita/docs/connettore-claude.md`.
 Anche quelli dell'accesso con Google stanno fuori da `/api/`, perché ci si arriva navigando: `GET /auth/google` (l'app comincia) e `GET /auth/google/callback` (Google torna). Rispondono sempre con un 303, verso Google o di nuovo verso l'app. Forma e regole in `app-attivita/docs/accesso-google.md`.
@@ -130,6 +134,11 @@ Anche quelli dell'accesso con Google stanno fuori da `/api/`, perché ci si arri
 Dopo, il connettore si usa anche dall'app di Claude sul telefono. **«Scollega Claude»** nell'app toglie subito tutti i collegamenti.
 
 **Se non si collega**: `npx wrangler tail aura` mostra il motivo di ogni rifiuto (per esempio «indirizzo di ritorno non ammesso»), mai token, codici né frasi.
+
+## La sincronizzazione
+**Pubblicarla** (con il via del Product Owner): `npm run db:init`, che aggiunge le tabelle `sync_accounts` e `sync_records`, **poi** `npm run deploy`. Non servono chiavi né variabili: quelle dei limiti (in «Limiti contro gli abusi») sono facoltative. Funziona solo con l'accesso con Google già attivo (sotto).
+
+**Se non va**: `npx wrangler tail aura` mostra solo i motivi (per esempio «troppi invii insieme dallo stesso account»), mai record, id o account.
 
 ## L'accesso con Google (prova tecnica)
 Serve un **client OAuth di Google**, gratuito, che crea il Product Owner. Il segreto non va mai scritto nei file né nelle chat: si incolla solo nel terminale, quando Wrangler lo chiede.
@@ -197,6 +206,7 @@ Di' "Ehi Siri, Aura", poi detta per esempio "domani alle 10 dentista". Quando ap
   - Si controlla prima del conteggio completo dei dispositivi, che così gira al massimo 20 volte al giorno.
   - "Scollega" e i tentativi a server pieno lasciano un segno anonimo, che conta per 24 ore: così il limite non si aggira.
 - **Accesso con Google**: al massimo 20 account nuovi in 24 ore (`MAX_NEW_ACCOUNTS_PER_DAY`) e 1.000 in tutto (`MAX_ACCOUNTS`); al massimo 200 accessi in corso; 10 sessioni per account (oltre, si chiude la più vecchia). Un account eliminato resta 24 ore come segno anonimo, che conta nel limite del giorno.
+- **Sincronizzazione**: un record al massimo 4 KB, un invio al massimo 256 KB e 200 modifiche, 500 record per pagina. Al massimo 20.000 record per account, cancellazioni comprese (`SYNC_MAX_RECORDS`): oltre, **413** e l'invio con record nuovi non entra. Al massimo 2.000 modifiche accettate al giorno (UTC) per account (`SYNC_MAX_WRITES_PER_ACCOUNT`) e 20.000 per tutto il server (`SYNC_MAX_WRITES_TOTAL`): oltre, **429** fino a mezzanotte UTC. Un invio ripetuto e un conflitto non scrivono e non contano. Con l'uso di una persona, circa 10 record al giorno, i 20.000 bastano più di cinque anni; le scritture restano lontane dalle 100.000 righe al giorno del piano gratuito di D1. Due invii insieme dallo stesso account: quello che arriva dopo rilegge e decide di nuovo, al massimo 3 volte, poi **503**.
 - Nelle prove in locale, riparti da un database vuoto (cancella `.wrangler/state`, poi `npm run db:init:local`), altrimenti le prove ripetute riempiono il tetto.
 
 ## Limiti dell'assistente

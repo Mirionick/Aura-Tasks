@@ -32,7 +32,7 @@ Tutto quello che oggi va nel backup (`aura-tasks:data`), diviso in **record**. U
 |---|---|---|---|
 | `task` | id dell'attività | l'attività com'è nei dati | campo per campo (vedi «Conflitti») |
 | `reward` | id del premio | il premio | campo per campo |
-| `done` | id dell'attività completata | `{ day, points }`: giorno locale del completamento e punti dati | tutto insieme, vince l'ultimo arrivato; poi segue l'attività (vedi «Statistiche») |
+| `done` | id dell'attività completata | `{ day, points, at }`: giorno locale del completamento, punti dati e istante (`completedAt`) | tutto insieme, vince l'ultimo arrivato; poi segue l'attività (vedi «Statistiche») |
 | `focus` | id nuovo a ogni focus finito | `{ day, minutes }` | non cambia mai: solo nuovo |
 | `spent` | id del riscatto (`stats.spent`) | il riscatto | non cambia mai: nuovo o cancellato («Annulla») |
 | `shop` | id dell'acquisto (`stats.shop`) | l'acquisto | non cambia mai: nuovo o cancellato («Annulla») |
@@ -44,7 +44,7 @@ Tutto quello che oggi va nel backup (`aura-tasks:data`), diviso in **record**. U
 **Non si sincronizzano** e restano di ogni dispositivo: tema, preferenze (`aura-tasks:prefs`, compreso l'obiettivo della settimana), dati dell'assistente, focus in corso, codice del dispositivo con promemoria e caselle di Siri e Claude, numero sull'icona, sessione dell'account.
 
 ## Versioni
-- Il server tiene per ogni account un contatore `seq`. Ogni modifica accettata (nuovo record, cambio, cancellazione) fa `seq + 1`, e quel numero diventa la `rev` del record.
+- Il server tiene per ogni account un contatore `seq`. Ogni modifica accettata (nuovo record, cambio, cancellazione) fa `seq + 1`, e quel numero diventa la `rev` del record. Anche la pulizia oraria fa `seq + 1`, senza un record con quella `rev` (vedi «Il server»): tra le `rev` può mancare un numero, e l'ultima pagina di un `GET` porta comunque il dispositivo al `seq` che dice.
 - Il dispositivo ricorda, per ogni record, la `rev` e il corpo dell'ultima versione che ha avuto dal server o che il server gli ha accettato: è la **base**.
 - Una modifica locale non tocca la base. Quando si sincronizza, il dispositivo manda i record diversi dalla loro base, ognuno con `baseRev` (la `rev` della base, 0 per un record nuovo).
 - Il server accetta se `baseRev` è la `rev` di adesso. Altrimenti risponde **conflitto**, con il record di adesso, e non cambia niente.
@@ -127,21 +127,24 @@ Nuove API (sessione dell'account come `Bearer`; il codice del dispositivo non va
 
 | Metodo e percorso | Che cosa fa |
 |---|---|
-| `GET /api/sync?since=N` | I record con `rev` > N, cancellazioni comprese, in ordine di `rev`, al massimo 500: `{ tag, seq, full, more, changes: [{ kind, id, rev, deleted, body }] }`. La pagina dopo si chiede con N uguale all'ultima `rev` ricevuta. `full` è vero se N è sotto `pruned_seq`: un dispositivo con N > 0 ricomincia da 0 (vedi «Cancellazioni»). |
-| `POST /api/sync` | Al massimo 200 modifiche `{ op, kind, id, baseRev, deleted?, body? }`. Risponde per ognuna `{ kind, id, status: 'ok' \| 'conflict', rev, current? }` e il `seq` di adesso. |
+| `GET /api/sync?since=N` | I record con `rev` > N, cancellazioni comprese, in ordine di `rev`, al massimo 500: `{ tag, seq, full, more, changes: [{ kind, id, rev, deleted, body }] }`. La pagina dopo si chiede con N uguale all'ultima `rev` ricevuta. `full` è vero se N è sotto `pruned_seq`: un dispositivo con N > 0 ricomincia da 0 (vedi «Cancellazioni»). `since` è obbligatorio (0 la prima volta). |
+| `POST /api/sync` | `{ changes: [...] }`, al massimo 200 modifiche `{ op, kind, id, baseRev, deleted?, body? }`. Risponde `{ seq, results }`: per ognuna, nello stesso ordine, `{ kind, id, status: 'ok' \| 'conflict', rev, current? }`, e il `seq` di adesso. |
 
-- Il `GET` legge i record e i contatori dell'account nello stesso `batch` di D1: `full` e le pagine vengono dallo stesso momento.
-- Il server **non legge i corpi**: controlla solo tipo, id (`[A-Za-z0-9_.:-]`, al massimo 100 caratteri), JSON valido e grandezza. Non li scrive mai nei log.
+- Il `GET` legge i record e i contatori dell'account nello stesso `batch` di D1: `full` e le pagine vengono dallo stesso momento. Durante un «da capo» anche le pagine dopo possono dire `full` (il loro N è ancora sotto `pruned_seq`): è lo stesso «da capo», che finisce con `more: false`, e non si ricomincia.
+- **Le risposte del `POST`**: `ok` con la `rev` nuova, oppure con la `rev` di allora se lo stesso `op` era già entrato (vedi «Idempotenza»); `conflict` con `rev` e `current`, il record di adesso (`{ rev, deleted, body }`), oppure `current: null` e `rev: 0` se il server non ce l'ha (mai avuto, o la sua cancellazione è già stata tolta dalla pulizia: per il dispositivo vale come un record che non c'è, e la modifica si rimanda con `baseRev` 0). Un conflitto e un `op` ripetuto non scrivono niente.
+- Il server **non legge i corpi**: controlla solo tipo, id (`[A-Za-z0-9_.:-]`, al massimo 100 caratteri), `op` (`[A-Za-z0-9_-]`, da 8 a 64 caratteri), `baseRev` (un intero da 0 in su), che il corpo sia un oggetto JSON (una cancellazione non ne ha) e la sua grandezza. Li conserva così come li ha scritti e li rimanda senza rileggerli; non li scrive mai nei log. Un invio con una modifica non valida, o con lo stesso record due volte, non entra per niente (`400`).
+- Un id dell'app che il server non accetta (in un backup scritto a mano: spazi, lettere accentate, oltre 100 caratteri) non può fare da id del record: la PR 3 gliene dà uno ricavato (per esempio «x.» e l'impronta dell'id), con l'id vero nel corpo.
 - **Limiti** (tutto gratis: il piano gratuito di D1 ha 100.000 righe scritte al giorno per tutto il server, e una modifica ne costa da due a tre, con gli indici):
-  - un corpo al massimo 4 KB, un invio al massimo 256 KB;
-  - al massimo 20.000 record per account, cancellazioni comprese: oltre, i record nuovi non entrano (`413`) e la riga dice «Sincronizzazione ferma: troppi dati sul server.». Con l'uso di una persona, circa 10 record al giorno, servono più di cinque anni: prima si rivede il limite;
-  - al massimo 2.000 modifiche accettate al giorno per account, e 20.000 per tutto il server: oltre, `429` e «Sincronizzazione ferma fino a domani»; i dati restano sul dispositivo;
-  - limiti di frequenza come le altre API (`RATE_LIMIT_API`).
+  - un corpo al massimo 4 KB (in byte, UTF-8), un invio al massimo 256 KB (anche questo in byte, contati mentre arriva, anche senza `Content-Length`): oltre, `413` e l'invio non entra;
+  - al massimo 20.000 record per account, cancellazioni comprese: oltre, i record nuovi non entrano (`413`, per tutto l'invio che ne porta, anche per i cambi che ha dentro) e la riga dice «Sincronizzazione ferma: troppi dati sul server.». Con l'uso di una persona, circa 10 record al giorno, servono più di cinque anni: prima si rivede il limite;
+  - al massimo 2.000 modifiche accettate al giorno (UTC) per account, e 20.000 per tutto il server: oltre, `429` per tutto l'invio e «Sincronizzazione ferma fino a domani»; i dati restano sul dispositivo. Conflitti e `op` ripetuti non contano, e anche a limite raggiunto ricevono la loro risposta. Il conto di tutto il server è approssimato (due account insieme possono passarlo di poco); quello dell'account è esatto;
+  - limiti di frequenza come le altre API (`RATE_LIMIT_API`);
+  - variabili facoltative per cambiarli: `SYNC_MAX_RECORDS`, `SYNC_MAX_WRITES_PER_ACCOUNT`, `SYNC_MAX_WRITES_TOTAL`.
 - **Tabelle nuove**, solo aggiunte (`CREATE TABLE IF NOT EXISTS` in `schema.sql`, poi `npm run db:init`, senza migrazione):
-  - `sync_accounts (account_id PRIMARY KEY, tag, seq, pruned_seq, records, writes_day, writes, created_at)`;
-  - `sync_records (account_id, kind, id, rev, deleted, body, ops, updated_at, PRIMARY KEY (account_id, kind, id))`, con un indice su `(account_id, rev)`; `ops` sono gli ultimi 8 `op` con la loro `rev`.
-- **Pulizia oraria**: cancellazioni di oltre 180 giorni. Eliminando l'account (5a) e dimenticando un account non usato da un anno (5a) si cancellano anche i suoi record e la sua riga in `sync_accounts`.
-- **Due invii insieme dallo stesso account.** Il server legge il `seq` dell'account e i record toccati, decide per ogni modifica (fatto, accettata o conflitto) e dà alle accettate le `rev` dopo quel `seq`. Poi scrive tutto in un solo `batch` di D1, che è una transazione: ogni scrittura vale solo se il `seq` dell'account è ancora quello letto, e l'ultima istruzione lo porta avanti. Se intanto è passato un altro invio, il batch non scrive niente e il server rifà la lettura, al massimo 3 volte (poi `503`, e il dispositivo riprova più tardi). Così le `rev` non si ripetono mai e crescono nell'ordine in cui i record si scrivono, e due invii insieme non si sovrascrivono: quello che arriva dopo vede il conflitto.
+  - `sync_accounts (account_id PRIMARY KEY, tag, seq, pruned_seq, records, writes_day, writes, created_at)`. La riga di un account nasce alla sua prima richiesta, solo se l'account c'è ancora: un account eliminato mentre una richiesta è in corso non lascia dati. La riga `*` tiene solo il conto delle modifiche del giorno di tutto il server;
+  - `sync_records (account_id, kind, id, rev, deleted, body, ops, updated_at, PRIMARY KEY (account_id, kind, id))`, con un indice **unico** su `(account_id, rev)` (una `rev` non si ripete mai, nemmeno per errore) e uno sulle sole cancellazioni, per la pulizia; `ops` sono gli ultimi 8 `op` con la loro `rev`. Lo schema garantisce che una cancellazione non abbia corpo e che un record ce l'abbia.
+- **Pulizia oraria**: cancellazioni di oltre 180 giorni; prima si porta `pruned_seq` alla loro `rev` più alta, si tolgono dal conto dei record e il `seq` dell'account va avanti di uno. Eliminando l'account (5a) e dimenticando un account non usato da un anno (5a) si cancellano anche i suoi record e la sua riga in `sync_accounts`, nello stesso batch.
+- **Due invii insieme dallo stesso account.** Il server legge il `seq` dell'account e i record toccati, decide per ogni modifica (fatto, accettata o conflitto) e dà alle accettate le `rev` dopo quel `seq`. Poi scrive tutto in un solo `batch` di D1, che è una transazione: ogni scrittura vale solo se il `seq` dell'account è ancora quello letto, e l'ultima istruzione lo porta avanti. Se intanto è passato un altro invio, il batch non scrive niente e il server rifà la lettura, al massimo 3 volte (poi `503`, e il dispositivo riprova più tardi). Così le `rev` non si ripetono mai e crescono nell'ordine in cui i record si scrivono, e due invii insieme non si sovrascrivono: quello che arriva dopo vede il conflitto. I contatori di record e modifiche si portano avanti per differenza (`records + n`), così la pulizia oraria che scala `records` nello stesso momento non si perde. E la pulizia porta avanti il `seq`: un invio che ha letto una cancellazione prima che la pulizia la togliesse non passa la guardia e rilegge, invece di ricrearla senza contarla tra i record (nota di Codex).
 
 ## Sul dispositivo
 - `aura-tasks:sync`, **fuori dal backup**: `{ tag, since, base: { "kind:id": { rev, body } }, pending, lastAt, lastTag }`; `pending` sono le modifiche mandate senza risposta, con il loro `op`. La base occupa all'incirca quanto i dati: con 1.000 attività meno di 1 MB.
@@ -154,7 +157,7 @@ Nuove API (sessione dell'account come `Bearer`; il codice del dispositivo non va
 - Le attività sul server **non sono cifrate** dal dispositivo: chi gestisce il server potrebbe leggerle. Va detto chiaramente prima di dare l'app ad altri (rischio già scritto in P-002).
 
 ## Prove
-- **Server** (`server/test/sync.test.mjs`): solo con la sessione dell'account (non con il codice del dispositivo, e la sessione non vale per le API dei dispositivi); nuovo, cambio, cancellazione e conflitto con `baseRev`; lo stesso `op` due volte, anche dopo altre modifiche al record; due invii insieme sullo stesso record (uno solo vince, l'altro riceve il conflitto) e su record diversi (nessuna `rev` ripetuta); pagine e `more`, con modifiche e cancellazioni tra una pagina e l'altra; tutto da capo sotto `pruned_seq`; `schema.sql` applicato due volte (solo aggiunte); ogni limite (tipi, id, grandezze, record per account, modifiche al giorno per account e in tutto); pulizia delle cancellazioni; eliminazione e account dimenticato che tolgono i record; nessun corpo nei log.
+- **Server** (`server/test/sync.test.mjs`): solo con la sessione dell'account (non con il codice del dispositivo, e la sessione non vale per le API dei dispositivi); nuovo, cambio, cancellazione e conflitto con `baseRev`; lo stesso `op` due volte, anche dopo altre modifiche al record; due invii insieme sullo stesso record (uno solo vince, l'altro riceve il conflitto) e su record diversi (nessuna `rev` ripetuta); pagine e `more`, con modifiche e cancellazioni tra una pagina e l'altra; tutto da capo sotto `pruned_seq`; `schema.sql` applicato due volte (solo aggiunte); ogni limite (tipi, id, grandezze, record per account, modifiche al giorno per account e in tutto); pulizia delle cancellazioni, anche tra la lettura e la scrittura di un invio; eliminazione e account dimenticato che tolgono i record; nessun corpo nei log.
 - **App** (`tests/sync.test.js`; migrazione, dati scritti da una versione di prima, statistiche ricavate e id della volta dopo sono già, con la PR dei dati, in `points.test.js`, `backup.test.js` e `repeat.test.js`):
   - migrazione dalla 8 alla 9 con i numeri identici, e i backup vecchi;
   - dati → record → dati uguali a prima;
@@ -175,7 +178,7 @@ Nuove API (sessione dell'account come `Bearer`; il codice del dispositivo non va
 ## Piano
 Tre PR, nell'ordine, ognuna con le sue prove:
 1. **Dati alla versione 9** (solo app): `done`, `focusLog`, `legacy`, statistiche ricavate, sfide che restano, id della volta dopo. Nessuna sincronizzazione ancora; per chi usa l'app non cambia niente. Fatta (dicembre 2026): vedi `docs/stato.md`.
-2. **Server**: tabelle, API, limiti, pulizia, prove del server.
+2. **Server**: tabelle, API, limiti, pulizia, prove del server. Fatta (dicembre 2026), in `server/src/sync.js` con le prove in `server/test/sync.test.mjs`; si pubblica con `npm run db:init` e `npm run deploy` (vedi `server/README.md`).
 3. **Sincronizzazione nell'app**: `sync.js`, `ui-sync.js`, foglio «Account», domande, privacy, prove con più dispositivi e nel browser.
 
 ## Che cosa resta fuori
