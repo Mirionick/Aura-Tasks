@@ -1,8 +1,8 @@
 /*
  * Test di «Sfide di oggi» (js/challenges.js; P-003, passo 3.5): scelta delle tre sfide, quando sono fatte e quando non
- * lo sono più («Annulla», spunta tolta, eliminazioni, giorni passati), punti in totalPoints, giorni conservati, testi
- * della card e dell'avviso, pulizia dei dati letti, migrazione alla v8, backup e rebuildStats(). Specifica in
- * docs/punti-e-serie.md, «Sfide di oggi».
+ * lo sono più («Annulla», spunta tolta, eliminazioni, giorni passati), punti in totalPoints, giorni conservati (tutti,
+ * dalla versione 9 dei dati), testi della card e dell'avviso, pulizia dei dati letti, migrazione alla v8, backup e
+ * rebuildStats(). Specifica in docs/punti-e-serie.md, «Sfide di oggi».
  */
 (function () {
   'use strict';
@@ -28,13 +28,20 @@
     };
   }
 
-  /** Registro con `done` completamenti (da 10 punti l'uno) in ciascuno dei giorni dati come { offset: completamenti }. */
-  function statsWith(doneByOffset = {}, extra = {}) {
+  /**
+   * Registro con `done` completamenti (da 10 punti l'uno) in ciascuno dei giorni dati come { offset: completamenti }, come
+   * lo dà parse(): quei completamenti, che non vengono da un'attività dell'elenco, stanno nei dati di prima (v9). `tasks`
+   * sono le attività con cui il registro si mette d'accordo (P.settle): le loro completate hanno il proprio evento.
+   */
+  function statsWith(doneByOffset = {}, extra = {}, tasks = []) {
     const days = {};
     Object.keys(doneByOffset).forEach(offset => { days[day(Number(offset))] = { done: doneByOffset[offset], points: 10 * doneByOffset[offset] }; });
     const totalPoints = Object.keys(days).reduce((sum, d) => sum + days[d].points, 0);
-    return { ...P.emptyStats(), totalPoints, days, ...extra };
+    return P.settle({ ...P.emptyStats(), totalPoints, days, ...extra }, tasks);
   }
+
+  /** Un registro scritto come prima della v9 (giorni, totale, sfide), con gli eventi delle completate di `tasks` (P.settle). */
+  const settled = (stats, tasks) => P.settle({ ...P.emptyStats(), ...stats }, tasks);
 
   /** Completa (o rimette da fare) come fa l'app: P.setDone e poi la rivalutazione delle sfide. */
   function setDone(state, id, done, now) {
@@ -50,7 +57,8 @@
   test('CHALLENGES e POINTS: le regole di P-003 in un posto solo', () => {
     assertEqual([P.POINTS.challenge, P.POINTS.allChallenges], [10, 20]);
     const { CHALLENGES } = C;
-    assertEqual([CHALLENGES.keepDays, CHALLENGES.count.min, CHALLENGES.count.max, CHALLENGES.count.fallback], [30, 2, 6, 2]);
+    assertEqual([CHALLENGES.count.min, CHALLENGES.count.max, CHALLENGES.count.fallback], [2, 6, 2]);
+    assert(!('keepDays' in CHALLENGES), 'dalla versione 9 dei dati i giorni restano tutti');
     assertEqual([CHALLENGES.focus.first, CHALLENGES.focus.regular, CHALLENGES.oldest.minAgeDays], [10, 25, 3]);
     assertEqual(CHALLENGES.before.hours, [12, 18, 22]);
   });
@@ -126,50 +134,41 @@
     assertEqual([again.gained, again.all, again.points], [[], false, 0]);
   });
 
-  test('refresh: a un giorno nuovo si tengono i 30 giorni più recenti, e i punti dei giorni tolti restano', () => {
+  test('refresh: a un giorno nuovo i giorni di prima restano tutti (dati v9), con i loro punti', () => {
     const challenges = {};
     const days = {};
     for (let i = 1; i <= 30; i++) {
       challenges[day(-i)] = { at: at(8, 0, -i), items: [{ kind: 'count', target: 2, done: at(9, 0, -i) }, { kind: 'focus', target: 10 }, { kind: 'any', target: 1 }] };
       days[day(-i)] = { done: 2, points: 0 };
     }
-    const stats = { ...P.emptyStats(), totalPoints: 300, days, challenges };
+    const stats = settled({ totalPoints: 300, days, challenges }, []);
     const next = C.refresh(stats, [], NOW).stats;
-    const kept = Object.keys(next.challenges).sort();
-    assertEqual([kept.length, kept[0], kept[29]], [30, day(-29), TODAY], 'il giorno più vecchio esce');
-    assertEqual(next.totalPoints, 300, 'i suoi 10 punti restano nel totale');
+    const kept = Object.keys(next.challenges);
+    assertEqual([kept.length, kept[0], kept[30]], [31, TODAY, day(-30)], 'oggi e i 30 giorni prima, dal più recente');
+    assertEqual(next.totalPoints, 300, 'i punti delle sfide di tutti i giorni restano nel totale');
+    assertEqual(next.totalPoints, P.deriveTotal(next), 'come li ricava il registro');
   });
 
-  /** 30 giorni di sfide non fatte, da ieri indietro: il giorno nuovo (oggi) fa uscire il più vecchio, se può. */
-  function thirtyDays() {
-    const challenges = {};
-    for (let i = 1; i <= 30; i++) {
-      challenges[day(-i)] = { at: at(8, 0, -i), items: [{ kind: 'count', target: 5 }, { kind: 'focus', target: 10 }, { kind: 'any', target: 1 }] };
-    }
-    return challenges;
-  }
-
-  test('refresh: un giorno più vecchio dei 30 resta finché una sua sfida fatta si può disfare, poi esce', () => {
+  test('refresh: un giorno di 40 giorni fa resta e si può ancora disfare; con le attività eliminate resta fatto', () => {
     const old = day(-40);
-    const challenges = { ...thirtyDays(), [old]: { at: at(8, 0, -40), items: [{ kind: 'count', target: 2, done: at(19, 0, -40) }, { kind: 'focus', target: 10 }, { kind: 'any', target: 1, done: at(18, 0, -40) }] } };
+    const challenges = { [old]: { at: at(8, 0, -40), items: [{ kind: 'count', target: 2, done: at(19, 0, -40) }, { kind: 'focus', target: 10 }, { kind: 'any', target: 1, done: at(18, 0, -40) }] } };
     const tasks = [
       task({ id: 'a', done: true, createdAt: at(8, 0, -41), completedAt: at(18, 0, -40), pointsAwarded: 24 }),
       task({ id: 'b', done: true, createdAt: at(8, 0, -41), completedAt: at(19, 0, -40), pointsAwarded: 24 })
     ];
-    const stats = { ...P.emptyStats(), totalPoints: 48 + 20, days: { [old]: { done: 2, points: 48 } }, challenges };
+    const stats = settled({ totalPoints: 48 + 20, days: { [old]: { done: 2, points: 48 } }, challenges }, tasks);
     const born = C.refresh(stats, tasks, NOW).stats;
-    assert(Boolean(born.challenges[old]), 'resta: «a» e «b», completate quel giorno, si possono ancora riaprire');
-    assert(!born.challenges[day(-30)], 'il giorno numero 31, senza niente da disfare, esce');
+    assert(Boolean(born.challenges[old]), 'resta');
     const reopened = setDone({ tasks, stats: born }, 'b', false, NOW);
     assertEqual(reopened.stats.challenges[old].items.map(item => Boolean(item.done)), [false, false, true], '1 su 2: quante torna da fare');
     assertEqual(reopened.stats.totalPoints, 24 + 10, '−24 di «b» e −10 della sfida, anche dopo 40 giorni');
-    const withoutA = reopened.tasks.filter(item => item.id !== 'a'); // «a» eliminata: quel giorno non ha più niente da disfare
+    const withoutA = reopened.tasks.filter(item => item.id !== 'a'); // «a» eliminata: il suo completamento resta nella storia
     const tomorrow = C.refresh(reopened.stats, withoutA, NOW + utils.DAY_MS).stats;
-    assert(!tomorrow.challenges[old], 'al giorno nuovo esce');
-    assertEqual(tomorrow.totalPoints, 24 + 10, 'e i punti che restano non cambiano');
+    assertEqual(tomorrow.challenges[old], reopened.stats.challenges[old], 'resta, com\'era');
+    assertEqual(tomorrow.totalPoints, 24 + 10, 'e i punti non cambiano');
   });
 
-  test('refresh: i giorni che si possono disfare restano tutti, anche oltre un anno', () => {
+  test('refresh: i giorni restano tutti, anche oltre un anno, e si possono ancora disfare', () => {
     const challenges = {};
     const days = {};
     const tasks = [];
@@ -179,21 +178,21 @@
       tasks.push(task({ id: 'a' + i, done: true, createdAt: at(8, 0, -i), completedAt: at(18, 0, -i), pointsAwarded: 24 }));
       tasks.push(task({ id: 'b' + i, done: true, createdAt: at(8, 0, -i), completedAt: at(19, 0, -i), pointsAwarded: 24 }));
     }
-    const stats = { ...P.emptyStats(), totalPoints: 430 * (48 + 20), days, challenges };
+    const stats = settled({ totalPoints: 430 * (48 + 20), days, challenges }, tasks);
     const born = C.refresh(stats, tasks, NOW).stats;
-    assertEqual(Object.keys(born.challenges).length, 431, 'oggi e i 430 giorni prima: in ognuno un\'attività completata si può riaprire');
+    assertEqual(Object.keys(born.challenges).length, 431, 'oggi e i 430 giorni prima');
     const reopened = setDone({ tasks, stats: born }, 'b430', false, NOW);
     assertEqual(reopened.stats.challenges[day(-430)].items.map(item => Boolean(item.done)), [false, false, true], 'la sfida di 430 giorni fa torna da fare');
     assertEqual(reopened.stats.totalPoints, born.totalPoints - 24 - 10, '−24 dell\'attività e −10 della sfida');
   });
 
-  test('refresh: un giorno più vecchio dei 30 con fatto solo il focus esce: i minuti di un giorno passato non si tolgono più', () => {
+  test('refresh: un giorno di 40 giorni fa con fatto solo il focus resta fatto: i minuti di un giorno passato non si tolgono più', () => {
     const old = day(-40);
-    const challenges = { ...thirtyDays(), [old]: { at: at(8, 0, -40), items: [{ kind: 'count', target: 5 }, { kind: 'focus', target: 10, done: at(10, 0, -40) }, { kind: 'before', target: 12 }] } };
+    const challenges = { [old]: { at: at(8, 0, -40), items: [{ kind: 'count', target: 5 }, { kind: 'focus', target: 10, done: at(10, 0, -40) }, { kind: 'before', target: 12 }] } };
     const tasks = [task({ id: 'a', done: true, createdAt: at(8, 0, -41), completedAt: at(18, 0, -40), pointsAwarded: 24 })];
-    const stats = { ...P.emptyStats(), totalPoints: 24 + 10, days: { [old]: { done: 1, points: 24 } }, focus: { [old]: 30 }, challenges };
+    const stats = settled({ totalPoints: 24 + 10, days: { [old]: { done: 1, points: 24 } }, focus: { [old]: 30 }, challenges }, tasks);
     const next = C.refresh(stats, tasks, NOW).stats;
-    assert(!next.challenges[old], 'niente da disfare: esce');
+    assertEqual(next.challenges[old], challenges[old], 'resta com\'era');
     assertEqual(next.totalPoints, 24 + 10, 'i 10 punti del focus restano');
   });
 
@@ -236,7 +235,7 @@
   test('count: togliere la spunta a un completamento di ieri disfa anche la sfida di ieri', () => {
     const tasks = [task({ id: 'a', done: true, completedAt: at(18, 0, -1), pointsAwarded: 24 }), task({ id: 'b', done: true, completedAt: at(19, 0, -1), pointsAwarded: 24 })];
     const yesterday = { at: at(8, 0, -1), items: [{ kind: 'count', target: 2, done: at(19, 0, -1) }, { kind: 'focus', target: 10 }, { kind: 'any', target: 1, done: at(18, 0, -1) }] };
-    const stats = { ...P.emptyStats(), totalPoints: 48 + 20, days: { [day(-1)]: { done: 2, points: 48 } }, challenges: { [day(-1)]: yesterday } };
+    const stats = settled({ totalPoints: 48 + 20, days: { [day(-1)]: { done: 2, points: 48 } }, challenges: { [day(-1)]: yesterday } }, tasks);
     const next = setDone({ tasks, stats }, 'b', false, NOW);
     assertEqual(next.stats.challenges[day(-1)].items.map(item => Boolean(item.done)), [false, false, true]);
     assertEqual(next.stats.totalPoints, 24 + 10, '−24 del completamento e −10 della sfida');
@@ -251,7 +250,7 @@
     const tasks = [old, task({ id: 'b' })];
     const start = C.refresh(statsWith({}, { focus: { [day(-2)]: 30 } }), tasks, NOW).stats;
     assertEqual(kinds(start.challenges[TODAY]), ['count:2', 'focus:25', 'oldest:1']);
-    const withFocus = C.refresh(F.recordMinutes(start, TODAY, 25), tasks, at(9, 55));
+    const withFocus = C.refresh(F.addMinutes(start, TODAY, 25).stats, tasks, at(9, 55));
     assertEqual([withFocus.gained.map(item => item.kind), C.gainedText(withFocus), withFocus.points], [['focus'], '🎯 Sfida fatta', 10]);
     const one = setDone({ tasks, stats: withFocus.stats }, 'b', true, at(10, 0));
     const all = setDone(one, 'vecchia', true, at(10, 5));
@@ -307,9 +306,10 @@
 
   test('focus: fatta quando i minuti arrivano all\'obiettivo; «Annulla» sui minuti la disfa', () => {
     const start = C.refresh(statsWith({}), [], NOW).stats;
-    const ten = C.refresh(F.recordMinutes(start, TODAY, 10), [], at(9, 50));
+    const added = F.addMinutes(start, TODAY, 10);
+    const ten = C.refresh(added.stats, [], at(9, 50));
     assertEqual([ten.gained.map(item => item.kind), ten.stats.challenges[TODAY].items[1].done], [['focus'], at(9, 50)]);
-    const undo = C.refresh(F.recordMinutes(ten.stats, TODAY, -10), [], at(9, 51));
+    const undo = C.refresh(F.removeMinutes(ten.stats, added.entry.id), [], at(9, 51));
     assertEqual([undo.points, undo.stats.challenges[TODAY].items[1].done, undo.stats.totalPoints], [-10, undefined, start.totalPoints]);
   });
 
@@ -368,7 +368,7 @@
     const many = {};
     for (let i = 0; i < 405; i++) many[day(-i)] = good;
     const kept = Object.keys(C.sanitize(many)).sort();
-    assertEqual([kept.length, kept[0]], [405, day(-404)], 'tutti i giorni validi: quali tenere oltre i 30 lo decide refresh()');
+    assertEqual([kept.length, kept[0]], [405, day(-404)], 'tutti i giorni validi restano (dati v9)');
   });
 
   test('sanitize: un istante che Date non sa rappresentare non vale, e i suoi punti escono dal totale', () => {
@@ -408,11 +408,14 @@
     assertEqual(storage.sanitizeStats(clean).totalPoints, 40);
   });
 
-  test('migrazione: i dati della v7 arrivano alla v8 con le sfide vuote; il resto è intatto', () => {
+  test('migrazione: i dati della v7 arrivano all\'ultima versione con le sfide vuote; il resto è intatto', () => {
     const stats = { totalPoints: 24, bestStreak: 1, milestones: [], days: { [day(-1)]: { done: 1, points: 24 } }, focus: {}, spent: [], shop: [] };
     const state = storage.parse(JSON.stringify({ version: 7, tasks: [], rewards: [], stats, look: { aurora: 'aurora', confetti: 'classic', sound: 'none', at: 0 } }));
-    assertEqual([state.version, storage.SCHEMA_VERSION], [8, 8]);
-    assertEqual(state.stats, { ...stats, challenges: {} });
+    assertEqual([state.version, storage.SCHEMA_VERSION], [9, 9]);
+    assertEqual(state.stats, {
+      ...stats, challenges: {},
+      done: {}, focusLog: [], legacy: { days: { [day(-1)]: { done: 1, points: 24 } }, focus: {}, points: 0 }
+    }, 'più gli eventi (v9): il completamento di un\'attività che non c\'è più sta nei dati di prima');
     const born = C.refresh(state.stats, state.tasks, NOW).stats;
     assertEqual(Object.keys(born.challenges), [TODAY], 'quelle di oggi nascono alla prima apertura');
   });

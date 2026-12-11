@@ -2,6 +2,10 @@
  * Aura Tasks — punti e serie di giorni.
  * Solo funzioni pure: ricevono dati e restituiscono NUOVI dati. Niente DOM, niente localStorage.
  * Tutte le regole stanno in POINTS (vedi docs/punti-e-serie.md).
+ * Dalla versione 9 dei dati (passo 5b di P-002; docs/sincronizzazione.md, «Statistiche») ogni cosa che dà punti o minuti
+ * è un evento con un id stabile: i completamenti (stats.done), i minuti di focus (stats.focusLog, vedi js/focus.js) e le
+ * sfide (stats.challenges, vedi js/challenges.js). I numeri di prima che non si possono ricondurre a un evento stanno in
+ * stats.legacy. Giorni, minuti per giorno, totale e record si ricavano sempre da lì (derive), mai sommati a mano.
  */
 (function (Aura) {
   'use strict';
@@ -25,15 +29,43 @@
     return Math.round((POINTS.base + minutes / POINTS.minutesPerPoint) * multiplier);
   }
 
+  /** Minuti di focus al massimo in un giorno: gli stessi di Aura.focus.FOCUS.maxDayMinutes (js/focus.js viene dopo). */
+  const FOCUS_DAY_MAX = 24 * 60;
+
+  const isCount = value => Number.isInteger(value) && value >= 0;
+  const isPlainObject = value => Boolean(value) && typeof value === 'object' && !Array.isArray(value);
+
+  /** I dati di prima della versione 9, vuoti: giorni, minuti di focus per giorno e punti. */
+  function emptyLegacy() {
+    return { days: {}, focus: {}, points: 0 };
+  }
+
   /**
    * Registro vuoto. `focus` sono i minuti di focus per giorno (schema v4, vedi js/focus.js): non toccano punti e serie.
    * `spent` sono i riscatti dei premi (schema v5, vedi js/rewards.js) e `shop` gli acquisti del negozio (schema v6, vedi
    * js/shop.js): nessuno dei due toglie niente a totalPoints. `challenges` sono le sfide di ogni giorno (schema v8, vedi
-   * js/challenges.js): i loro punti stanno già in totalPoints.
+   * js/challenges.js): i loro punti stanno già in totalPoints. `done`, `focusLog` e `legacy` sono gli eventi e i dati di
+   * prima (schema v9): da loro si ricavano days, focus, totalPoints e bestStreak (derive).
    */
   function emptyStats() {
-    return { totalPoints: 0, bestStreak: 0, milestones: [], days: {}, focus: {}, spent: [], shop: [], challenges: {} };
+    return {
+      totalPoints: 0, bestStreak: 0, milestones: [], days: {}, focus: {}, spent: [], shop: [], challenges: {},
+      done: {}, focusLog: [], legacy: emptyLegacy()
+    };
   }
+
+  // Le parti del registro della versione 9; vuote se mancano (un registro di prima, mai passato da parse()).
+  const doneOf = stats => (stats && isPlainObject(stats.done) ? stats.done : {});
+  // I completamenti sono per id dell'attività, e un id può essere un testo qualsiasi, anche «__proto__» (da un backup
+  // scritto a mano): si leggono e si scrivono solo come proprietà proprie, mai con l'assegnazione semplice, che con
+  // «__proto__» cambierebbe il prototipo dell'oggetto invece di aggiungere il completamento (nota di Codex sulla PR 36).
+  const own = (map, key) => (Object.prototype.hasOwnProperty.call(map, key) ? map[key] : undefined);
+  const put = (map, key, value) => {
+    Object.defineProperty(map, key, { value, enumerable: true, writable: true, configurable: true });
+    return map;
+  };
+  const logOf = stats => (stats && Array.isArray(stats.focusLog) ? stats.focusLog : []);
+  const legacyOf = stats => (stats && isPlainObject(stats.legacy) ? stats.legacy : emptyLegacy());
 
   /** Completamenti e punti dei completamenti di un giorno (zero se il giorno non è nel registro). Senza le sfide. */
   function dayTotals(stats, day) {
@@ -60,16 +92,6 @@
   /** Punti guadagnati in un giorno, completamenti e sfide: per «+N oggi» e per i punti degli ultimi 7 giorni. */
   function pointsOn(stats, day) {
     return dayTotals(stats, day).points + challengePoints(stats.challenges && stats.challenges[day]);
-  }
-
-  /** Aggiunge (o toglie, con valori negativi) completamenti e punti a un giorno. Un giorno senza completamenti sparisce. */
-  function changeDay(stats, day, doneDelta, pointsDelta) {
-    const current = dayTotals(stats, day);
-    const done = Math.max(0, current.done + doneDelta);
-    const days = { ...stats.days };
-    if (done > 0) days[day] = { ...stats.days[day], done, points: Math.max(0, current.points + pointsDelta) };
-    else delete days[day];
-    return { ...stats, days, totalPoints: Math.max(0, stats.totalPoints + pointsDelta) };
   }
 
   /**
@@ -112,13 +134,211 @@
     return best;
   }
 
+  /* ---------- Numeri ricavati dagli eventi (dati v9) ---------- */
+
+  /**
+   * I giorni del registro (stats.days) ricavati: per ogni giorno, i completamenti e i punti degli eventi `done` (`done`
+   * è stats.done) più quelli dei dati di prima (`legacy.days`). Solo i giorni con almeno un completamento, in ordine.
+   * `previous` (facoltativo) sono i giorni di prima: i loro campi sconosciuti restano.
+   */
+  function deriveDays(done, legacy, previous) {
+    const sums = {};
+    const add = (day, count, points) => {
+      const entry = sums[day] || (sums[day] = { done: 0, points: 0 });
+      entry.done += count;
+      entry.points += points;
+    };
+    Object.keys(done).forEach(id => add(done[id].day, 1, done[id].points));
+    Object.keys(legacy.days).forEach(day => add(day, legacy.days[day].done, legacy.days[day].points));
+    const days = {};
+    Object.keys(sums).sort().forEach(day => {
+      if (sums[day].done > 0) days[day] = previous && previous[day] ? { ...previous[day], ...sums[day] } : sums[day];
+    });
+    return days;
+  }
+
+  /** I minuti di focus per giorno (stats.focus) ricavati: gli eventi di `focusLog` più `legacy.focus`, al massimo un giorno intero. */
+  function deriveFocus(focusLog, legacy) {
+    const sums = {};
+    focusLog.forEach(entry => { sums[entry.day] = (sums[entry.day] || 0) + entry.minutes; });
+    Object.keys(legacy.focus).forEach(day => { sums[day] = (sums[day] || 0) + legacy.focus[day]; });
+    const focus = {};
+    Object.keys(sums).sort().forEach(day => {
+      if (sums[day] > 0) focus[day] = Math.min(FOCUS_DAY_MAX, sums[day]);
+    });
+    return focus;
+  }
+
+  /** Il totale dei punti (stats.totalPoints) ricavato: completamenti, giorni e punti di prima, sfide fatte. */
+  function deriveTotal(stats) {
+    const done = doneOf(stats);
+    const legacy = legacyOf(stats);
+    let total = legacy.points + challengeTotal(stats.challenges);
+    Object.keys(done).forEach(id => { total += done[id].points; });
+    Object.keys(legacy.days).forEach(day => { total += legacy.days[day].points; });
+    return total;
+  }
+
+  /**
+   * Il registro con i numeri ricavati dagli eventi: giorni, minuti di focus per giorno, totale e record (con i giorni
+   * riparati), sempre da qui. I traguardi restano quelli già festeggiati. Le versioni di prima dell'app leggono questi
+   * numeri come sempre.
+   */
+  function derive(stats) {
+    const legacy = legacyOf(stats);
+    const days = deriveDays(doneOf(stats), legacy, stats.days);
+    return {
+      ...stats,
+      days,
+      focus: deriveFocus(logOf(stats), legacy),
+      totalPoints: deriveTotal(stats),
+      bestStreak: longestStreak(days, repairedDays(stats))
+    };
+  }
+
+  /**
+   * Il registro letto messo d'accordo con le attività (dati v9; docs/sincronizzazione.md, «Statistiche»). parse() lo
+   * chiama a ogni lettura, quindi fa anche la migrazione dalla versione 8:
+   * 1. attività e completamenti stanno insieme: un'attività da fare non ha il suo `done`; una completata ce l'ha, con i
+   *    suoi punti e con `at` uguale a `completedAt`. Un `done` che manca nasce nel giorno locale di `completedAt`; se quel
+   *    giorno nei giorni salvati non ha un completamento che niente spiega, nel giorno prima o dopo che ce l'ha
+   *    (completata in un altro fuso orario), cominciando dalle attività completate più lontano dalla mezzanotte. Il
+   *    `done` di un'attività eliminata resta: è la storia;
+   * 2. quello che i giorni, i minuti di focus e il totale salvati hanno in più di quanto si ricava entra nei dati di prima
+   *    (`legacy`), con il massimo: i numeri di prima della versione 9, o scritti da una versione di prima dell'app, non si
+   *    perdono;
+   * 3. giorni, minuti, totale e record si ricavano (derive).
+   * Con dati già d'accordo non cambia niente. `stats` è già ripulito (storage.sanitizeStats), come le attività.
+   */
+  const DAY_MINUTES = 24 * 60;
+  /** Minuti dalla mezzanotte locale dell'istante `at`, e quanto è lontano dalla mezzanotte più vicina. */
+  const minuteOfDay = at => {
+    const date = new Date(at);
+    return date.getHours() * 60 + date.getMinutes();
+  };
+  const fromMidnight = minute => Math.min(minute, DAY_MINUTES - minute);
+
+  function settle(stats, tasks) {
+    const done = { ...doneOf(stats) };
+    const legacy = legacyOf(stats);
+    const missing = [];
+    tasks.forEach(task => {
+      const event = own(done, task.id);
+      if (!task.done) {
+        delete done[task.id];
+        return;
+      }
+      if (event && event.at === task.completedAt) {
+        if (event.points !== task.pointsAwarded) put(done, task.id, { ...event, points: task.pointsAwarded });
+        return;
+      }
+      delete done[task.id];
+      missing.push({ task, day: utils.todayISO(task.completedAt) });
+    });
+
+    // I completamenti salvati che gli eventi e i dati di prima non spiegano, per giorno: lì vanno i `done` che mancano.
+    const saved = stats.days;
+    const explained = deriveDays(done, legacy);
+    const spare = {};
+    Object.keys(saved).forEach(day => {
+      const extra = saved[day].done - (explained[day] ? explained[day].done : 0);
+      if (extra > 0) spare[day] = extra;
+    });
+    // Prima le attività completate più lontano dalla mezzanotte: solo un cambio di fuso grande le sposta di giorno, quindi
+    // sono quasi sempre contate nel loro giorno locale. Quelle vicine alla mezzanotte, dopo il loro giorno, provano il
+    // giorno vicino più probabile: prima di mezzogiorno quello prima, dopo mezzogiorno quello dopo.
+    const placed = new Map();
+    missing
+      .map(item => ({ ...item, minute: minuteOfDay(item.task.completedAt) }))
+      .sort((a, b) => fromMidnight(b.minute) - fromMidnight(a.minute) || a.task.completedAt - b.task.completedAt)
+      .forEach(({ task, day, minute }) => {
+        const before = utils.addDays(day, -1);
+        const after = utils.addDays(day, 1);
+        const found = (minute < DAY_MINUTES / 2 ? [day, before, after] : [day, after, before]).find(candidate => spare[candidate] > 0);
+        if (found) spare[found]--;
+        placed.set(task.id, found || day);
+      });
+    // Gli eventi nuovi entrano in ordine di giorno e d'ora, come le attività completate.
+    missing
+      .sort((a, b) => (a.day < b.day ? -1 : a.day > b.day ? 1 : a.task.completedAt - b.task.completedAt))
+      .forEach(({ task }) => {
+        put(done, task.id, { day: placed.get(task.id), points: task.pointsAwarded, at: task.completedAt });
+      });
+
+    // Quello che i numeri salvati hanno in più degli eventi entra nei dati di prima, con il massimo.
+    const counted = deriveDays(done, emptyLegacy());
+    const days = { ...legacy.days };
+    Object.keys(saved).forEach(day => {
+      const events = counted[day] || { done: 0, points: 0 };
+      const was = days[day] || { done: 0, points: 0 };
+      const count = Math.max(was.done, saved[day].done - events.done);
+      const points = Math.max(was.points, saved[day].points - events.points);
+      if (count !== was.done || points !== was.points) days[day] = { ...was, done: count, points };
+    });
+    const logged = {};
+    logOf(stats).forEach(entry => { logged[entry.day] = (logged[entry.day] || 0) + entry.minutes; });
+    const focus = { ...legacy.focus };
+    Object.keys(stats.focus || {}).forEach(day => {
+      const extra = stats.focus[day] - (logged[day] || 0);
+      if (extra > (focus[day] || 0)) focus[day] = extra;
+    });
+    const next = { ...stats, done, legacy: { ...legacy, days, focus } };
+    const total = deriveTotal(next);
+    const points = stats.totalPoints > total ? legacy.points + stats.totalPoints - total : legacy.points;
+    return derive({ ...next, legacy: { ...next.legacy, points } });
+  }
+
+  /* ---------- Pulizia dei dati letti (v9) ---------- */
+
+  /**
+   * stats.done letto (dall'archivio o da un backup), ripulito: per ogni id di attività un evento { day, points, at } con
+   * un giorno valido e punti interi da 0 in su; `at` è l'istante del completamento, oppure null se non si sa. Non è un
+   * oggetto → {}. I campi sconosciuti restano.
+   */
+  function sanitizeDone(raw) {
+    const done = {};
+    if (!isPlainObject(raw)) return done;
+    Object.keys(raw).forEach(id => {
+      const entry = raw[id];
+      if (!id || !isPlainObject(entry) || !utils.isISODate(entry.day) || !isCount(entry.points)) return;
+      put(done, id, { ...entry, at: Number.isFinite(entry.at) ? entry.at : null });
+    });
+    return done;
+  }
+
+  /**
+   * stats.legacy letto, ripulito: giorni validi con completamenti e punti interi da 0 in su (un giorno tutto a zero
+   * sparisce), minuti di focus interi tra 1 e un giorno intero, punti interi da 0 in su. Non è un oggetto → vuoti.
+   * I campi sconosciuti restano.
+   */
+  function sanitizeLegacy(raw) {
+    const base = isPlainObject(raw) ? raw : {};
+    const days = {};
+    const rawDays = isPlainObject(base.days) ? base.days : {};
+    Object.keys(rawDays).forEach(day => {
+      const entry = rawDays[day];
+      if (!utils.isISODate(day) || !isPlainObject(entry)) return;
+      const done = isCount(entry.done) ? entry.done : 0;
+      const points = isCount(entry.points) ? entry.points : 0;
+      if (done || points) days[day] = { ...entry, done, points };
+    });
+    const focus = {};
+    const rawFocus = isPlainObject(base.focus) ? base.focus : {};
+    Object.keys(rawFocus).forEach(day => {
+      const minutes = rawFocus[day];
+      if (utils.isISODate(day) && Number.isInteger(minutes) && minutes >= 1 && minutes <= FOCUS_DAY_MAX) focus[day] = minutes;
+    });
+    return { ...base, days, focus, points: isCount(base.points) ? base.points : 0 };
+  }
+
   /** Il prossimo traguardo oltre `streak` giorni, oppure null se sono stati superati tutti. */
   function nextMilestone(streak) {
     return POINTS.milestones.find(milestone => milestone > streak) || null;
   }
 
   /**
-   * Completa (done = true) o rimette da fare (done = false) un'attività, aggiornando punti e registro.
+   * Completa (done = true) o rimette da fare (done = false) un'attività, aggiornando punti e registro: completare crea il
+   * suo evento in stats.done ({ day, points, at }), rimetterla da fare lo toglie; poi i numeri si ricavano (derive).
    * Restituisce { tasks, stats, points, streak, reached, next }:
    * - points: i punti dati, o tolti, in questo passaggio;
    * - streak: la serie in corso dopo la modifica;
@@ -133,52 +353,58 @@
     if (!task || task.done === done) {
       return { tasks: state.tasks, stats: state.stats, points: 0, streak: currentStreak(state.stats.days, today, repaired), reached: [], next: null };
     }
-    // Annullando si toglie esattamente quanto era stato dato, dal giorno in cui era stato dato.
+    // Annullando esce il suo evento: esattamente quanto era stato dato, dal giorno in cui era stato dato.
     const points = done ? pointsFor(task) : task.pointsAwarded || 0;
-    const day = done ? today : utils.todayISO(task.completedAt);
     const { tasks, next } = T.toggleDone(state.tasks, id, done, now, done ? points : null);
+    const events = { ...doneOf(state.stats) };
+    if (done) put(events, id, { day: today, points, at: now });
+    else delete events[id];
 
-    const changed = changeDay(state.stats, day, done ? 1 : -1, done ? points : -points);
+    const changed = derive({ ...state.stats, done: events });
     const streak = currentStreak(changed.days, today, repaired);
     const reached = done ? POINTS.milestones.filter(m => streak >= m && !changed.milestones.includes(m)) : [];
-    const stats = { ...changed, bestStreak: longestStreak(changed.days, repaired), milestones: changed.milestones.concat(reached) };
+    const stats = { ...changed, milestones: changed.milestones.concat(reached) };
     return { tasks, stats, points, streak, reached, next };
   }
 
   /**
-   * Registro ricostruito dalle attività completate (migrazione alla v2).
-   * I traguardi già superati si segnano come raggiunti, senza festa. Da `previous`, il registro di prima (facoltativo),
-   * conserva i riscatti dei premi (`spent`, P-003, passo 3.4), gli acquisti del negozio (`shop`, con i giorni riparati;
-   * P-004, passo 4.1) e le sfide (`challenges`, P-003, passo 3.5, con i loro punti nel totale): dalle attività non si
-   * possono ricostruire.
+   * Registro ricostruito dalle attività completate (migrazione alla v2, o registro illeggibile): un evento `done` per
+   * ognuna, poi i numeri ricavati (derive). I traguardi già superati si segnano come raggiunti, senza festa. Da
+   * `previous`, il registro di prima (facoltativo), conserva i riscatti dei premi (`spent`, P-003, passo 3.4), gli acquisti
+   * del negozio (`shop`, con i giorni riparati; P-004, passo 4.1) e le sfide (`challenges`, P-003, passo 3.5, con i loro
+   * punti nel totale): dalle attività non si possono ricostruire.
    */
   function rebuildStats(tasks, previous) {
-    const stats = tasks
-      .filter(task => task.done && Number.isFinite(task.completedAt))
-      .reduce((acc, task) => {
-        const points = Number.isInteger(task.pointsAwarded) ? task.pointsAwarded : pointsFor(task);
-        return changeDay(acc, utils.todayISO(task.completedAt), 1, points);
-      }, emptyStats());
-    const spent = previous && Array.isArray(previous.spent) ? previous.spent : stats.spent;
-    const shop = previous && Array.isArray(previous.shop) ? previous.shop : stats.shop;
+    const done = {};
+    tasks.filter(task => task.done && Number.isFinite(task.completedAt)).forEach(task => {
+      const points = Number.isInteger(task.pointsAwarded) ? task.pointsAwarded : pointsFor(task);
+      put(done, task.id, { day: utils.todayISO(task.completedAt), points, at: task.completedAt });
+    });
+    const empty = emptyStats();
+    const spent = previous && Array.isArray(previous.spent) ? previous.spent : empty.spent;
+    const shop = previous && Array.isArray(previous.shop) ? previous.shop : empty.shop;
     const kept = previous && previous.challenges;
-    const challenges = kept && typeof kept === 'object' && !Array.isArray(kept) ? kept : stats.challenges;
-    const bestStreak = longestStreak(stats.days, repairedDays({ shop }));
-    return {
-      ...stats,
-      totalPoints: stats.totalPoints + challengeTotal(challenges),
-      bestStreak,
-      milestones: POINTS.milestones.filter(m => m <= bestStreak),
-      spent,
-      shop,
-      challenges
-    };
+    const challenges = isPlainObject(kept) ? kept : empty.challenges;
+    const stats = derive({ ...empty, spent, shop, challenges, done });
+    return { ...stats, milestones: POINTS.milestones.filter(m => m <= stats.bestStreak) };
   }
 
   Aura.points = {
     POINTS,
+    FOCUS_DAY_MAX,
     pointsFor,
     emptyStats,
+    emptyLegacy,
+    doneOf,
+    logOf,
+    legacyOf,
+    deriveDays,
+    deriveFocus,
+    deriveTotal,
+    derive,
+    settle,
+    sanitizeDone,
+    sanitizeLegacy,
     dayTotals,
     challengePoints,
     challengeTotal,

@@ -2,13 +2,15 @@
  * Aura Tasks — modalità focus: logica pura.
  * Sessione: { taskId, startedAt, durationMs, pausedAt, pausedTotalMs }. Il tempo si calcola sempre dagli istanti
  * (millisecondi), mai contando i "tick" di un timer: su iPhone i timer si fermano in background e a schermo bloccato.
- * I minuti di focus finiti stanno nel registro: stats.focus = { 'YYYY-MM-DD': minuti } (schema v4).
+ * I minuti di focus finiti stanno nel registro: stats.focus = { 'YYYY-MM-DD': minuti } (schema v4). Dalla versione 9 dei
+ * dati ogni focus finito è un evento { id, day, minutes } in stats.focusLog, e stats.focus si ricava dagli eventi
+ * (Aura.points.deriveFocus): così due dispositivi possono unire i loro minuti senza contarli due volte.
  * Niente DOM, niente localStorage: `now` è sempre un parametro, così i test non dipendono dall'orologio.
  */
 (function (Aura) {
   'use strict';
 
-  const { utils } = Aura;
+  const { utils, points: P } = Aura;
 
   const MINUTE_MS = 60 * 1000;
 
@@ -91,17 +93,46 @@
     return Object.keys(focus).reduce((sum, day) => sum + focus[day], 0);
   }
 
+  /** Il registro con un elenco di focus nuovo e i minuti per giorno ricavati di nuovo; il resto del registro non cambia. */
+  function withLog(stats, focusLog) {
+    return { ...stats, focusLog, focus: P.deriveFocus(focusLog, P.legacyOf(stats)) };
+  }
+
   /**
-   * Aggiunge (o toglie, con un numero negativo) minuti di focus a un giorno, tra 0 e il massimo di un giorno.
-   * Un giorno che torna a 0 sparisce. Restituisce un registro NUOVO; il resto del registro non cambia.
+   * Registra un focus finito (`minutes` interi, nel giorno `day`): un evento { id, day, minutes } in stats.focusLog.
+   * Entrano al massimo i minuti che mancano a un giorno intero. Restituisce { stats, entry }: `entry` è l'evento, per
+   * «Annulla» (removeMinutes), oppure null se non entra niente, e allora `stats` è lo stesso oggetto.
    */
-  function recordMinutes(stats, day, delta) {
-    if (!delta || !utils.isISODate(day)) return stats;
-    const focus = { ...(stats.focus || {}) };
-    const next = Math.min(FOCUS.maxDayMinutes, Math.max(0, minutesOn(stats, day) + delta));
-    if (next > 0) focus[day] = next;
-    else delete focus[day];
-    return { ...stats, focus };
+  function addMinutes(stats, day, minutes, id = utils.uid()) {
+    if (!utils.isISODate(day) || !Number.isInteger(minutes) || minutes <= 0) return { stats, entry: null };
+    const applied = Math.min(minutes, FOCUS.maxDayMinutes - minutesOn(stats, day));
+    if (applied <= 0) return { stats, entry: null };
+    const entry = { id, day, minutes: applied };
+    return { stats: withLog(stats, P.logOf(stats).concat(entry)), entry };
+  }
+
+  /** «Annulla»: toglie il focus `id` dal registro. Se non c'è più, il registro resta lo stesso. */
+  function removeMinutes(stats, id) {
+    const log = P.logOf(stats);
+    if (!log.some(entry => entry.id === id)) return stats;
+    return withLog(stats, log.filter(entry => entry.id !== id));
+  }
+
+  /**
+   * stats.focusLog letto (dall'archivio o da un backup), ripulito: eventi con un id, un giorno valido e minuti interi tra 1
+   * e un giorno intero. Un id ripetuto è lo stesso focus (gli id servono a non contarlo due volte): resta il primo.
+   * I campi sconosciuti restano. Non un elenco → [].
+   */
+  function sanitizeLog(raw) {
+    if (!Array.isArray(raw)) return [];
+    const seen = new Set();
+    return raw.filter(entry => {
+      if (!entry || typeof entry !== 'object' || Array.isArray(entry)) return false;
+      if (typeof entry.id !== 'string' || !entry.id || seen.has(entry.id) || !utils.isISODate(entry.day)) return false;
+      if (!Number.isInteger(entry.minutes) || entry.minutes < 1 || entry.minutes > FOCUS.maxDayMinutes) return false;
+      seen.add(entry.id);
+      return true;
+    });
   }
 
   /** La mappa dei minuti letta dall'archivio, ripulita: solo giorni validi, con minuti interi tra 1 e il massimo di un giorno. */
@@ -177,8 +208,10 @@
     sessionResult,
     minutesOn,
     totalMinutes,
-    recordMinutes,
+    addMinutes,
+    removeMinutes,
     sanitizeMinutes,
+    sanitizeLog,
     sanitizeSession,
     clockLabel,
     fitsWithoutScroll,
