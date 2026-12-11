@@ -1,7 +1,7 @@
 /*
  * Aura — parti comuni delle richieste: errori con il loro stato HTTP, lettura del corpo con un limite,
  * risposte JSON e in testo semplice, pulizia dei testi, impronte e valori casuali.
- * Le usano index.js, assistant.js, oauth.js e mcp.js.
+ * Le usano index.js, assistant.js, oauth.js, mcp.js, account.js e sync.js.
  */
 import { base64urlEncode } from './webpush.js';
 
@@ -43,6 +43,11 @@ const COMMON_HEADERS = { 'Cache-Control': 'no-store', 'X-Content-Type-Options': 
 
 export function json(data, status = 200) {
   return new Response(JSON.stringify(data), { status, headers: { ...COMMON_HEADERS, 'Content-Type': 'application/json; charset=utf-8' } });
+}
+
+/** JSON già pronto, scritto a mano (sync.js lo usa per rimandare i corpi così come sono conservati, senza rileggerli). */
+export function jsonText(text, status = 200) {
+  return new Response(text, { status, headers: { ...COMMON_HEADERS, 'Content-Type': 'application/json; charset=utf-8' } });
 }
 
 export function plain(text, status = 200) {

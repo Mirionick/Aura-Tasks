@@ -151,3 +151,39 @@ CREATE TABLE IF NOT EXISTS auth_pending (
   expires_at INTEGER NOT NULL
 );
 CREATE INDEX IF NOT EXISTS auth_pending_expires ON auth_pending (kind, expires_at);
+
+-- Sincronizzazione tra dispositivi (P-002, passo 5b; app-attivita/docs/sincronizzazione.md). Il server non legge i
+-- corpi dei record: controlla tipo, id, JSON e grandezza, li conserva e li rimanda; non li scrive mai nei log.
+-- Un account: un segno casuale (tag) che non dice niente dell'account; seq = l'ultima versione data, che cresce a ogni
+-- modifica accettata; pruned_seq = la versione più alta tra le cancellazioni tolte dalla pulizia; records = i record
+-- conservati, cancellazioni comprese; writes = le modifiche accettate nel giorno UTC writes_day.
+-- La riga con account_id '*' tiene solo il conto delle modifiche del giorno di tutto il server.
+CREATE TABLE IF NOT EXISTS sync_accounts (
+  account_id TEXT PRIMARY KEY,
+  tag TEXT NOT NULL,
+  seq INTEGER NOT NULL DEFAULT 0,
+  pruned_seq INTEGER NOT NULL DEFAULT 0,
+  records INTEGER NOT NULL DEFAULT 0,
+  writes_day TEXT NOT NULL DEFAULT '',
+  writes INTEGER NOT NULL DEFAULT 0,
+  created_at INTEGER NOT NULL
+);
+
+-- Un record per tipo e id: rev = la versione data dal server (unica nell'account); deleted = 1 per una cancellazione,
+-- che non ha corpo; body = il JSON del record; ops = gli ultimi 8 op accettati con la loro rev ([[op, rev], …]), per
+-- riconoscere un invio ripetuto; updated_at = quando è cambiato (millisecondi).
+CREATE TABLE IF NOT EXISTS sync_records (
+  account_id TEXT NOT NULL,
+  kind TEXT NOT NULL,
+  id TEXT NOT NULL,
+  rev INTEGER NOT NULL,
+  deleted INTEGER NOT NULL DEFAULT 0,
+  body TEXT,
+  ops TEXT NOT NULL DEFAULT '[]',
+  updated_at INTEGER NOT NULL,
+  PRIMARY KEY (account_id, kind, id),
+  CHECK ((deleted = 1 AND body IS NULL) OR (deleted = 0 AND body IS NOT NULL))
+);
+CREATE UNIQUE INDEX IF NOT EXISTS sync_records_rev ON sync_records (account_id, rev);
+-- Solo le cancellazioni, per la pulizia oraria (quelle di oltre 180 giorni) senza leggere tutti i record.
+CREATE INDEX IF NOT EXISTS sync_records_deleted ON sync_records (account_id, updated_at) WHERE deleted = 1;

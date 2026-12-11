@@ -6,6 +6,7 @@
  * - Connettore per Claude (P-006): accesso OAuth con il codice dell'app in oauth.js, strumento MCP in mcp.js.
  *   Le sue frasi entrano nella stessa casella di Siri, con id «claude:…».
  * - Accesso con Google, prova tecnica (P-002, passo 5a): account e sessioni di Aura in account.js.
+ * - Sincronizzazione tra dispositivi (P-002, passo 5b): i dati dell'account, con la sua sessione, in sync.js.
  * Ogni dispositivo si presenta con un codice segreto casuale generato dall'app ("Authorization: Bearer <codice>"):
  * il server ne conserva solo l'impronta SHA-256. Le chiavi VAPID arrivano dai secrets di Cloudflare.
  */
@@ -20,6 +21,7 @@ import {
   CLAUDE, authorizationServerMetadata, authorizePage, authorizeSubmit, authorizeTooMany, claudeStatus, createPairCode,
   forgetClaudeStatements, oauthCleanupStatements, protectedResourceMetadata, register, token, unlinkClaude
 } from './oauth.js';
+import { getChanges, postChanges, syncCleanupStatements } from './sync.js';
 import { base64urlDecode, base64urlEncode, createSigner, importVapidKeys, isUncompressedKey, sendPush } from './webpush.js';
 import { INBOX_TEXTS, LIMIT_TEXTS, TEST_MESSAGE, reminderBody } from './text.js';
 
@@ -130,7 +132,10 @@ const ROUTES = {
   'GET /api/account': accountStatus,
   'POST /api/account/refresh': refreshSession,
   'DELETE /api/account/session': endSession,
-  'DELETE /api/account': deleteAccount
+  'DELETE /api/account': deleteAccount,
+  // Sincronizzazione (sync.js): anche questa con la sessione dell'account.
+  'GET /api/sync': getChanges,
+  'POST /api/sync': postChanges
 };
 
 function route(request, env, deps) {
@@ -579,8 +584,8 @@ function ttlFor(at, now) {
 
 /**
  * Pulizia oraria: frasi dimenticate, promemoria passati, segni anonimi di oltre un giorno, dispositivi non più visti,
- * conteggi dell'assistente dei giorni passati, codici e collegamenti di Claude scaduti, accessi con Google scaduti o
- * abbandonati.
+ * conteggi dell'assistente dei giorni passati, codici e collegamenti di Claude scaduti, cancellazioni sincronizzate di
+ * oltre 180 giorni, accessi con Google scaduti o abbandonati.
  */
 async function cleanup(env, now) {
   const oldDevices = 'SELECT id FROM devices WHERE seen_at < ?';
@@ -589,6 +594,7 @@ async function cleanup(env, now) {
     pruneUsage(env, now),
     pruneClaudeUsage(env, now),
     ...oauthCleanupStatements(env, now),
+    ...syncCleanupStatements(env, now),
     ...accountCleanupStatements(env, now),
     env.DB.prepare('DELETE FROM claude_links WHERE device_id IN (' + oldDevices + ')').bind(deviceLimit),
     env.DB.prepare('DELETE FROM claude_codes WHERE device_id IN (' + oldDevices + ')').bind(deviceLimit),

@@ -1,7 +1,8 @@
 /*
  * Aura — accesso con Google, prova tecnica (P-002, passo 5a; specifica in app-attivita/docs/accesso-google.md).
  * Un account di Aura legato a Google, con la sua sessione: serve a provare che Google riporta dentro l'app installata.
- * La sincronizzazione (passo 5b) verrà dopo: per ora sul server non va nessuna attività.
+ * Con la sessione l'app sincronizza i dati tra i dispositivi (passo 5b, in sync.js): eliminare o dimenticare l'account
+ * toglie anche quelli.
  * - Verso Google, OAuth con redirect gestito qui: PKCE S256, `state` monouso legato al browser da un cookie, `nonce`.
  *   L'ID token si verifica con le chiavi pubbliche di Google (JWKS), con iss, aud, exp, iat, sub e azp.
  * - Verso l'app: un codice di passaggio monouso di 2 minuti, dopo il «#» dell'indirizzo, che vale solo con il
@@ -315,26 +316,35 @@ export async function endSession(request, env, deps) {
 }
 
 /**
- * DELETE /api/account: «Elimina l'account dal server». Via tutte le sessioni; l'account diventa un segno anonimo, che
- * conserva solo la data di creazione per il limite del giorno e sparisce dopo 24 ore.
+ * DELETE /api/account: «Elimina l'account e i dati dal server». Via tutte le sessioni e tutti i dati sincronizzati
+ * (sync.js); l'account diventa un segno anonimo, che conserva solo la data di creazione per il limite del giorno e
+ * sparisce dopo 24 ore.
  */
 export async function deleteAccount(request, env, deps) {
   const session = await requireSession(request, env, deps);
   await env.DB.batch([
     env.DB.prepare('DELETE FROM account_sessions WHERE account_id = ?').bind(session.accountId),
+    env.DB.prepare('DELETE FROM sync_records WHERE account_id = ?').bind(session.accountId),
+    env.DB.prepare('DELETE FROM sync_accounts WHERE account_id = ?').bind(session.accountId),
     env.DB.prepare("UPDATE accounts SET id = ?, provider = 'segno', seen_at = ? WHERE id = ?").bind('segno:' + randomToken(), deps.now, session.accountId)
   ]);
   return json({ ok: true });
 }
 
-/** Pulizia oraria: accessi in corso e codici scaduti, sessioni scadute, segni di oltre un giorno, account abbandonati. */
+/**
+ * Pulizia oraria: accessi in corso e codici scaduti, sessioni scadute, segni di oltre un giorno, account abbandonati
+ * con i loro dati sincronizzati (prima i dati, poi l'account: le istruzioni girano nello stesso batch, in ordine).
+ */
 export function accountCleanupStatements(env, now) {
+  const idle = 'SELECT id FROM accounts WHERE seen_at < ? AND id NOT IN (SELECT account_id FROM account_sessions)';
+  const idleSince = now - ACCOUNT_LIMITS.accountDays * DAY;
   return [
     env.DB.prepare('DELETE FROM auth_pending WHERE expires_at < ?').bind(now),
     env.DB.prepare('DELETE FROM account_sessions WHERE expires_at < ?').bind(now),
     env.DB.prepare("DELETE FROM accounts WHERE provider = 'segno' AND seen_at < ?").bind(now - DAY),
-    env.DB.prepare('DELETE FROM accounts WHERE seen_at < ? AND id NOT IN (SELECT account_id FROM account_sessions)')
-      .bind(now - ACCOUNT_LIMITS.accountDays * DAY)
+    env.DB.prepare('DELETE FROM sync_records WHERE account_id IN (' + idle + ')').bind(idleSince),
+    env.DB.prepare('DELETE FROM sync_accounts WHERE account_id IN (' + idle + ')').bind(idleSince),
+    env.DB.prepare('DELETE FROM accounts WHERE seen_at < ? AND id NOT IN (SELECT account_id FROM account_sessions)').bind(idleSince)
   ];
 }
 
@@ -362,8 +372,11 @@ async function newSession(env, deps, accountId, replaces = null) {
   return { token, expiresAt };
 }
 
-/** La sessione in "Authorization: Bearer aura.…", se vale ancora; altrimenti 401. Segna l'uso al massimo una volta al giorno. */
-async function requireSession(request, env, deps) {
+/**
+ * La sessione in "Authorization: Bearer aura.…", se vale ancora; altrimenti 401. Segna l'uso al massimo una volta al
+ * giorno. La usa anche la sincronizzazione (sync.js).
+ */
+export async function requireSession(request, env, deps) {
   const match = /^Bearer\s+(\S+)\s*$/i.exec(request.headers.get('Authorization') || '');
   if (!match || !SESSION.test(match[1])) throw new HttpError(401, ACCOUNT_TEXTS.signedOut);
   const hash = await sha256Hex('session:' + match[1]);
