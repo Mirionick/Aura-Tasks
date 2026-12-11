@@ -418,6 +418,28 @@
     assertEqual(S.diff(S.toRecords(make({ tasks: [accented] })), {}).skipped, 1, 'in byte, non in caratteri');
   });
 
+  test('sync: un\'attività troppo grande tiene qui anche il suo completamento, e il contrario', () => {
+    const kinds = changes => changes.filter(c => c.kind === 'task' || c.kind === 'done')
+      .map(c => c.kind + ':' + c.id + (c.deleted ? ':-' : '')).sort();
+    const big = doneTask('grande', 'Grande', NOW - HOUR, { note: 'x'.repeat(5000) });
+    const state = make({ tasks: [big, doneTask('piccola', 'Piccola', NOW - 2 * HOUR)] });
+    assert(state.stats.done.grande, 'il completamento c\'è');
+    const { changes, skipped } = S.diff(S.toRecords(state), {});
+    assertEqual([kinds(changes), skipped], [['done:piccola', 'task:piccola'], 1], 'né l\'attività né il completamento');
+    // Annullata con l'attività ancora troppo grande: anche la cancellazione del completamento resta qui
+    const open = task('grande', 'Grande', { note: 'x'.repeat(5000) });
+    const event = { day: TODAY, points: POINTS, at: NOW - HOUR };
+    const base = { 'task:grande': { rev: 3, body: doneTask('grande', 'Grande', NOW - HOUR) }, 'done:grande': { rev: 4, body: event } };
+    assertEqual(kinds(S.diff(S.toRecords(make({ tasks: [open] })), base).changes), [], 'niente parte');
+    // Il completamento troppo grande (un campo sconosciuto): resta qui anche l'attività, ma la sua cancellazione parte
+    const heavy = { done: { a: { ...event, extra: 'x'.repeat(5000) } } };
+    const done = make({ tasks: [doneTask('a', 'Spesa', NOW - HOUR)], stats: heavy });
+    const alone = S.diff(S.toRecords(done), {});
+    assertEqual([kinds(alone.changes), alone.skipped], [[], 1]);
+    const gone = S.diff(S.toRecords(make({ stats: heavy })), { 'task:a': { rev: 2, body: task('a', 'Spesa') } });
+    assertEqual([kinds(gone.changes), gone.skipped], [['task:a:-'], 1], 'l\'attività cancellata sparisce anche altrove');
+  });
+
   test('sync: i dati di prima non scendono mai sotto la base', () => {
     const records = new Map([['legacy:points', { kind: 'legacy', id: 'points', body: { points: 5 } }]]);
     assertEqual(S.diff(records, { 'legacy:points': { rev: 2, body: { points: 9 } } }).changes, [], 'più basso: niente');
@@ -911,5 +933,28 @@
       assertEqual([d.state.stats.totalPoints, d.state.stats.done.a.at], [POINTS, NOW - HOUR]);
       assertEqual(d.state.stats.legacy.days, {}, 'niente nei dati di prima');
     });
+  });
+
+  test('sync: un\'attività completata troppo grande resta qui con il suo completamento, poi partono insieme', async () => {
+    const server = fakeServer();
+    const one = device(make({ tasks: [task('g', 'Lunga')] }), server);
+    await one.run();
+    const two = device(make(), server);
+    await two.run();
+    const long = { ...byId(one.state, 'g'), note: 'x'.repeat(5000) };
+    const done = P.setDone({ ...one.state, tasks: [long] }, 'g', true, NOW - HOUR);
+    one.state = { ...one.state, tasks: done.tasks, stats: done.stats };
+    assertEqual((await one.run()).skipped, 1);
+    assertEqual([server.body('task:g').done, server.body('done:g')], [false, undefined], 'sul server niente');
+    const posts = server.posts;
+    await two.run();
+    await one.run();
+    assertEqual([byId(two.state, 'g').done, server.posts], [false, posts], 'altrove resta da fare, e nessuno manda niente');
+    assert(one.state.stats.done.g, 'qui il completamento resta');
+    // La nota accorciata: attività e completamento partono insieme
+    one.state = { ...one.state, tasks: one.state.tasks.map(t => (t.id === 'g' ? { ...t, note: 'corta' } : t)) };
+    assertEqual((await one.run()).skipped, 0);
+    await two.run();
+    assertEqual([byId(two.state, 'g').done, two.state.stats.done.g.at, two.state.stats.totalPoints], [true, NOW - HOUR, POINTS]);
   });
 })();
