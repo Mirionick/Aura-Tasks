@@ -71,10 +71,14 @@
     assertEqual(AV.overrideStale(null, '2026-12-07', at('2026-12-09', 9)), false);
   });
 
-  test('volto: il tour ha al massimo 4 schermate, più il consenso solo se serve', () => {
+  test('volto: il tour ha al massimo 4 schermate, più il consenso e l\'invito ad accedere solo se servono', () => {
     assertEqual(AV.tourSteps({ consent: false }), ['focus', 'agenda', 'motivation', 'me']);
     assertEqual(AV.tourSteps({ consent: true }), ['focus', 'agenda', 'motivation', 'me', 'consent']);
     assert(AV.tourSteps({ consent: true }).filter(step => step !== 'consent').length <= 4);
+    assertEqual(AV.tourSteps({ consent: false, account: true }), ['focus', 'agenda', 'motivation', 'me', 'account']);
+    assertEqual(AV.tourSteps({ consent: true, account: true }), ['focus', 'agenda', 'motivation', 'me', 'consent', 'account'],
+      'l\'invito per ultimo: «Accedi con Google» porta fuori da Aura');
+    assertEqual(AV.tourSteps({ consent: true, account: false }), ['focus', 'agenda', 'motivation', 'me', 'consent']);
   });
 
   test('volto: le risposte della sera sono fisse, cambiano con il giorno e non parlano di ciò che non è stato fatto', () => {

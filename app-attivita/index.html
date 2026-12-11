@@ -1721,6 +1721,16 @@
             <button class="btn btn--ghost" id="tour-consent-later" type="button">Non ora</button>
           </div>
         </section>
+        <!-- L'invito ad accedere, dopo il tour (P-002, passo 5b): le due scelte con lo stesso peso; «Continua senza account» non
+             torna più su questo dispositivo, l'accesso resta nelle Impostazioni (js/ui-avatar.js) -->
+        <section class="tour__step consent" data-step="account" aria-labelledby="tour-account-title" hidden>
+          <h3 class="consent__title tour__title" id="tour-account-title" tabindex="-1">Le tue attività su tutti i tuoi dispositivi?</h3>
+          <p class="consent__text">Con l'accesso con Google, attività, premi e punti restano uguali sul telefono e sul computer. È facoltativo: Aura funziona anche senza account, e l'accesso resta nelle Impostazioni.</p>
+          <div class="consent__actions">
+            <button class="btn btn--soft" id="tour-account-in" type="button">Accedi con Google</button>
+            <button class="btn btn--soft" id="tour-account-out" type="button">Continua senza account</button>
+          </div>
+        </section>
         <p class="tour__count" id="tour-count"></p>
       </div>
       <div class="sheet__footer tour__nav" id="tour-nav">

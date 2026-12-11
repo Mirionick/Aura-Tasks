@@ -320,7 +320,8 @@
    * dell'Agenda (agendaView: 'month' o 'week', vedi Aura.agenda), obiettivo della settimana in Motivazione (weeklyGoal:
    * 5, 10, 15, 20, 30 o 50; null = nessun obiettivo, vedi Aura.motivation), musica nel focus (music: servizio scelto,
    * rimando dell'avviso, ultimo umore, carosello ridotto; vedi Aura.music), volto di Aura (avatar: presentazione, saluto
-   * e domanda della sera; vedi Aura.avatar). Le preferenze non vanno nel backup.
+   * e domanda della sera; vedi Aura.avatar), «Continua senza account» scelto alla fine del tour (withoutAccount: l'invito
+   * ad accedere non torna più su questo dispositivo; docs/sincronizzazione.md). Le preferenze non vanno nel backup.
    * I valori non validi tornano a quelli di partenza; i campi sconosciuti vengono conservati.
    */
   function sanitizePrefs(raw) {
@@ -340,7 +341,8 @@
       agendaView: AG.AGENDA.views.includes(base.agendaView) ? base.agendaView : AG.AGENDA.views[0],
       weeklyGoal: MO.sanitizeGoal(base.weeklyGoal),
       music: MU.sanitize(base.music),
-      avatar: AV.sanitize(base.avatar)
+      avatar: AV.sanitize(base.avatar),
+      withoutAccount: base.withoutAccount === true
     };
   }
 

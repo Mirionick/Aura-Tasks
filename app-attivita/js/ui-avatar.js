@@ -196,6 +196,8 @@
 
   let steps = [];
   let index = 0;
+  // Le schermate con le loro scelte al posto di «Avanti» (e senza «Salta» né il conto): il consenso e l'invito ad accedere.
+  const ACTIONS = ['consent', 'account'];
 
   const stepSection = name => els.steps.find(section => section.dataset.step === name);
 
@@ -208,7 +210,8 @@
       assistant().renderStrip();
     }
     const server = available();
-    steps = AV.tourSteps({ consent: server && !active() });
+    // L'invito ad accedere (passo 5b): con il server, senza l'accesso, se qui non si è scelto «Continua senza account»
+    steps = AV.tourSteps({ consent: server && !active(), account: server && !ctx.getPrefs().withoutAccount && ctx.offerAccount() });
     els.tourServer.forEach(el => { el.hidden = !server; });
     els.tourLocal.forEach(el => { el.hidden = server; });
     els.tourVoice.forEach(el => { el.hidden = !(server && assistant().voiceCanRecord()); });
@@ -225,12 +228,12 @@
   function showStep(at, direction) {
     index = at;
     const name = steps[at];
-    const consent = name === 'consent';
-    const screens = steps.filter(step => step !== 'consent').length;
+    const action = ACTIONS.includes(name);
+    const screens = steps.filter(step => !ACTIONS.includes(step)).length;
     els.steps.forEach(section => { section.hidden = section.dataset.step !== name; });
-    els.count.textContent = consent ? '' : (at + 1) + ' di ' + screens;
-    els.skip.hidden = consent;
-    els.nav.hidden = consent;
+    els.count.textContent = action ? '' : (at + 1) + ' di ' + screens;
+    els.skip.hidden = action;
+    els.nav.hidden = action;
     els.back.hidden = at === 0;
     els.next.textContent = at === steps.length - 1 ? LABELS.done : LABELS.next;
     if (!direction) return;
@@ -249,10 +252,10 @@
     if (index > 0) showStep(index - 1, -1);
   }
 
-  /** «Salta»: al consenso, se c'è e non ci siamo ancora; altrimenti il tour si chiude. */
+  /** «Salta»: alla prima schermata con una scelta (il consenso, l'invito ad accedere), se c'è; altrimenti il tour si chiude. */
   function onSkip() {
-    const at = steps.indexOf('consent');
-    if (at > index) showStep(at, 1);
+    const at = steps.findIndex((step, i) => i > index && ACTIONS.includes(step));
+    if (at !== -1) showStep(at, 1);
     else closeTour();
   }
 
@@ -260,11 +263,29 @@
     ctx.closeSheet(els.tour);
   }
 
+  /** Dopo una scelta: la schermata dopo (l'invito ad accedere dopo il consenso), oppure il tour si chiude. */
+  function afterChoice() {
+    if (index < steps.length - 1) showStep(index + 1, 1);
+    else closeTour();
+  }
+
   /** «Attiva»: come il consenso del foglio «Aura», con i permessi scelti qui; poi la proposta all'apertura. */
   function onConsentOn() {
     assistant().consent({ autoAdd: els.autoAdd.checked, autoEdit: els.autoEdit.checked }, { propose: true });
-    closeTour();
     ctx.showToast(LABELS.on);
+    afterChoice();
+  }
+
+  /** «Accedi con Google»: il foglio «Account» si apre e l'accesso parte (js/ui-account.js). */
+  function onAccountIn() {
+    closeTour();
+    ctx.signIn();
+  }
+
+  /** «Continua senza account»: l'invito non torna più su questo dispositivo; l'accesso resta nelle Impostazioni. */
+  function onAccountOut() {
+    ctx.setPrefs({ withoutAccount: true });
+    afterChoice();
   }
 
   /* ---------- Avvio ---------- */
@@ -275,7 +296,8 @@
       'row:suggest-row', 'avatar:aura-avatar', 'face:aura-face', 'sayFace:assist-face', 'tour:tour-sheet',
       'tourFace:tour-face', 'skip:tour-skip', 'count:tour-count', 'nav:tour-nav', 'back:tour-back', 'next:tour-next',
       'consentText:tour-consent-text', 'autoAdd:tour-auto-add', 'autoEdit:tour-auto-edit',
-      'consentOn:tour-consent-on', 'consentLater:tour-consent-later', 'sayLine:assist-line'
+      'consentOn:tour-consent-on', 'consentLater:tour-consent-later', 'sayLine:assist-line',
+      'accountIn:tour-account-in', 'accountOut:tour-account-out'
     ].forEach(pair => {
       const [key, id] = pair.split(':');
       els[key] = byId(id);
@@ -301,7 +323,9 @@
     els.next.addEventListener('click', onNext);
     els.back.addEventListener('click', onBack);
     els.consentOn.addEventListener('click', onConsentOn);
-    els.consentLater.addEventListener('click', closeTour);
+    els.consentLater.addEventListener('click', afterChoice);
+    els.accountIn.addEventListener('click', onAccountIn);
+    els.accountOut.addEventListener('click', onAccountOut);
     els.tour.addEventListener('close', () => rest('tour'));
     document.addEventListener('visibilitychange', () => {
       if (document.visibilityState === 'visible') shown();

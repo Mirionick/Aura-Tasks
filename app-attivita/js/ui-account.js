@@ -438,8 +438,11 @@
     els.sheet.setAttribute('aria-busy', String(Boolean(busy)));
   }
 
-  /** Apre il foglio dall'inizio e chiede lo stato al server. `keepMessage`: l'esito appena scritto resta. */
-  function open({ keepMessage = false } = {}) {
+  /**
+   * Apre il foglio dall'inizio e chiede lo stato al server. `keepMessage`: l'esito appena scritto resta; `ask`: false
+   * quando l'accesso parte subito (signIn), che lo chiede da sé.
+   */
+  function open({ keepMessage = false, ask = true } = {}) {
     if (!keepMessage) message = null;
     asking = false;
     account = A.loadSession();
@@ -447,7 +450,17 @@
     ctx.setAutofocus(els.sheet, els.heading);
     ctx.openSheet(els.sheet);
     ctx.showPart(els.sheet, null);
-    check();
+    if (ask) check();
+  }
+
+  /** «Accedi con Google» dal tour (js/ui-avatar.js): il foglio si apre e l'accesso parte subito; con l'accesso, solo il foglio. */
+  function signIn() {
+    if (A.loadSession()) {
+      open();
+      return;
+    }
+    open({ ask: false });
+    onSignIn();
   }
 
   /* ---------- Avvio ---------- */
@@ -501,6 +514,7 @@
       open,
       resume,
       state,
+      signIn,
       signedIn: () => Boolean(account),
       signOut: onSignOut,
       withSession,

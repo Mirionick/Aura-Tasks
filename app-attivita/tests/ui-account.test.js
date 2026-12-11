@@ -658,4 +658,20 @@
     assertEqual(el('account-status').textContent, TEXTS.expired);
     assertEqual(log.told.filter(name => name === 'out').length, 2);
   });
+  accountTest('«Accedi con Google» dal tour: il foglio si apre e l\'accesso parte subito, con una domanda sola al server', async ({ init, log, el, count }) => {
+    const ui = init();
+    ui.signIn();
+    assertEqual(log.opened, 1, 'il foglio «Account» si apre');
+    assertEqual(el('account-status').textContent, 'Ti porto da Google…');
+    await until(() => log.navigated.length === 1, 'va al server');
+    assertEqual(count('accountConfig'), 1, 'Google attivo, chiesto una volta');
+    assertEqual(count('accountStatus'), 0);
+
+    // Con l'accesso già fatto (in un'altra finestra), solo il foglio
+    A.saveSession(fresh());
+    init().signIn();
+    assertEqual(log.opened, 2);
+    await until(() => count('accountStatus') === 1, 'stato chiesto, come all\'apertura');
+    assertEqual(log.navigated.length, 1, 'non riparte verso Google');
+  });
 })();

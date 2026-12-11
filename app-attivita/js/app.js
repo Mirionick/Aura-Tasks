@@ -2953,7 +2953,10 @@
     closeSheet,
     setupSheet,
     setAutofocus,
-    showToast
+    showToast,
+    // L'invito ad accedere in fondo al tour (passo 5b): solo senza l'accesso; «Accedi con Google» apre il foglio «Account»
+    offerAccount: () => !accountCtl.state().signedIn,
+    signIn: () => accountCtl.signIn()
   });
   // Il foglio «Claude» (P-006, passo 6.2): i passi, il codice, i collegamenti. Lo stato sta solo in memoria; quando
   // cambia, si aggiornano le righe di «Impostazioni» e la frase della privacy (syncRemoteBadges).

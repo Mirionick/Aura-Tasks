@@ -107,9 +107,13 @@
     return kind === 'evening' && since !== utils.todayISO(now);
   }
 
-  /** Le schermate del tour, in ordine; il consenso in fondo solo se serve (c'è il server e l'assistente è spento). */
-  function tourSteps({ consent }) {
-    return consent ? TOUR.concat('consent') : TOUR.slice();
+  /**
+   * Le schermate del tour, in ordine. In fondo, solo se servono: il consenso (c'è il server e l'assistente è spento) e
+   * l'invito ad accedere (c'è il server, non c'è l'accesso e qui non si è scelto «Continua senza account»; passo 5b).
+   * L'invito è l'ultima: «Accedi con Google» porta fuori da Aura.
+   */
+  function tourSteps({ consent, account = false }) {
+    return TOUR.concat(consent ? ['consent'] : [], account ? ['account'] : []);
   }
 
   /** La risposta fissa della sera: una delle tre del suo umore, scelta dal giorno (lo stesso giorno, la stessa risposta). */
