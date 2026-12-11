@@ -189,13 +189,15 @@ async function applyChanges(env, deps, accountId, changes) {
 /**
  * Le cancellazioni di oltre 180 giorni. Prima si ricorda in pruned_seq la loro rev più alta (un dispositivo fermo da
  * prima di quella ricomincia da capo: `full`) e si tolgono dal conto dei record dell'account, poi si cancellano.
+ * La pulizia porta avanti anche il seq dell'account, senza un record con quella rev: un invio che ha letto prima della
+ * pulizia non passa la guardia e rilegge, invece di ricreare una cancellazione appena tolta senza contarla tra i record.
  */
 export function syncCleanupStatements(env, now) {
   const cutoff = now - SYNC_LIMITS.tombstoneDays * DAY;
   const old = 'FROM sync_records AS r WHERE r.account_id = sync_accounts.account_id AND r.deleted = 1 AND r.updated_at < ?';
   return [
     env.DB.prepare(
-      'UPDATE sync_accounts SET pruned_seq = MAX(pruned_seq, (SELECT MAX(r.rev) ' + old + ')), ' +
+      'UPDATE sync_accounts SET seq = seq + 1, pruned_seq = MAX(pruned_seq, (SELECT MAX(r.rev) ' + old + ')), ' +
       'records = records - (SELECT COUNT(*) ' + old + ') ' +
       'WHERE account_id IN (SELECT account_id FROM sync_records WHERE deleted = 1 AND updated_at < ?)'
     ).bind(cutoff, cutoff, cutoff),
