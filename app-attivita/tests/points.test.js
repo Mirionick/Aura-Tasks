@@ -527,6 +527,30 @@
     }
   });
 
+  test('completamenti: anche un\'attività con id «__proto__» (da un backup scritto a mano) ha il suo, come le altre', () => {
+    const odd = task({ id: '__proto__' });
+    const own = stats => Object.prototype.hasOwnProperty.call(stats.done, '__proto__');
+    const one = P.setDone(state([odd]), '__proto__', true, at(29, 10));
+    assert(own(one.stats) && Object.getPrototypeOf(one.stats.done) === Object.prototype, 'un completamento come gli altri, e il registro resta un oggetto normale');
+    assertEqual([Object.keys(one.stats.done), one.stats.days, one.stats.totalPoints], [['__proto__'], { '2026-10-29': { done: 1, points: 24 } }, 24]);
+    const read = storage.parse(storage.serialize({ version: storage.SCHEMA_VERSION, tasks: one.tasks, rewards: [], stats: one.stats }));
+    assert(own(read.stats), 'salvato e riletto');
+    assertEqual([read.stats.done.__proto__, read.stats.totalPoints], [one.stats.done.__proto__, 24]);
+    const undone = P.setDone({ tasks: one.tasks, stats: one.stats }, '__proto__', false, at(29, 11));
+    assertEqual([Object.keys(undone.stats.done), undone.stats.days, undone.stats.totalPoints], [[], {}, 0], '«Annulla» lo toglie');
+    // Dalla versione 8: il suo completamento nasce come quello delle altre, con i numeri identici.
+    const v8 = { version: 8, tasks: one.tasks, stats: { totalPoints: 24, bestStreak: 1, milestones: [], days: { '2026-10-29': { done: 1, points: 24 } } } };
+    const migrated = storage.parse(JSON.stringify(v8));
+    assert(own(migrated.stats), 'dalla v8');
+    assertEqual([migrated.stats.days, migrated.stats.totalPoints, migrated.stats.legacy], [v8.stats.days, 24, P.emptyLegacy()]);
+    assertEqual(P.rebuildStats(one.tasks).done, one.stats.done, 'e ricostruendo il registro');
+    // Il completamento di un'attività «__proto__» già eliminata (lì nessuna attività lo rifà): la pulizia lo tiene.
+    const clean = P.sanitizeDone(JSON.parse('{"__proto__":{"day":"2026-10-29","points":24,"at":5}}'));
+    assert(Object.prototype.hasOwnProperty.call(clean, '__proto__') && Object.getPrototypeOf(clean) === Object.prototype, 'pulito, resta');
+    const kept = storage.parse(storage.serialize({ version: storage.SCHEMA_VERSION, tasks: [], rewards: [], stats: one.stats }));
+    assertEqual([Object.keys(kept.stats.done), kept.stats.days, kept.stats.legacy], [['__proto__'], one.stats.days, P.emptyLegacy()], 'attività eliminata: resta nella storia');
+  });
+
   test('sanitizeDone e sanitizeLegacy: solo eventi e dati di prima validi; i campi sconosciuti restano', () => {
     assertEqual(P.sanitizeDone({
       a: { day: '2026-10-29', points: 24, at: 5, extra: 1 },

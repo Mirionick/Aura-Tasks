@@ -56,6 +56,14 @@
 
   // Le parti del registro della versione 9; vuote se mancano (un registro di prima, mai passato da parse()).
   const doneOf = stats => (stats && isPlainObject(stats.done) ? stats.done : {});
+  // I completamenti sono per id dell'attività, e un id può essere un testo qualsiasi, anche «__proto__» (da un backup
+  // scritto a mano): si leggono e si scrivono solo come proprietà proprie, mai con l'assegnazione semplice, che con
+  // «__proto__» cambierebbe il prototipo dell'oggetto invece di aggiungere il completamento (nota di Codex sulla PR 36).
+  const own = (map, key) => (Object.prototype.hasOwnProperty.call(map, key) ? map[key] : undefined);
+  const put = (map, key, value) => {
+    Object.defineProperty(map, key, { value, enumerable: true, writable: true, configurable: true });
+    return map;
+  };
   const logOf = stats => (stats && Array.isArray(stats.focusLog) ? stats.focusLog : []);
   const legacyOf = stats => (stats && isPlainObject(stats.legacy) ? stats.legacy : emptyLegacy());
 
@@ -215,13 +223,13 @@
     const legacy = legacyOf(stats);
     const missing = [];
     tasks.forEach(task => {
-      const event = done[task.id];
+      const event = own(done, task.id);
       if (!task.done) {
         delete done[task.id];
         return;
       }
       if (event && event.at === task.completedAt) {
-        if (event.points !== task.pointsAwarded) done[task.id] = { ...event, points: task.pointsAwarded };
+        if (event.points !== task.pointsAwarded) put(done, task.id, { ...event, points: task.pointsAwarded });
         return;
       }
       delete done[task.id];
@@ -254,7 +262,7 @@
     missing
       .sort((a, b) => (a.day < b.day ? -1 : a.day > b.day ? 1 : a.task.completedAt - b.task.completedAt))
       .forEach(({ task }) => {
-        done[task.id] = { day: placed.get(task.id), points: task.pointsAwarded, at: task.completedAt };
+        put(done, task.id, { day: placed.get(task.id), points: task.pointsAwarded, at: task.completedAt });
       });
 
     // Quello che i numeri salvati hanno in più degli eventi entra nei dati di prima, con il massimo.
@@ -293,7 +301,7 @@
     Object.keys(raw).forEach(id => {
       const entry = raw[id];
       if (!id || !isPlainObject(entry) || !utils.isISODate(entry.day) || !isCount(entry.points)) return;
-      done[id] = { ...entry, at: Number.isFinite(entry.at) ? entry.at : null };
+      put(done, id, { ...entry, at: Number.isFinite(entry.at) ? entry.at : null });
     });
     return done;
   }
@@ -349,7 +357,7 @@
     const points = done ? pointsFor(task) : task.pointsAwarded || 0;
     const { tasks, next } = T.toggleDone(state.tasks, id, done, now, done ? points : null);
     const events = { ...doneOf(state.stats) };
-    if (done) events[id] = { day: today, points, at: now };
+    if (done) put(events, id, { day: today, points, at: now });
     else delete events[id];
 
     const changed = derive({ ...state.stats, done: events });
@@ -370,7 +378,7 @@
     const done = {};
     tasks.filter(task => task.done && Number.isFinite(task.completedAt)).forEach(task => {
       const points = Number.isInteger(task.pointsAwarded) ? task.pointsAwarded : pointsFor(task);
-      done[task.id] = { day: utils.todayISO(task.completedAt), points, at: task.completedAt };
+      put(done, task.id, { day: utils.todayISO(task.completedAt), points, at: task.completedAt });
     });
     const empty = emptyStats();
     const spent = previous && Array.isArray(previous.spent) ? previous.spent : empty.spent;
