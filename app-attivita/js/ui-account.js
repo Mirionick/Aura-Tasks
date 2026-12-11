@@ -1,14 +1,15 @@
 /*
- * Aura Tasks — accesso con Google, prova tecnica (P-002, passo 5a; specifica in docs/accesso-google.md): la parte che
- * tocca la pagina. Il foglio «Account», aperto dalla riga delle Impostazioni: «Accedi con Google», e con l'accesso
- * fatto la data dell'account, «Esci» ed «Elimina l'account dal server» con la conferma nel foglio.
+ * Aura Tasks — accesso con Google (P-002, passo 5a; specifica in docs/accesso-google.md): la parte che tocca la pagina.
+ * Il foglio «Account», aperto dalla riga delle Impostazioni: «Accedi con Google», e con l'accesso fatto la data
+ * dell'account, la sincronizzazione (js/ui-sync.js, passo 5b), «Esci» ed «Elimina l'account e i dati dal server» con la
+ * conferma nel foglio.
  * «Accedi con Google» porta il telefono al server di Aura, che prosegue verso Google; Google riporta al server, che
  * riporta all'app con un codice di passaggio dopo il «#». All'avvio (resume) il codice sparisce dall'indirizzo e, con il
  * verificatore salvato prima di partire, diventa la sessione di Aura.
  * La sessione si rilegge quando cambia in un'altra finestra (storage) e quando si torna su Aura (visibilitychange,
  * focus): sull'iPhone Google può riportare in una finestra sopra l'app, e chiusa quella l'app deve saperlo.
  * Ciò che chiede al server con la sessione e poi la salva o la cancella (stato e rinnovo, «Esci», «Elimina», il ritorno
- * da Google) passa una finestra alla volta, con un lucchetto del browser (exclusive).
+ * da Google, la sincronizzazione) passa una finestra alla volta, con un lucchetto del browser (exclusive).
  * La logica sta in js/account.js; app.js passa ciò che serve con Aura.accountUI.init().
  */
 (function (Aura) {
@@ -29,10 +30,10 @@
     signedOut: 'Sei uscito: su questo dispositivo non c\'è più l\'accesso.',
     signedOutOffline: 'Sei uscito da questo dispositivo. Il server di Aura non ha risposto: lì l\'accesso scade da solo.',
     deleting: 'Elimino l\'account…',
-    deleted: 'Account eliminato: sul server di Aura non resta niente di tuo.',
+    deleted: 'Account eliminato: sul server di Aura non resta niente di tuo. I dati su questo dispositivo restano.',
     expired: 'L\'accesso non vale più: accedi di nuovo con Google.',
-    deleteExpired: 'L\'accesso non vale più, quindi l\'account non si può eliminare da qui: accedi di nuovo con Google e poi tocca «Elimina l\'account dal server».',
-    deleteRenewed: 'L\'accesso è appena cambiato in un\'altra finestra: tocca di nuovo «Elimina l\'account dal server».',
+    deleteExpired: 'L\'accesso non vale più, quindi l\'account non si può eliminare da qui: accedi di nuovo con Google e poi tocca «Elimina l\'account e i dati dal server».',
+    deleteRenewed: 'L\'accesso è appena cambiato in un\'altra finestra: tocca di nuovo «Elimina l\'account e i dati dal server».',
     noStorage: 'Questo browser non lascia salvare l\'accesso: prova da Aura installata, fuori dalla navigazione privata.',
     notReady: 'Il server di Aura non è ancora pronto per l\'accesso: va aggiornato.',
     odd: 'Il server di Aura ha risposto in modo strano: riprova tra poco.'
@@ -47,7 +48,7 @@
   let trouble = null;    // perché lo stato non si sa (internet, server)
   let checking = false;  // domanda al server in corso, all'apertura del foglio
   let busy = false;      // 'start', 'finish', 'out' o 'delete': un'azione in corso
-  let asking = false;    // la conferma di «Elimina l'account dal server» è aperta
+  let asking = false;    // la conferma di «Elimina l'account e i dati dal server» è aperta
   let message = null;    // { text, tone }: l'esito dell'ultima azione, al posto della riga di stato normale
   let listening = false; // gli ascoltatori della finestra si aggiungono una volta sola
 
@@ -81,6 +82,12 @@
     asking = false;
     message = { text, tone: 'warn' };
     changed();
+    tell('onSignedOut');
+  }
+
+  /** Avvisa chi lo ha chiesto in init() (js/ui-sync.js, attraverso app.js): accesso fatto, uscita, account eliminato. */
+  function tell(name) {
+    if (typeof ctx[name] === 'function') ctx[name]();
   }
 
   /**
@@ -117,6 +124,24 @@
     if ((stored && stored.session) === current.session) return true;
     reload();
     return false;
+  }
+
+  /**
+   * Per la sincronizzazione (js/ui-sync.js): `work(session)` con il lucchetto, dalla sessione salvata adesso (null senza
+   * accesso). Restituisce ciò che restituisce `work`. `work` non chiama altre funzioni che usano il lucchetto.
+   */
+  function withSession(work) {
+    return exclusive(() => {
+      reload();
+      return work(account ? account.session : null);
+    });
+  }
+
+  /** Un 401 della sincronizzazione, dentro withSession(): se la sessione salvata è ancora quella, non vale più. */
+  function expired(session) {
+    const stored = A.loadSession();
+    if (!stored || stored.session !== session) return;
+    signedOutHere(TEXTS.expired);
   }
 
   /** 404 vuol dire che il server è di prima del passo 5a e non conosce ancora questi indirizzi. */
@@ -277,6 +302,7 @@
     trouble = null;
     message = { text: TEXTS.done, tone: 'on' };
     changed();
+    tell('onSignedIn');
   }
 
   /** «Esci»: via la sessione da questo dispositivo, sempre; il server la cancella se risponde, altrimenti scade da sola. */
@@ -302,6 +328,7 @@
     const ok = !result || result.ok || result.status === 401;
     message = { text: ok ? TEXTS.signedOut : TEXTS.signedOutOffline, tone: 'off' };
     changed();
+    tell('onSignedOut');
     els.outTitle.focus(); // il riquadro dell'account è sparito
   }
 
@@ -377,6 +404,7 @@
     account = null;
     message = { text: TEXTS.deleted, tone: 'off' };
     changed();
+    tell('onDeleted');
     els.outTitle.focus();
   }
 
@@ -410,8 +438,11 @@
     els.sheet.setAttribute('aria-busy', String(Boolean(busy)));
   }
 
-  /** Apre il foglio dall'inizio e chiede lo stato al server. `keepMessage`: l'esito appena scritto resta. */
-  function open({ keepMessage = false } = {}) {
+  /**
+   * Apre il foglio dall'inizio e chiede lo stato al server. `keepMessage`: l'esito appena scritto resta; `ask`: false
+   * quando l'accesso parte subito (signIn), che lo chiede da sé.
+   */
+  function open({ keepMessage = false, ask = true } = {}) {
     if (!keepMessage) message = null;
     asking = false;
     account = A.loadSession();
@@ -419,7 +450,17 @@
     ctx.setAutofocus(els.sheet, els.heading);
     ctx.openSheet(els.sheet);
     ctx.showPart(els.sheet, null);
-    check();
+    if (ask) check();
+  }
+
+  /** «Accedi con Google» dal tour (js/ui-avatar.js): il foglio si apre e l'accesso parte subito; con l'accesso, solo il foglio. */
+  function signIn() {
+    if (A.loadSession()) {
+      open();
+      return;
+    }
+    open({ ask: false });
+    onSignIn();
   }
 
   /* ---------- Avvio ---------- */
@@ -469,7 +510,16 @@
     asking = false;
     message = null;
     render();
-    return { open, resume, state };
+    return {
+      open,
+      resume,
+      state,
+      signIn,
+      signedIn: () => Boolean(account),
+      signOut: onSignOut,
+      withSession,
+      expired
+    };
   }
 
   Aura.accountUI = { init };

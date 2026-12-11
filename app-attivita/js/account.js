@@ -1,5 +1,5 @@
 /*
- * Aura Tasks — accesso con Google, prova tecnica (P-002, passo 5a; specifica in docs/accesso-google.md): la logica.
+ * Aura Tasks — accesso con Google (P-002, passo 5a; specifica in docs/accesso-google.md): la logica.
  * Il verificatore PKCE dell'app e la sua challenge, l'indirizzo per cominciare, il ritorno da Google letto dopo il «#»,
  * la sessione di Aura e l'accesso in corso salvati su questo dispositivo, i testi degli errori.
  * Niente DOM e niente rete: la pagina la tocca js/ui-account.js, le richieste stanno in js/remote.js.

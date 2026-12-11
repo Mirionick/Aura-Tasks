@@ -1,5 +1,5 @@
 /*
- * Test di js/account.js (P-002, passo 5a, prova tecnica): il verificatore PKCE e la sua challenge (con l'esempio della
+ * Test di js/account.js (P-002, passo 5a): il verificatore PKCE e la sua challenge (con l'esempio della
  * RFC 7636), il ritorno da Google letto dopo il «#», la sessione e l'accesso in corso salvati su questo dispositivo.
  * "Adesso" è fisso: giovedì 10/12/2026 alle 15:00 (ora locale).
  */

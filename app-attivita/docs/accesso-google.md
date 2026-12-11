@@ -1,20 +1,20 @@
-# Accesso con Google, prova tecnica
+# Accesso con Google
 
 Passo 5a di P-002 (`docs/proposte/P-002.md`), livello A. L'accesso è **facoltativo**: senza account Aura funziona come sempre.
-Per ora serve solo a provare, sull'iPhone e nell'app installata, che Google riporta dentro Aura con i suoi dati. La sincronizzazione (passo 5b) ha una specifica sua, [sincronizzazione.md](sincronizzazione.md): con questo passo **al server non va nessuna attività**; dal 5b, con l'accesso fatto, sì.
+Con l'accesso fatto, attività, premi e punti restano uguali su tutti i dispositivi dello stesso account: è la sincronizzazione del passo 5b, con la sua specifica, [sincronizzazione.md](sincronizzazione.md). Qui c'è come si entra e si esce; che cosa va al server e come si unisce è là. Fino al passo 5b l'accesso era una prova tecnica, e al server non andava nessuna attività.
 
 Codice: `server/src/account.js` (server), `js/account.js` (logica dell'app), `js/ui-account.js` (foglio «Account»). Guida per pubblicarlo: `server/README.md`, «L'accesso con Google».
 
 ## Che cosa vede l'utente
-- In **Impostazioni**, gruppo dei dati, la riga **«Account»**: «Facoltativo · prova tecnica», oppure «Accesso fatto con Google» (verde). Aprendo il file dal computer la riga dice «Solo nell'app pubblicata» e non si apre.
+- In **Impostazioni**, gruppo dei dati, la riga **«Account»**: «Facoltativo · i dati su tutti i tuoi dispositivi», oppure «Accesso fatto con Google» (verde). Aprendo il file dal computer la riga dice «Solo nell'app pubblicata» e non si apre.
 - Il foglio **«Account»**:
-  - una frase che dice che è una prova tecnica e che le attività restano sul telefono;
+  - una frase: l'accesso è facoltativo; con l'accesso attività, premi e punti restano uguali su tutti i tuoi dispositivi, senza Aura funziona come sempre, su questo dispositivo;
   - la riga di stato;
   - senza accesso, il riquadro **«Accedi»** con **«Accedi con Google»**. Se il server non ha Google attivo, il pulsante è spento e la riga lo dice;
-  - con l'accesso, il riquadro **«Il tuo account»**: la data in cui l'account è stato creato, **«Esci»** (solo da questo dispositivo) ed **«Elimina l'account dal server»**, con la conferma nel foglio;
-  - in fondo i due testi sulla privacy (`data-privacy="account"`), copiati anche nel foglio «Privacy», sezione «Account con Google».
+  - con l'accesso, il riquadro **«Il tuo account»**: la data in cui l'account è stato creato, la sincronizzazione (la sua riga di stato e «Sincronizza adesso», vedi [sincronizzazione.md](sincronizzazione.md)), **«Esci»** (solo da questo dispositivo, con la sua nota) ed **«Elimina l'account e i dati dal server»**, con la conferma nel foglio;
+  - in fondo i tre testi sulla privacy (`data-privacy="account"`: che cosa dice Google, la copia dei dati sul server, come si cancella), copiati anche nel foglio «Privacy», sezione «Account con Google».
 - Al ritorno da Google il foglio si apre da solo, con l'esito: «Accesso fatto: Google ti ha riportato in Aura.» oppure il motivo.
-- Con l'accesso fatto, la frase sulla privacy (in fondo a Motivazione, in cima al foglio «Privacy» e, in breve, nella riga «Privacy») nomina l'account e non è più verde: «I dati restano su questo dispositivo: al server di Aura arriva solo il tuo account, senza email né nome.», oppure, se al server arriva già altro, la frase di prima con «, più il tuo account, senza email né nome.» alla fine. Uscendo o eliminando l'account torna quella di prima (dettagli in [impostazioni.md](impostazioni.md), nella parte sul foglio «Privacy»).
+- Con l'accesso fatto, la frase sulla privacy (in fondo a Motivazione, in cima al foglio «Privacy» e, in breve, nella riga «Privacy») dice la copia dei dati e non è più verde: «I dati restano su questo dispositivo e, con l'accesso, una copia sta sul server di Aura per tenerli uguali sui tuoi dispositivi.», con «; al server arrivano anche …» se al server arriva già altro. Uscendo o eliminando l'account torna quella di prima (dettagli in [sincronizzazione.md](sincronizzazione.md), «Privacy», e in [impostazioni.md](impostazioni.md), nella parte sul foglio «Privacy»).
 
 ## Il giro, passo per passo
 1. **L'app** genera un verificatore PKCE (32 byte casuali) e lo salva in `aura-tasks:accesso` con l'ora. Poi chiede al server se Google è attivo (`GET /api/account/config`) e porta il telefono a `GET /auth/google?challenge=<S256 del verificatore>`, navigando, non con `fetch`.
@@ -40,17 +40,17 @@ Se qualcosa va storto, il server torna all'app con `#accesso-errore=<motivo>`:
 ## Sessione e account
 - **Sessione**: `aura.` più 43 caratteri casuali (256 bit). Il punto non c'è mai nei codici dei dispositivi, quindi i due non si confondono. Sul server solo l'impronta SHA-256, con creazione, scadenza (90 giorni) e ultimo uso (segnato al massimo una volta al giorno). Al massimo 10 sessioni per account: oltre, si chiude la più vecchia.
 - **Rinnovo**: aprendo il foglio, se il token ha più di 7 giorni (sull'orologio del telefono) l'app chiede `POST /api/account/refresh`; quello di prima smette subito di valere. Se il server non risponde, si tiene quello di prima e si riprova la volta dopo. Se la risposta si perde dopo che il server ha già cambiato il token, alla domanda dopo l'app riceve 401 ed esce: si rientra con Google.
-- **Stato**: aprendo il foglio, con l'accesso, `GET /api/account`; un 401 toglie l'accesso dal telefono con «L'accesso non vale più: accedi di nuovo con Google.».
-- **Più finestre** (note di Codex sulle PR 33 e 35): le finestre di Aura sullo stesso browser hanno la stessa sessione salvata. Ciò che chiede al server con la sessione e poi la salva o la cancella (stato e rinnovo, «Esci», «Elimina», il ritorno da Google) passa una finestra alla volta, con un lucchetto del browser (Web Locks, nome `aura-tasks:account`), e parte dalla sessione salvata in quel momento. Così due finestre non mandano lo stesso token di più di 7 giorni: la seconda aspetta che la prima abbia salvato quello nuovo e usa quello, e un 401 non può arrivare mentre il token nuovo è ancora in viaggio. «Esci» manda al server la sessione salvata in quel momento. «Elimina» parte solo se la sessione salvata è ancora quella che il foglio mostrava alla conferma; altrimenti chiede di toccare di nuovo («L'accesso è appena cambiato in un'altra finestra: tocca di nuovo «Elimina l'account dal server».»). Nei browser senza Web Locks (di prima del 2022) le finestre non aspettano, ma dopo ogni risposta del server l'app rilegge la sessione salvata prima di salvarla o cancellarla: se un'altra finestra l'ha cambiata intanto (un rinnovo, «Esci», un altro accesso), usa quella e non tocca niente.
+- **Stato**: aprendo il foglio, con l'accesso, `GET /api/account`; un 401 toglie l'accesso dal telefono con «L'accesso non vale più: accedi di nuovo con Google.». Se il 401 arriva alla sincronizzazione con il foglio chiuso, lo dice un avviso con «Accedi».
+- **Più finestre** (note di Codex sulle PR 33 e 35): le finestre di Aura sullo stesso browser hanno la stessa sessione salvata. Ciò che chiede al server con la sessione e poi la salva o la cancella (stato e rinnovo, «Esci», «Elimina», il ritorno da Google) passa una finestra alla volta, con un lucchetto del browser (Web Locks, nome `aura-tasks:account`), e parte dalla sessione salvata in quel momento. Così due finestre non mandano lo stesso token di più di 7 giorni: la seconda aspetta che la prima abbia salvato quello nuovo e usa quello, e un 401 non può arrivare mentre il token nuovo è ancora in viaggio. «Esci» manda al server la sessione salvata in quel momento. «Elimina» parte solo se la sessione salvata è ancora quella che il foglio mostrava alla conferma; altrimenti chiede di toccare di nuovo («L'accesso è appena cambiato in un'altra finestra: tocca di nuovo «Elimina l'account e i dati dal server».»). Nei browser senza Web Locks (di prima del 2022) le finestre non aspettano, ma dopo ogni risposta del server l'app rilegge la sessione salvata prima di salvarla o cancellarla: se un'altra finestra l'ha cambiata intanto (un rinnovo, «Esci», un altro accesso), usa quella e non tocca niente.
 - **«Esci»**: `DELETE /api/account/session`. L'accesso sparisce dal telefono sempre; se il server non risponde, lo si dice («lì l'accesso scade da solo»).
-- **«Elimina l'account dal server»**: `DELETE /api/account`, tutte le sessioni dell'account e, dal passo 5b, tutti i suoi dati sincronizzati (la riga in `sync_accounts` e i record). L'account diventa un segno anonimo (solo la data di creazione, che conta nel limite dei nuovi account del giorno) e sparisce dopo 24 ore. Serve il server: senza risposta non cambia niente, e con l'accesso scaduto lo si dice.
+- **«Elimina l'account e i dati dal server»**: `DELETE /api/account`, tutte le sessioni dell'account e, dal passo 5b, tutti i suoi dati sincronizzati (la riga in `sync_accounts` e i record). L'account diventa un segno anonimo (solo la data di creazione, che conta nel limite dei nuovi account del giorno) e sparisce dopo 24 ore. Serve il server: senza risposta non cambia niente, e con l'accesso scaduto lo si dice.
 - **Account**: l'id è `HMAC-SHA256(ACCOUNT_KEY, "google:" + sub)` in esadecimale. Sul server niente email, niente nome, niente `sub`: solo l'id, la data di creazione e quella dell'ultimo uso. Un account senza sessioni e senza accessi da un anno si cancella.
 - **Separazione**: la sessione vale solo su `/api/account…`; il codice del dispositivo (promemoria, Siri, assistente, Claude) solo sugli indirizzi di sempre, che non cambiano.
 
 ## Dove stanno i dati
 - **Sul telefono**: la sessione in `aura-tasks:account` (`{ session, expiresAt, since, obtainedAt }`); l'accesso in corso in `aura-tasks:accesso` (`{ verifier, startedAt }`), tolto al ritorno. Non in `sessionStorage`: sull'iPhone Google può riportare in una finestra sopra l'app, e il `localStorage` è lo stesso per tutte e due. Per lo stesso motivo il foglio rilegge la sessione con gli eventi `storage`, `focus` e `visibilitychange`.
 - **Il backup non contiene mai l'accesso**: si fa solo con lo stato delle attività.
-- **Sul server** (tabelle in `schema.sql`): `accounts` (id, provider, created_at, seen_at), `account_sessions` (impronta, account, date), `auth_pending` (accessi in corso e codici di passaggio, per impronta, cancellati all'uso o dalla pulizia oraria).
+- **Sul server** (tabelle in `schema.sql`): `accounts` (id, provider, created_at, seen_at), `account_sessions` (impronta, account, date), `auth_pending` (accessi in corso e codici di passaggio, per impronta, cancellati all'uso o dalla pulizia oraria). Dal passo 5b anche `sync_accounts` e `sync_records`, con la copia dei dati (vedi [sincronizzazione.md](sincronizzazione.md)).
 - **Nei log** solo i motivi dei rifiuti, mai codici, token, `sub` o indirizzi.
 
 ## Limiti
@@ -72,7 +72,9 @@ Se qualcosa va storto, il server torna all'app con `#accesso-errore=<motivo>`:
 ## Da provare sull'iPhone (lista finale)
 Sull'iPhone, con Aura installata sulla schermata Home e il server pubblicato con i secrets:
 1. Impostazioni › Account › «Accedi con Google»: si apre Google; scegli l'account.
-2. Google deve riportare **dentro Aura**, con il foglio «Account» aperto e «Accesso fatto». Se invece si apre Safari, o Aura dentro una finestra sopra l'app: chiudila e guarda se Aura, sotto, dice «Accesso fatto con Google» nella riga delle Impostazioni. Annota che cosa succede: decide come fare il passo 5b.
+2. Google deve riportare **dentro Aura**, con il foglio «Account» aperto e «Accesso fatto». Se invece si apre Safari, o Aura dentro una finestra sopra l'app: chiudila e guarda se Aura, sotto, dice «Accesso fatto con Google» nella riga delle Impostazioni. Annota che cosa succede.
 3. Chiudi Aura del tutto e riaprila: l'accesso c'è ancora.
 4. «Esci», poi di nuovo «Accedi con Google»: ritrova lo stesso account (stessa data).
-5. «Elimina l'account dal server» › «Elimina»: «Account eliminato».
+5. «Elimina l'account e i dati dal server» › «Elimina»: «Account eliminato».
+
+Le prove della sincronizzazione tra iPhone e PC sono in [sincronizzazione.md](sincronizzazione.md), «Prove».

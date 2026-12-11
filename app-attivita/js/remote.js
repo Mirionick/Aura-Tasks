@@ -1,8 +1,8 @@
 /*
  * Aura Tasks — collegamento al server di Aura (Cloudflare Workers, cartella server/ del repository):
  * casella del Comando Rapido di Siri (dove arrivano anche le frasi di Claude), promemoria push, assistente
- * (trascrizione della voce e risposte), collegamento di Claude (docs/connettore-claude.md) e accesso con Google
- * (prova tecnica, docs/accesso-google.md).
+ * (trascrizione della voce e risposte), collegamento di Claude (docs/connettore-claude.md), accesso con Google
+ * (docs/accesso-google.md) e sincronizzazione tra dispositivi (docs/sincronizzazione.md).
  * Niente DOM: richieste al server, sottoscrizione push del browser, impostazioni in `aura-tasks:remote`.
  * Le funzioni pure (codice del dispositivo, coda della casella, impostazioni) hanno i loro test in tests/.
  * Tutto è facoltativo: finché l'utente non attiva promemoria, Siri, Claude, l'assistente o l'accesso, l'app non fa nessuna richiesta.
@@ -18,6 +18,7 @@
   const SERVER_OVERRIDE_KEY = 'aura-tasks:server'; // solo per le prove, su localhost o da file://
   const TIMEOUT_MS = 12000;
   const ASSISTANT_TIMEOUT_MS = 25000; // trascrizione e risposta dell'IA possono metterci qualche secondo
+  const SYNC_TIMEOUT_MS = 30000; // una pagina di 500 record o un invio di 200 modifiche, anche con una rete lenta
   const CODE_BYTES = 24; // 192 bit casuali → 32 caratteri
   const CODE_PATTERN = /^[A-Za-z0-9_-]{32,64}$/;
   const INBOX_MAX = 30;
@@ -245,14 +246,18 @@
     claudeCode: code => request('POST', '/api/claude/code', { code }),
     claudeStatus: code => request('GET', '/api/claude', { code }),
     claudeUnlink: code => request('DELETE', '/api/claude', { code }),
-    // Accesso con Google, prova tecnica (vedi docs/accesso-google.md). Qui `session` è la sessione dell'account
-    // («aura.…»), non il codice del dispositivo: sono credenziali diverse, su indirizzi diversi.
+    // Accesso con Google (vedi docs/accesso-google.md). Qui `session` è la sessione dell'account («aura.…»), non il
+    // codice del dispositivo: sono credenziali diverse, su indirizzi diversi.
     accountConfig: () => request('GET', '/api/account/config'),
     accountSession: (code, verifier) => request('POST', '/api/account/session', { body: { code, verifier } }),
     accountStatus: session => request('GET', '/api/account', { code: session }),
     accountRefresh: session => request('POST', '/api/account/refresh', { code: session }),
     accountSignOut: session => request('DELETE', '/api/account/session', { code: session }),
-    accountDelete: session => request('DELETE', '/api/account', { code: session })
+    accountDelete: session => request('DELETE', '/api/account', { code: session }),
+    // Sincronizzazione tra dispositivi (vedi docs/sincronizzazione.md), con la sessione dell'account: una pagina dei
+    // record cambiati dopo `since`, e un invio di modifiche.
+    syncGet: (session, since) => request('GET', '/api/sync?since=' + encodeURIComponent(String(since)), { code: session, timeout: SYNC_TIMEOUT_MS }),
+    syncPost: (session, changes) => request('POST', '/api/sync', { code: session, body: { changes }, timeout: SYNC_TIMEOUT_MS })
   };
 
   /* ---------- Notifiche push del browser ---------- */

@@ -43,6 +43,7 @@
   <script src="js/reminders.js" defer></script>
   <script src="js/remote.js" defer></script>
   <script src="js/account.js" defer></script>
+  <script src="js/sync.js" defer></script>
   <script src="js/motion.js" defer></script>
   <script src="js/settings.js" defer></script>
   <script src="js/claude.js" defer></script>
@@ -54,6 +55,7 @@
   <script src="js/ui-settings.js" defer></script>
   <script src="js/ui-claude.js" defer></script>
   <script src="js/ui-account.js" defer></script>
+  <script src="js/ui-sync.js" defer></script>
   <script src="js/ui-agenda.js" defer></script>
   <script src="js/ui-motivation.js" defer></script>
   <script src="js/ui-rewards.js" defer></script>
@@ -1011,12 +1013,12 @@
 
         <ul class="settings" aria-label="Dati">
           <li>
-            <!-- Accesso con Google, prova tecnica (P-002, passo 5a; js/ui-account.js) -->
+            <!-- Accesso con Google e sincronizzazione (P-002, passi 5a e 5b; js/ui-account.js e js/ui-sync.js) -->
             <button class="setting" id="setting-account" type="button" aria-haspopup="dialog">
               <svg class="icon setting__icon" aria-hidden="true" focusable="false"><use href="#i-user"></use></svg>
               <span class="setting__text">
                 <span class="setting__name">Account</span>
-                <span class="setting__state" id="setting-account-state">Facoltativo · prova tecnica</span>
+                <span class="setting__state" id="setting-account-state">Facoltativo · i dati su tutti i tuoi dispositivi</span>
               </span>
               <svg class="icon setting__go" aria-hidden="true" focusable="false"><use href="#i-arrow-right"></use></svg>
             </button>
@@ -1093,8 +1095,8 @@
             <svg class="icon" aria-hidden="true" focusable="false"><use href="#i-lock"></use></svg>
             Sul telefono
           </h3>
-          <p class="panel__text">Attività, punti, serie, premi, acquisti del negozio, minuti di focus e impostazioni restano nella memoria di questo browser, su questo dispositivo. Anche con l'accesso con Google: per ora nessuna di queste cose va sul server.</p>
-          <p class="panel__text">Se i dati del browser vengono cancellati, si perdono: con un backup ne tieni una copia in un file.</p>
+          <p class="panel__text">Attività, punti, serie, premi, acquisti del negozio, minuti di focus e impostazioni restano nella memoria di questo browser, su questo dispositivo. Con l'accesso con Google una copia di tutto, tranne le impostazioni, sta anche sul server di Aura, per averli uguali sui tuoi dispositivi: lo dice «Account con Google», qui sotto.</p>
+          <p class="panel__text">Se i dati del browser vengono cancellati, si perdono: con un backup ne tieni una copia in un file, e con l'accesso con Google tornano quando rientri.</p>
         </section>
 
         <p class="sheet__text">Promemoria, Comando Rapido di Siri, Claude, assistente e accesso con Google sono facoltativi: finché non li attivi, al server di Aura non arriva niente.</p>
@@ -1147,7 +1149,7 @@
           <div class="privacy-copy" data-privacy-copy="backup"></div>
         </section>
 
-        <p class="sheet__text">Per cancellare dal server ciò che riguarda questo dispositivo: Impostazioni, poi «Scollega questo dispositivo». Per l'account: Impostazioni, «Account», poi «Elimina l'account dal server».</p>
+        <p class="sheet__text">Per cancellare dal server ciò che riguarda questo dispositivo: Impostazioni, poi «Scollega questo dispositivo». Per l'account e i dati sincronizzati: Impostazioni, «Account», poi «Elimina l'account e i dati dal server».</p>
       </div>
     </div>
   </dialog>
@@ -1217,8 +1219,8 @@
     </div>
   </dialog>
 
-  <!-- Foglio «Account» (P-002, passo 5a, prova tecnica; js/ui-account.js, docs/accesso-google.md): accedi con Google,
-       esci, elimina l'account. Per ora serve a provare che Google riporta dentro Aura: la sincronizzazione verrà dopo -->
+  <!-- Foglio «Account» (P-002, passi 5a e 5b; js/ui-account.js e js/ui-sync.js, docs/accesso-google.md e
+       docs/sincronizzazione.md): accedi con Google, la sincronizzazione, esci, elimina l'account e i dati dal server -->
   <dialog class="sheet sheet--small" id="account-sheet" aria-labelledby="account-sheet-title">
     <div class="sheet__panel">
       <header class="sheet__header">
@@ -1228,7 +1230,7 @@
         </button>
       </header>
       <div class="sheet__body">
-        <p class="sheet-intro">Prova tecnica: l'accesso con Google è facoltativo, e per ora serve solo a controllare che Google ti riporti dentro Aura. Le attività restano su questo dispositivo; la sincronizzazione tra telefono e computer arriverà dopo.</p>
+        <p class="sheet-intro">L'accesso con Google è facoltativo: con l'accesso, attività, premi e punti restano uguali su tutti i tuoi dispositivi. Senza, Aura funziona come sempre, su questo dispositivo.</p>
         <p class="status" id="account-status" data-tone="off" role="status">Non hai fatto l'accesso: Aura funziona come sempre, senza account.</p>
 
         <!-- Senza accesso -->
@@ -1237,22 +1239,37 @@
             <svg class="icon" aria-hidden="true" focusable="false"><use href="#i-user"></use></svg>
             Accedi
           </h3>
-          <p class="panel__text">Si apre la pagina di Google: scegli il tuo account, e Google ti riporta qui.</p>
+          <p class="panel__text">Si apre la pagina di Google: scegli il tuo account, e Google ti riporta qui. Le attività di questo dispositivo si uniscono a quelle dell'account.</p>
           <button class="btn btn--primary btn--block" id="account-sign-in" type="button">Accedi con Google</button>
         </section>
 
-        <!-- Con l'accesso fatto: la data dell'account, «Esci», «Elimina l'account dal server» con la conferma -->
+        <!-- Con l'accesso fatto: la data dell'account, la sincronizzazione, «Esci», «Elimina l'account e i dati dal server» con
+             la conferma -->
         <section class="panel" id="account-in" aria-labelledby="account-in-title" hidden>
           <h3 class="panel__title" id="account-in-title" tabindex="-1">
             <svg class="icon" aria-hidden="true" focusable="false"><use href="#i-check"></use></svg>
             Il tuo account
           </h3>
           <p class="panel__text" id="account-since">Account di Aura collegato al tuo account Google.</p>
+          <!-- La sincronizzazione (js/ui-sync.js): la riga di stato, «Sincronizza adesso», la domanda per un altro account
+               (mentre è aperta, «Esci» qui sotto e la sua nota si nascondono: la domanda ha il suo «Esci») -->
+          <div class="sync" id="sync-box">
+            <p class="status sync__status" id="sync-status" data-tone="off" role="status" tabindex="-1">Non ancora sincronizzato.</p>
+            <button class="btn btn--soft btn--block" id="sync-now" type="button">Sincronizza adesso</button>
+            <div class="sync__question" id="sync-question" hidden>
+              <p class="panel__text" id="sync-question-text" tabindex="-1"><b>Su questo dispositivo ci sono i dati di un altro account.</b> Li unisco a questo?</p>
+              <div class="panel__actions">
+                <button class="btn btn--primary" id="sync-join" type="button">Unisci</button>
+                <button class="btn btn--ghost" id="sync-leave" type="button">Esci</button>
+              </div>
+              <p class="panel__note">«Unisci» porta in questo account anche i dati di qui. «Esci» toglie l'accesso e non unisce niente.</p>
+            </div>
+          </div>
           <button class="btn btn--soft btn--block" id="account-sign-out" type="button">Esci</button>
-          <p class="panel__note">«Esci» toglie l'accesso solo da questo dispositivo: l'account resta, e ci rientri con Google.</p>
-          <button class="btn btn--ghost btn--small btn--danger account-delete" id="account-delete" type="button">Elimina l'account dal server</button>
+          <p class="panel__note" id="account-sign-out-note">«Esci» toglie l'accesso solo da questo dispositivo: i dati restano qui, l'account tiene la sua copia, e ci rientri con Google.</p>
+          <button class="btn btn--ghost btn--small btn--danger account-delete" id="account-delete" type="button">Elimina l'account e i dati dal server</button>
           <div class="account-confirm" id="account-confirm" hidden>
-            <p class="panel__text" id="account-confirm-text" tabindex="-1"><b>Eliminare l'account?</b> Il server di Aura lo cancella, con l'accesso su ogni dispositivo. Le attività su questo telefono restano.</p>
+            <p class="panel__text" id="account-confirm-text" tabindex="-1"><b>Eliminare l'account e i dati dal server?</b> Il server di Aura cancella l'account, i dati sincronizzati e l'accesso su ogni dispositivo. I dati su questo dispositivo restano.</p>
             <div class="panel__actions">
               <button class="btn btn--danger" id="account-confirm-ok" type="button">Elimina</button>
               <button class="btn btn--ghost" id="account-confirm-cancel" type="button">Annulla</button>
@@ -1261,7 +1278,8 @@
         </section>
 
         <p class="panel__note" data-privacy="account">Google dice ad Aura solo un numero che identifica il tuo account: Aura non chiede né l'email né il nome. Sul server resta un'impronta di quel numero, da cui non si risale a te, con la data in cui hai creato l'account e quella dell'ultimo uso.</p>
-        <p class="panel__note" data-privacy="account">Per ora al server non va nessuna attività. L'accesso resta su questo dispositivo e non finisce nel backup.</p>
+        <p class="panel__note" data-privacy="account">Con l'accesso, il server conserva una copia di attività, premi, completamenti, minuti di focus, riscatti, acquisti, sfide e aspetto, legata all'account, per tenerli uguali sui tuoi dispositivi. Non conserva tema, preferenze e dati dell'assistente. La copia non è cifrata: chi gestisce il server potrebbe leggerla.</p>
+        <p class="panel__note" data-privacy="account">Si cancella con «Elimina l'account e i dati dal server», oppure da sola dopo un anno senza usare l'account. L'accesso resta su questo dispositivo e non finisce nel backup.</p>
       </div>
     </div>
   </dialog>
@@ -1702,6 +1720,16 @@
           <div class="consent__actions">
             <button class="btn btn--primary" id="tour-consent-on" type="button">Attiva</button>
             <button class="btn btn--ghost" id="tour-consent-later" type="button">Non ora</button>
+          </div>
+        </section>
+        <!-- L'invito ad accedere, dopo il tour (P-002, passo 5b): le due scelte con lo stesso peso; «Continua senza account» non
+             torna più su questo dispositivo, l'accesso resta nelle Impostazioni (js/ui-avatar.js) -->
+        <section class="tour__step consent" data-step="account" aria-labelledby="tour-account-title" hidden>
+          <h3 class="consent__title tour__title" id="tour-account-title" tabindex="-1">Le tue attività su tutti i tuoi dispositivi?</h3>
+          <p class="consent__text">Con l'accesso con Google, attività, premi e punti restano uguali sul telefono e sul computer. È facoltativo: Aura funziona anche senza account, e l'accesso resta nelle Impostazioni.</p>
+          <div class="consent__actions">
+            <button class="btn btn--soft" id="tour-account-in" type="button">Accedi con Google</button>
+            <button class="btn btn--soft" id="tour-account-out" type="button">Continua senza account</button>
           </div>
         </section>
         <p class="tour__count" id="tour-count"></p>
