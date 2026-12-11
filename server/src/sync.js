@@ -9,7 +9,7 @@
  * li ha scritti e li rimanda senza rileggerli. Nei log non finiscono mai corpi, id o account.
  */
 import { requireSession } from './account.js';
-import { HttpError, jsonText, randomToken, readJson } from './http.js';
+import { HttpError, jsonText, randomToken, readJsonBytes } from './http.js';
 import { ACCOUNT_TEXTS, SYNC_TEXTS } from './text.js';
 
 const DAY = 24 * 60 * 60 * 1000;
@@ -18,7 +18,7 @@ const DAY = 24 * 60 * 60 * 1000;
 export const SYNC_LIMITS = {
   page: 500,              // record per pagina del GET
   changes: 200,           // modifiche per invio
-  request: 256 * 1024,    // caratteri di un invio
+  request: 256 * 1024,    // byte (UTF-8) di un invio, contati anche senza Content-Length
   body: 4 * 1024,         // byte (UTF-8) del corpo di un record
   ops: 8,                 // op accettati che ogni record ricorda, per riconoscere un invio ripetuto
   records: 20000,         // record per account, cancellazioni comprese (variabile SYNC_MAX_RECORDS)
@@ -80,7 +80,7 @@ export async function getChanges(request, env, deps) {
  */
 export async function postChanges(request, env, deps) {
   const session = await requireSession(request, env, deps);
-  const changes = readChanges(await readJson(request, SYNC_LIMITS.request));
+  const changes = readChanges(await readJsonBytes(request, SYNC_LIMITS.request));
   for (let attempt = 0; attempt < SYNC_LIMITS.attempts; attempt++) {
     const response = await applyChanges(env, deps, session.accountId, changes);
     if (response) return response;

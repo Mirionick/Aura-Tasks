@@ -39,6 +39,40 @@ export async function readJson(request, max) {
   }
 }
 
+/**
+ * Come readJson, ma il limite è in byte (UTF-8) e vale anche senza Content-Length: il corpo si legge a pezzi e la
+ * lettura si ferma appena passa il limite, senza leggere il resto. La usa sync.js, dove i limiti sono scritti in byte.
+ */
+export async function readJsonBytes(request, max, message) {
+  checkLength(request, max, message);
+  const chunks = [];
+  let size = 0;
+  if (request.body) {
+    const reader = request.body.getReader();
+    for (;;) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      size += value.byteLength;
+      if (size > max) {
+        reader.cancel().catch(() => {});
+        throw new HttpError(413, message || 'Richiesta troppo grande');
+      }
+      chunks.push(value);
+    }
+  }
+  const bytes = new Uint8Array(size);
+  let offset = 0;
+  for (const chunk of chunks) {
+    bytes.set(chunk, offset);
+    offset += chunk.byteLength;
+  }
+  try {
+    return JSON.parse(new TextDecoder().decode(bytes));
+  } catch (err) {
+    throw new HttpError(400, 'Dati non validi');
+  }
+}
+
 const COMMON_HEADERS = { 'Cache-Control': 'no-store', 'X-Content-Type-Options': 'nosniff' };
 
 export function json(data, status = 200) {

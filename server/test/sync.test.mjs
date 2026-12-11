@@ -399,7 +399,28 @@ test('limiti: tipo, id, op, baseRev, corpo, invio e since; niente scritto', asyn
   assert.equal(res.status, 413, '2.048 «è» sono 4.096 byte, più le virgolette');
   res = await s.call('POST', '/api/sync', { bearer: a.session, body: JSON.stringify({ changes: [ok()], pad: 'x'.repeat(SYNC_LIMITS.request) }) });
   assert.equal(res.status, 413, 'un invio oltre 256 KB');
-  assert.equal(s.rows('SELECT COUNT(*) AS n FROM sync_records')[0].n, 1);
+  // In byte, anche senza Content-Length (nota di Codex sulla PR 37): 90.000 «€» sono 270.000 byte, ma meno di 256.000 caratteri.
+  res = await s.call('POST', '/api/sync', { bearer: a.session, body: JSON.stringify({ changes: [ok()], pad: '€'.repeat(90000) }) });
+  assert.equal(res.status, 413, 'i byte, non i caratteri');
+  const streamed = async (text, pieces) => {
+    const bytes = new TextEncoder().encode(text);
+    const size = Math.ceil(bytes.length / pieces);
+    const body = new ReadableStream({
+      start(controller) {
+        for (let at = 0; at < bytes.length; at += size) controller.enqueue(bytes.slice(at, at + size));
+        controller.close();
+      }
+    });
+    const headers = { Authorization: 'Bearer ' + a.session, Origin: APP, 'Content-Type': 'application/json' };
+    const response = await handle(new Request(BASE + '/api/sync', { method: 'POST', headers, body, duplex: 'half' }), s.env, s.deps);
+    return { status: response.status, data: await response.json() };
+  };
+  res = await streamed(JSON.stringify({ changes: [ok()], pad: '€'.repeat(90000) }), 50);
+  assert.equal(res.status, 413, 'a pezzi, senza Content-Length: si ferma al limite');
+  res = await streamed(JSON.stringify({ changes: [change('task', 'a-pezzi', 0, { title: 'Caffè ☕ €€€' })] }), 7);
+  assert.deepEqual([res.status, res.data.results[0].status], [200, 'ok'], 'un invio buono a pezzi, anche tagliato a metà di un carattere');
+  assert.deepEqual((await a.get(0)).data.changes.find(c => c.id === 'a-pezzi').body, { title: 'Caffè ☕ €€€' });
+  assert.equal(s.rows('SELECT COUNT(*) AS n FROM sync_records')[0].n, 2);
 
   for (const since of ['', 'abc', '-1', '1.5', '1e3', '1'.repeat(16)]) {
     assert.equal((await a.get(since)).status, 400, 'since=' + since);
