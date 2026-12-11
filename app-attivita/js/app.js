@@ -3033,6 +3033,7 @@
     buildTask,
     showToast,
     openAddSheet,
+    openEdit: openEditSheet, // «Torna: …» apre la volta da fare della serie (P-005, passo 5.3)
     getPrefs: () => prefs,
     setPrefs,
     setEdited: id => { editedId = id; },

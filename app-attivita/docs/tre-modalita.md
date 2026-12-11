@@ -514,7 +514,8 @@ Da [P-003](../../docs/proposte/P-003.md), passo 3.2 (v16): un calendario, con il
   - le frecce portano al mese prima e dopo; anche scorrendo di lato con il dito (almeno 40 px, e più di lato che in verticale). Nel mese nuovo il giorno scelto è oggi, se è il mese di oggi, altrimenti il primo del mese;
   - settimane da lunedì; i giorni degli altri mesi restano vuoti; un mese ha da 4 a 6 righe;
   - oggi ha l'anello; il giorno scelto è pieno, del colore dell'accento; i giorni passati hanno il numero più tenue;
-  - sotto ogni giorno fino a tre puntini, uno per attività da fare, del colore della sua energia; nei giorni passati sono rossi (in ritardo).
+  - sotto ogni giorno fino a tre puntini, uno per attività da fare, del colore della sua energia; nei giorni passati sono rossi (in ritardo);
+  - dal passo 5.3 di P-005, dopo i puntini un cerchietto vuoto nei giorni in cui torna un'attività che si ripete, fino a 8 settimane da oggi; nel giorno scelto, sotto le attività, la riga «Torna: Palestra · 18:00», che apre quella da fare (vedi [ripetizioni.md](ripetizioni.md), «In Agenda»).
 - **Maniglia** in fondo al calendario: «Solo la settimana» lo riduce alla settimana del giorno scelto, e allora frecce e dito spostano il giorno scelto di 7 giorni; «Tutto il mese» lo riapre. All'inizio si vede il mese; la scelta si ricorda.
 - **Il giorno scelto**, sotto il calendario:
   - il titolo («Oggi · giovedì 19 novembre»; «Domani · …» e «Ieri · …»; l'anno solo se non è quello di oggi), quante attività da fare e quanto tempo; nei giorni passati anche quante completate;
@@ -536,7 +537,7 @@ Da [P-003](../../docs/proposte/P-003.md), passo 3.2 (v16): un calendario, con il
   - il mese nuovo viene annunciato (`aria-live="polite"`); la maniglia ha `aria-expanded`; le frecce dicono se cambiano mese o settimana;
   - la linea dell'ora si legge «Adesso, 11:07»; un'ora passata «In ritardo, era alle 09:00»; il «+» «Aggiungi un'attività alle 11:10»; «Metti a…» dice anche il titolo dell'attività.
 - **Dati**: niente di nuovo, solo la scelta mese o settimana in `prefs.agendaView` (vedi "Dati"). Il giorno scelto non si salva: all'apertura è oggi e, se è oggi, a mezzanotte passa al giorno nuovo.
-- **Codice**: la logica pura sta in `js/agenda.js` (`Aura.agenda`), con 16 test in `tests/agenda.test.js`: griglia del mese (4, 5 e 6 righe, febbraio bisestile, giorni del cambio d'ora), puntini e settimana del giorno scelto, frecce, giorno diviso tra senza orario e con orario, spazi liberi (anche con «adesso» in mezzo e dopo mezzanotte), sovrapposizioni, «Prossimi giorni» e «Da pianificare», frasi. La pagina la scrive `js/ui-agenda.js` (vedi "Codice").
+- **Codice**: la logica pura sta in `js/agenda.js` (`Aura.agenda`), con 21 test in `tests/agenda.test.js` (5 del passo 5.3 di P-005): griglia del mese (4, 5 e 6 righe, febbraio bisestile, giorni del cambio d'ora), puntini e settimana del giorno scelto, frecce, giorno diviso tra senza orario e con orario, spazi liberi (anche con «adesso» in mezzo e dopo mezzanotte), sovrapposizioni, «Prossimi giorni» e «Da pianificare», frasi. La pagina la scrive `js/ui-agenda.js` (vedi "Codice").
 
 ### Il piano di prima, per memoria
 Non realizzato: P-003 lo ha sostituito (vedi «Rapporto con il piano di prima» nella proposta).

@@ -2014,6 +2014,8 @@ button {
 .cal__dot--medium { background: var(--medium); }
 .cal__dot--high { background: var(--high); }
 .cal__dot--late { background: var(--danger); }
+/* Un'attività che si ripete torna quel giorno (P-005, passo 5.3): un cerchietto vuoto, diverso dai puntini delle attività vere */
+.cal__dot--repeat { box-shadow: inset 0 0 0 1px var(--text-2); }
 .cal__handle {
   display: grid;
   justify-items: center;
@@ -2088,6 +2090,39 @@ button {
 }
 .sched__line { position: relative; height: 2px; border-radius: 1px; background: var(--danger); }
 .sched__line::before { content: ""; position: absolute; top: -3px; left: -4px; width: 8px; height: 8px; border-radius: 50%; background: var(--danger); }
+/* «Torna: …» sotto il giorno scelto (P-005, passo 5.3): anteprime, non attività, con il bordo tratteggiato degli spazi
+   liberi; un tocco apre la modifica di quella da fare */
+.returns { display: grid; gap: 8px; margin: 0; padding: 0; list-style: none; }
+.day__empty + .returns { margin-top: 12px; }
+.returns__row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  min-height: var(--tap);
+  padding: 8px 14px;
+  border: 1.5px dashed var(--border-strong);
+  border-radius: var(--radius);
+  background: none;
+  color: var(--text-2);
+  text-align: left;
+}
+.returns__row .icon { color: var(--accent-text); }
+.returns__text { display: grid; gap: 2px; min-width: 0; }
+.returns__title {
+  color: var(--text);
+  font-size: calc(14.5 * var(--px));
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  overflow-wrap: anywhere;
+  text-wrap: pretty;
+}
+.returns__rule { font-size: calc(12.5 * var(--px)); font-weight: 600; }
+@media (hover: hover) {
+  .returns__row:hover { background: var(--hover); }
+}
+.returns__row:active { background: var(--hover); }
+
 /* «Si sovrappone a «…»», sotto la riga della card */
 .task__note { display: block; margin-top: 4px; color: var(--medium); font-size: calc(12.5 * var(--px)); font-weight: 700; }
 

@@ -107,8 +107,8 @@
     assertEqual(cal.rows.length, 6);
     const cells = [].concat(...cal.rows).filter(Boolean);
     const at = date => cells.find(cell => cell.date === date);
-    assertEqual(at(TODAY), { date: TODAY, day: 19, isToday: true, isSelected: false, isPast: false, count: 4, dots: ['low', 'medium', 'high'] }, 'oggi: in ordine d\'ora');
-    assertEqual(at('2026-11-17'), { date: '2026-11-17', day: 17, isToday: false, isSelected: true, isPast: true, count: 2, dots: ['late', 'late'] });
+    assertEqual(at(TODAY), { date: TODAY, day: 19, isToday: true, isSelected: false, isPast: false, count: 4, dots: ['low', 'medium', 'high'], returns: 0 }, 'oggi: in ordine d\'ora');
+    assertEqual(at('2026-11-17'), { date: '2026-11-17', day: 17, isToday: false, isSelected: true, isPast: true, count: 2, dots: ['late', 'late'], returns: 0 });
     assertEqual([at('2026-11-20').count, at('2026-11-20').dots], [0, []], 'le completate non hanno puntini');
     assertEqual(cal.rows[0].slice(0, 6), [null, null, null, null, null, null], 'i giorni di ottobre restano vuoti');
   });
@@ -119,6 +119,73 @@
     assertEqual(week.rows[0].map(cell => cell.date), A.weekOf('2026-12-31'));
     assertEqual(week.month, '2026-12', 'il titolo è il mese del giorno scelto');
     assertEqual(week.rows[0][3].isSelected, true);
+  });
+
+  /* ---------- Le prossime volte delle attività che si ripetono (P-005, passo 5.3) ---------- */
+
+  const HORIZON = '2027-01-14'; // 8 settimane dopo giovedì 19 novembre 2026
+  const datesOf = (returns, id) => Object.keys(returns).filter(day => returns[day].some(task => task.id === id)).sort();
+
+  test('agenda.returnsByDay: i giorni in cui torna una serie, dalla volta da fare fino a 8 settimane da oggi', () => {
+    const gym = make({ title: 'Palestra', date: TODAY, time: '18:00', repeat: { every: 'week', days: [1, 4] }, seriesId: 's-gym' });
+    const returns = A.returnsByDay([gym], TODAY);
+    const days = datesOf(returns, gym.id);
+    assertEqual(days.length, 16, 'lunedì e giovedì per 8 settimane');
+    assertEqual([days[0], days[1], days[days.length - 1]], ['2026-11-23', '2026-11-26', HORIZON], 'da lunedì prossimo, fino al limite compreso');
+    assert(days.every(day => [1, 4].includes(window.Aura.repeat.weekdayOf(day))), 'solo lunedì e giovedì');
+    assertEqual(returns['2026-11-23'], [gym], 'la volta da fare della serie');
+  });
+
+  test('agenda.returnsByDay: come dopo il completamento, una volta in ritardo torna da domani, una futura dopo il suo giorno', () => {
+    const late = make({ title: 'Acqua alle piante', date: '2026-11-17', repeat: { every: 'day' }, seriesId: 's-late' });
+    const ahead = make({ title: 'Affitto', date: '2026-11-30', repeat: { every: 'month', day: 31 }, seriesId: 's-rent' });
+    const returns = A.returnsByDay([late, ahead], TODAY);
+    const daily = datesOf(returns, late.id);
+    assertEqual([daily[0], daily.length], ['2026-11-20', 56], 'ogni giorno da domani, 56 giorni');
+    assertEqual(datesOf(returns, ahead.id), ['2026-12-31'], 'il 31 dopo il 30 novembre; il 31 gennaio è oltre le 8 settimane');
+    assert(Object.keys(returns).every(day => day > TODAY), 'mai oggi né un giorno passato');
+  });
+
+  test('agenda.returnsByDay: niente per le completate, quelle senza regola e le serie ferme; in ordine d\'ora', () => {
+    const tasks = [
+      make({ title: 'Fatta', date: TODAY, done: true, completedAt: 1, repeat: { every: 'day' }, seriesId: 's-done' }),
+      make({ title: 'Una volta', date: '2026-11-20' }),
+      make({ title: 'Senza ora', date: TODAY, repeat: { every: 'week', days: [5] }, seriesId: 's-a' }),
+      make({ title: 'Sera', date: TODAY, time: '21:00', repeat: { every: 'week', days: [5] }, seriesId: 's-b' }),
+      make({ title: 'Mattina', date: TODAY, time: '07:30', repeat: { every: 'week', days: [5] }, seriesId: 's-c' })
+    ];
+    const returns = A.returnsByDay(tasks, TODAY);
+    assertEqual(returns['2026-11-20'].map(task => task.title), ['Mattina', 'Sera', 'Senza ora'], 'prima quelle con l\'ora, in ordine');
+    assert(Object.values(returns).every(list => list.every(task => !task.done && task.repeat)), 'solo volte da fare con una regola');
+    assertEqual(A.returnsByDay([], TODAY), {});
+  });
+
+  test('agenda.returnsByDay: due volte da fare nella stessa serie, si parte dalla più avanti; mai sopra un\'attività della serie', () => {
+    const first = make({ title: 'Yoga', date: '2026-11-20', repeat: { every: 'day' }, seriesId: 's-yoga' });
+    const second = make({ title: 'Yoga', date: '2026-11-22', repeat: { every: 'day' }, seriesId: 's-yoga' });
+    const loose = make({ title: 'Yoga', date: '2026-11-24', seriesId: 's-yoga' }); // tolta dalla serie con «Annulla»: senza regola
+    const returns = A.returnsByDay([first, second, loose], TODAY);
+    const days = Object.keys(returns).sort();
+    assertEqual(days[0], '2026-11-23', 'dopo la più avanti');
+    assert(!days.includes('2026-11-24'), 'il 24 c\'è già un\'attività della serie');
+    assert(Object.values(returns).every(list => list.length === 1 && list[0] === second), 'una volta sola per giorno, quella più avanti');
+  });
+
+  test('agenda.calendar: le caselle contano le serie che tornano; frasi delle righe «Torna: …»', () => {
+    const gym = make({ title: 'Palestra', date: TODAY, time: '18:00', repeat: { every: 'week', days: [1, 4] }, seriesId: 's-gym' });
+    const run = make({ title: 'Corsa', date: '2026-11-21', repeat: { every: 'week', days: [1] }, seriesId: 's-run' });
+    const cal = A.calendar([gym, run], { mode: 'month', month: '2026-11', selected: TODAY }, TODAY);
+    const cells = [].concat(...cal.rows).filter(Boolean);
+    const at = date => cells.find(cell => cell.date === date);
+    assertEqual([at('2026-11-16').returns, at(TODAY).returns, at('2026-11-21').returns, at('2026-11-23').returns, at('2026-11-26').returns],
+      [0, 0, 0, 2, 1], 'mai nel passato né oggi; il 21 c\'è la Corsa vera; il 23 tornano tutte e due');
+    const label = (date, count, returns) => A.cellLabel({ date, count, returns, isToday: false, isPast: false }, TODAY);
+    assertEqual(label('2026-11-26', 0, 1), 'Giovedì 26 novembre, libero, torna un\'attività che si ripete');
+    assertEqual(label('2026-11-23', 1, 2), 'Lunedì 23 novembre, 1 attività, tornano 2 attività che si ripetono');
+    assertEqual([A.returnText(gym), A.returnText(run)], ['Torna: Palestra · 18:00', 'Torna: Corsa']);
+    assertEqual(A.returnSpoken(gym), 'Torna: Palestra alle 18:00, ogni lunedì e giovedì. Apri quella da fare');
+    assertEqual(A.returnSpoken(make({ title: 'Diario', date: TODAY, repeat: { every: 'week', days: [1, 2, 3, 4, 5] } })),
+      'Torna: Diario, dal lunedì al venerdì. Apri quella da fare');
   });
 
   test('agenda.navigate: nel mese il primo giorno (o oggi, nel mese di oggi); nella settimana 7 giorni', () => {
