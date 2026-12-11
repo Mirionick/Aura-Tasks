@@ -118,7 +118,7 @@
         return UI.init(ctx);
       };
       try {
-        await body({ init, server, account, app, el, sessions });
+        await body({ init, server, account, app, el, sessions, ctx });
       } finally {
         account.session = null; // niente parte più, nemmeno con gli ascoltatori della finestra
         await wait(30);
@@ -331,6 +331,43 @@
     ui.signedOut();
     assert(el('sync-question').hidden, 'la domanda si chiude');
     assertEqual(server.posts, posts);
+  });
+
+  syncTest('in breve, per il fondo della barra laterale sul computer (P-007, passo 7.1): le stesse fasi in poche parole, e un segnale a ogni cambio', async ({ init, server, app, ctx }) => {
+    let signals = 0;
+    ctx.onChange = () => { signals++; };
+    let ui = init();
+    assert(signals > 0, 'subito, per il primo disegno');
+    assertEqual(ui.brief(), { text: 'Non ancora sincronizzato', tone: 'off' });
+    app.state = make([task('t-1', 'Spesa')]);
+    const before = signals;
+    const running = ui.run();
+    assertEqual(ui.brief(), { text: 'Sincronizzo…', tone: 'busy' });
+    assert(signals > before, 'in corso: il fondo lo dice');
+    await running;
+    assertEqual(ui.brief(), { text: 'Sincronizzato alle ' + utils.formatTime(new Date()), tone: 'on' }, 'senza il punto finale');
+    server.offline = true;
+    await ui.run({ manual: true });
+    assertEqual(ui.brief(), { text: 'Senza internet: riprovo da solo', tone: 'warn' });
+    server.offline = false;
+    server.fail = 503;
+    await ui.run({ manual: true });
+    server.fail = null;
+    assertEqual(ui.brief(), { text: 'Server occupato: riprovo da solo', tone: 'warn' });
+    server.fail = 429; // troppe modifiche oggi: il foglio dice il testo del server, il fondo la frase breve
+    await ui.run({ manual: true });
+    server.fail = null;
+    assertEqual(ui.brief(), { text: 'Ferma fino a domani', tone: 'warn' });
+    // Un altro account: c'è una domanda, e il foglio «Account» la mostra
+    S.save({ ...S.load(), tag: 'segno-b' });
+    ui = init();
+    await ui.run();
+    assertEqual(ui.brief(), { text: 'C\'è una domanda per te', tone: 'warn' });
+    // Ogni frase breve sta in una riga della barra laterale (circa 34 caratteri)
+    Object.entries(UI.TEXTS.brief).forEach(([key, text]) => {
+      const line = typeof text === 'function' ? text('ieri alle 22:10') : text;
+      assert(line.length <= 34, key + ' troppo lunga: ' + line);
+    });
   });
 
   syncTest('una richiesta mentre una è in corso: parte subito dopo, una volta sola', async ({ init, server, app }) => {

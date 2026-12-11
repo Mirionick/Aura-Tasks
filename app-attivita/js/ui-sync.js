@@ -42,7 +42,22 @@
         ? 'L\'attività di questo dispositivo ora è anche nell\'account.'
         : 'Le ' + here + ' attività di questo dispositivo ora sono anche nell\'account.';
     },
-    signIn: 'Accedi'
+    signIn: 'Accedi',
+    // In breve, per il fondo della barra laterale sul computer (P-007, passo 7.1; js/ui-computer.js): sotto «Account»
+    brief: {
+      never: 'Non ancora sincronizzato',
+      running: 'Sincronizzo…',
+      done: moment => 'Sincronizzato ' + moment,
+      asking: 'C\'è una domanda per te',
+      offline: 'Senza internet: riprovo da solo',
+      busy: 'Server occupato: riprovo da solo',
+      notReady: 'Non ancora attiva sul server',
+      full: 'Ferma: troppi dati sul server',
+      limited: 'Ferma fino a domani',
+      odd: 'Risposta strana: riprovo più tardi',
+      storage: 'Memoria del browser piena',
+      signedOut: 'Accedi di nuovo con Google'
+    }
   };
 
   const byId = id => document.getElementById(id);
@@ -173,6 +188,14 @@
 
   const sentence = text => (/[.!?…]$/.test(text) ? text : text + '.');
 
+  /** Quando è finita l'ultima sincronizzazione: «alle 8:58» oggi, altrimenti «ieri alle 22:10», «lunedì alle 9:00»… */
+  function momentOf(at) {
+    const today = utils.todayISO();
+    return utils.toISODate(new Date(at)) === today
+      ? 'alle ' + utils.formatTime(new Date(at))
+      : utils.formatMoment(at, today).replace(/^./, first => first.toLowerCase());
+  }
+
   function statusLine() {
     if (running) return { text: TEXTS.running, tone: 'busy' };
     if (last && last.status !== 'ok' && last.status !== 'otherAccount') {
@@ -181,15 +204,26 @@
       return { text: server || TEXTS[last.status] || TEXTS.odd, tone: 'warn' };
     }
     if (!lastAt) return { text: TEXTS.never, tone: 'off' };
-    const today = utils.todayISO();
-    const moment = utils.toISODate(new Date(lastAt)) === today
-      ? 'alle ' + utils.formatTime(new Date(lastAt))
-      : utils.formatMoment(lastAt, today).replace(/^./, first => first.toLowerCase());
     const skipped = last && last.status === 'ok' && last.skipped ? ' ' + TEXTS.skipped(last.skipped) : '';
-    return { text: TEXTS.done(moment) + skipped, tone: skipped ? 'warn' : 'on' };
+    return { text: TEXTS.done(momentOf(lastAt)) + skipped, tone: skipped ? 'warn' : 'on' };
+  }
+
+  /**
+   * La stessa riga in breve, per il fondo della barra laterale sul computer: { text, tone }. Con la domanda per i dati
+   * di un altro account aperta, dice che c'è una domanda; i dati troppo grandi lasciano solo il colore dell'avviso.
+   */
+  function brief() {
+    if (running) return { text: TEXTS.brief.running, tone: 'busy' };
+    if (asking) return { text: TEXTS.brief.asking, tone: 'warn' };
+    if (last && last.status !== 'ok' && last.status !== 'otherAccount') {
+      return { text: TEXTS.brief[last.status] || TEXTS.brief.odd, tone: 'warn' };
+    }
+    if (!lastAt) return { text: TEXTS.brief.never, tone: 'off' };
+    return { text: TEXTS.brief.done(momentOf(lastAt)), tone: last && last.status === 'ok' && last.skipped ? 'warn' : 'on' };
   }
 
   function render() {
+    if (ctx && ctx.onChange) ctx.onChange(); // il fondo della barra laterale sul computer (js/ui-computer.js)
     if (!els.box) return;
     const status = statusLine();
     els.status.textContent = status.text;
@@ -253,7 +287,7 @@
     asking = false;
     lastAt = S.load().lastAt;
     render();
-    return { run, changed, signedIn, signedOut, forget, render, busy: () => running };
+    return { run, changed, signedIn, signedOut, forget, render, brief, busy: () => running };
   }
 
   Aura.syncUI = { init, SYNC_UI, TEXTS };

@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """Test dei controlli che run-frontend-tests.py fa prima dei test dell'app: la versione uguale in sw.js e in
-js/update.js, e le misure del testo di css/style.css che seguono «Dimensione testo» dell'iPhone.
+js/update.js, le misure del testo dei fogli di stile (css/*.css) che seguono «Dimensione testo» dell'iPhone, e la
+larghezza della disposizione per il computer uguale nel <link> di css/pc.css e in js/computer.js.
 
 Senza dipendenze. Dalla cartella del repository:
     python3 -B -m unittest discover -s .github/scripts -p "test_*.py"
@@ -165,6 +166,16 @@ class FontSizes(FakeApp):
         self.assertIn("calc(N * var(--px))", message)
         self.assertIn("px fisso", message)
 
+    def test_guarda_ogni_foglio_di_stile_e_dice_quale(self) -> None:
+        self.write("css/style.css", ".a { font-size: calc(15 * var(--px)); }\n")
+        self.write("css/pc.css", ".tab {\n  font-size: 15px;\n}\n.b { font: 600 calc(13 * var(--px)) sans-serif; }\n")
+        message = runner.check_font_sizes()
+        self.assertIsNotNone(message)
+        self.assertIn("css/pc.css:\n  riga 2: font-size: 15px", message)
+        self.assertNotIn("css/style.css:", message)
+        self.write("css/pc.css", ".tab { font-size: calc(15 * var(--px)); }\n")
+        self.assertIsNone(runner.check_font_sizes())
+
 
 class Versions(FakeApp):
     def versions(self, cache: str, page: str) -> str | None:
@@ -186,14 +197,46 @@ class Versions(FakeApp):
         self.assertEqual(runner.check_versions(), "Versione non trovata in js/update.js")
 
 
-class RealApp(unittest.TestCase):
-    """I file veri del repository passano i due controlli."""
+class WideLayout(FakeApp):
+    def wide(self, link: str, script: str) -> str | None:
+        self.write("index.html", f"<!doctype html>\n<head>\n  {link}\n</head>\n")
+        self.write("js/computer.js", f"(function (Aura) {{\n  {script}\n}})(window.Aura);\n")
+        return runner.check_wide_layout()
 
-    def test_il_foglio_di_stile_segue_dimensione_testo(self) -> None:
+    def test_accetta_la_stessa_larghezza(self) -> None:
+        link = '<link rel="stylesheet" href="css/pc.css" media="(min-width: 1200px)">'
+        self.assertIsNone(self.wide(link, "const WIDE = '(min-width: 1200px)';"))
+        # Gli attributi del <link> in un altro ordine
+        link = '<link media="(min-width: 1200px)" rel="stylesheet" href="css/pc.css">'
+        self.assertIsNone(self.wide(link, "const WIDE = '(min-width: 1200px)';"))
+
+    def test_ferma_due_larghezze_diverse(self) -> None:
+        link = '<link rel="stylesheet" href="css/pc.css" media="(min-width: 1100px)">'
+        message = self.wide(link, "const WIDE = '(min-width: 1200px)';")
+        self.assertIn("(min-width: 1100px)", message)
+        self.assertIn("(min-width: 1200px)", message)
+
+    def test_ferma_un_link_senza_media_o_che_manca(self) -> None:
+        script = "const WIDE = '(min-width: 1200px)';"
+        self.assertIn("css/pc.css", self.wide('<link rel="stylesheet" href="css/pc.css">', script))
+        self.assertIn("css/pc.css", self.wide('<link rel="stylesheet" href="css/style.css">', script))
+
+    def test_ferma_wide_che_manca(self) -> None:
+        link = '<link rel="stylesheet" href="css/pc.css" media="(min-width: 1200px)">'
+        self.assertEqual(self.wide(link, "const LARGA = 1200;"), "WIDE non trovato in js/computer.js")
+
+
+class RealApp(unittest.TestCase):
+    """I file veri del repository passano i controlli."""
+
+    def test_i_fogli_di_stile_seguono_dimensione_testo(self) -> None:
         self.assertIsNone(runner.check_font_sizes())
 
     def test_la_versione_e_uguale_nei_due_posti(self) -> None:
         self.assertIsNone(runner.check_versions())
+
+    def test_la_disposizione_larga_e_uguale_nei_due_posti(self) -> None:
+        self.assertIsNone(runner.check_wide_layout())
 
 
 if __name__ == "__main__":

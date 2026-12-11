@@ -65,6 +65,15 @@
       synced + '; al server arrivano anche promemoria, frasi di Siri e di Claude, e messaggi all\'assistente.');
   });
 
+  test('impostazioni: la riga «Aura sul computer» (P-007, passo 7.1) dice se Aura è installata dal browser', () => {
+    assertEqual(S.describe(info()).computer, { state: 'Si installa dal browser', tone: 'off' }, 'senza dati sull\'installazione');
+    assertEqual(S.describe(info({ computer: { canPrompt: true } })).computer, { state: 'Si installa con un clic', tone: 'off' });
+    assertEqual(S.describe(info({ computer: { installed: true, canPrompt: true } })).computer, { state: 'Installata su questo computer', tone: 'on' });
+    assertEqual(S.describe(info({ computer: { standalone: true } })).computer, { state: 'Installata: la stai usando', tone: 'on' });
+    // La riga non dipende dal server di Aura: l'installazione è del browser
+    assertEqual(S.describe(info({ availability: 'file' })).computer, { state: 'Si installa dal browser', tone: 'off' });
+  });
+
   test('impostazioni: appena installata, ogni riga dice lo stato di adesso', () => {
     const rows = S.describe(info());
     assertEqual(rows.assistant, { state: 'Spento', tone: 'off', disabled: false });

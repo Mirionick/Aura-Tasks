@@ -3,6 +3,8 @@
  * Il calendario del mese (o della settimana del giorno scelto) con i puntini; sotto, il giorno scelto con «In giornata» e
  * «Con orario» (spazi liberi con il «+», linea dell'ora, sovrapposizioni) e le attività che si ripetono e tornano quel
  * giorno («Torna: …», P-005 passo 5.3), «Prossimi giorni» e «Da pianificare» con «Metti a…».
+ * Sul computer, con la finestra larga (P-007, passo 7.1), anche «La tua giornata» accanto alla lista di Focus: il giorno di
+ * oggi disegnato allo stesso modo (vedi docs/computer.md).
  * Tocca la pagina come app.js, che con init() gli passa quello che serve: stato, commit, card, avvisi, foglio «Nuova attività»,
  * preferenze. La logica sta in js/agenda.js; qui solo disegno, gesti e movimenti (Aura.motion, solo transform e opacity).
  */
@@ -24,6 +26,11 @@
   // Stato della scheda: vista (salvata in prefs.agendaView), mese mostrato, giorno scelto e il giorno di oggi all'ultimo disegno.
   const view = { mode: 'month', month: null, selected: null, today: null };
   let shownSchedule = ''; // impronta delle righe di «Con orario» disegnate: ogni minuto si ridisegnano solo se cambiano
+  let shownSide = '';     // la stessa impronta per «La tua giornata» (sul computer)
+  let sideDay = null;     // il giorno di «La tua giornata»: oggi, all'ultimo disegno
+  // Davanti alle chiavi data-flip di «La tua giornata»: la stessa attività sta anche nella lista di Focus, e due chiavi
+  // uguali farebbero scivolare la card sbagliata (js/motion.js le cerca per chiave)
+  const SIDE = 'side:';
   let swipe = null;       // dove si è appoggiato il dito sul calendario: { x, y }
   let swipedAt = 0;       // quando è finito l'ultimo scorrimento di lato
 
@@ -44,6 +51,7 @@
     const returns = A.returnsByDay(tasks, today);
     renderCalendar(tasks, today, returns);
     renderDay(tasks, now, today, returns);
+    renderSide(tasks, now, today, returns);
     const plan = A.planDate(view.selected, today);
     renderList(els.upcoming, els.upcomingInfo, els.upcomingList, A.upcoming(tasks, today, view.selected), now, { showDate: true });
     renderList(els.unplanned, els.unplannedInfo, els.unplannedList, A.unplanned(tasks), now, { plan, today });
@@ -113,15 +121,12 @@
   }
 
   /**
-   * Il giorno scelto: titolo, numeri, «In giornata» e «Con orario», oppure la frase del giorno libero; sotto, le attività
-   * che si ripetono e tornano quel giorno (`returns`, da A.returnsByDay()).
+   * I blocchi di un giorno: «In giornata» e «Con orario», oppure la frase del giorno libero; sotto, le attività che si
+   * ripetono e tornano quel giorno (`returns`, da A.returnsByDay()). Li usano il giorno scelto dell'Agenda e «La tua
+   * giornata»; `prefix` va davanti alle loro chiavi data-flip. Restituisce { info, blocks, rows }.
    */
-  function renderDay(tasks, now, today, returns) {
-    const spot = focusSpot();
-    const day = view.selected;
+  function dayBlocks(tasks, day, now, today, returns, prefix = '') {
     const info = A.dayTasks(tasks, day, today);
-    els.dayTitle.textContent = A.dayTitle(day, today);
-    els.dayInfo.textContent = A.dayInfo(info);
     const blocks = [];
     let rows = [];
     if (!info.untimed.length && !info.timed.length) {
@@ -146,22 +151,72 @@
     }
     const back = returns[day] || [];
     if (back.length) blocks.push(returnBlock(back));
-    els.dayBody.replaceChildren(...blocks);
-    shownSchedule = scheduleKey(rows);
-    restoreFocus(spot);
+    if (prefix) {
+      blocks.forEach(block => [block].concat(Array.from(block.querySelectorAll('[data-flip]'))).forEach(el => {
+        if (el.dataset.flip) el.dataset.flip = prefix + el.dataset.flip;
+      }));
+    }
+    return { info, blocks, rows };
   }
 
-  // Se il fuoco era dentro il giorno (per esempio sul «+» di uno spazio libero), dopo il ridisegno torna allo stesso
+  /** Il giorno scelto: titolo, numeri e i blocchi del giorno (dayBlocks). */
+  function renderDay(tasks, now, today, returns) {
+    const spot = focusSpot(els.dayBody);
+    const day = view.selected;
+    const { info, blocks, rows } = dayBlocks(tasks, day, now, today, returns);
+    els.dayTitle.textContent = A.dayTitle(day, today);
+    els.dayInfo.textContent = A.dayInfo(info);
+    els.dayBody.replaceChildren(...blocks);
+    shownSchedule = scheduleKey(rows);
+    restoreFocus(els.dayBody, spot);
+  }
+
+  /**
+   * «La tua giornata» (P-007, passo 7.1): sul computer, accanto alla lista di Focus, il giorno di oggi con gli stessi
+   * blocchi del giorno dell'Agenda, qualunque giorno sia scelto nel calendario. Si disegna solo con la disposizione larga
+   * (`ctx.isWide()`); altrimenti resta nascosta e vuota, e non costa niente.
+   */
+  function renderSide(tasks, now, today, returns) {
+    const on = ctx.isWide();
+    els.side.hidden = !on;
+    if (!on) {
+      if (els.sideBody.firstChild) els.sideBody.replaceChildren();
+      shownSide = '';
+      sideDay = null;
+      return;
+    }
+    const spot = focusSpot(els.sideBody);
+    const { info, blocks, rows } = dayBlocks(tasks, today, now, today, returns, SIDE);
+    els.sideInfo.textContent = A.dayInfo(info);
+    els.sideBody.replaceChildren(...blocks);
+    shownSide = scheduleKey(rows);
+    sideDay = today;
+    restoreFocus(els.sideBody, spot);
+  }
+
+  /**
+   * Solo «La tua giornata», adesso: quando la finestra si allarga o si stringe, e subito dopo il primo disegno della pagina
+   * (app.js la disegna lì, non prima: all'apertura la lista arriva sullo schermo senza aspettarla).
+   */
+  function refreshSide() {
+    const now = new Date();
+    const today = utils.toISODate(now);
+    const tasks = ctx.getState().tasks;
+    // Con la finestra stretta renderSide() la lascia vuota: le ripetizioni che tornano si contano solo se serve
+    renderSide(tasks, now, today, ctx.isWide() ? A.returnsByDay(tasks, today) : {});
+  }
+
+  // Se il fuoco era dentro un giorno (per esempio sul «+» di uno spazio libero), dopo il ridisegno torna allo stesso
   // pulsante della stessa riga (stessa chiave data-flip), se c'è ancora: il minuto che passa non lo fa perdere.
   const FOCUSABLE = 'button, [href], input, select, textarea';
-  function focusSpot() {
+  function focusSpot(body) {
     const el = document.activeElement;
-    const row = el && el !== els.dayBody && els.dayBody.contains(el) ? el.closest('[data-flip]') : null;
+    const row = el && el !== body && body.contains(el) ? el.closest('[data-flip]') : null;
     return row ? { key: row.dataset.flip, index: Array.from(row.querySelectorAll(FOCUSABLE)).indexOf(el) } : null;
   }
-  function restoreFocus(spot) {
-    if (!spot || els.dayBody.contains(document.activeElement)) return;
-    const row = Array.from(els.dayBody.querySelectorAll('[data-flip]')).find(el => el.dataset.flip === spot.key);
+  function restoreFocus(body, spot) {
+    if (!spot || body.contains(document.activeElement)) return;
+    const row = Array.from(body.querySelectorAll('[data-flip]')).find(el => el.dataset.flip === spot.key);
     const target = row && spot.index >= 0 ? row.querySelectorAll(FOCUSABLE)[spot.index] : null;
     if (target) target.focus({ preventScroll: true });
   }
@@ -315,21 +370,36 @@
   const scheduleKey = rows => rows.map(row => (row.kind === 'task' ? row.task.id : row.kind === 'free' ? row.from + '-' + row.to : 'now')).join('|');
 
   /**
-   * Ogni minuto (da app.js): se il giorno scelto è oggi, la linea dell'ora segna l'ora nuova. Le righe si ridisegnano solo
-   * se cambiano (la linea passa un'attività, uno spazio libero si accorcia), così un pulsante con il fuoco di solito resta.
+   * Ogni minuto (da app.js): se il giorno scelto è oggi, e in «La tua giornata» sul computer, la linea dell'ora segna l'ora
+   * nuova. Le righe si ridisegnano solo se cambiano (la linea passa un'attività, uno spazio libero si accorcia), così un
+   * pulsante con il fuoco di solito resta. Il giorno nuovo, a mezzanotte, lo disegna render().
    */
   function tick(now) {
     const today = utils.toISODate(now);
-    if (view.selected !== today || view.today !== today) return;
+    if (view.today !== today) return;
+    const day = view.selected === today;
+    const side = ctx.isWide() && sideDay === today;
+    if (!day && !side) return;
     const tasks = ctx.getState().tasks;
     const info = A.dayTasks(tasks, today, today);
     const rows = info.timed.length ? A.schedule(info.timed, today, now) : [];
-    if (scheduleKey(rows) !== shownSchedule) {
-      renderDay(tasks, now, today, A.returnsByDay(tasks, today));
-      return;
+    const key = scheduleKey(rows);
+    let returns = null;
+    const back = () => returns || (returns = A.returnsByDay(tasks, today));
+    if (day) {
+      if (key !== shownSchedule) renderDay(tasks, now, today, back());
+      else moveLine(els.dayBody, rows);
     }
+    if (side) {
+      if (key !== shownSide) renderSide(tasks, now, today, back());
+      else moveLine(els.sideBody, rows);
+    }
+  }
+
+  /** La linea dell'ora di un giorno già disegnato segna l'ora nuova. */
+  function moveLine(body, rows) {
     const line = rows.find(row => row.kind === 'now');
-    const value = els.dayBody.querySelector('.sched__now-value');
+    const value = body.querySelector('.sched__now-value');
     if (line && value) value.textContent = A.formatMinutes(line.at);
   }
 
@@ -485,7 +555,10 @@
       upcomingList: byId('agenda-upcoming-list'),
       unplanned: byId('agenda-unplanned'),
       unplannedInfo: byId('agenda-unplanned-info'),
-      unplannedList: byId('agenda-unplanned-list')
+      unplannedList: byId('agenda-unplanned-list'),
+      side: byId('day-side'),
+      sideInfo: byId('day-side-info'),
+      sideBody: byId('day-side-body')
     });
     view.mode = ctx.getPrefs().agendaView;
 
@@ -514,8 +587,19 @@
       const back = event.target.closest('[data-open-task]');
       if (back) ctx.openEdit(back.dataset.openTask);
     });
+    // «La tua giornata», sul computer: il «+» degli spazi liberi aggiunge per oggi, «Torna: …» come nell'Agenda.
+    // Spunta, modifica e cestino delle card li gestisce app.js, come nella lista.
+    els.side.addEventListener('click', event => {
+      const add = event.target.closest('[data-add-time]');
+      if (add) {
+        ctx.openAddSheet(null, null, { date: sideDay || utils.todayISO(), time: add.dataset.addTime });
+        return;
+      }
+      const back = event.target.closest('[data-open-task]');
+      if (back) ctx.openEdit(back.dataset.openTask);
+    });
 
-    return { render, tick, isVisible, addPreset };
+    return { render, tick, isVisible, addPreset, refreshSide };
   }
 
   Aura.agendaUI = { init };

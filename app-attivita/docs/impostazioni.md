@@ -23,8 +23,9 @@ Un indice a gruppi. Ogni riga ha icona, nome, **stato di adesso** e freccia, e a
 | Backup dei dati | quante attività e quanti punti ci sono, e quanti premi e acquisti del negozio se ce ne sono: «12 attività · 340 punti · 3 premi · 2 acquisti» | foglio «Backup dei dati» |
 | Privacy | in breve, che cosa va al server: «I dati restano solo su questo dispositivo», «Al server: solo promemoria e frasi di Siri», «Al server: promemoria, Siri e messaggi all'assistente»; con Claude collegato «Al server: solo promemoria e frasi di Siri e di Claude» e «Al server: promemoria, Siri, Claude e messaggi all'assistente»; finché non si sa se Claude è collegato (la domanda al server non è finita o non è andata) «Al server: solo promemoria e frasi di Siri e di Claude (se collegato)» e «Al server: promemoria, Siri, Claude (se collegato) e messaggi all'assistente», con «(se collegato)» che non si spezza a fine riga. Con l'accesso con Google fatto il server tiene l'account, e la riga lo aggiunge: «Al server: solo l'account, senza email né nome», oppure la frase di prima seguita da «, e l'account» (per esempio «Al server: solo promemoria e frasi di Siri, e l'account») | foglio «Privacy» |
 | Rivedi il tour (P-002, passo 2), nel gruppo «Aiuto» | sempre «Come funziona Aura, in 4 schermate» | il tour «Ti mostro Aura», dalla prima schermata, con il consenso alla fine se c'è il server e l'assistente è spento ([aura-volto.md](aura-volto.md), «Tour») |
+| Aura sul computer (P-007, passo 7.1), nel gruppo «Aiuto», solo con la finestra larga almeno 1200 px | «Installata: la stai usando» o «Installata su questo computer» (verde), «Si installa con un clic» (il browser lo offre), «Si installa dal browser» | foglio «Aura sul computer»: come installarla da Edge, Chrome e Safari sul Mac, con «Installa Aura» dove il browser lo offre, e «Account» ([computer.md](computer.md)) |
 
-- Lo stato è verde quando la funzione è in uso (assistente acceso, promemoria attivi, codice di Siri creato, Claude collegato, accesso con Google fatto). La riga «Privacy» è verde solo quando al server non arriva niente.
+- Lo stato è verde quando la funzione è in uso (assistente acceso, promemoria attivi, codice di Siri creato, Claude collegato, accesso con Google fatto, Aura installata sul computer). La riga «Privacy» è verde solo quando al server non arriva niente.
 - I promemoria seguono il foglio «Promemoria e Siri»: se sono attivi la riga lo dice, anche se nel frattempo il browser li blocca.
 - **Senza il server** (file aperto dal computer, o server non configurato):
   - in cima c'è l'avviso, come nel foglio «Promemoria e Siri»;
@@ -68,14 +69,14 @@ In un posto solo, ciò che prima era scritto qua e là.
 
 ## Come è fatto
 - **`js/settings.js`**, logica pura con i suoi test (`tests/settings.test.js`):
-  - `describe(info)` riceve lo stato di adesso (`availability`, `theme`, `assistant`, `logCount`, `reminders`, `push`, `connected`, `claude`, `account`, `dataLabel`) e dà, per ogni riga, il testo (`state`) e dove serve il colore (`tone`: `'on'` = in uso) e `disabled`;
+  - `describe(info)` riceve lo stato di adesso (`availability`, `theme`, `assistant`, `logCount`, `reminders`, `push`, `connected`, `claude`, `account`, `computer`, `dataLabel`) e dà, per ogni riga, il testo (`state`) e dove serve il colore (`tone`: `'on'` = in uso) e `disabled`;
   - `privacyLine()` e `privacyShort()`: dove stanno i dati, in una frase intera e in breve, con `account: true` quando l'accesso con Google è fatto. `app.js` usa la stessa `privacyLine()` per la frase in fondo a Motivazione, e la riscrive anche quando l'accesso cambia (`onChange` del foglio «Account»);
   - `claudeSends(info)`: per queste frasi, se le frasi di Claude possono arrivare al server: true, false, oppure null finché non si sa. «Non si sa» non vale come «non collegato»: le frasi nominano Claude con un «se». `describe()` e la frase in fondo a Motivazione lo usano tutte e due;
   - `THEMES`: nome e descrizione dei tre temi.
 - **`js/ui-settings.js`** tocca la pagina. `app.js` lo avvia con `Aura.settingsUI.init()`, dopo `ui-assistant.js` e `ui-avatar.js`, e gli passa:
   - lo stato (`getInfo`);
   - i fogli (`openSheet`, `closeSheet`, `setupSheet`, `setAutofocus`, `showPart`, `closeAllSheets`);
-  - le azioni (`openAssistant(parte)`, `openRemote(parte)`, `openClaude`, `refreshClaude`, `openBackup`, `disconnect`; dal passo 2 di P-002 `openTour`, che apre il tour di `ui-avatar.js`; dal passo 5a `openAccount`, che apre il foglio «Account» di `ui-account.js`). Aprendo le Impostazioni, `refreshClaude` chiede lo stato di Claude al server, al massimo ogni 30 secondi.
+  - le azioni (`openAssistant(parte)`, `openRemote(parte)`, `openClaude`, `refreshClaude`, `openBackup`, `disconnect`; dal passo 2 di P-002 `openTour`, che apre il tour di `ui-avatar.js`; dal passo 5a `openAccount`, che apre il foglio «Account» di `ui-account.js`; dal passo 7.1 di P-007 `openComputer`, che apre il foglio «Aura sul computer» di `ui-computer.js`). Aprendo le Impostazioni, `refreshClaude` chiede lo stato di Claude al server, al massimo ogni 30 secondi.
 - Le righe si riscrivono (`sync()`) all'apertura, quando si chiude un foglio aperto sopra, quando cambia il tema (anche da un'altra scheda o con il telefono in automatico) e quando cambia lo stato del server (`syncRemoteBadges()` in `app.js`).
 - Due funzioni nuove di `app.js`, che usano anche gli altri fogli:
   - `showPart(dialog, titolo)` fa partire un foglio appena aperto da un suo riquadro (Comando Rapido di Siri, elenco dell'assistente), con il fuoco sul titolo;

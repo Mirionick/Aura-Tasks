@@ -24,7 +24,7 @@
     reminders: RM, remote: R, motion: M, settings: Settings, focusUI: FocusUI, assistantUI: AssistantUI, avatarUI: AvatarUI, settingsUI: SettingsUI,
     agendaUI: AgendaUI, motivationUI: MotivationUI, rewardsUI: RewardsUI, challengesUI: ChallengesUI, shopUI: ShopUI,
     musicUI: MusicUI, swipeUI: SwipeUI, soundUI: SoundUI, claudeUI: ClaudeUI, accountUI: AccountUI, syncUI: SyncUI,
-    update: U } = Aura;
+    computerUI: ComputerUI, update: U } = Aura;
 
   const byId = id => document.getElementById(id);
   const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
@@ -191,6 +191,10 @@
   let claudeCtl = null;   // foglio «Claude» e stato dei collegamenti, solo in memoria (js/ui-claude.js), pronti all'avvio
   let accountCtl = null;  // foglio «Account», accesso con Google (js/ui-account.js), pronto all'avvio
   let syncCtl = null;     // sincronizzazione tra dispositivi, con l'accesso fatto (js/ui-sync.js), pronta all'avvio
+  let computerCtl = null; // sul computer: disposizione larga, fondo della barra laterale, «Aura sul computer» (js/ui-computer.js)
+  // «La tua giornata» si disegna subito dopo il primo disegno della pagina, non prima: sul computer la lista arriva sullo
+  // schermo senza aspettare il giorno disegnato una volta in più (con la CPU lenta, circa 100 ms). Vedi docs/computer.md.
+  let sideReady = false;
   let agendaCtl = null;   // scheda Agenda a calendario (js/ui-agenda.js), pronta all'avvio
   let motivationCtl = null; // livello, «La tua settimana» e «I tuoi numeri» (js/ui-motivation.js), pronti all'avvio
   let rewardsCtl = null;    // «I tuoi premi» e il foglio del premio (js/ui-rewards.js), pronti all'avvio
@@ -1925,6 +1929,7 @@
       : 'Di\' "Ehi Siri, Aura" e detta l\'impegno: quando apri Aura lo trovi già compilato, da confermare.';
     els.siriAssistantNote.hidden = !assistantOn;
     if (settingsCtl) settingsCtl.sync(); // le righe di «Impostazioni» dicono lo stato di adesso
+    if (computerCtl) computerCtl.renderFooter(); // sul computer, l'account in fondo alla barra laterale
     syncBadge(); // il numero sull'icona c'è solo con i promemoria attivi
   }
 
@@ -2840,7 +2845,8 @@
     if (newDay || T.passedCount(state.tasks, now) !== renderedPassed) render();
     else {
       els.greeting.textContent = utils.greeting(now);
-      if (agendaCtl) agendaCtl.tick(now); // la linea dell'ora in «Con orario», se il giorno scelto è oggi
+      if (agendaCtl) agendaCtl.tick(now); // la linea dell'ora in «Con orario», se il giorno scelto è oggi, e in «La tua giornata»
+      if (computerCtl) computerCtl.renderFooter(); // «Sincronizzato alle 18:58» diventa «ieri alle 18:58» dopo mezzanotte
       if (challengesCtl) challengesCtl.tick(now); // «Hai tempo fino alle 18» diventa «Entro le 18»
       if (avatarCtl && activeTab === 'focus') avatarCtl.shown(); // alle 18 la domanda della sera, anche senza un disegno
     }
@@ -2887,6 +2893,7 @@
       connected: Boolean(remote.code),
       claude: claudeCtl ? claudeCtl.state() : { links: null, checking: false },
       account: accountCtl ? accountCtl.state() : { signedIn: false },
+      computer: computerCtl ? computerCtl.installInfo() : {},
       dataLabel: dataLabel(state)
     };
   }
@@ -2993,7 +3000,24 @@
     account: accountCtl,
     getState: () => state,
     setState: applySynced,
-    showToast
+    showToast,
+    onChange: () => { if (computerCtl) computerCtl.renderFooter(); } // sul computer, lo stato in fondo alla barra laterale
+  });
+  // Aura sul computer (P-007, passo 7.1): con la finestra larga vale css/pc.css. Qui: se la disposizione larga è attiva
+  // (per «La tua giornata» in Focus), l'account in fondo alla barra laterale e il foglio «Aura sul computer».
+  computerCtl = ComputerUI.init({
+    openSheet,
+    setupSheet,
+    setAutofocus,
+    showPart,
+    openAccount: () => accountCtl.open(),
+    footerInfo: () => ({
+      account: Settings.describe(settingsInfo()).account,
+      signedIn: accountCtl.state().signedIn,
+      sync: syncCtl.brief()
+    }),
+    onInstallChange: () => { if (settingsCtl) settingsCtl.sync(); }, // la riga «Aura sul computer»
+    onWide: () => { if (agendaCtl) agendaCtl.refreshSide(); } // «La tua giornata» compare o sparisce
   });
   // La rotella e i fogli «Impostazioni» e «Privacy»: un indice che apre i fogli qui sopra.
   settingsCtl = SettingsUI.init({
@@ -3010,6 +3034,7 @@
     openClaude: () => claudeCtl.open(),
     refreshClaude: () => claudeCtl.refresh(),
     openAccount: () => accountCtl.open(),
+    openComputer: () => computerCtl.open(),
     openBackup: openBackupSheet,
     disconnect: disconnectDevice
   });
@@ -3037,7 +3062,8 @@
     getPrefs: () => prefs,
     setPrefs,
     setEdited: id => { editedId = id; },
-    isActive: () => activeTab === 'agenda'
+    isActive: () => activeTab === 'agenda',
+    isWide: () => sideReady && computerCtl.isWide() // sul computer, «La tua giornata» accanto alla lista di Focus
   });
 
   // Motivazione: livello, «La tua settimana» con l'obiettivo salvato (prefs.weeklyGoal) e «I tuoi numeri», a ogni render().
@@ -3110,6 +3136,11 @@
   syncTabs(); // Focus, oppure l'ultima scheda se Aura è stata usata negli ultimi 30 minuti
   keepChallenges(); // la prima apertura del giorno: nascono le sfide di oggi
   render();
+  // Dopo il primo disegno (due fotogrammi): «La tua giornata», sul computer
+  requestAnimationFrame(() => requestAnimationFrame(() => {
+    sideReady = true;
+    agendaCtl.refreshSide();
+  }));
   watchStats();
   measureHero();
   registerServiceWorker();

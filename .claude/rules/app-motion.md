@@ -5,6 +5,7 @@ paths:
   - "app-attivita/js/ui-assistant.js"
   - "app-attivita/js/ui-avatar.js"
   - "app-attivita/css/style.css"
+  - "app-attivita/css/pc.css"
 ---
 
 # Movimento e prestazioni

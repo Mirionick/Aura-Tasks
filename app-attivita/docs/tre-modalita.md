@@ -405,6 +405,7 @@ Cosa è cambiato durante il ripasso:
 - **All'apertura** l'app parte da **Focus**. Se si ricarica entro 30 minuti dall'ultimo uso (su iPhone succede spesso tornando dallo sfondo), riparte dall'ultima scheda.
 - **Intestazione "aura"** in tutte le schede, con logo, campanella e tema. In Agenda e Motivazione è più bassa. Da P-002 (passo 1) al posto del pulsante del tema c'è la rotella delle Impostazioni, e il tema si sceglie lì (vedi [impostazioni.md](impostazioni.md)).
 - «+ Nuova attività» e gli avvisi stanno sopra la barra.
+- **Sul computer**, con la finestra larga almeno 1200 px, la barra diventa una barra laterale a sinistra, con «Nuova attività» in cima e l'account in fondo; gli avvisi stanno al centro del contenuto (P-007, passo 7.1; vedi [computer.md](computer.md)).
 
 ## Focus: per fare
 - **In cima**, «Cosa faccio adesso?». Poi **In ritardo**, **Oggi** (in ordine d'ora) e **Senza data**. In fondo, «Completate oggi», chiusa.

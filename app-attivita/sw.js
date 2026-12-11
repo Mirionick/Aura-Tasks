@@ -8,12 +8,13 @@
 
 // Quando aggiungi, togli o rinomini un file dell'app: aggiorna APP_FILES e aumenta la versione.
 // La stessa versione va in VERSION di js/update.js: la pagina la confronta con le cache (lo controlla la CI).
-const CACHE_VERSION = 'aura-tasks-v38';
+const CACHE_VERSION = 'aura-tasks-v39';
 const APP_FILES = [
   './',
   './index.html',
   './manifest.webmanifest',
   './css/style.css',
+  './css/pc.css',
   './js/theme.js',
   './js/utils.js',
   './js/repeat.js',
@@ -40,6 +41,7 @@ const APP_FILES = [
   './js/account.js',
   './js/sync.js',
   './js/motion.js',
+  './js/computer.js',
   './js/settings.js',
   './js/claude.js',
   './js/update.js',
@@ -51,6 +53,7 @@ const APP_FILES = [
   './js/ui-claude.js',
   './js/ui-account.js',
   './js/ui-sync.js',
+  './js/ui-computer.js',
   './js/ui-agenda.js',
   './js/ui-motivation.js',
   './js/ui-rewards.js',

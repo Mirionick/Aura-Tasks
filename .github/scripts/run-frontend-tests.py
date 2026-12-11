@@ -18,7 +18,7 @@ TEST_PAGE = "/tests/index.html"
 TIMEOUT_SECONDS = 60
 # Minimo di test frontend atteso: alzarlo quando vengono aggiunti nuovi test.
 # Se scende, probabilmente un file di test non è stato caricato o è stato rimosso.
-MIN_EXPECTED_TESTS = 595
+MIN_EXPECTED_TESTS = 614
 
 
 class QuietHandler(SimpleHTTPRequestHandler):
@@ -55,31 +55,58 @@ def check_versions() -> str | None:
 
 
 def check_font_sizes() -> str | None:
-    """«Dimensione testo»: in css/style.css le misure del testo in px (in font-size, dentro font e nelle variabili
-    che finiscono così, come --titolo-font-size) passano da --px (o --px-ui), così crescono con il testo scelto
-    sull'iPhone. Un px fisso voluto (emoji nei riquadri fissi, barra delle schede) dice perché, con il commento
-    «px fisso: …» su una riga della dichiarazione.
+    """«Dimensione testo»: nei fogli di stile dell'app (css/*.css: style.css e pc.css, quello del computer) le misure
+    del testo in px (in font-size, dentro font e nelle variabili che finiscono così, come --titolo-font-size) passano
+    da --px (o --px-ui), così crescono con il testo scelto sull'iPhone e con lo zoom del browser. Un px fisso voluto
+    (emoji nei riquadri fissi, barra delle schede) dice perché, con il commento «px fisso: …» su una riga della
+    dichiarazione.
     Una dichiarazione può andare a capo; il testo dei commenti non conta, a parte «px fisso»."""
-    css = (APP_DIR / "css" / "style.css").read_text(encoding="utf-8")
-    lines = css.split("\n")
-    # I commenti diventano spazi e i loro a capo restano: posizioni e numeri di riga sono quelli del file
-    code = re.sub(r"/\*.*?\*/", lambda comment: re.sub(r"[^\n]", " ", comment.group(0)), css, flags=re.DOTALL)
-    fixed = []
-    for match in re.finditer(r"((?:--[-\w]*)?font(?:-size)?)\s*:\s*([^;{}]+)", code):
-        prop, value = match.group(1), " ".join(match.group(2).split())
-        if "px" not in value or "var(--px" in value:
-            continue
-        first = code.count("\n", 0, match.start()) + 1
-        last = code.count("\n", 0, match.end()) + 1
-        if any("px fisso" in lines[number - 1] for number in range(first, last + 1)):
-            continue
-        fixed.append(f"  riga {first}: {prop}: {value}")
-    if fixed:
+    report = []
+    for path in sorted((APP_DIR / "css").glob("*.css")):
+        css = path.read_text(encoding="utf-8")
+        lines = css.split("\n")
+        # I commenti diventano spazi e i loro a capo restano: posizioni e numeri di riga sono quelli del file
+        code = re.sub(r"/\*.*?\*/", lambda comment: re.sub(r"[^\n]", " ", comment.group(0)), css, flags=re.DOTALL)
+        fixed = []
+        for match in re.finditer(r"((?:--[-\w]*)?font(?:-size)?)\s*:\s*([^;{}]+)", code):
+            prop, value = match.group(1), " ".join(match.group(2).split())
+            if "px" not in value or "var(--px" in value:
+                continue
+            first = code.count("\n", 0, match.start()) + 1
+            last = code.count("\n", 0, match.end()) + 1
+            if any("px fisso" in lines[number - 1] for number in range(first, last + 1)):
+                continue
+            fixed.append(f"  riga {first}: {prop}: {value}")
+        if fixed:
+            report.append(f"css/{path.name}:")
+            report.extend(fixed)
+    if report:
         return (
-            "In css/style.css le misure del testo (in font-size, dentro font e nelle variabili che finiscono così) si "
-            "scrivono calc(N * var(--px)), dove N è la misura in px con il testo normale, così seguono «Dimensione "
-            "testo» dell'iPhone. Un px fisso voluto porta il commento «px fisso: perché» su una riga della "
-            "dichiarazione. Da sistemare:\n" + "\n".join(fixed)
+            "Nei fogli di stile dell'app (css/*.css) le misure del testo (in font-size, dentro font e nelle variabili "
+            "che finiscono così) si scrivono calc(N * var(--px)), dove N è la misura in px con il testo normale, così "
+            "seguono «Dimensione testo» dell'iPhone. Un px fisso voluto porta il commento «px fisso: perché» su una "
+            "riga della dichiarazione. Da sistemare:\n" + "\n".join(report)
+        )
+    return None
+
+
+def check_wide_layout() -> str | None:
+    """Aura sul computer (P-007): la disposizione larga comincia alla stessa larghezza per il foglio di stile e per gli
+    script. Il <link> di css/pc.css in index.html ha media uguale a WIDE di js/computer.js: se fossero diversi, per
+    qualche larghezza «La tua giornata» comparirebbe anche sul telefono, o mancherebbe accanto alla lista di Focus."""
+    page = (APP_DIR / "index.html").read_text(encoding="utf-8")
+    script = (APP_DIR / "js" / "computer.js").read_text(encoding="utf-8")
+    link = re.search(r'<link\b[^>]*\bhref="css/pc\.css"[^>]*>', page)
+    media = re.search(r'\bmedia="([^"]*)"', link.group(0)) if link else None
+    wide = re.search(r"^\s*const WIDE = '([^']+)';", script, re.MULTILINE)
+    if not media:
+        return 'In index.html manca il <link> di css/pc.css con media="…" (la disposizione per il computer)'
+    if not wide:
+        return "WIDE non trovato in js/computer.js"
+    if media.group(1) != wide.group(1):
+        return (
+            f'Il <link> di css/pc.css in index.html vale per media="{media.group(1)}", ma WIDE di js/computer.js è '
+            f"'{wide.group(1)}': devono essere uguali (docs/computer.md)."
         )
     return None
 
@@ -89,7 +116,7 @@ def main() -> int:
         print(f"Pagina di test non trovata: {APP_DIR / 'tests' / 'index.html'}", file=sys.stderr)
         return 1
 
-    for problem in (check_versions(), check_font_sizes()):
+    for problem in (check_versions(), check_font_sizes(), check_wide_layout()):
         if problem:
             print(problem, file=sys.stderr)
             return 1

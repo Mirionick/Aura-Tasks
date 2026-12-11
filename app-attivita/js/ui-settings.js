@@ -12,7 +12,8 @@
 
   const byId = id => document.getElementById(id);
   const els = {};
-  const ROWS = ['assistant', 'log', 'reminders', 'siri', 'claude', 'account', 'backup', 'privacy'];
+  // «computer» (Aura sul computer, P-007 passo 7.1) c'è solo con la finestra larga: la nasconde css/style.css, la mostra css/pc.css
+  const ROWS = ['assistant', 'log', 'reminders', 'siri', 'claude', 'account', 'backup', 'privacy', 'computer'];
   // Senza il server queste funzioni non partono: il foglio lo dice in cima, come «Promemoria e Siri».
   const NOTICES = {
     file: 'Promemoria, Siri, Claude, assistente e accesso funzionano nell\'app pubblicata (https), non aprendo il file dal computer.',
@@ -146,6 +147,7 @@
     els.backup.addEventListener('click', () => ctx.openBackup());
     els.privacy.addEventListener('click', openPrivacy);
     els.tour.addEventListener('click', () => ctx.openTour()); // «Rivedi il tour» (js/ui-avatar.js), sopra a questo foglio
+    els.computer.addEventListener('click', () => ctx.openComputer()); // «Aura sul computer» (js/ui-computer.js)
     els.disconnect.addEventListener('click', onDisconnect);
     els.sheet.addEventListener('change', event => {
       if (event.target.name === 'theme') theme.setMode(event.target.value);
