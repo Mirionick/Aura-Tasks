@@ -35,7 +35,14 @@
     skipped: count => (count === 1
       ? 'Un dato è troppo grande per il server e resta solo qui.'
       : count + ' dati sono troppo grandi per il server e restano solo qui.'),
-    joined: (here, account) => 'Dati uniti: ' + here + ' attività da questo dispositivo, ' + account + ' dall\'account.'
+    // Al primo accesso: con l'account vuoto (il primo dispositivo) non si parla di unire
+    joined: (here, account) => {
+      if (account) return 'Dati uniti: ' + here + ' attività da questo dispositivo, ' + account + ' dall\'account.';
+      return here === 1
+        ? 'L\'attività di questo dispositivo ora è anche nell\'account.'
+        : 'Le ' + here + ' attività di questo dispositivo ora sono anche nell\'account.';
+    },
+    signIn: 'Accedi'
   };
 
   const byId = id => document.getElementById(id);
@@ -114,7 +121,12 @@
         if (outcome.joined) ctx.showToast(TEXTS.joined(outcome.joined.here, outcome.joined.account), { duration: 6000 });
       } else if (outcome.status === 'otherAccount') {
         asking = true;
-      } else if (outcome.status !== 'signedOut') {
+      } else if (outcome.status === 'signedOut') {
+        // Con il foglio aperto lo dice già la riga dell'account; altrimenti un avviso, perché la sincronizzazione si è fermata
+        if (!(els.sheet && els.sheet.open)) {
+          ctx.showToast(TEXTS.signedOut, { action: TEXTS.signIn, onAction: () => ctx.account.signIn(), duration: 8000 });
+        }
+      } else {
         waitUntil = Date.now() + (PAUSED.includes(outcome.status) ? SYNC_UI.pause : SYNC_UI.retry);
       }
     }
@@ -188,6 +200,8 @@
     els.question.hidden = !asking;
     els.join.disabled = running;
     els.leave.disabled = running;
+    // Durante la domanda un «Esci» solo, il suo: quello del foglio (js/ui-account.js) e la sua nota si nascondono
+    [els.signOut, els.signOutNote].forEach(el => { if (el) el.hidden = asking; });
   }
 
   /** «Unisci»: i dati di qui vanno nell'account di adesso, con il primo accesso. */
@@ -211,7 +225,8 @@
     ctx = context;
     [
       'box:sync-box', 'status:sync-status', 'now:sync-now', 'question:sync-question',
-      'questionText:sync-question-text', 'join:sync-join', 'leave:sync-leave', 'sheet:account-sheet'
+      'questionText:sync-question-text', 'join:sync-join', 'leave:sync-leave', 'sheet:account-sheet',
+      'signOut:account-sign-out', 'signOutNote:account-sign-out-note'
     ].forEach(pair => {
       const [key, id] = pair.split(':');
       els[key] = byId(id);

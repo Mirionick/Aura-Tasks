@@ -47,7 +47,7 @@
       make('p', 'sync-status', [], true),
       make('button', 'sync-now'),
       make('div', 'sync-question', [make('p', 'sync-question-text', [], true), make('button', 'sync-join'), make('button', 'sync-leave')])
-    ])]);
+    ]), make('button', 'account-sign-out'), make('p', 'account-sign-out-note')]);
     const box = make('div', 'sync-finto', [sheet]);
     box.style.position = 'fixed';
     box.style.left = '-10000px';
@@ -69,6 +69,8 @@
       account.signOuts++;
       account.session = null;
     };
+    account.signIns = 0;
+    account.signIn = () => { account.signIns++; };
     return account;
   }
 
@@ -93,7 +95,7 @@
       localStorage.removeItem(S.KEY);
       UI.SYNC_UI.delay = 20;
       const account = fakeAccount();
-      const app = { state: make([]), toasts: [], saveFails: false };
+      const app = { state: make([]), toasts: [], toastOptions: [], saveFails: false };
       const ctx = {
         account,
         getState: () => app.state,
@@ -102,7 +104,10 @@
           app.state = next;
           return true;
         },
-        showToast: text => { app.toasts.push(text); }
+        showToast: (text, options = {}) => {
+          app.toasts.push(text);
+          app.toastOptions.push(options);
+        }
       };
       const el = id => document.getElementById(id);
       const init = () => {
@@ -138,7 +143,9 @@
     assert(el('sync-now').disabled, 'un tocco solo');
     await running;
     assertEqual(server.body('task:t-1').title, 'Spesa', 'sul server');
-    assertEqual(app.toasts, ['Dati uniti: 2 attività da questo dispositivo, 0 dall\'account.']);
+    assertEqual(app.toasts, ['Le 2 attività di questo dispositivo ora sono anche nell\'account.'], 'l\'account era vuoto: niente «Dati uniti»');
+    assertEqual(UI.TEXTS.joined(1, 0), 'L\'attività di questo dispositivo ora è anche nell\'account.');
+    assertEqual(UI.TEXTS.joined(12, 30), 'Dati uniti: 12 attività da questo dispositivo, 30 dall\'account.');
     assertEqual(el('sync-status').textContent, 'Sincronizzato alle ' + utils.formatTime(new Date()) + '.');
     assertEqual(el('sync-status').dataset.tone, 'on');
     assert(!el('sync-now').disabled);
@@ -231,15 +238,29 @@
     assertEqual(titles(app.state), ['Dall\'account']);
   });
 
-  syncTest('un 401: l\'accesso non vale più (ui-account.js lo toglie), e la sincronizzazione si ferma', async ({ init, server, account, el }) => {
+  syncTest('un 401: l\'accesso non vale più (ui-account.js lo toglie), e la sincronizzazione si ferma', async ({ init, server, account, app, el }) => {
     const ui = init();
     server.fail = 401;
     await ui.run();
     assertEqual(account.expiredWith, [SESSION], 'con la sessione che ha usato');
     assertEqual(el('sync-status').textContent, UI.TEXTS.signedOut, 'il motivo (poi il riquadro si chiude, senza accesso)');
+    assertEqual(app.toasts, [], 'con il foglio aperto basta la riga dell\'account');
     server.fail = null;
     await ui.run({ manual: true });
     assertEqual(server.posts, 0, 'senza accesso non parte');
+  });
+
+  syncTest('un 401 con il foglio chiuso: un avviso con «Accedi», che riapre l\'accesso', async ({ init, server, account, app, el }) => {
+    const ui = init();
+    el('account-sheet').close();
+    server.fail = 401;
+    await ui.run();
+    assertEqual(account.expiredWith, [SESSION]);
+    assertEqual(app.toasts, [UI.TEXTS.signedOut], 'la sincronizzazione si è fermata: lo dice');
+    assertEqual(app.toastOptions[0].action, 'Accedi');
+    assertEqual(account.signIns, 0);
+    app.toastOptions[0].onAction();
+    assertEqual(account.signIns, 1, '«Accedi» fa partire l\'accesso con Google');
   });
 
   syncTest('un altro account: la domanda; niente parte finché non si risponde; «Unisci» unisce, «Esci» esce', async ({ init, server, account, app, el }) => {
@@ -252,6 +273,7 @@
     assert(el('sync-status').hidden && el('sync-now').hidden, 'al posto della riga, la domanda');
     assert(!el('sync-question').hidden);
     assert(document.activeElement === el('sync-question-text'), 'il focus sulla domanda');
+    assert(el('account-sign-out').hidden && el('account-sign-out-note').hidden, 'un «Esci» solo, quello della domanda');
     assertEqual(server.posts, 0, 'niente mandato all\'altro account');
     assertEqual(titles(app.state), ['Spesa'], 'niente unito');
     ui.changed();
@@ -265,6 +287,7 @@
     assertEqual(server.body('task:t-1').title, 'Spesa', 'i dati di qui nell\'account di adesso');
     assertEqual(S.load().tag, 'segno-a');
     assertEqual(app.toasts, ['Dati uniti: 1 attività da questo dispositivo, 1 dall\'account.']);
+    assert(!el('account-sign-out').hidden && !el('account-sign-out-note').hidden, 'dopo la risposta torna «Esci» del foglio');
 
     // «Esci»: l'accesso si toglie (js/ui-account.js) e niente si unisce
     S.save({ ...S.load(), tag: 'segno-b' });

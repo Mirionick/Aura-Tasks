@@ -3000,6 +3000,7 @@ button.setting:not(:disabled):active { background: var(--hover); }
 .sync__question { display: grid; gap: 12px; padding: 12px 14px; border-radius: var(--radius-sm); background: var(--accent-soft); }
 .sync__question > * { margin: 0; }
 .sync__question b { color: var(--text); }
+.sync__question .panel__note { color: var(--text-2); } /* sul fondo viola chiaro il grigio delle note non basta (contrasto 4,4) */
 .sync__question .btn { flex: 1 1 auto; } /* in riga si dividono lo spazio; su un telefono stretto, uno sotto l'altro */
 
 /* Foglio "Backup dei dati" */
@@ -3193,6 +3194,8 @@ button.setting:not(:disabled):active { background: var(--hover); }
 .consent__text { margin: 0; font-size: calc(14.5 * var(--px)); color: var(--text-2); }
 .consent__actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 4px; }
 .consent__actions .btn { flex: 1 1 auto; }
+/* L'invito ad accedere: due scelte con lo stesso peso, con la forma di un pulsante (sul fondo del riquadro il «soft» non si vedeva) */
+.consent__actions .btn--soft { background: var(--surface); box-shadow: inset 0 0 0 1px var(--border); }
 
 /* Interruttore: la casella vera resta (per tastiera e lettori di schermo), si vede il binario con il pallino */
 .switch-row {
