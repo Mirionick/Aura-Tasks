@@ -6,8 +6,8 @@ Un piccolo server su **Cloudflare Workers**, piano gratuito, per sei funzioni de
 - **Casella del Comando Rapido di Siri**: il comando scrive la frase dettata; quando apri Aura, l'app la ritira e mostra il foglio "Nuova attività" già compilato.
 - **Assistente** (vedi `app-attivita/docs/assistente.md`): risponde ai messaggi e trascrive la voce con **Workers AI**. Le risposte le usa l'app quando l'utente accende l'assistente; la trascrizione, il microfono del foglio «Aura» (dall'app v33).
 - **Connettore per Claude** (vedi `app-attivita/docs/connettore-claude.md`): nelle chat con Claude si dice «mettilo su Aura» e le attività arrivano nella casella di Siri, «Da Claude». Claude può solo aggiungere. Ci si collega una volta con un codice che l'app mostra per 10 minuti.
-- **Accesso con Google, prova tecnica** (vedi `app-attivita/docs/accesso-google.md`): un account di Aura legato a Google, per provare che Google riporta dentro l'app installata.
-- **Sincronizzazione** (vedi `app-attivita/docs/sincronizzazione.md`): con l'accesso fatto, i dati di Aura restano uguali su tutti i dispositivi dello stesso account. Il server li conserva e dà le versioni; l'unione la fa l'app (dalla terza PR del passo 5b: fino ad allora le tabelle restano vuote).
+- **Accesso con Google** (vedi `app-attivita/docs/accesso-google.md`): un account di Aura legato a Google, senza email né nome, che serve alla sincronizzazione.
+- **Sincronizzazione** (vedi `app-attivita/docs/sincronizzazione.md`): con l'accesso fatto, i dati di Aura restano uguali su tutti i dispositivi dello stesso account. Il server li conserva e dà le versioni; l'unione la fa l'app (`js/sync.js`, dall'app v37).
 
 Ogni dispositivo ha un **codice segreto casuale**, generato dall'app. Senza un codice valido il server rifiuta.
 
@@ -69,7 +69,8 @@ Non riceve mai le attività completate, punti e serie, né i backup. L'assistent
   - tutte le API su un vero SQLite in memoria;
   - il Cron, con un servizio push finto;
   - l'assistente, con un'IA finta al posto di Workers AI;
-  - l'accesso con Google, con un Google finto che firma con chiavi generate nella prova.
+  - l'accesso con Google, con un Google finto che firma con chiavi generate nella prova;
+  - la sincronizzazione (`test/sync.test.mjs`), e due e tre dispositivi con `js/sync.js` dell'app e il server vero (`test/sync-devices.test.mjs`).
 - **In locale, col runtime vero di Cloudflare**:
   ```
   npm run vapid -- --local    # chiavi usa e getta in .dev.vars (Git lo ignora)
@@ -140,7 +141,7 @@ Dopo, il connettore si usa anche dall'app di Claude sul telefono. **«Scollega C
 
 **Se non va**: `npx wrangler tail aura` mostra solo i motivi (per esempio «troppi invii insieme dallo stesso account»), mai record, id o account.
 
-## L'accesso con Google (prova tecnica)
+## L'accesso con Google
 Serve un **client OAuth di Google**, gratuito, che crea il Product Owner. Il segreto non va mai scritto nei file né nelle chat: si incolla solo nel terminale, quando Wrangler lo chiede.
 
 **1. Il client, su Google** (una volta, dal browser):
@@ -148,7 +149,7 @@ Serve un **client OAuth di Google**, gratuito, che crea il Product Owner. Il seg
 2. Nel menu, **Google Auth Platform** (o «API e servizi › Schermata consenso OAuth»), poi **Inizia**:
    - nome dell'app `Aura` ed email di assistenza (un indirizzo tuo: Google lo mostra a chi accede);
    - pubblico **Esterno**; email di contatto; accetta le norme e **Crea**.
-3. **Pubblico › Utenti di prova › Aggiungi utenti**: il tuo account Google. Finché l'app è «in fase di test» possono accedere solo gli utenti di prova, ed è quello che serve per questa prova. Con il solo `openid` Google non chiede verifiche.
+3. **Pubblico › Utenti di prova › Aggiungi utenti**: il tuo account Google. Finché l'app è «in fase di test» possono accedere solo gli utenti di prova: per usare Aura sui tuoi dispositivi basta così. Con il solo `openid` Google non chiede verifiche.
 4. **Client › Crea client**: tipo **Applicazione web**, nome `Aura server`. In **URI di reindirizzamento autorizzati** aggiungi, scritto esattamente così:
    `https://aura.<sottodominio>.workers.dev/auth/google/callback`
    Le «Origini JavaScript» non servono. **Crea**.

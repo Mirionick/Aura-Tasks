@@ -1,6 +1,6 @@
 # Sincronizzazione tra dispositivi (specifica del passo 5b)
 
-Passo 5b di [P-002](../../docs/proposte/P-002.md). **Specifica v1, da rivedere**: P-002 chiede che, prima del codice, una specifica testabile definisca versioni, cancellazioni, statistiche, primo accesso, idempotenza e migrazioni. Questa è quella specifica. Il codice arriva dopo la sua approvazione, in tre PR (vedi «Piano»).
+Passo 5b di [P-002](../../docs/proposte/P-002.md). **Specifica v1, approvata con il merge della PR 34 (11 dicembre 2026)**: P-002 chiede che, prima del codice, una specifica testabile definisca versioni, cancellazioni, statistiche, primo accesso, idempotenza e migrazioni. Questa è quella specifica. Il codice è arrivato in tre PR (vedi «Piano»); i dettagli decisi scrivendolo sono qui, nelle sezioni a cui appartengono.
 
 Con l'accesso con Google del passo 5a ([accesso-google.md](accesso-google.md)) le attività, i premi, i punti e il resto dei dati di Aura diventano gli stessi su tutti i dispositivi dello stesso account. Senza accesso Aura funziona come oggi.
 
@@ -15,10 +15,11 @@ Con l'accesso con Google del passo 5a ([accesso-google.md](accesso-google.md)) l
 8. **Tutto resta nel piano gratuito di Cloudflare**, con limiti scritti qui sotto.
 
 ## Che cosa vede l'utente
-- **Dopo il tour**, su ogni dispositivo nuovo: «Accedi con Google» e «Continua senza account», con lo stesso peso (P-002). «Continua senza account» non torna più su quel dispositivo; l'accesso resta nelle Impostazioni.
-- **Foglio «Account»**, con l'accesso: sotto la data dell'account, la riga della sincronizzazione: «Sincronizzato alle 18:04», «Sincronizzo…», «Non sincronizzato: senza internet. Riprovo da solo.», «Sincronizzazione ferma fino a domani: troppe modifiche oggi.», «Sincronizzazione ferma: troppi dati sul server.». Il pulsante **«Sincronizza adesso»** la fa partire a mano.
-- **Primo accesso su un dispositivo che ha già dati**: nessuna domanda, si unisce (regola 6). Alla fine un avviso: «Dati uniti: 12 attività da questo dispositivo, 30 dall'account.».
-- **Accesso con un account diverso dall'ultimo usato qui**, con dati di quell'altro account sul dispositivo: il foglio chiede «Su questo dispositivo ci sono i dati di un altro account. Li unisco a questo?» con **«Unisci»** ed **«Esci»** (che toglie l'accesso e non unisce niente).
+- **Dopo il tour**, su ogni dispositivo nuovo: «Accedi con Google» e «Continua senza account», con lo stesso peso (P-002). È l'ultima schermata del tour, dopo quella del consenso se c'è, e compare solo con il server di Aura raggiungibile e senza l'accesso fatto. Le schermate con una scelta non hanno frecce né «Salta», e «Salta» porta alla prima di loro. «Accedi con Google» chiude il tour, apre il foglio «Account» e fa partire l'accesso. «Continua senza account» non torna più su quel dispositivo (`prefs.withoutAccount`, che non si sincronizza); l'accesso resta nelle Impostazioni.
+- **Foglio «Account»**, con l'accesso: sotto la data dell'account, la riga della sincronizzazione: «Non ancora sincronizzato.», «Sincronizzo…», «Sincronizzato alle 18:04.» (un altro giorno: «Sincronizzato ieri alle 18:04.»), «Non sincronizzato: senza internet. Riprovo da solo.», «Non sincronizzato: il server di Aura è occupato. Riprovo da solo.», «Sincronizzazione ferma fino a domani: troppe modifiche oggi.», «Sincronizzazione ferma: troppi dati sul server.» (queste due con il testo del server), «La sincronizzazione non è ancora attiva sul server di Aura.», «Il server di Aura ha risposto in modo strano: riprovo più tardi.», «Non sincronizzato: la memoria del browser è piena o disattivata.». Un record oltre i 4 KB resta solo sul dispositivo, e la riga lo aggiunge: «Un dato è troppo grande per il server e resta solo qui.». Il pulsante **«Sincronizza adesso»** la fa partire a mano, anche durante l'attesa dopo un errore.
+- **Primo accesso su un dispositivo che ha già dati**: nessuna domanda, si unisce (regola 6). Alla fine un avviso: «Dati uniti: 12 attività da questo dispositivo, 30 dall'account.». Con l'account vuoto (il primo dispositivo) l'avviso non parla di unire: «Le 12 attività di questo dispositivo ora sono anche nell'account.» («L'attività…» se è una sola). Senza attività qui, nessun avviso.
+- **Accesso con un account diverso dall'ultimo usato qui**, con dati di quell'altro account sul dispositivo: il foglio chiede «Su questo dispositivo ci sono i dati di un altro account. Li unisco a questo?» con **«Unisci»** ed **«Esci»** (che toglie l'accesso e non unisce niente). Finché non si risponde non parte niente, e il foglio mostra solo questo «Esci»: quello solito e la sua nota tornano dopo la risposta.
+- **L'accesso non vale più** (scaduto, o l'account eliminato da un altro dispositivo): la sincronizzazione si ferma e l'accesso si toglie da questo dispositivo, con la riga «L'accesso non vale più: accedi di nuovo con Google.». Se il foglio è chiuso, un avviso con lo stesso testo e **«Accedi»**, che fa partire l'accesso. La base resta: rientrando nello stesso account si riprende da lì; se l'account è stato eliminato, quello nuovo ha un altro segno e vale la domanda qui sopra.
 - **«Esci»**: i dati restano sul dispositivo e l'account tiene la sua copia. Rientrando con lo stesso account si riprende da dove si era (vedi «Uscire e rientrare»).
 - **«Elimina l'account e i dati dal server»** (il pulsante del passo 5a, con il nome nuovo): il server cancella l'account, le sessioni e tutti i dati sincronizzati; sul dispositivo i dati restano.
 - **Privacy**: la frase dice che al server arrivano le attività e i punti, per tenerli uguali sui dispositivi; il foglio «Privacy», sezione «Account con Google», dice che cosa conserva il server, per quanto, e come si cancella (vedi «Privacy»).
@@ -33,13 +34,15 @@ Tutto quello che oggi va nel backup (`aura-tasks:data`), diviso in **record**. U
 | `task` | id dell'attività | l'attività com'è nei dati | campo per campo (vedi «Conflitti») |
 | `reward` | id del premio | il premio | campo per campo |
 | `done` | id dell'attività completata | `{ day, points, at }`: giorno locale del completamento, punti dati e istante (`completedAt`) | tutto insieme, vince l'ultimo arrivato; poi segue l'attività (vedi «Statistiche») |
-| `focus` | id nuovo a ogni focus finito | `{ day, minutes }` | non cambia mai: solo nuovo |
+| `focus` | id nuovo a ogni focus finito | `{ id, day, minutes }`, come in `stats.focusLog` | non cambia mai: solo nuovo |
 | `spent` | id del riscatto (`stats.spent`) | il riscatto | non cambia mai: nuovo o cancellato («Annulla») |
 | `shop` | id dell'acquisto (`stats.shop`) | l'acquisto | non cambia mai: nuovo o cancellato («Annulla») |
 | `challenge` | il giorno, `AAAA-MM-GG` | `{ at, items }` delle sfide di quel giorno | il primo insieme di sfide del giorno vince; poi sfida per sfida |
 | `milestone` | il traguardo, per esempio `30` | `{}` | solo nuovo, mai cancellato |
 | `look` | `look` | `look` | campo per campo |
 | `legacy` | `days:AAAA-MM` e `focus:AAAA-MM`, uno per mese, e `points` | i dati di prima della sincronizzazione di quel mese, o i punti (vedi «Statistiche») | per ogni giorno e numero, il più alto |
+
+L'id del record è quello del dato, se il server lo accetta (`[A-Za-z0-9_.:-]`, al massimo 100 caratteri). Altrimenti (un backup scritto a mano: spazi, lettere accentate, un id troppo lungo) è «x.» e l'impronta dell'id, e l'id vero resta nel corpo; anche un id che comincia con «x.» diventa un'impronta, così le due specie non si confondono.
 
 **Non si sincronizzano** e restano di ogni dispositivo: tema, preferenze (`aura-tasks:prefs`, compreso l'obiettivo della settimana), dati dell'assistente, focus in corso, codice del dispositivo con promemoria e caselle di Siri e Claude, numero sull'icona, sessione dell'account.
 
@@ -55,7 +58,7 @@ Il dispositivo che riceve un conflitto unisce la sua versione (**locale**) con q
 
 - **`task`, `reward`, `look`: campo per campo.** Per ogni campo: se la versione locale è uguale alla base, vale la remota; altrimenti vale la locale (è arrivata dopo). Così due modifiche a campi diversi restano tutte e due.
   - **Campi che vanno insieme**: per un'attività `done`, `completedAt` e `pointsAwarded` sono un campo solo.
-  - **L'orario** (`date`, `time`, `repeat`, `alerts`) si unisce campo per campo come il resto, poi si controlla: se `sanitizeTask()` cambierebbe uno di questi quattro campi (un'ora o una ripetizione senza giorno, 2 o 3 avvisi senza ora), vale tutto l'orario della versione locale, che è sempre valido. Così l'ora cambiata su un dispositivo e gli avvisi cambiati sull'altro restano tutti e due, e un orario a metà non nasce mai.
+  - **L'orario** (`date`, `time`, `repeat`, `alerts` e `seriesId`) si unisce campo per campo come il resto, poi si controlla: se `sanitizeTask()` cambierebbe uno di questi campi (un'ora o una ripetizione senza giorno, 2 o 3 avvisi senza ora, una ripetizione senza serie), vale tutto l'orario della versione locale, che è sempre valido. Così l'ora cambiata su un dispositivo e gli avvisi cambiati sull'altro restano tutti e due, e un orario a metà non nasce mai.
   - Dopo l'unione l'attività passa da `sanitizeTask()`, come un dato letto dal salvataggio.
 - **Cancellazione contro modifica** (`task` e `reward`). Se la remota è cancellata e la locale è una modifica fatta prima di saperlo (`baseRev` più vecchia della cancellazione), **vince la cancellazione**: il record sparisce anche qui. Un `done` del completamento resta (vedi «Statistiche»): i punti di un'attività completata davvero non si perdono.
 - **Modifica contro cancellazione locale** (`task` e `reward`). Se qui il record è stato cancellato e l'altro dispositivo l'aveva modificato, vince la cancellazione: è arrivata dopo.
@@ -69,7 +72,10 @@ Il dispositivo che riceve un conflitto unisce la sua versione (**locale**) con q
 - Le cancellazioni si tengono **180 giorni**. La pulizia oraria toglie quelle più vecchie e ricorda in `pruned_seq` la `rev` più alta tolta.
 - Un dispositivo che non si sincronizza da più di 180 giorni (il suo `since` è sotto `pruned_seq`) riceve `full: true` e ricomincia **da capo**, da `since` = 0: riceve, pagina per pagina, tutti i record che il server ha. Solo dopo l'ultima pagina (`more: false`):
   - un record che il dispositivo aveva già avuto dal server (ha una base) e che non è arrivato si cancella anche qui: la sua cancellazione c'era, ma la pulizia l'ha tolta;
-  - un record che il dispositivo non ha mai mandato (nessuna base) parte come nuovo.
+  - un record che il dispositivo non ha mai mandato (nessuna base) parte come nuovo;
+  - un record della base con una `rev` oltre il `seq` dell'ultima pagina non si cancella: l'ha appena scritto questo dispositivo, rimandando una modifica rimasta senza risposta, e le pagine non potevano averlo. Le stesse regole valgono per ogni lettura da `since` = 0, per esempio dopo un primo accesso il cui invio non è arrivato.
+- **Tipi che non si cancellano mai**: `focus`, `milestone`, `challenge`, `look` e `legacy`. Un record di questi tipi che qui manca (dopo un backup importato, per esempio) torna dalla base, e la sua cancellazione non parte; `legacy` non scende mai sotto la base. `spent` e `shop` invece si cancellano («Annulla»).
+- **Un record che qui non si legge** (scritto da una versione più nuova dell'app, o rovinato) sparisce dai dati di questo dispositivo, ma la sua cancellazione non parte: sugli altri resta.
 - Le pagine vanno in ordine di `rev`, e ogni modifica dà al record una `rev` più alta di tutte quelle che ci sono: un record cambiato o cancellato mentre si scaricano le pagine arriva in una pagina dopo, con la versione nuova. Così niente si perde tra una pagina e l'altra.
 
 ## Statistiche
@@ -106,21 +112,26 @@ Completando una ripetizione nasce la volta dopo. Se due dispositivi completano l
 - **Primo accesso su questo dispositivo** (nessuna base): prima si scarica tutto l'account. Poi:
   - un record che c'è solo qui parte come nuovo, anche un premio oltre il trentesimo (vedi «Dalla versione 8 alla 9»);
   - un record che c'è anche nell'account: vale **quello dell'account** (non c'è una base per sapere chi l'ha cambiato), tranne `legacy`, che prende il massimo. Per `focus`, `spent`, `shop` e `milestone` lo stesso id vuol dire lo stesso evento (per esempio dallo stesso backup): non cambia niente.
+  - Un'attività **completata qui e da fare nell'account** resta completata, con completamento, istante e punti di qui. Succede con la volta dopo di una ripetizione nata su due dispositivi (stesso id, vedi «Ripetizioni») e completata senza internet su uno: è nata da fare da tutte e due le parti, quindi il completamento è una modifica di qui, e un completamento non si perde. Vale anche per un record nuovo che arriva durante una sincronizzazione normale e che qui c'è già senza base.
   - Esempio: lo stesso backup su due telefoni, tutti e due con l'accesso: niente doppioni, niente punti contati due volte.
-- **«Esci»**: la base resta, con il suo segno. **Rientrando con lo stesso account** (stesso segno) l'unione usa la base, come se non si fosse mai usciti: le modifiche fatte intanto qui non si perdono. Con un altro account vale la domanda «Li unisco a questo?» (sopra); «Unisci» fa il primo accesso.
-- **«Elimina l'account e i dati dal server»**: base e segno si tolgono dal dispositivo.
+- **«Esci»**: la base resta, con il suo segno. **Rientrando con lo stesso account** (stesso segno) l'unione usa la base, come se non si fosse mai usciti: le modifiche fatte intanto qui non si perdono. Con un altro account vale la domanda «Li unisco a questo?» (sopra); «Unisci» dimentica la base dell'altro account e fa il primo accesso. Il segno si guarda sulla prima pagina del `GET`, prima di mandare qualsiasi cosa.
+- **«Elimina l'account e i dati dal server»**: base e segno si tolgono dal dispositivo; i dati restano. Un nuovo accesso, poi, è un primo accesso, senza domanda.
+- **L'accesso che non vale più** (`401`) toglie la sessione ma non la base (vedi «Che cosa vede l'utente»).
 
 ## Idempotenza
 - Ogni modifica mandata ha un `op`: l'impronta di `kind`, `id`, `baseRev` e corpo (JSON con le chiavi in ordine). La stessa modifica ha sempre lo stesso `op`.
 - Il server ricorda, per ogni record, gli ultimi 8 `op` accettati, ognuno con la sua `rev` (colonna `ops`). Se un `op` arriva di nuovo (la risposta di prima si è persa per strada), risponde «fatto» con quella `rev`, non scrive niente e non conta una modifica nuova.
 - Il dispositivo salva le modifiche prima di mandarle (`pending`) e le toglie quando arriva la risposta. Alla sincronizzazione dopo le **rimanda uguali, prima di scaricare**: così sa che cosa il server ha già, e l'unione parte dalla base giusta anche se intanto un altro dispositivo ha cambiato lo stesso record.
+- Un record che arriva con una `rev` non più nuova della base c'è già (il dispositivo ha quella versione o una dopo) e non si unisce di nuovo. Serve con la prima pagina, chiesta prima di rimandare le modifiche: la sua versione vecchia annullerebbe una modifica di qui appena entrata.
 - Se lo stesso record ha avuto più di 8 modifiche nel frattempo, la modifica rimandata è un conflitto e si unisce come le altre: nel caso peggiore, su un campo cambiato da tutti e due, vale la modifica rimandata.
 
 ## Quando parte
-- All'apertura di Aura, tornando su Aura (`visibilitychange`), 3 secondi dopo l'ultima modifica, e con «Sincronizza adesso». **Mai di continuo** e mai con un timer in sottofondo.
-- Una sincronizzazione alla volta. Ordine: prima si rimandano le modifiche rimaste senza risposta (vedi «Idempotenza»), poi si scarica (`GET`, tutte le pagine), si unisce e si manda (`POST`); se intanto il server ha altro, si ripete il `GET`.
-- Senza internet o con il server che non risponde: riprova alla prossima occasione, al massimo una volta al minuto.
-- Dopo ogni sincronizzazione i dati, la base e `since` (l'ultima `rev` ricevuta) si salvano insieme, poi si ridisegna e si ricalcolano promemoria e numero sull'icona.
+- All'apertura di Aura, tornando su Aura (`visibilitychange`), 3 secondi dopo l'ultima modifica, quando torna internet (`online`), appena fatto l'accesso e con «Sincronizza adesso». **Mai di continuo** e mai con un timer in sottofondo.
+- Una sincronizzazione alla volta, con il lucchetto dell'account (`withSession` di `js/ui-account.js`): non si incrocia con il rinnovo della sessione né con un'altra finestra di Aura. Una richiesta che arriva durante una sincronizzazione parte subito dopo.
+- Ordine: la prima pagina del `GET` (con il segno dell'account), poi le modifiche rimaste senza risposta, uguali (vedi «Idempotenza»), poi le altre pagine; si unisce e si manda (`POST`), e con i conflitti si unisce e si rimanda, al massimo 3 volte. Se intanto un altro dispositivo ha scritto, si ripete tutto, al massimo 3 giri.
+- `since` è l'ultima `rev` ricevuta (o il `seq` dell'ultima pagina); salta anche le `rev` date alle modifiche di questo dispositivo, una dopo l'altra, che non serve scaricare.
+- Dopo un errore (senza internet, server occupato, risposta strana, memoria piena) non riparte da solo prima di un minuto; quando torna internet sì. Dopo «troppi dati», «troppe modifiche oggi» o «non ancora attiva», 15 minuti. «Sincronizza adesso» parte sempre.
+- I dati si salvano prima della base e di `since`: se l'app si chiude in mezzo, la volta dopo si rimanda quello che è diverso dalla base vecchia, e l'unione lo rimette a posto. I dati si salvano (e si ridisegna, con promemoria, focus e numero sull'icona) solo se sono cambiati davvero.
 
 ## Il server
 Nuove API (sessione dell'account come `Bearer`; il codice del dispositivo non vale, e la sessione non vale per le API dei dispositivi):
@@ -147,12 +158,12 @@ Nuove API (sessione dell'account come `Bearer`; il codice del dispositivo non va
 - **Due invii insieme dallo stesso account.** Il server legge il `seq` dell'account e i record toccati, decide per ogni modifica (fatto, accettata o conflitto) e dà alle accettate le `rev` dopo quel `seq`. Poi scrive tutto in un solo `batch` di D1, che è una transazione: ogni scrittura vale solo se il `seq` dell'account è ancora quello letto, e l'ultima istruzione lo porta avanti. Se intanto è passato un altro invio, il batch non scrive niente e il server rifà la lettura, al massimo 3 volte (poi `503`, e il dispositivo riprova più tardi). Così le `rev` non si ripetono mai e crescono nell'ordine in cui i record si scrivono, e due invii insieme non si sovrascrivono: quello che arriva dopo vede il conflitto. I contatori di record e modifiche si portano avanti per differenza (`records + n`), così la pulizia oraria che scala `records` nello stesso momento non si perde.
 
 ## Sul dispositivo
-- `aura-tasks:sync`, **fuori dal backup**: `{ tag, since, base: { "kind:id": { rev, body } }, pending, lastAt, lastTag }`; `pending` sono le modifiche mandate senza risposta, con il loro `op`. La base occupa all'incirca quanto i dati: con 1.000 attività meno di 1 MB.
-- Schema dei dati alla versione 9 (sopra). Il backup resta com'è, con i campi nuovi dentro `data`.
-- Moduli nuovi: `js/sync.js` (logica pura: record dai dati e dati dai record, differenze dalla base, unione per tipo, statistiche ricavate, `op`) e `js/ui-sync.js` (quando parte, riga di stato, domande); in `index.html`, in `APP_FILES` di `sw.js` e in `tests/index.html`.
+- `aura-tasks:sync`, **fuori dal backup**: `{ tag, since, base: { "kind:id": { rev, body } }, pending, lastAt }`; `pending` sono le modifiche mandate senza risposta, con il loro `op`; `lastAt` l'ultima sincronizzazione finita. La base occupa all'incirca quanto i dati: con 1.000 attività meno di 1 MB. Senza segno non c'è base né `pending`, e uno stato rovinato si ripulisce alla lettura.
+- Schema dei dati alla versione 9 (sopra). Il backup resta com'è, con i campi nuovi dentro `data`, e non contiene mai `aura-tasks:sync` né la sessione.
+- Moduli nuovi: `js/sync.js` (logica pura: record dai dati e dati dai record, differenze dalla base, unione per tipo, statistiche ricavate, `op`, il giro intero con le richieste date da chi chiama) e `js/ui-sync.js` (quando parte, riga di stato, domanda, avvisi); in `index.html`, in `APP_FILES` di `sw.js` e in `tests/index.html`. Le richieste sono `syncGet` e `syncPost` di `js/remote.js`, con 30 secondi di attesa; `js/ui-account.js` avvisa dell'accesso fatto, dell'uscita e dell'account eliminato, e dà la sessione con il suo lucchetto.
 
 ## Privacy
-- Con l'accesso, la frase della privacy diventa: «I dati restano su questo dispositivo e, con l'accesso, una copia sta sul server di Aura per tenerli uguali sui tuoi dispositivi.» (più promemoria, Siri, Claude e assistente come oggi).
+- Con l'accesso, la frase della privacy diventa: «I dati restano su questo dispositivo e, con l'accesso, una copia sta sul server di Aura per tenerli uguali sui tuoi dispositivi.» (più promemoria, Siri, Claude e assistente come oggi). La riga «Privacy» delle Impostazioni: «Al server: una copia dei dati, per i tuoi dispositivi».
 - Foglio «Privacy», sezione «Account con Google»: il server conserva attività, premi, eventi dei punti, acquisti, sfide e aspetto, legati all'account (senza email né nome); non conserva tema, preferenze e dati dell'assistente. Si cancellano con «Elimina l'account e i dati dal server», oppure da soli dopo un anno senza usare l'account.
 - Le attività sul server **non sono cifrate** dal dispositivo: chi gestisce il server potrebbe leggerle. Va detto chiaramente prima di dare l'app ad altri (rischio già scritto in P-002).
 
@@ -168,18 +179,20 @@ Nuove API (sessione dell'account come `Bearer`; il codice del dispositivo non va
   - dati scritti da una versione di prima dell'app (un completamento senza `done`, minuti e punti in più) che non si perdono;
   - statistiche ricavate uguali a quelle contate passo per passo;
   - id della volta dopo di una ripetizione;
-  - `legacy` con il massimo, diviso per mese: con tre anni di storia ogni record resta sotto i 4 KB; sfide con il primo insieme del giorno.
+  - `legacy` con il massimo, diviso per mese: con tre anni di storia ogni record resta sotto i 4 KB; sfide con il primo insieme del giorno;
+  - il giro intero con un server finto: primo accesso, risposte perse e invii che non arrivano (anche al primo accesso e dopo un conflitto), tre conflitti di fila, un altro dispositivo che scrive durante l'invio, risposte strane, i limiti di un invio (200 modifiche, 256 KB, 4 KB per corpo), `since` e i dati salvati solo se cambiati.
 - **Due e tre dispositivi simulati** (`server/test/sync-devices.test.mjs`): i moduli dell'app caricati in Node, il server vero con SQLite in memoria.
   - Casi: modifiche senza internet su campi diversi e sullo stesso campo; cancellazione contro modifica; completare, annullare e ricompletare su dispositivi diversi; la stessa ripetizione completata su due dispositivi; primo accesso con lo stesso backup e con dati diversi; «Esci» e rientro; account diverso; un dispositivo fermo oltre 180 giorni; risposta persa e invio ripetuto, anche dopo una modifica di un altro dispositivo allo stesso campo; l'ora cambiata su uno e gli avvisi sull'altro; 30 premi aggiunti senza internet su ognuno di due dispositivi (alla fine 60 su tutti e due).
-  - **Convergenza**: 3 dispositivi, 500 operazioni a caso (aggiungere, cambiare, completare, annullare, eliminare, ripetere, focus, riscatti, acquisti, sfide) con sincronizzazioni a caso, 20 semi fissi. Alla fine, dopo una sincronizzazione di tutti: dati identici, gli stessi `totalPoints`, `days` e `bestStreak`, nessuna attività cancellata ricomparsa, nessuna «volta dopo» doppia, nessun punto contato due volte rispetto a un dispositivo solo che avesse fatto le stesse cose.
-- **Nel browser**: due contesti di Chromium come due dispositivi, l'app vera, il server vero in locale e Google finto (come nel passo 5a): aggiunta su uno e arrivo sull'altro tornando su Aura, modifiche senza rete e poi con la rete, «Sincronizza adesso», righe di stato, domanda dell'account diverso, privacy; axe, nei due temi.
+  - **Convergenza**: 3 dispositivi, 500 operazioni a caso (aggiungere, cambiare, completare, annullare, eliminare, ripetere, focus, riscatti, acquisti, sfide, premi) con sincronizzazioni a caso, 20 semi fissi. Metà delle operazioni tocca le stesse quattro attività, e le sincronizzazioni si incrociano: un altro dispositivo scrive tra il `GET` e il `POST`, una risposta si perde, un invio non arriva. La prova controlla anche di averli visti davvero (almeno 100 conflitti, 100 incroci, 20 risposte perse e 20 invii persi). Alla fine, dopo una sincronizzazione di tutti: dati identici, gli stessi `totalPoints`, `days` e `bestStreak`, nessuna attività cancellata ricomparsa, nessuna ripetizione con due volte da fare nello stesso giorno, nessun punto contato due volte rispetto a un dispositivo solo che avesse fatto le stesse cose. (Una volta completata e una da fare nello stesso giorno della stessa serie possono esserci anche senza sincronizzazione: «Annulla» toglie dalla serie l'attività completata quando ce n'è già una da fare.)
+- **App, la pagina** (`tests/ui-sync.test.js`): righe di stato, 3 secondi dopo l'ultima modifica, attese dopo gli errori, domanda dell'account diverso, avvisi, un `401` con il foglio aperto e chiuso; e in `tests/avatar.test.js`, `tests/ui-account.test.js` l'invito del tour e gli avvisi di `ui-account.js`.
+- **Nel browser**: due contesti di Chromium come due dispositivi (un telefono e un computer), l'app vera, il server vero in locale e Google finto (come nel passo 5a): l'invito del tour con le due scelte, aggiunta su uno e arrivo sull'altro tornando su Aura, modifiche senza rete e poi con la rete (titolo da una parte, durata dall'altra, restano tutte e due), completamento con gli stessi punti, «Sincronizza adesso», righe di stato, troppe modifiche oggi, avviso dell'importazione, account eliminato da un altro dispositivo, domanda dell'account diverso con «Unisci» ed «Esci», privacy; axe, nei due temi.
 - **Sull'iPhone** (alla fine, con l'elenco unico): accesso nell'app installata e sul PC, un'attività aggiunta sull'iPhone che compare sul PC e viceversa, una modifica senza rete.
 
 ## Piano
 Tre PR, nell'ordine, ognuna con le sue prove:
 1. **Dati alla versione 9** (solo app): `done`, `focusLog`, `legacy`, statistiche ricavate, sfide che restano, id della volta dopo. Nessuna sincronizzazione ancora; per chi usa l'app non cambia niente. Fatta (dicembre 2026): vedi `docs/stato.md`.
 2. **Server**: tabelle, API, limiti, pulizia, prove del server. Fatta (dicembre 2026), in `server/src/sync.js` con le prove in `server/test/sync.test.mjs`; si pubblica con `npm run db:init` e `npm run deploy` (vedi `server/README.md`).
-3. **Sincronizzazione nell'app**: `sync.js`, `ui-sync.js`, foglio «Account», domande, privacy, prove con più dispositivi e nel browser.
+3. **Sincronizzazione nell'app**: `sync.js`, `ui-sync.js`, foglio «Account», domande, privacy, prove con più dispositivi e nel browser. Fatta (dicembre 2026): vedi `docs/stato.md`.
 
 ## Che cosa resta fuori
 - Cifratura dal dispositivo (le attività sul server leggibili solo da te): si può aggiungere dopo, con una chiave che non lascia i dispositivi.

@@ -81,7 +81,10 @@
    */
   function syncTest(name, body) {
     test('sincronizzazione nella pagina: ' + name, async () => {
-      const saved = { get: R.api.syncGet, post: R.api.syncPost, sync: localStorage.getItem(S.KEY), delay: UI.SYNC_UI.delay };
+      const saved = {
+        get: R.api.syncGet, post: R.api.syncPost, sync: localStorage.getItem(S.KEY),
+        delay: UI.SYNC_UI.delay, retry: UI.SYNC_UI.retry, pause: UI.SYNC_UI.pause
+      };
       const server = window.AuraTest.fakeSyncServer({ tag: 'segno-a' });
       const sessions = [];
       R.api.syncGet = (session, since) => {
@@ -124,6 +127,8 @@
         if (saved.sync === null) localStorage.removeItem(S.KEY);
         else localStorage.setItem(S.KEY, saved.sync);
         UI.SYNC_UI.delay = saved.delay;
+        UI.SYNC_UI.retry = saved.retry;
+        UI.SYNC_UI.pause = saved.pause;
         const box = document.getElementById('sync-finto');
         if (box) box.remove();
       }
@@ -169,6 +174,7 @@
     app.state = make([task('t-1', 'Spesa grande')]);
     ui.changed();
     assertEqual(server.posts, posts, 'non subito');
+    assert(!ui.busy() && document.getElementById('sync-status').textContent !== UI.TEXTS.running, 'aspetta: non è partita');
     await until(() => server.body('task:t-1') && server.body('task:t-1').title === 'Spesa grande', 'parte dopo l\'ultima');
     assertEqual(server.posts, posts + 1, 'un invio solo per le due modifiche');
 
@@ -199,6 +205,29 @@
     server.offline = false;
     el('sync-now').click(); // «Sincronizza adesso» parte anche durante l'attesa
     await until(() => el('sync-status').dataset.tone === 'on', 'a mano parte');
+  });
+
+  syncTest('dopo uno stop del server si aspetta di più (15 minuti) che dopo un errore (un minuto)', async ({ init, server, app, sessions }) => {
+    UI.SYNC_UI.retry = 30;
+    UI.SYNC_UI.pause = 60000;
+    const ui = init();
+    app.state = make([task('t-1', 'Spesa')]);
+    server.fail = 503;
+    await ui.run({ manual: true });
+    server.fail = null;
+    await wait(60);
+    let before = sessions.length;
+    await ui.run();
+    assert(sessions.length > before, 'server occupato: passato il minuto (qui 30 ms) riparte da sola');
+    for (const status of [413, 429, 404]) {
+      server.fail = status;
+      await ui.run({ manual: true });
+      server.fail = null;
+      await wait(60);
+      before = sessions.length;
+      await ui.run();
+      assertEqual(sessions.length, before, status + ': passato un minuto è ancora ferma');
+    }
   });
 
   syncTest('il server che non accetta: troppi dati, troppe modifiche, non ancora pronto, occupato, risposta strana', async ({ init, server, app, el }) => {
@@ -263,7 +292,7 @@
     assertEqual(account.signIns, 1, '«Accedi» fa partire l\'accesso con Google');
   });
 
-  syncTest('un altro account: la domanda; niente parte finché non si risponde; «Unisci» unisce, «Esci» esce', async ({ init, server, account, app, el }) => {
+  syncTest('un altro account: la domanda; niente parte finché non si risponde; «Unisci» unisce, «Esci» esce', async ({ init, server, account, app, el, sessions }) => {
     // Questo dispositivo ha la base di un altro account (segno diverso)
     S.save({ ...S.emptySync(), tag: 'segno-b', since: 4, base: { 'task:t-1': { rev: 4, body: task('t-1', 'Spesa') } } });
     app.state = make([task('t-1', 'Spesa')]);
@@ -276,10 +305,12 @@
     assert(el('account-sign-out').hidden && el('account-sign-out-note').hidden, 'un «Esci» solo, quello della domanda');
     assertEqual(server.posts, 0, 'niente mandato all\'altro account');
     assertEqual(titles(app.state), ['Spesa'], 'niente unito');
+    const asked = sessions.length;
     ui.changed();
     await wait(60);
     await ui.run();
     assertEqual(server.posts, 0, 'finché non si risponde, niente parte da solo');
+    assertEqual(sessions.length, asked, 'nemmeno una richiesta al server');
 
     el('sync-join').click();
     await until(() => el('sync-question').hidden && el('sync-status').dataset.tone === 'on', 'unito');

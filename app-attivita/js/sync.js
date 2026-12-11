@@ -579,9 +579,8 @@
           if (!entry || outcome.rev >= entry.rev) put(sync.base, key, { rev: outcome.rev, body: change.deleted ? null : change.body });
           return;
         }
-        const current = outcome.current || { kind: change.kind, id: change.id, rev: 0, deleted: true, body: null };
-        const before = conflicts.get(key);
-        if (!before || before.rev <= current.rev) conflicts.set(key, current);
+        // Un record compare una volta sola nelle modifiche di un invio (diff e normalize non ne fanno due)
+        conflicts.set(key, outcome.current || { kind: change.kind, id: change.id, rev: 0, deleted: true, body: null });
       });
       sync.pending = sync.pending.filter(change => !chunk.includes(change));
       keep(ctx, sync);

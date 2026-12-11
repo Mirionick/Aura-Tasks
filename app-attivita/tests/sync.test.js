@@ -119,6 +119,11 @@
       server.posts++;
       const trouble = down();
       if (trouble) return trouble;
+      // I limiti di un invio, come sul server: al massimo 200 modifiche e 256 KB
+      if (changes.length > 200) return { ok: false, status: 400, data: { error: 'Dati della sincronizzazione non validi.' } };
+      if (new TextEncoder().encode(JSON.stringify({ changes })).length > 256 * 1024) {
+        return { ok: false, status: 413, data: { error: 'Un dato è troppo grande per la sincronizzazione.' } };
+      }
       const results = copy(changes).map(change => {
         const key = change.kind + ':' + change.id;
         const row = server.records.get(key) || null;
@@ -189,6 +194,18 @@
     assert(S.recordId('a'.repeat(101)).startsWith('x.'), 'oltre 100 caratteri');
     assertEqual(S.recordId('a'.repeat(100)), 'a'.repeat(100));
     assert(S.recordId('__proto__') === '__proto__', '«__proto__» è un id valido per il server');
+  });
+
+  test('sync: l\'id del corpo vale solo se è quello del record; un giorno fuori dal mese del record non entra', () => {
+    const records = new Map();
+    records.set('task:a', { kind: 'task', id: 'a', body: task('b', 'Id diverso nel corpo') });
+    records.set('task:x.0123456789abcdef', { kind: 'task', id: 'x.0123456789abcdef', body: task('qualcosa', 'Impronta che non torna') });
+    records.set('legacy:days:2026-11', {
+      kind: 'legacy', id: 'days:2026-11', body: { '2026-11-03': { done: 1, points: 5 }, '2026-12-01': { done: 9, points: 90 } }
+    });
+    const next = S.fromRecords(make(), records);
+    assertEqual(next.tasks.map(t => [t.id, t.title]), [['a', 'Id diverso nel corpo']], 'vale l\'id del record; l\'impronta sbagliata non si legge');
+    assertEqual(Object.keys(next.stats.legacy.days), ['2026-11-03']);
   });
 
   test('sync: JSON con le chiavi in ordine, uguale in qualunque ordine', () => {
@@ -265,6 +282,11 @@
     // il completamento fatto altrove, con il titolo cambiato qui: istante e punti dell'altro, senza mescolare
     const other = S.merge('task', 'a', base, { ...base, title: 'Qui' }, remote);
     assertEqual([other.title, other.completedAt, other.pointsAwarded], ['Qui', NOW - 2 * HOUR, POINTS + 5]);
+    // completata di nuovo qui (istante nuovo, stessi punti) e annullata altrove: vale tutto il completamento di qui
+    const doneBase = { ...base, done: true, completedAt: NOW - 3 * HOUR, pointsAwarded: POINTS };
+    const again = S.merge('task', 'a', doneBase, { ...doneBase, completedAt: NOW - HOUR },
+      { ...doneBase, done: false, completedAt: null, pointsAwarded: null });
+    assertEqual([again.done, again.completedAt, again.pointsAwarded], [true, NOW - HOUR, POINTS]);
   });
 
   test('sync: cancellazione contro modifica, vince la cancellazione (di qua e di là)', () => {
@@ -288,6 +310,10 @@
     const merged = S.merge('task', 'a', base, local, { ...base, time: '11:00', title: 'Medico (studio nuovo)' });
     assertEqual([merged.date, merged.time, merged.repeat, 'alerts' in merged, merged.title], [null, null, null, false, 'Medico (studio nuovo)']);
     assert(storage.sanitizeTask(merged) !== null, 'valida');
+    // il giorno tolto qui, la ripetizione aggiunta altrove: tutto l'orario di qui, anche la serie
+    const plain = task('b', 'Corsa', { date: TODAY });
+    const both = S.merge('task', 'b', plain, { ...plain, date: null }, { ...plain, repeat: { every: 'day' }, seriesId: 'b' });
+    assertEqual([both.date, both.repeat, both.seriesId], [null, null, null]);
   });
 
   test('sync: completamenti, vince l\'ultimo arrivato anche contro una cancellazione', () => {
@@ -327,6 +353,8 @@
     assertEqual(S.canonical(S.merge('legacy', 'focus:2026-11', null, { '2026-11-01': 20 }, { '2026-11-01': 35, '2026-11-02': 5 })),
       S.canonical({ '2026-11-01': 35, '2026-11-02': 5 }));
     assertEqual(S.merge('legacy', 'points', null, { points: 7 }, { points: 3 }).points, 7);
+    assertEqual(S.canonical(S.merge('legacy', 'days:2026-11', {}, { '2026-11-04': { done: 1, points: 9 } }, { '2026-11-04': { done: 3, points: 2 } })),
+      S.canonical({ '2026-11-04': { done: 3, points: 9 } }), 'il numero più alto da tutte e due le parti');
   });
 
   test('sync: senza base vale l\'account (primo accesso), i dati di prima con il massimo', () => {
@@ -385,6 +413,9 @@
     const { changes, skipped } = S.diff(S.toRecords(make({ tasks: [big, task('piccola', 'Piccola')] })), {});
     assertEqual(skipped, 1);
     assert(changes.some(c => c.id === 'piccola') && !changes.some(c => c.id === 'grande'));
+    // in byte, come sul server: 2.100 «è» sono 4.200 byte
+    const accented = task('accenti', 'Accenti', { note: 'è'.repeat(2100) });
+    assertEqual(S.diff(S.toRecords(make({ tasks: [accented] })), {}).skipped, 1, 'in byte, non in caratteri');
   });
 
   test('sync: i dati di prima non scendono mai sotto la base', () => {
@@ -460,10 +491,10 @@
   });
 
   test('sync: le attività che c\'erano restano al loro posto, quelle nuove dopo, per data', () => {
-    const state = make({ tasks: [task('z', 'Prima'), task('a', 'Seconda')] });
+    const state = make({ tasks: [task('z', 'Prima', { createdAt: NOW - DAY }), task('a', 'Seconda', { createdAt: NOW - 3 * DAY })] });
     const records = S.toRecords(state);
     records.set('task:n2', { kind: 'task', id: 'n2', body: task('n2', 'Nuova dopo', { createdAt: NOW }) });
-    records.set('task:n1', { kind: 'task', id: 'n1', body: task('n1', 'Nuova prima', { createdAt: NOW - HOUR }) });
+    records.set('task:n1', { kind: 'task', id: 'n1', body: task('n1', 'Nuova prima', { createdAt: NOW - 10 * DAY }) });
     assertEqual(S.fromRecords(state, records).tasks.map(t => t.id), ['z', 'a', 'n1', 'n2']);
   });
 
@@ -480,6 +511,22 @@
     const posts = server.posts;
     const again = await phone.run();
     assertEqual([again.status, again.joined, server.posts], ['ok', null, posts], 'niente da mandare');
+  });
+
+  test('sync: primo accesso a un account vuoto e l\'invio non arriva: la volta dopo le attività restano', async () => {
+    const server = fakeServer();
+    const phone = device(make({ tasks: [task('a', 'Spesa'), task('b', 'Palestra')] }), server);
+    const good = server.post;
+    server.post = async () => ({ ok: false, status: 0, data: null }); // la rete cade proprio all'invio
+    assertEqual((await phone.run()).status, 'offline');
+    server.post = good;
+    const sync = phone.sync();
+    const count = S.toRecords(phone.state).size;
+    assertEqual([sync.tag, sync.since, sync.pending.length], ['segno-a', 0, count], 'il segno c\'è, le modifiche in sospeso');
+    assertEqual((await phone.run()).status, 'ok');
+    // La prima pagina, chiesta prima di rimandarle, non le ha: non vuol dire che sono state cancellate
+    assertEqual(titles(phone.state), ['Palestra', 'Spesa']);
+    assertEqual([server.records.size, phone.sync().since, phone.sync().pending.length], [count, server.seq, 0]);
   });
 
   test('sync: lo stesso backup su due telefoni, niente doppioni e niente punti contati due volte', async () => {
@@ -657,6 +704,175 @@
     const two = device(make(), server);
     const result = await two.run();
     assertEqual([result.status, two.state.tasks.length, two.sync().since], ['ok', 10, server.seq]);
+  });
+
+  test('sync: risposte del POST che non tornano con l\'invio (quante, tipo, id): risposta strana', async () => {
+    const spoilers = [
+      results => results.slice(1),
+      results => results.concat([results[0]]),
+      results => results.map(r => ({ ...r, kind: r.kind === 'task' ? 'reward' : 'task' })),
+      results => results.map(r => ({ ...r, id: r.id + '-altro' }))
+    ];
+    for (const spoil of spoilers) {
+      const server = fakeServer();
+      const phone = device(make({ tasks: [task('a', 'Spesa')] }), server);
+      const good = server.post;
+      server.post = async changes => {
+        const answer = await good(changes);
+        return answer.ok ? { ...answer, data: { ...answer.data, results: spoil(answer.data.results) } } : answer;
+      };
+      assertEqual((await phone.run()).status, 'odd');
+      server.post = good;
+      assertEqual((await phone.run()).status, 'ok', 'la volta dopo, con le risposte giuste');
+      assertEqual(server.body('task:a').title, 'Spesa');
+    }
+  });
+
+  test('sync: 201 modifiche partono in due invii (al massimo 200 l\'uno), e 300 KB in più invii sotto i 256 KB', async () => {
+    const server = fakeServer();
+    const many = [];
+    for (let i = 0; i < 201; i++) many.push(task('m' + i, 'Attività ' + i));
+    const phone = device(make({ tasks: many }), server);
+    assertEqual((await phone.run()).status, 'ok');
+    assert(server.posts >= 2, 'più invii');
+    assertEqual(Array.from(server.records.keys()).filter(key => key.startsWith('task:')).length, 201);
+    const other = fakeServer();
+    const heavy = [];
+    for (let i = 0; i < 80; i++) heavy.push(task('h' + i, 'Pesante ' + i, { note: 'x'.repeat(3500) }));
+    const laptop = device(make({ tasks: heavy }), other);
+    assertEqual((await laptop.run()).status, 'ok');
+    assert(other.posts >= 2, 'più invii');
+    assertEqual(Array.from(other.records.keys()).filter(key => key.startsWith('task:')).length, 80);
+  });
+
+  test('sync: un «fatto» con una rev più vecchia della base non la fa tornare indietro', async () => {
+    const area = memoryArea();
+    let state = make({ tasks: [task('a', 'Spesa')] });
+    const body = state.tasks[0];
+    const change = { kind: 'task', id: 'a', baseRev: 3, body, op: 'o0123456789abcdef' };
+    S.save({ ...S.emptySync(), tag: 'segno-a', since: 7, base: { 'task:a': { rev: 7, body } }, pending: [change] }, area);
+    let seq = 7;
+    const ctx = {
+      get: async () => ({ ok: true, status: 200, data: { tag: 'segno-a', seq, full: false, more: false, changes: [] } }),
+      // lo stesso op era già entrato con la rev 5: il server risponde «fatto» con quella
+      post: async chunk => ({
+        ok: true, status: 200,
+        data: { seq, results: chunk.map(c => ({ kind: c.kind, id: c.id, status: 'ok', rev: c.op === change.op ? 5 : ++seq })) }
+      }),
+      getState: () => state,
+      setState: next => { state = next; return true; },
+      loadSync: () => S.load(area),
+      saveSync: sync => S.save(sync, area),
+      now: () => NOW
+    };
+    assertEqual((await S.run(ctx)).status, 'ok');
+    assertEqual(S.load(area).base['task:a'].rev, 7);
+  });
+
+  test('sync: tre conflitti di fila nello stesso giro, e alla fine la modifica entra', async () => {
+    const server = fakeServer();
+    const one = device(make({ tasks: [task('a', 'Spesa')] }), server);
+    await one.run();
+    const two = device(make(), server);
+    await two.run();
+    two.state = { ...two.state, tasks: two.state.tasks.map(t => ({ ...t, title: 'Spesa e frutta' })) };
+    const good = server.post;
+    let races = 0;
+    server.post = async changes => {
+      if (races < 3) {
+        races++; // un altro dispositivo cambia la durata un attimo prima
+        const row = server.records.get('task:a');
+        server.seq += 1;
+        server.records.set('task:a', { ...row, rev: server.seq, body: { ...row.body, duration: 30 + races * 5 } });
+      }
+      return good(changes);
+    };
+    const result = await two.run();
+    server.post = good;
+    assertEqual(result.status, 'ok');
+    assertEqual([server.body('task:a').title, server.body('task:a').duration], ['Spesa e frutta', 45]);
+  });
+
+  test('sync: dopo un conflitto l\'unione non arriva al server: la volta dopo la versione vecchia non torna', async () => {
+    const server = fakeServer();
+    const one = device(make({ tasks: [task('a', 'Spesa')] }), server);
+    await one.run();
+    const start = server.seq;
+    one.state = { ...one.state, tasks: [{ ...byId(one.state, 'a'), title: 'Spesa e frutta' }] };
+    const good = server.post;
+    let calls = 0;
+    server.post = async changes => {
+      calls++;
+      if (calls === 2) return { ok: false, status: 0, data: null }; // l'unione non parte: la rete è caduta
+      if (calls === 1) {
+        // un altro dispositivo cambia la durata un attimo prima: conflitto
+        const row = server.records.get('task:a');
+        server.seq += 1;
+        server.records.set('task:a', { ...row, rev: server.seq, body: { ...row.body, duration: 45 } });
+      }
+      return good(changes);
+    };
+    assertEqual((await one.run()).status, 'offline');
+    server.post = good;
+    const sync = one.sync();
+    assertEqual([sync.since, sync.base['task:a'].rev, sync.pending.length], [start, start + 1, 1], 'la rev del conflitto è oltre since');
+    assertEqual((await one.run()).status, 'ok');
+    // La prima pagina porta la rev del conflitto, ma la base è già alla rev dell'unione: non si unisce di nuovo
+    assertEqual([byId(one.state, 'a').title, byId(one.state, 'a').duration], ['Spesa e frutta', 45]);
+    assertEqual([server.body('task:a').title, server.body('task:a').duration], ['Spesa e frutta', 45]);
+    assertEqual(one.sync().since, server.seq);
+  });
+
+  test('sync: un altro dispositivo scrive durante l\'invio: il giro dopo lo porta qui, nella stessa sincronizzazione', async () => {
+    const server = fakeServer();
+    const one = device(make({ tasks: [task('a', 'Spesa')] }), server);
+    await one.run();
+    const good = server.post;
+    let raced = false;
+    server.post = async changes => {
+      if (!raced) {
+        raced = true;
+        server.seq += 1;
+        server.records.set('task:b', { rev: server.seq, deleted: false, body: task('b', 'Dall\'altro'), ops: [] });
+      }
+      return good(changes);
+    };
+    one.state = { ...one.state, tasks: one.state.tasks.concat(task('c', 'Nuova qui')) };
+    assertEqual((await one.run()).status, 'ok');
+    server.post = good;
+    assertEqual(titles(one.state), ['Dall\'altro', 'Nuova qui', 'Spesa']);
+  });
+
+  test('sync: `since` arriva al seq dell\'ultima pagina, anche oltre l\'ultima rev ricevuta', async () => {
+    const area = memoryArea();
+    let state = make();
+    let seq = 12;
+    const ctx = {
+      get: async () => ({
+        ok: true, status: 200,
+        data: { tag: 'segno-a', seq: 12, full: false, more: false, changes: [{ kind: 'task', id: 'a', rev: 7, deleted: false, body: task('a', 'Spesa') }] }
+      }),
+      post: async chunk => ({ ok: true, status: 200, data: { seq: seq + chunk.length, results: chunk.map(c => ({ kind: c.kind, id: c.id, status: 'ok', rev: ++seq })) } }),
+      getState: () => state,
+      setState: next => { state = next; return true; },
+      loadSync: () => S.load(area),
+      saveSync: sync => S.save(sync, area),
+      now: () => NOW
+    };
+    assertEqual((await S.run(ctx)).status, 'ok');
+    assertEqual(S.load(area).since, seq, 'il seq della pagina, poi le proprie rev');
+  });
+
+  test('sync: senza niente di nuovo i dati non si salvano di nuovo', async () => {
+    const server = fakeServer();
+    const one = device(make({ tasks: [task('a', 'Spesa')] }), server);
+    await one.run();
+    const two = device(make({ tasks: [task('a', 'Spesa')] }), server);
+    assertEqual((await two.run()).status, 'ok');
+    assertEqual(two.saves, 0, 'primo accesso con gli stessi dati dell\'account: niente da salvare');
+    await one.run();
+    await two.run();
+    assertEqual(two.saves, 0, 'e la volta dopo nemmeno');
   });
 
   test('sync: memoria piena, la sincronizzazione si ferma senza perdere niente', async () => {
