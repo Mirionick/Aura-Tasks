@@ -16,6 +16,8 @@
   };
   // La frase di quando al server non arriva niente (in verde).
   const ALONE = 'I dati restano solo su questo dispositivo';
+  // Con l'accesso fatto (sincronizzazione): la frase della specifica, «Privacy»
+  const SYNCED = 'I dati restano su questo dispositivo e, con l\'accesso, una copia sta sul server di Aura per tenerli uguali sui tuoi dispositivi';
   // Senza il server (file aperto dal computer, o server non configurato) promemoria, Siri, Claude, assistente e accesso non partono.
   const UNAVAILABLE = { file: 'Solo nell\'app pubblicata', unconfigured: 'Server non configurato' };
   // Perché i promemoria non si possono attivare qui (i motivi di Aura.remote.pushSupport).
@@ -48,7 +50,7 @@
    * - connected: il dispositivo ha un codice sul server; dataLabel: «12 attività · 340 punti»;
    * - claude: { links, checking } — quanti collegamenti di Claude ci sono (null finché non si sa) e se lo si sta
    *   chiedendo al server adesso. Lo stato sta solo in memoria (js/ui-claude.js);
-   * - account: { signedIn } — c'è l'accesso con Google su questo dispositivo (prova tecnica, js/ui-account.js).
+   * - account: { signedIn } — c'è l'accesso con Google su questo dispositivo (js/ui-account.js).
    * Restituisce, per ogni riga, `state` (il testo) e dove serve `tone` ('on' = in uso) e `disabled`.
    */
   function describe(info) {
@@ -77,10 +79,10 @@
       claude = { state: checking ? 'Controllo…' : 'Stato non disponibile', tone: 'off', disabled: false };
     }
 
-    // Accesso con Google (prova tecnica): senza il server il foglio non si apre, come quello di Claude. Con l'accesso
-    // fatto il server tiene l'account (senza email né nome), e la frase della privacy lo dice.
+    // Accesso con Google: senza il server il foglio non si apre, come quello di Claude. Con l'accesso fatto il server
+    // tiene l'account (senza email né nome) e una copia dei dati, e la frase della privacy lo dice.
     const signedIn = Boolean(info.account && info.account.signedIn);
-    let account = { state: 'Facoltativo · prova tecnica', tone: 'off', disabled: false };
+    let account = { state: 'Facoltativo · i dati su tutti i tuoi dispositivi', tone: 'off', disabled: false };
     if (!available) account = { state: missing, tone: 'off', disabled: true };
     else if (signedIn) account = { state: 'Accesso fatto con Google', tone: 'on', disabled: false };
 
@@ -132,34 +134,38 @@
   }
 
   /**
+   * Che cosa arriva al server di Aura oltre all'account, in parole: promemoria, frasi di Siri e di Claude, messaggi
+   * all'assistente. null se niente. `claudeOn` come in privacyLine().
+   */
+  function serverParts({ connected, assistantOn, claudeOn }) {
+    const claude = connected ? claudeOn : false;
+    if (assistantOn && claude) return 'promemoria, frasi di Siri e di Claude, e messaggi all\'assistente';
+    if (assistantOn && claude === null) return 'promemoria, frasi di Siri e, se è collegato, di Claude, e messaggi all\'assistente';
+    if (assistantOn) return 'promemoria, frasi di Siri e messaggi all\'assistente';
+    if (claude) return 'promemoria e frasi di Siri e di Claude';
+    if (claude === null) return 'promemoria e frasi di Siri e, se è collegato, di Claude';
+    if (connected) return 'promemoria e frasi di Siri';
+    return null;
+  }
+
+  /**
    * Dove stanno i dati, in una frase intera: sta in fondo a Motivazione e in cima al foglio «Privacy».
    * `claudeOn` (come `claudeSends()`) vale solo con il dispositivo collegato, perché le frasi di Claude arrivano nella
    * sua casella. Con null, finché non si sa se Claude è collegato, la frase lo nomina con un «se».
-   * `account`: l'accesso con Google è fatto, quindi il server tiene l'account (senza email né nome): la frase lo aggiunge.
+   * `account`: l'accesso con Google è fatto, quindi il server tiene una copia dei dati per la sincronizzazione (P-002,
+   * passo 5b; docs/sincronizzazione.md, «Privacy»): la frase comincia da lì.
    */
   function privacyLine({ connected, assistantOn, claudeOn = false, account = false }) {
-    const line = privacyLineWithoutAccount({ connected, assistantOn, claudeOn });
-    if (!account) return line;
-    if (line === ALONE + '.') return 'I dati restano su questo dispositivo: al server di Aura arriva solo il tuo account, senza email né nome.';
-    return line.slice(0, -1) + ', più il tuo account, senza email né nome.';
-  }
-
-  function privacyLineWithoutAccount({ connected, assistantOn, claudeOn }) {
-    const claude = connected ? claudeOn : false;
-    if (assistantOn && claude) return 'I dati restano su questo dispositivo: al server di Aura arrivano solo promemoria, frasi di Siri e di Claude, e messaggi all\'assistente.';
-    if (assistantOn && claude === null) return 'I dati restano su questo dispositivo: al server di Aura arrivano solo promemoria, frasi di Siri e, se è collegato, di Claude, e messaggi all\'assistente.';
-    if (assistantOn) return 'I dati restano su questo dispositivo: al server di Aura arrivano solo promemoria, frasi di Siri e messaggi all\'assistente.';
-    if (claude) return 'I dati restano su questo dispositivo: al server di Aura arrivano solo promemoria e frasi di Siri e di Claude.';
-    if (claude === null) return 'I dati restano su questo dispositivo: al server di Aura arrivano solo promemoria e frasi di Siri e, se è collegato, di Claude.';
-    if (connected) return 'I dati restano su questo dispositivo: al server di Aura arrivano solo promemoria e frasi di Siri.';
-    return ALONE + '.';
+    const parts = serverParts({ connected, assistantOn, claudeOn });
+    if (account) return SYNCED + (parts ? '; al server arrivano anche ' + parts : '') + '.';
+    return parts ? 'I dati restano su questo dispositivo: al server di Aura arrivano solo ' + parts + '.' : ALONE + '.';
   }
 
   /** La stessa cosa in breve, per la riga «Privacy». «(se collegato)» non si spezza a fine riga (spazio unificatore). */
   function privacyShort({ connected, assistantOn, claudeOn = false, account = false }) {
     const short = privacyShortWithoutAccount({ connected, assistantOn, claudeOn });
     if (!account) return short;
-    return short === ALONE ? 'Al server: solo l\'account, senza email né nome' : short + ', e l\'account';
+    return short === ALONE ? 'Al server: una copia dei dati, per i tuoi dispositivi' : short.replace(/^Al server: (solo )?/, 'Al server: copia dei dati, ');
   }
 
   function privacyShortWithoutAccount({ connected, assistantOn, claudeOn }) {

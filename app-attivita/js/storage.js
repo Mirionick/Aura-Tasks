@@ -475,6 +475,7 @@
     sanitizeTask,
     sanitizeStats,
     parse,
+    fromData,
     serialize,
     backupData,
     backupFile,

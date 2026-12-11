@@ -5,7 +5,7 @@
 (function () {
   'use strict';
 
-  const { test, assertEqual } = window.AuraTest;
+  const { test, assert, assertEqual } = window.AuraTest;
   const { settings: S } = window.Aura;
 
   /** Dispositivo appena installato, nell'app pubblicata: niente acceso, niente collegato. */
@@ -22,27 +22,28 @@
     }, fields);
   }
 
-  test('impostazioni: la riga «Account» (accesso con Google, prova tecnica); con l\'accesso la frase sulla privacy nomina l\'account', () => {
-    const off = { state: 'Facoltativo · prova tecnica', tone: 'off', disabled: false };
+  test('impostazioni: la riga «Account» (accesso con Google e sincronizzazione); con l\'accesso la frase sulla privacy dice della copia sul server', () => {
+    const off = { state: 'Facoltativo · i dati su tutti i tuoi dispositivi', tone: 'off', disabled: false };
     assertEqual(S.describe(info()).account, off, 'senza dati sull\'accesso');
     assertEqual(S.describe(info({ account: { signedIn: false } })).account, off);
     assertEqual(S.describe(info({ account: { signedIn: true } })).account, { state: 'Accesso fatto con Google', tone: 'on', disabled: false });
     assertEqual(S.describe(info({ availability: 'file', account: { signedIn: true } })).account,
       { state: 'Solo nell\'app pubblicata', tone: 'off', disabled: true });
     assertEqual(S.describe(info({ availability: 'unconfigured' })).account, { state: 'Server non configurato', tone: 'off', disabled: true });
-    // Con l'accesso il server tiene l'account, senza email né nome: la frase lo dice, e non è più verde
+    // Con l'accesso il server tiene una copia dei dati (sincronizzazione): la frase lo dice, e non è più verde
+    const synced = 'I dati restano su questo dispositivo e, con l\'accesso, una copia sta sul server di Aura per tenerli uguali sui tuoi dispositivi';
     assertEqual(S.describe(info({ account: { signedIn: true } })).privacy, {
-      state: 'Al server: solo l\'account, senza email né nome',
-      line: 'I dati restano su questo dispositivo: al server di Aura arriva solo il tuo account, senza email né nome.',
+      state: 'Al server: una copia dei dati, per i tuoi dispositivi',
+      line: synced + '.',
       tone: 'off'
     });
     assertEqual(S.describe(info({ connected: true, claude: { links: 0, checking: false }, account: { signedIn: true } })).privacy, {
-      state: 'Al server: solo promemoria e frasi di Siri, e l\'account',
-      line: 'I dati restano su questo dispositivo: al server di Aura arrivano solo promemoria e frasi di Siri, più il tuo account, senza email né nome.',
+      state: 'Al server: copia dei dati, promemoria e frasi di Siri',
+      line: synced + '; al server arrivano anche promemoria e frasi di Siri.',
       tone: 'off'
     });
     assertEqual(S.describe(info({ account: { signedIn: false } })).privacy, S.describe(info()).privacy, 'senza accesso, come prima');
-    // In ogni caso, con l'accesso: la frase di prima più l'account, nella frase intera e in breve
+    // In ogni caso, con l'accesso: la copia dei dati, poi quello che arrivava già al server, nella frase intera e in breve
     [false, true].forEach(connected => [false, true].forEach(assistantOn => [false, true, null].forEach(claudeOn => {
       const args = { connected, assistantOn, claudeOn };
       const line = S.privacyLine(args);
@@ -51,15 +52,17 @@
       assertEqual(S.privacyLine({ ...args, account: false }), line, label);
       assertEqual(S.privacyShort({ ...args, account: false }), short, label);
       if (line === 'I dati restano solo su questo dispositivo.') {
-        assertEqual(S.privacyLine({ ...args, account: true }), 'I dati restano su questo dispositivo: al server di Aura arriva solo il tuo account, senza email né nome.', label);
-        assertEqual(S.privacyShort({ ...args, account: true }), 'Al server: solo l\'account, senza email né nome', label);
+        assertEqual(S.privacyLine({ ...args, account: true }), synced + '.', label);
+        assertEqual(S.privacyShort({ ...args, account: true }), 'Al server: una copia dei dati, per i tuoi dispositivi', label);
       } else {
-        assertEqual(S.privacyLine({ ...args, account: true }), line.slice(0, -1) + ', più il tuo account, senza email né nome.', label);
-        assertEqual(S.privacyShort({ ...args, account: true }), short + ', e l\'account', label);
+        const parts = line.slice('I dati restano su questo dispositivo: al server di Aura arrivano solo '.length, -1);
+        assertEqual(S.privacyLine({ ...args, account: true }), synced + '; al server arrivano anche ' + parts + '.', label);
+        assert(S.privacyShort({ ...args, account: true }).startsWith('Al server: copia dei dati, '), label);
+        assert(!S.privacyShort({ ...args, account: true }).includes('solo'), label + ': niente «solo», c\'è anche la copia');
       }
     })));
     assertEqual(S.privacyLine({ connected: true, assistantOn: true, claudeOn: true, account: true }),
-      'I dati restano su questo dispositivo: al server di Aura arrivano solo promemoria, frasi di Siri e di Claude, e messaggi all\'assistente, più il tuo account, senza email né nome.');
+      synced + '; al server arrivano anche promemoria, frasi di Siri e di Claude, e messaggi all\'assistente.');
   });
 
   test('impostazioni: appena installata, ogni riga dice lo stato di adesso', () => {

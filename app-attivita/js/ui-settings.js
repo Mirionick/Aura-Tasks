@@ -142,7 +142,7 @@
     els.reminders.addEventListener('click', () => ctx.openRemote());
     els.siri.addEventListener('click', () => ctx.openRemote('siri'));
     els.claude.addEventListener('click', () => ctx.openClaude());
-    els.account.addEventListener('click', () => ctx.openAccount()); // accesso con Google, prova tecnica (js/ui-account.js)
+    els.account.addEventListener('click', () => ctx.openAccount()); // accesso con Google e sincronizzazione (js/ui-account.js)
     els.backup.addEventListener('click', () => ctx.openBackup());
     els.privacy.addEventListener('click', openPrivacy);
     els.tour.addEventListener('click', () => ctx.openTour()); // «Rivedi il tour» (js/ui-avatar.js), sopra a questo foglio

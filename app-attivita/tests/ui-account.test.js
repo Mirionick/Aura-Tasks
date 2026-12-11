@@ -1,7 +1,7 @@
 /*
- * Test dell'accesso con Google nella pagina (js/ui-account.js, P-002 passo 5a, prova tecnica): «Accedi con Google», il
- * ritorno con il codice dopo il «#», lo stato chiesto all'apertura del foglio, il rinnovo dopo 7 giorni, «Esci»,
- * «Elimina l'account dal server» e l'accesso fatto in un'altra finestra. Con un foglio finto che ha gli stessi id di
+ * Test dell'accesso con Google nella pagina (js/ui-account.js, P-002 passo 5a): «Accedi con Google», il ritorno con il
+ * codice dopo il «#», lo stato chiesto all'apertura del foglio, il rinnovo dopo 7 giorni, «Esci», «Elimina l'account e i
+ * dati dal server», l'accesso fatto in un'altra finestra e ciò che serve alla sincronizzazione (passo 5b). Con un foglio finto che ha gli stessi id di
  * quello vero e con il server finto (le funzioni di Aura.remote.api): nessuna richiesta vera, nessuna pagina lasciata.
  * Alla fine di ogni test tornano com'erano il server, il localStorage e l'indirizzo della pagina.
  */
@@ -82,7 +82,7 @@
   }
 
   function makeCtx() {
-    const log = { opened: 0, changes: 0, navigated: [] };
+    const log = { opened: 0, changes: 0, navigated: [], told: [] };
     return {
       log,
       locks: fakeLocks(),
@@ -91,7 +91,11 @@
       setAutofocus: () => {},
       showPart: () => {},
       navigate: url => { log.navigated.push(url); },
-      onChange: () => { log.changes++; }
+      onChange: () => { log.changes++; },
+      // Gli avvisi per la sincronizzazione (js/ui-sync.js, attraverso app.js)
+      onSignedIn: () => { log.told.push('in'); },
+      onSignedOut: () => { log.told.push('out'); },
+      onDeleted: () => { log.told.push('deleted'); }
     };
   }
 
@@ -343,7 +347,7 @@
     }
   });
 
-  accountTest('«Elimina l\'account dal server»: conferma nel foglio; senza risposta non cambia niente; poi si elimina', async ({ init, el, calls, replies, count }) => {
+  accountTest('«Elimina l\'account e i dati dal server»: conferma nel foglio; senza risposta non cambia niente; poi si elimina', async ({ init, el, calls, replies, count }) => {
     A.saveSession(fresh());
     let ui = init();
     ui.open();
@@ -371,7 +375,7 @@
     el('account-confirm-ok').click();
     await until(() => A.loadSession() === null, 'eliminato');
     assertEqual(calls.filter(call => call.name === 'accountDelete').map(call => call.args), [[SESSION], [SESSION]]);
-    assertEqual(el('account-status').textContent, 'Account eliminato: sul server di Aura non resta niente di tuo.');
+    assertEqual(el('account-status').textContent, 'Account eliminato: sul server di Aura non resta niente di tuo. I dati su questo dispositivo restano.');
     assert(document.activeElement === el('account-out-title'), 'focus su account-out-title');
 
     // L'accesso non valeva più: l'account non si può eliminare da qui, e lo si dice
@@ -382,7 +386,7 @@
     el('account-confirm-ok').click();
     await until(() => A.loadSession() === null, 'fuori');
     assertEqual(el('account-status').textContent,
-      'L\'accesso non vale più, quindi l\'account non si può eliminare da qui: accedi di nuovo con Google e poi tocca «Elimina l\'account dal server».');
+      'L\'accesso non vale più, quindi l\'account non si può eliminare da qui: accedi di nuovo con Google e poi tocca «Elimina l\'account e i dati dal server».');
   });
 
   accountTest('una risposta arrivata dopo un cambio fatto in un\'altra finestra non tocca la sessione salvata', async ({ init, el, calls, count }) => {
@@ -441,7 +445,7 @@
     assertEqual(A.loadSession(), null, '«Esci» dell\'altra finestra resta');
     assertEqual(ui.state(), { signedIn: false });
 
-    // «Elimina l'account dal server» con il token appena cambiato altrove: l'account resta, e si chiede di nuovo
+    // «Elimina l'account e i dati dal server» con il token appena cambiato altrove: l'account resta, e si chiede di nuovo
     A.saveSession(fresh());
     R.api.accountDelete = meanwhile('accountDelete', expired, renewed);
     ui = init();
@@ -450,7 +454,7 @@
     await until(() => count('accountDelete') === 1, 'eliminazione chiesta');
     await wait(20);
     assertEqual(el('account-status').textContent,
-      'L\'accesso è appena cambiato in un\'altra finestra: tocca di nuovo «Elimina l\'account dal server».');
+      'L\'accesso è appena cambiato in un\'altra finestra: tocca di nuovo «Elimina l\'account e i dati dal server».');
     assertEqual(A.loadSession() && A.loadSession().session, NEXT, 'l\'accesso resta, con il token nuovo');
     assertEqual(ui.state(), { signedIn: true });
     assert(!el('account-delete').hidden && el('account-confirm').hidden, 'di nuovo il pulsante, senza la conferma');
@@ -460,7 +464,7 @@
   accountTest('mentre un\'altra finestra rinnova il token, questa aspetta il suo turno e usa la sessione salvata dopo', async ({ init, ctx, el, calls, count }) => {
     // L'altra finestra tiene il lucchetto dell'account, come durante un rinnovo con la risposta ancora in viaggio, e
     // prima di lasciarlo salva il token nuovo (o esce). Questa finestra non chiede niente al server con il token di prima.
-    const renewedText = 'L\'accesso è appena cambiato in un\'altra finestra: tocca di nuovo «Elimina l\'account dal server».';
+    const renewedText = 'L\'accesso è appena cambiato in un\'altra finestra: tocca di nuovo «Elimina l\'account e i dati dal server».';
     let release = null;
     const hold = async () => {
       let held = false;
@@ -590,5 +594,68 @@
     window.dispatchEvent(new StorageEvent('storage', { key: 'aura-tasks' }));
     window.dispatchEvent(new Event('focus'));
     assertEqual(log.changes, changes, 'senza cambi, niente da rifare');
+  });
+
+  /* ---------- Per la sincronizzazione (passo 5b) ---------- */
+
+  accountTest('per la sincronizzazione: avvisi di accesso, uscita, scadenza ed eliminazione', async ({ init, log, el, replies }) => {
+    A.savePending({ verifier: VERIFIER, startedAt: Date.now() - MINUTE });
+    setHash('#accesso=' + CODE);
+    let ui = init();
+    await ui.resume();
+    assertEqual(log.told, ['in'], 'accesso fatto: la sincronizzazione parte');
+    assert(ui.signedIn());
+    el('account-sign-out').click();
+    await until(() => !ui.signedIn(), 'uscito');
+    assertEqual(log.told, ['in', 'out'], '«Esci»: la sincronizzazione si ferma');
+
+    A.saveSession(fresh());
+    replies.accountStatus = reply(401, { error: TEXTS.expired });
+    ui = init();
+    ui.open();
+    await until(() => !ui.signedIn(), 'accesso scaduto');
+    assertEqual(log.told, ['in', 'out', 'out'], 'accesso scaduto: come un\'uscita');
+
+    A.saveSession(fresh());
+    ui = init();
+    el('account-delete').click();
+    el('account-confirm-ok').click();
+    await until(() => !ui.signedIn(), 'eliminato');
+    assertEqual(log.told, ['in', 'out', 'out', 'deleted'], 'eliminato: la sincronizzazione dimentica la base');
+  });
+
+  accountTest('per la sincronizzazione: la sessione salvata adesso, con il lucchetto, e un 401 che la toglie solo se è ancora quella', async ({ init, log, el }) => {
+    let ui = init();
+    assertEqual(await ui.withSession(async session => session), null, 'senza accesso');
+    A.saveSession(fresh());
+    assertEqual(await ui.withSession(async session => session), SESSION, 'la sessione salvata, anche se il foglio non lo sapeva');
+    assert(ui.signedIn());
+
+    // Uno alla volta: «Esci» aspetta che la sincronizzazione finisca, e lei finisce con la sessione che aveva
+    let release = null;
+    const held = new Promise(resolve => { release = resolve; });
+    const syncing = ui.withSession(async session => {
+      await held;
+      return session;
+    });
+    el('account-sign-out').click();
+    await wait(20);
+    assert(ui.signedIn(), '«Esci» aspetta il lucchetto');
+    release();
+    assertEqual(await syncing, SESSION);
+    await until(() => !ui.signedIn(), 'poi esce');
+
+    // Un 401 per una sessione che un'altra finestra ha già cambiato non tocca quella nuova
+    A.saveSession({ ...fresh(), session: NEXT });
+    ui = init();
+    ui.expired(SESSION);
+    assertEqual(A.loadSession().session, NEXT);
+    assert(ui.signedIn());
+    assertEqual(log.told.filter(name => name === 'out').length, 1, 'solo «Esci» di prima');
+    ui.expired(NEXT);
+    assertEqual(A.loadSession(), null, 'la sessione di adesso non vale più');
+    assert(!ui.signedIn());
+    assertEqual(el('account-status').textContent, TEXTS.expired);
+    assertEqual(log.told.filter(name => name === 'out').length, 2);
   });
 })();

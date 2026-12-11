@@ -23,7 +23,8 @@
   const { utils, repeat: RP, tasks: T, nlp, points: P, focus: F, rewards: RW, shop: SH, challenges: C, storage, theme,
     reminders: RM, remote: R, motion: M, settings: Settings, focusUI: FocusUI, assistantUI: AssistantUI, avatarUI: AvatarUI, settingsUI: SettingsUI,
     agendaUI: AgendaUI, motivationUI: MotivationUI, rewardsUI: RewardsUI, challengesUI: ChallengesUI, shopUI: ShopUI,
-    musicUI: MusicUI, swipeUI: SwipeUI, soundUI: SoundUI, claudeUI: ClaudeUI, accountUI: AccountUI, update: U } = Aura;
+    musicUI: MusicUI, swipeUI: SwipeUI, soundUI: SoundUI, claudeUI: ClaudeUI, accountUI: AccountUI, syncUI: SyncUI,
+    update: U } = Aura;
 
   const byId = id => document.getElementById(id);
   const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
@@ -188,7 +189,8 @@
   let avatarCtl = null;   // volto di Aura, tour e domanda della sera (js/ui-avatar.js), pronti all'avvio
   let settingsCtl = null; // rotella, foglio «Impostazioni» e foglio «Privacy» (js/ui-settings.js), pronti all'avvio
   let claudeCtl = null;   // foglio «Claude» e stato dei collegamenti, solo in memoria (js/ui-claude.js), pronti all'avvio
-  let accountCtl = null;  // foglio «Account», accesso con Google in prova (js/ui-account.js), pronto all'avvio
+  let accountCtl = null;  // foglio «Account», accesso con Google (js/ui-account.js), pronto all'avvio
+  let syncCtl = null;     // sincronizzazione tra dispositivi, con l'accesso fatto (js/ui-sync.js), pronta all'avvio
   let agendaCtl = null;   // scheda Agenda a calendario (js/ui-agenda.js), pronta all'avvio
   let motivationCtl = null; // livello, «La tua settimana» e «I tuoi numeri» (js/ui-motivation.js), pronti all'avvio
   let rewardsCtl = null;    // «I tuoi premi» e il foglio del premio (js/ui-rewards.js), pronti all'avvio
@@ -235,6 +237,7 @@
     if (!saved) showToast('Impossibile salvare: la memoria del browser è piena o disattivata.', { duration: 6000 });
     scheduleReminderSync(); // con i promemoria spenti non fa nulla
     if (focusCtl) focusCtl.sync(); // l'attività del focus completata o eliminata: la sessione si chiude
+    if (syncCtl) syncCtl.changed(); // con l'accesso fatto, la modifica va all'account 3 secondi dopo l'ultima
     return saved;
   }
 
@@ -248,6 +251,25 @@
     render();
     scheduleReminderSync(); // con i promemoria attivi, il server riceve l'elenco nuovo
     if (focusCtl) focusCtl.sync();
+    if (syncCtl) syncCtl.changed(); // con l'accesso fatto, i dati importati vanno anche agli altri dispositivi
+  }
+
+  /**
+   * I dati uniti con quelli dell'account (js/ui-sync.js): si salvano e si ridisegnano, con le sfide di oggi, i promemoria,
+   * il focus e il numero sull'icona al passo. Non fanno partire un'altra sincronizzazione: le sfide cambiate qui partono
+   * con quella in corso. Restituisce false se il salvataggio non riesce, e i dati restano quelli di prima.
+   */
+  function applySynced(next) {
+    const before = state;
+    state = withChallenges(next);
+    if (!storage.save(state)) {
+      state = before;
+      return false;
+    }
+    render();
+    scheduleReminderSync();
+    if (focusCtl) focusCtl.sync();
+    return true;
   }
 
   /**
@@ -270,6 +292,7 @@
     if (next === state) return;
     state = next;
     storage.save(state); // se non riesce, lo dice il prossimo salvataggio di commitState()
+    if (syncCtl) syncCtl.changed();
   }
 
   /* ---------- Schede ---------- */
@@ -1576,6 +1599,7 @@
       source: 'Nel file',
       when: 'Esportato: ',
       text: 'Attività, punti, serie, premi e acquisti del negozio di adesso verranno sostituiti. Prima ne salvo una copia su questo dispositivo.',
+      synced: 'Con l\'accesso fatto, l\'importazione cambia i dati anche sugli altri dispositivi.',
       ok: 'Sostituisci'
     },
     restore: {
@@ -1583,6 +1607,7 @@
       source: 'Nella copia',
       when: 'Salvata: ',
       text: 'Attività, punti, serie, premi e acquisti del negozio di adesso verranno sostituiti da quelli della copia.',
+      synced: 'Con l\'accesso fatto, il ripristino cambia i dati anche sugli altri dispositivi.',
       ok: 'Ripristina'
     }
   };
@@ -1746,7 +1771,9 @@
     els.backupConfirmSource.textContent = dataLabel(pending.state);
     els.backupConfirmWhen.textContent = texts.when + momentLabel(pending.when);
     els.backupConfirmCurrent.textContent = dataLabel(state);
-    els.backupConfirmText.textContent = texts.text;
+    // Con l'accesso fatto i dati nuovi vanno all'account: lo si dice prima (docs/sincronizzazione.md).
+    const synced = accountCtl && accountCtl.state().signedIn;
+    els.backupConfirmText.textContent = synced ? texts.text + ' ' + texts.synced : texts.text;
     els.backupConfirmOk.textContent = texts.ok;
     syncBackupUI();
     els.backupConfirm.closest('.sheet__body').scrollTop = 0;
@@ -2941,10 +2968,10 @@
     showPart,
     onChange: syncRemoteBadges
   });
-  // Il foglio «Account» (P-002, passo 5a, prova tecnica): accedi con Google, esci, elimina l'account. La sessione sta in
-  // `aura-tasks:account`, fuori dal backup; quando cambia, si aggiornano le righe di «Impostazioni» e la frase della
-  // privacy in fondo a Motivazione (syncRemoteBadges). `locks`: il lucchetto del browser (Web Locks), che fa usare la
-  // sessione a una finestra alla volta; nei browser senza, undefined.
+  // Il foglio «Account» (P-002, passi 5a e 5b): accedi con Google, la sincronizzazione, esci, elimina l'account e i dati
+  // dal server. La sessione sta in `aura-tasks:account`, fuori dal backup; quando cambia, si aggiornano le righe di
+  // «Impostazioni» e la frase della privacy in fondo a Motivazione (syncRemoteBadges). `locks`: il lucchetto del browser
+  // (Web Locks), che fa usare la sessione a una finestra alla volta; nei browser senza, undefined.
   accountCtl = AccountUI.init({
     openSheet,
     setupSheet,
@@ -2952,7 +2979,18 @@
     showPart,
     navigate: url => location.assign(url),
     onChange: syncRemoteBadges,
+    onSignedIn: () => syncCtl.signedIn(),
+    onSignedOut: () => syncCtl.signedOut(),
+    onDeleted: () => syncCtl.forget(),
     locks: navigator.locks
+  });
+  // La sincronizzazione (P-002, passo 5b): con l'accesso fatto, i dati uguali su tutti i dispositivi dell'account. Lo
+  // stato e la base stanno in `aura-tasks:sync`, fuori dal backup; i dati uniti arrivano con applySynced().
+  syncCtl = SyncUI.init({
+    account: accountCtl,
+    getState: () => state,
+    setState: applySynced,
+    showToast
   });
   // La rotella e i fogli «Impostazioni» e «Privacy»: un indice che apre i fogli qui sopra.
   settingsCtl = SettingsUI.init({
@@ -3078,6 +3116,7 @@
   focusCtl.resume(); // un focus rimasto aperto riprende, anche dopo aver ricaricato la pagina
   openFromLink();
   accountCtl.resume(); // di ritorno da Google: il codice dopo il «#» diventa la sessione dell'account
+  syncCtl.run(); // con l'accesso già fatto: quello che è cambiato sugli altri dispositivi
   syncRemoteBadges();
   showNextInboxItem(); // frasi di Siri già ritirate ma non ancora viste (anche offline)
   refreshRemote({ force: true });

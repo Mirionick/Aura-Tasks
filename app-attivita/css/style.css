@@ -2977,7 +2977,7 @@ button.setting:not(:disabled):active { background: var(--hover); }
 }
 .panel > .claude-unlink,
 .panel > .account-delete { margin-left: -12px; } /* il testo in riga con quello del riquadro */
-/* Le conferme dentro un foglio: «Scollega Claude» e «Elimina l'account dal server» */
+/* Le conferme dentro un foglio: «Scollega Claude» e «Elimina l'account e i dati dal server» */
 .claude-confirm,
 .account-confirm { display: grid; gap: 12px; padding: 12px 14px; border-radius: var(--radius-sm); background: var(--danger-soft); }
 .claude-confirm > *,
@@ -2993,6 +2993,14 @@ button.setting:not(:disabled):active { background: var(--hover); }
   .claude-confirm .btn--danger:hover,
   .account-confirm .btn--danger:hover { color: var(--on-swipe); background: var(--danger); filter: brightness(1.06); }
 }
+/* La sincronizzazione nel foglio «Account» (js/ui-sync.js): la riga di stato con «Sincronizza adesso», oppure la domanda
+   per i dati di un altro account con «Unisci» ed «Esci» */
+.sync { display: grid; gap: 10px; }
+.sync > * { margin: 0; }
+.sync__question { display: grid; gap: 12px; padding: 12px 14px; border-radius: var(--radius-sm); background: var(--accent-soft); }
+.sync__question > * { margin: 0; }
+.sync__question b { color: var(--text); }
+.sync__question .btn { flex: 1 1 auto; } /* in riga si dividono lo spazio; su un telefono stretto, uno sotto l'altro */
 
 /* Foglio "Backup dei dati" */
 .sheet__text { margin: 0 0 14px; font-size: calc(15 * var(--px)); color: var(--text-2); }
