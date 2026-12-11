@@ -101,7 +101,7 @@ Dopo il merge il telefono scarica la nuova versione alla prima apertura con inte
 
 ⚠️ **Su iPhone l'app installata ha un archivio separato da Safari**: le attività inserite in Safari non compaiono nell'app installata, e viceversa. Conviene installarla subito e usarla sempre dall'icona.
 
-⚠️ I dati sono legati al dispositivo e al browser: cancellare i dati di navigazione li elimina, e non si sincronizzano tra dispositivi. Per conservarli o spostarli c'è il backup (vedi [docs/backup.md](backup.md)).
+⚠️ I dati sono legati al dispositivo e al browser: cancellare i dati di navigazione li elimina. Per conservarli o spostarli c'è il backup (vedi [docs/backup.md](backup.md)). Con l'accesso con Google, facoltativo, una copia di tutto tranne le impostazioni sta anche sul server di Aura: i dati restano uguali su tutti i dispositivi dell'account e tornano quando si rientra (vedi [docs/sincronizzazione.md](sincronizzazione.md)).
 
 ## Struttura dei file
 
