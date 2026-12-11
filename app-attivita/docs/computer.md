@@ -101,7 +101,7 @@ Prove dell'11 dicembre 2026 in Chromium 158 con Playwright 1.63, con l'orologio 
 | Le completate e la nota del backup | divise tra le due colonne | su tutta la larghezza |
 
 - **Velocità** a 1440 × 900 contro la base, che lì mostra la colonna del telefono; mediana di 9 prove alternate, senza orologio finto. Con la CPU normale: LCP 208 contro 188 ms, la spunta nella lista (INP) 40 contro 40 ms. Con la CPU 4 volte più lenta: LCP 664 contro 624 ms, la spunta 160 contro 136 ms (in un'altra serie, con l'orologio finto, 152 contro 168: nel rumore della misura). Il di più dell'apertura viene dal disegno di «La tua giornata» (senza disegnarla, 600 contro 600 ms): per questo si disegna subito dopo la lista. Disegnata insieme alla lista erano 720 contro 616 ms.
-- **Test**: 612 test dell'app superati su 612 (19 nuovi) con il fuso di Roma, Los Angeles, Kiritimati, Calcutta e UTC, e nel controllo della CI; 53 test dei controlli della CI su 53 (6 nuovi).
+- **Test**: 614 test dell'app superati su 614 (19 nuovi) con il fuso di Roma, Los Angeles, Kiritimati, Calcutta e UTC, e nel controllo della CI; 53 test dei controlli della CI su 53 (6 nuovi).
 - **Non provato**: Edge e Chrome veri su Windows, l'installazione vera, Safari sul Mac e la sincronizzazione con il server pubblicato. Vedi qui sotto.
 
 ## Da verificare sul computer
