@@ -367,15 +367,19 @@
    * Le modifiche da mandare (specifica, «Versioni»): i record diversi dalla loro base, nuovi, cambiati o cancellati, ognuno
    * con `baseRev` e `op`. `base` è { 'tipo:id': { rev, body } }, con body null per una cancellazione. Un corpo oltre i 4 KB
    * del server resta solo qui (`skipped`): mandarlo fermerebbe tutto l'invio. `legacy` non scende mai sotto la base.
+   * Un'attività e il suo completamento partono insieme: se uno dei due resta qui perché troppo grande, resta qui anche la
+   * modifica dell'altro, tranne la cancellazione dell'attività. Da solo il completamento, sugli altri dispositivi dove
+   * l'attività è ancora da fare, sparirebbe (Aura.points.settle) e la sua cancellazione tornerebbe qui; da sola l'attività
+   * completata riceverebbe lì un completamento nuovo, che poi prenderebbe il posto di quello di qui.
    */
   function diff(records, base) {
     const changes = [];
-    let skipped = 0;
+    const big = new Set();
     const add = (kind, id, entry, body) => {
       const change = { kind, id, baseRev: entry ? entry.rev : 0 };
       if (body === null) change.deleted = true;
       else if (bytes(JSON.stringify(body)) > LIMITS.body) {
-        skipped++;
+        big.add(kind + ':' + id);
         return;
       } else change.body = body;
       change.op = opOf(change);
@@ -394,7 +398,9 @@
       if (KEPT.has(kind) || !readable(kind, id, entry.body)) return;
       add(kind, id, entry, null);
     });
-    return { changes, skipped };
+    const held = change => (change.kind === 'done' && big.has('task:' + change.id))
+      || (change.kind === 'task' && !change.deleted && big.has('done:' + change.id));
+    return { changes: changes.filter(change => !held(change)), skipped: big.size };
   }
 
   /** Le modifiche divise in invii: al massimo 200 l'uno e sotto i 256 KB del server. */
