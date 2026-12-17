@@ -522,6 +522,15 @@
     type(el('organize-to'), '10:10');
     ui.refresh();
     assertEqual([el('organize-to').value, el('organize-to-label').textContent], ['10:10', 'Alle 11:00']);
+    assert(!el('organize-range-error').hidden, 'e l\'errore resta, perché nel campo c\'è ancora l\'orario troppo corto');
+    // Chiuso e riaperto, nei campi tornano gli orari salvati e l'errore di prima non resta (revisione di Codex)
+    el('organize-to').blur();
+    document.getElementById('organize-sheet').dispatchEvent(new Event('close'));
+    ui.open(TOMORROW);
+    assertEqual([el('organize-from').value, el('organize-to').value], ['10:00', '11:00']);
+    assert(el('organize-range-error').hidden, 'riaperto, niente errore');
+    assertEqual(el('organize-range-error').textContent, '');
+    assertEqual([el('organize-from').getAttribute('aria-invalid'), el('organize-to').getAttribute('aria-invalid')], ['false', 'false']);
   });
 
   organizeTest('oggi a giornata finita lo dice, e «Organizza domani» porta il piano a domani', async ({ ui, app, el }) => {

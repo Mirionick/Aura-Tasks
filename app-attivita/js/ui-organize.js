@@ -190,6 +190,8 @@
     els.day.textContent = A.dayTitle(day, today);
     syncPicker(els.from, els.fromLabel, 'Dalle ', window.from);
     syncPicker(els.to, els.toLabel, 'Alle ', window.to);
+    // L'errore segue gli orari nei campi: riaprendo il foglio ci sono di nuovo quelli salvati, e un errore di prima sparisce
+    checkRange();
 
     els.list.replaceChildren(...rows(result, today));
     els.list.hidden = !els.list.firstChild;
@@ -331,18 +333,26 @@
     render();
   }
 
-  /** Un orario della giornata cambiato: si salva solo se la giornata resta valida (almeno ORGANIZE.minDay minuti). */
-  function onRange() {
+  /**
+   * L'errore sotto i due orari, secondo quelli che ci sono adesso nei campi: vero se la giornata dura almeno
+   * ORGANIZE.minDay minuti. A metà scrittura (un orario non ancora intero) l'errore resta com'era, e restituisce false.
+   */
+  function checkRange() {
     const from = els.from.value;
     const to = els.to.value;
-    if (!utils.isTime(from) || !utils.isTime(to)) return; // a metà scrittura: si aspetta
+    if (!utils.isTime(from) || !utils.isTime(to)) return false; // a metà scrittura: si aspetta
     const ok = A.toMinutes(to) - A.toMinutes(from) >= O.ORGANIZE.minDay;
     els.rangeError.hidden = ok;
     els.rangeError.textContent = ok ? '' : 'La giornata finisce almeno ' + O.ORGANIZE.minDay + ' minuti dopo l\'inizio.';
     els.from.setAttribute('aria-invalid', String(!ok));
     els.to.setAttribute('aria-invalid', String(!ok));
-    if (!ok) return;
-    ctx.setPrefs({ organize: { from, to } });
+    return ok;
+  }
+
+  /** Un orario della giornata cambiato: si salva solo se la giornata resta valida. */
+  function onRange() {
+    if (!checkRange()) return;
+    ctx.setPrefs({ organize: { from: els.from.value, to: els.to.value } });
     render();
   }
 
