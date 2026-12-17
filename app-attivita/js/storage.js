@@ -8,7 +8,7 @@
 (function (Aura) {
   'use strict';
 
-  const { utils, repeat: RP, tasks: T, points: P, focus: F, challenges: CH, suggest: S, assistant: A, avatar: AV, agenda: AG, organize: OR, motivation: MO, rewards: RW, shop: SH, music: MU } = Aura;
+  const { utils, repeat: RP, steps: ST, tasks: T, points: P, focus: F, challenges: CH, suggest: S, assistant: A, avatar: AV, agenda: AG, organize: OR, motivation: MO, rewards: RW, shop: SH, music: MU } = Aura;
 
   const KEY = 'aura-tasks:data';
   const BACKUP_PREFIX = 'aura-tasks:backup-';
@@ -121,6 +121,12 @@
     // Quante volte avvisare (P-002, passo 4): resta solo 2 o 3, con un'ora; altrimenti il campo sparisce e vale 1.
     // È facoltativo, quindi non cambia la versione dello schema.
     if ('alerts' in task && T.alertsOf(task) === 1) delete task.alerts;
+    // I passi (P-009, passo 9.1): ripuliti da Aura.steps.sanitize. Un elenco vuoto resta (passi tolti a mano: vedi
+    // Aura.steps.recover); un valore che non è un elenco sparisce. Sono facoltativi, quindi la versione dello schema resta 9.
+    if (Object.prototype.hasOwnProperty.call(task, 'steps')) {
+      if (Array.isArray(task.steps)) task.steps = ST.sanitize(task.steps);
+      else delete task.steps;
+    }
     return task;
   }
 
@@ -184,11 +190,11 @@
     }
     const state = migrate(data);
     const seen = new Set();
-    state.tasks = state.tasks.map(sanitizeTask).filter(Boolean).map(task => {
+    state.tasks = ST.recover(state.tasks.map(sanitizeTask).filter(Boolean).map(task => {
       const unique = seen.has(task.id) ? { ...task, id: utils.uid() } : task;
       seen.add(unique.id);
       return unique;
-    });
+    })); // la volta dopo creata da una versione di prima riprende i suoi passi (P-009)
     // Premi (v5): elenco ripulito, vuoto se manca (dati di prima della v5) o se è illeggibile.
     state.rewards = RW.sanitizeRewards(state.rewards);
     // Registro mancante (dati appena portati dalla v1) o illeggibile: si ricostruisce dalle attività completate.

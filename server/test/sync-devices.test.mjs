@@ -17,10 +17,10 @@ import { createD1 } from './helpers/d1.mjs';
 
 const SCHEMA = fileURLToPath(new URL('../schema.sql', import.meta.url));
 const APP_JS = fileURLToPath(new URL('../../app-attivita/js/', import.meta.url));
-const MODULES = ['utils.js', 'repeat.js', 'tasks.js', 'points.js', 'focus.js', 'challenges.js', 'rewards.js', 'shop.js', 'storage.js', 'sync.js'];
+const MODULES = ['utils.js', 'repeat.js', 'steps.js', 'tasks.js', 'points.js', 'focus.js', 'challenges.js', 'rewards.js', 'shop.js', 'storage.js', 'sync.js'];
 globalThis.window = globalThis; // i moduli dell'app si appendono a window.Aura
 MODULES.forEach(file => vm.runInThisContext(readFileSync(APP_JS + file, 'utf8'), { filename: 'app-attivita/js/' + file }));
-const { sync: S, storage, points: P, tasks: T, focus: F, rewards: RW, shop: SH, challenges: C, utils } = globalThis.Aura;
+const { sync: S, storage, points: P, tasks: T, focus: F, rewards: RW, shop: SH, challenges: C, steps: ST, utils } = globalThis.Aura;
 
 const MINUTE = 60 * 1000;
 const HOUR = 60 * MINUTE;
@@ -432,11 +432,32 @@ const isOccurrenceId = id => /_\d{8}$/.test(id) || id.startsWith('r-');
 const byId = (a, b) => (a.id < b.id ? -1 : a.id > b.id ? 1 : 0);
 
 /**
+ * I passi di un'attività cambiati come nel foglio (P-009): qualcuno tolto, spunte e titoli cambiati, uno nuovo in un punto
+ * a caso (Invio a metà elenco), al massimo 10. Gli id nuovi vengono dal seme, così la prova resta ripetibile.
+ */
+function randomSteps(task, random) {
+  const list = ST.of(task).filter(() => random() >= 0.15).map(item => ({ ...item }));
+  list.forEach(item => {
+    if (random() < 0.3) item.done = !item.done;
+    if (random() < 0.2) item.title = 'Passo ' + Math.floor(random() * 1000);
+  });
+  if (list.length < 10 && random() < 0.7) {
+    let id;
+    do {
+      id = 's' + String(Math.floor(random() * 1e7)).padStart(7, '0');
+    } while (list.some(item => item.id === id));
+    list.splice(Math.floor(random() * (list.length + 1)), 0, { id, title: 'Passo ' + Math.floor(random() * 1000), done: false });
+  }
+  return list;
+}
+
+/**
  * Un'azione a caso su `dev`, come la farebbe una persona. Metà delle volte tocca una delle quattro attività con l'id più
  * basso, le stesse su tutti i dispositivi: così due dispositivi cambiano spesso le stesse cose. `deleted` raccoglie gli
- * id delle attività tolte.
+ * id delle attività tolte. `stepsRandom` dà i numeri dei passi cambiati (P-009), a parte: le altre azioni restano quelle
+ * di prima, con gli stessi numeri.
  */
-function randomAction(dev, random, deleted) {
+function randomAction(dev, random, deleted, stepsRandom) {
   const pick = list => list[Math.floor(random() * list.length)];
   const tasks = dev.state.tasks;
   const pickTask = () => (random() < 0.5 ? pick(tasks.slice().sort(byId).slice(0, 4)) : pick(tasks));
@@ -452,7 +473,8 @@ function randomAction(dev, random, deleted) {
     const choices = [{ title: 'Cambiata ' + Math.floor(random() * 1000) }, { duration: 15 * (1 + Math.floor(random() * 8)) }, { energy: pick(['low', 'medium', 'high']) }];
     if (task.date && task.time) choices.push({ time: pick(['08:00', '12:30', '20:15']) }, { alerts: pick([1, 2, 3]) });
     if (!task.seriesId) choices.push({ date: pick([null, today, utils.addDays(today, 1)]) });
-    edit(dev, task.id, pick(choices));
+    if (!task.done) choices.push(null); // i passi, solo nel foglio di un'attività da fare, con i loro numeri a caso
+    edit(dev, task.id, pick(choices) || { steps: randomSteps(task, stepsRandom) });
   } else if (roll < 0.6) {
     const task = pickTask();
     toggle(dev, task.id, !task.done);
@@ -484,9 +506,11 @@ function randomAction(dev, random, deleted) {
 test('convergenza: 3 dispositivi, 500 azioni a caso con sincronizzazioni a caso e invii che si incrociano, 20 semi', async () => {
   const uid = utils.uid;
   const before = { ...counts };
+  let withSteps = 0; // attività con dei passi alla fine, in tutti i semi
   try {
     for (let seed = 1; seed <= 20; seed++) {
       const random = randomFrom(seed);
+      const stepsRandom = randomFrom(1000 + seed); // a parte: le altre azioni restano quelle di prima
       let next = 0;
       utils.uid = () => 'id-' + seed + '-' + String(++next).padStart(5, '0'); // id ripetibili: lo stesso seme, la stessa prova
       const srv = server();
@@ -510,7 +534,7 @@ test('convergenza: 3 dispositivi, 500 azioni a caso con sincronizzazioni a caso 
             dev.before = async () => {
               counts.races++;
               const actions = 1 + Math.floor(random() * 3);
-              for (let i = 0; i < actions; i++) randomAction(other, random, deleted);
+              for (let i = 0; i < actions; i++) randomAction(other, random, deleted, stepsRandom);
               const result = await other.sync();
               assert.ok(['ok', 'offline'].includes(result.status), label + ', passo ' + step + ' (in mezzo): ' + result.status);
             };
@@ -523,7 +547,7 @@ test('convergenza: 3 dispositivi, 500 azioni a caso con sincronizzazioni a caso 
         } else if (roll < 0.21) {
           dev.online = !dev.online;
         } else {
-          randomAction(dev, random, deleted);
+          randomAction(dev, random, deleted, stepsRandom);
         }
       }
       await settleAll(devices);
@@ -547,6 +571,7 @@ test('convergenza: 3 dispositivi, 500 azioni a caso con sincronizzazioni a caso 
         occurrences.add(key);
       });
       assert.deepEqual(state.stats.legacy, P.emptyLegacy(), label + ': niente nei dati di prima, nessun punto contato due volte');
+      withSteps += state.tasks.filter(task => ST.of(task).length).length;
       assert.equal(state.stats.totalPoints, P.deriveTotal(state.stats), label + ': totale');
       // Il server ha esattamente i record dei dati.
       const live = new Map();
@@ -561,6 +586,7 @@ test('convergenza: 3 dispositivi, 500 azioni a caso con sincronizzazioni a caso 
   }
   // La prova fa davvero le cose difficili: conflitti sul server, risposte perse, invii mai arrivati, invii incrociati.
   const made = Object.fromEntries(Object.keys(counts).map(name => [name, counts[name] - before[name]]));
-  console.log('convergenza: ' + JSON.stringify(made));
+  console.log('convergenza: ' + JSON.stringify({ ...made, withSteps }));
   assert.ok(made.conflicts >= 100 && made.lost >= 20 && made.dropped >= 20 && made.races >= 100, JSON.stringify(made));
+  assert.ok(withSteps >= 20, 'attività con dei passi alla fine: ' + withSteps);
 });

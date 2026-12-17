@@ -9,7 +9,7 @@
 (function (Aura) {
   'use strict';
 
-  const { utils, storage, points: P, rewards: RW, shop: SH } = Aura;
+  const { utils, storage, steps: ST, points: P, rewards: RW, shop: SH } = Aura;
 
   const KEY = 'aura-tasks:sync';
   const KINDS = ['task', 'reward', 'done', 'focus', 'spent', 'shop', 'challenge', 'milestone', 'look', 'legacy'];
@@ -224,12 +224,16 @@
   }
 
   /**
-   * Un'attività: campo per campo, con completamento, istante e punti come un campo solo. Poi l'orario (giorno, ora,
-   * ripetizione, avvisi, serie): se Aura.storage.sanitizeTask ne cambierebbe un campo (un'ora o una ripetizione senza
-   * giorno, 2 o 3 avvisi senza ora), vale tutto l'orario di qui, che è sempre valido.
+   * Un'attività: campo per campo, con completamento, istante e punti come un campo solo. I passi (P-009), se sono cambiati
+   * da tutte e due le parti, si uniscono passo per passo (Aura.steps.merge). Poi l'orario (giorno, ora, ripetizione,
+   * avvisi, serie): se Aura.storage.sanitizeTask ne cambierebbe un campo (un'ora o una ripetizione senza giorno, 2 o 3
+   * avvisi senza ora), vale tutto l'orario di qui, che è sempre valido.
    */
   function mergeTask(base, local, remote) {
     const merged = mergeFields(base, local, remote, TASK_GROUPS);
+    if (!same(own(local, 'steps'), own(base, 'steps')) && !same(own(remote, 'steps'), own(base, 'steps'))) {
+      merged.steps = ST.merge(own(base, 'steps'), own(local, 'steps'), own(remote, 'steps')); // anche vuoto: tolti a mano
+    }
     const clean = storage.sanitizeTask(merged);
     if (clean && SCHEDULE.every(name => same(own(clean, name), own(merged, name)))) return merged;
     SCHEDULE.forEach(name => {
@@ -307,16 +311,32 @@
    * Un record senza base, qui e nell'account (primo accesso, o nato insieme qui e altrove, come la volta dopo di una
    * ripetizione): non si sa chi l'ha cambiato, quindi vale quello dell'account; `legacy` prende il più alto. Un'attività
    * completata qui e da fare nell'account resta completata (completamento, istante e punti di qui): è nata da fare da
-   * tutte e due le parti, quindi il completamento è una modifica di qui, e un completamento non si perde.
+   * tutte e due le parti, quindi il completamento è una modifica di qui, e un completamento non si perde. Per lo stesso
+   * motivo un passo spuntato qui e da fare nell'account resta spuntato (Aura.steps.adopt, P-009); se l'attività
+   * dell'account non ha il campo dei passi, restano quelli di qui.
    */
   function adopt(kind, id, local, remote) {
     if (kind === 'legacy') return maxLegacy(id, local, remote);
-    if (kind !== 'task' || !isObject(local) || !isObject(remote) || local.done !== true || remote.done === true) return remote;
-    const result = { ...remote };
-    DONE_GROUP.forEach(field => {
-      if (has(local, field)) put(result, field, local[field]);
-      else delete result[field];
-    });
+    if (kind !== 'task' || !isObject(local) || !isObject(remote)) return remote;
+    let result = remote;
+    if (local.done === true && remote.done !== true) {
+      result = { ...remote };
+      DONE_GROUP.forEach(field => {
+        if (has(local, field)) put(result, field, local[field]);
+        else delete result[field];
+      });
+    }
+    if (Array.isArray(own(remote, 'steps'))) {
+      const steps = ST.adopt(own(local, 'steps'), own(remote, 'steps'));
+      if (!same(steps, ST.sanitize(own(remote, 'steps')))) {
+        if (result === remote) result = { ...remote };
+        result.steps = steps;
+      }
+    } else if (Array.isArray(own(local, 'steps'))) {
+      // L'account non ha il campo dei passi: non li ha mai avuti, o li ha persi una versione di prima (P-009 v3). Restano
+      // quelli di qui: un campo che manca non dice niente, i passi tolti a mano lasciano il campo vuoto.
+      result = { ...result, steps: ST.sanitize(own(local, 'steps')) };
+    }
     return result;
   }
 

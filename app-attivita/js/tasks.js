@@ -6,7 +6,7 @@
 (function (Aura) {
   'use strict';
 
-  const { utils, repeat: RP } = Aura;
+  const { utils, repeat: RP, steps: ST } = Aura;
 
   /** Livelli di energia. La chiave è quella salvata nei dati; `order` permette i confronti (bassa < media < alta). */
   const ENERGY = {
@@ -79,6 +79,8 @@
     // Quante volte avvisare: c'è solo con 2 o 3 e con un'ora valida (alertsOf); un valore diverso vale 1, senza errori.
     const alerts = alertsOf({ time: time && !errors.time ? time : null, alerts: Number(input.alerts) });
     if (alerts > 1) value.alerts = alerts;
+    // I passi (P-009, passo 9.1), solo quando li manda il foglio: le righe vuote non contano, le nuove prendono un id.
+    if (Array.isArray(input.steps)) value.steps = ST.fromSheet(input.steps);
     return { value, errors };
   }
 
@@ -103,7 +105,7 @@
       repeat,
       seriesId: repeat ? id : null
     };
-    return withAlerts(task, value.alerts);
+    return ST.withSteps(withAlerts(task, value.alerts), value.steps);
   }
 
   /** L'attività con `alerts` solo se vale 2 o 3 e ha un'ora (alertsOf); altrimenti senza il campo. Non cambia l'originale. */
@@ -116,7 +118,11 @@
     return next;
   }
 
-  /** Campi che il foglio "Modifica attività" può cambiare. Tutto il resto (completamento e punti compresi) resta com'è. */
+  /**
+   * Campi che il foglio "Modifica attività" può cambiare. Tutto il resto (completamento e punti compresi) resta com'è.
+   * I passi (P-009) li cambia anche il foglio, ma non sono qui: updateTask() li tocca solo quando `value.steps` c'è, così
+   * le modifiche dell'assistente, di «Organizza» e dell'Agenda, e i loro «Annulla», lasciano i passi come sono.
+   */
   const EDITABLE_FIELDS = ['title', 'duration', 'energy', 'date', 'time', 'repeat', 'alerts'];
 
   /**
@@ -154,7 +160,8 @@
 
   /**
    * Modifica un'attività con dati già controllati da validateInput(). Cambiano solo titolo, durata, energia, giorno, ora
-   * e ripetizione: id, creazione, completamento, punti già assegnati e campi sconosciuti restano com'erano.
+   * e ripetizione, e i passi se `value.steps` c'è (il foglio): id, creazione, completamento, punti già assegnati e campi
+   * sconosciuti restano com'erano.
    * Una ripetizione nuova ha bisogno di una serie: la sua, se non ce n'è un'altra da fare nella stessa serie, altrimenti
    * una nuova (ce n'è sempre una sola da fare per serie).
    * Restituisce { tasks, previous, changed }: `previous` è l'attività prima della modifica (null se non c'è).
@@ -165,8 +172,9 @@
     if (index === -1) return { tasks, previous: null, changed: false };
     const previous = tasks[index];
     const fields = editableFields(value);
-    const next = withAlerts({ ...previous, ...fields }, fields.alerts);
-    if (sameFields(next, previous)) return { tasks, previous, changed: false };
+    let next = withAlerts({ ...previous, ...fields }, fields.alerts);
+    if (Array.isArray(value.steps) || value.steps === null) next = ST.withSteps(next, value.steps);
+    if (sameFields(next, previous) && ST.same(ST.of(next), ST.of(previous))) return { tasks, previous, changed: false };
     if (next.repeat && !next.done && (!next.seriesId || openInSeries(tasks, next.seriesId, id))) {
       next.seriesId = openInSeries(tasks, id, id) ? utils.uid() : id; // il suo id, se non lo usa già un'altra serie
     }
@@ -211,12 +219,13 @@
   /**
    * La prossima volta di una ripetizione completata adesso (P-005, passo 5.1): stesso titolo, durata, energia, ora,
    * regola e numero di avvisi, la stessa serie, il giorno di Aura.repeat.afterDone() e l'id che si ricava da serie e
-   * giorno (nextId). `tasks` è l'elenco in cui arriva, per non ripetere un id che c'è già.
+   * giorno (nextId). `tasks` è l'elenco in cui arriva, per non ripetere un id che c'è già. I passi (P-009) sono gli
+   * stessi, con gli stessi id, tutti da fare: così due dispositivi che creano la stessa volta dopo hanno gli stessi passi.
    */
   function nextOccurrence(task, now, tasks = []) {
     const seriesId = task.seriesId || task.id;
     const date = RP.afterDone(task.repeat, task.date, utils.todayISO(now));
-    return withAlerts({
+    const next = withAlerts({
       id: nextId(seriesId, date, task.id, tasks),
       title: task.title,
       duration: task.duration,
@@ -230,6 +239,7 @@
       repeat: task.repeat,
       seriesId
     }, alertsOf(task));
+    return ST.hasField(task) ? { ...next, steps: ST.reset(task.steps) } : next;
   }
 
   /**
@@ -257,14 +267,16 @@
 
   /**
    * «Salta questa volta» (P-005, passo 5.1): la ripetizione da fare passa al giorno di Aura.repeat.afterSkip(), senza
-   * punti. Restituisce { tasks, previous, date }: `previous` è l'attività di prima (per «Annulla»), `date` il giorno nuovo.
-   * Se l'attività non è una ripetizione da fare, non cambia niente (`previous` e `date` null).
+   * punti, con i passi tutti da fare (P-009). Restituisce { tasks, previous, date }: `previous` è l'attività di prima (per
+   * «Annulla»), `date` il giorno nuovo. Se l'attività non è una ripetizione da fare, non cambia niente (`previous` e `date`
+   * null).
    */
   function skipOccurrence(tasks, id, today) {
     const task = tasks.find(t => t.id === id);
     if (!task || task.done || !task.repeat || !task.date) return { tasks, previous: null, date: null };
     const date = RP.afterSkip(task.repeat, task.date, today);
-    return { tasks: tasks.map(t => (t.id === id ? { ...t, date } : t)), previous: task, date };
+    // I passi ripartono da capo, tutti da fare (P-009, passo 9.1)
+    return { tasks: tasks.map(t => (t.id === id ? ST.withSteps({ ...t, date }, ST.reset(t.steps)) : t)), previous: task, date };
   }
 
   /** Toglie un'attività. Restituisce anche l'attività tolta e la sua posizione, per poterla ripristinare. */

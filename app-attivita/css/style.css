@@ -1299,6 +1299,7 @@ button {
 .meta--overdue { color: var(--danger); font-weight: 600; }
 .meta--at { color: var(--accent-text); font-weight: 700; }
 .meta--repeat { color: var(--accent-text); } /* ↻ accanto all'ora: si ripete (P-005); la regola la legge il lettore di schermo */
+.meta--steps-done { color: var(--accent-text); font-weight: 700; } /* «5/5»: tutti i passi fatti, nel colore della spunta (P-009) */
 .meta--at.meta--overdue { color: var(--danger); } /* oggi, con l'ora già passata: rossa come «Ieri» */
 
 .pill {
@@ -2651,6 +2652,18 @@ button {
 }
 .repeat-hint:empty { margin: 0; } /* vuota quando non si ripete: resta nella pagina, senza occupare spazio */
 .repeat-skip { margin-top: 12px; }
+
+/* «Passi» nel foglio dell'attività (P-009, passo 9.1; js/ui-steps.js): una riga per passo, con la spunta (solo modificando
+   un'attività da fare), il testo e «Togli», tutti da 44 × 44 px; sotto, «Aggiungi un passo». */
+.step-rows { display: grid; gap: 8px; margin: 0 0 10px; padding: 0; list-style: none; }
+.step-rows:empty { display: none; }
+.step-row { display: flex; align-items: center; gap: 2px; min-width: 0; }
+.step-row__check { margin-left: -9px; } /* il cerchio da 26 px in colonna con il bordo dei campi */
+.step-row__input { flex: 1; min-width: 0; min-height: var(--tap); padding: 9px 12px; }
+.step-row__remove { margin-right: -9px; }
+.steps-add { min-height: var(--tap); } /* piccolo nell'aspetto, ma da 44 px come ogni bersaglio */
+.steps-add[aria-disabled="true"] { opacity: .55; cursor: not-allowed; }
+.steps-add[aria-disabled="true"]:active { transform: none; }
 
 /* Riga sopra il modulo: frase arrivata dalla casella di Siri, oppure attività già completata che si sta modificando */
 .sheet-note {
