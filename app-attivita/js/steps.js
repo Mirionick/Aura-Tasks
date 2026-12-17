@@ -35,13 +35,19 @@
     return title;
   }
 
-  /** Un id nuovo, a caso: 8 lettere o cifre, diverso da quelli in `taken` (un Set). */
+  /**
+   * Un id nuovo, a caso: 8 lettere o cifre, diverso da quelli in `taken` (un Set). I byte da 248 in su (248 = 4 × 62) si
+   * scartano: così il resto della divisione per 62 dà ogni carattere con la stessa probabilità.
+   */
   function newId(taken) {
-    const random = window.crypto && typeof window.crypto.getRandomValues === 'function'
-      ? count => Array.from(window.crypto.getRandomValues(new Uint32Array(count)))
-      : count => Array.from({ length: count }, () => Math.floor(Math.random() * 0x100000000));
+    const limit = 256 - 256 % ALPHABET.length;
     for (;;) {
-      const id = random(8).map(value => ALPHABET[value % ALPHABET.length]).join('');
+      let id = '';
+      while (id.length < 8) {
+        for (const value of window.crypto.getRandomValues(new Uint8Array(16))) {
+          if (value < limit && id.length < 8) id += ALPHABET[value % ALPHABET.length];
+        }
+      }
       if (!taken || !taken.has(id)) return id;
     }
   }

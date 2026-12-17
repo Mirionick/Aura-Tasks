@@ -87,6 +87,20 @@
     assert(ID.test(ST.newId(new Set())), 'newId: 8 lettere o cifre');
     const taken = new Set(Array.from({ length: 50 }, () => ST.newId()));
     assert(taken.size === 50, 'id a caso diversi tra loro');
+    // Byte finti: quelli da 248 in su si scartano, se no le prime lettere uscirebbero più spesso delle altre.
+    const queue = [
+      [255, 248, 0, 247, 61, 62, 249, 250, 251, 252, 253, 254, 255, 123, 124, 186],
+      [249, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15],
+      [10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25],
+    ];
+    window.crypto.getRandomValues = array => { array.set(queue.shift().slice(0, array.length)); return array; };
+    try {
+      assertEqual(ST.newId(new Set(['A99A9AAB'])), 'KLMNOPQR', 'scarta 248 e oltre, va avanti nel blocco dopo, evita gli id presi');
+      assertEqual(queue.length, 0, 'tre blocchi di byte, non di più');
+    } finally {
+      delete window.crypto.getRandomValues;
+    }
+    assert(ID.test(ST.newId()), 'di nuovo i byte veri');
   });
 
   test('Passi: withSteps, of, same, progress e reset', () => {
