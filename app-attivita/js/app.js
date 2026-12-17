@@ -20,11 +20,11 @@
 (function (Aura) {
   'use strict';
 
-  const { utils, repeat: RP, tasks: T, nlp, points: P, focus: F, rewards: RW, shop: SH, challenges: C, storage, theme,
+  const { utils, repeat: RP, steps: ST, tasks: T, nlp, points: P, focus: F, rewards: RW, shop: SH, challenges: C, storage, theme,
     reminders: RM, remote: R, motion: M, settings: Settings, focusUI: FocusUI, assistantUI: AssistantUI, avatarUI: AvatarUI, settingsUI: SettingsUI,
     agendaUI: AgendaUI, motivationUI: MotivationUI, rewardsUI: RewardsUI, challengesUI: ChallengesUI, shopUI: ShopUI,
     musicUI: MusicUI, swipeUI: SwipeUI, soundUI: SoundUI, claudeUI: ClaudeUI, accountUI: AccountUI, syncUI: SyncUI,
-    computerUI: ComputerUI, organizeUI: OrganizeUI, update: U } = Aura;
+    computerUI: ComputerUI, organizeUI: OrganizeUI, stepsUI: StepsUI, update: U } = Aura;
 
   const byId = id => document.getElementById(id);
   const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
@@ -110,6 +110,11 @@
     repeatDays: byId('repeat-days'),
     repeatHint: byId('repeat-hint'),
     repeatSkip: byId('repeat-skip'),
+    stepsField: byId('steps-field'),
+    stepRows: byId('step-rows'),
+    stepsAdd: byId('steps-add'),
+    stepsNote: byId('steps-note'),
+    stepTemplate: byId('step-row-template'),
     timeHint: byId('time-hint'),
     alertsField: byId('alerts-field'),
     alertsChips: byId('alerts-chips'),
@@ -672,6 +677,12 @@
     pill.querySelector('.energy-bars').setAttribute('data-level', energy.order);
     pill.querySelector('.pill__text').textContent = energy.label;
 
+    // «2/5»: i passi fatti su quanti (P-009), solo per un'attività con dei passi.
+    const stepsMeta = node.querySelector('.meta--steps');
+    const progress = ST.progress(task);
+    if (progress) StepsUI.fillChip(stepsMeta, progress);
+    else stepsMeta.remove();
+
     const dateMeta = node.querySelector('.meta--date');
     if (showDate && task.date) {
       dateMeta.querySelector('.meta__date').textContent = utils.formatDateLabel(task.date, today);
@@ -1109,6 +1120,8 @@
   let repeatFollows = true; // true se la regola prende il giorno dalla data: cambiando data, cambia anche lei
   let repeatKept = false;   // una volta completata: il campo non si vede e la regola resta quella salvata
   let alertsCount = 1;      // «Quante volte avvisarti» (P-002, passo 4): 1, 2 o 3
+  // «Passi» (P-009, passo 9.1): le righe del foglio, con Invio, Backspace e il limite di 10 (js/ui-steps.js)
+  const stepsEditor = StepsUI.createEditor({ list: els.stepRows, add: els.stepsAdd, note: els.stepsNote, template: els.stepTemplate });
 
   /** Svuota il foglio. In modifica cambiano titolo e pulsante, e spariscono la frase libera e la riga di Siri. */
   function resetAddSheet(editing) {
@@ -1130,6 +1143,8 @@
     repeatKept = false;
     els.repeatField.hidden = false;
     alertsCount = 1;
+    els.stepsField.hidden = false;
+    stepsEditor.load([], { checks: false });
   }
 
   /**
@@ -1181,6 +1196,11 @@
     // Una volta completata tiene la sua regola, ma la regola vive in quella da fare: qui «Si ripete» non si vede.
     els.repeatField.hidden = task.done;
     syncRepeat();
+    // I passi (P-009) si scrivono e si spuntano nelle attività da fare. Una completata tiene quelli che ha, e la card li
+    // mostra; qui il gruppo non c'è, come «Si ripete»: così una volta completata di una ripetizione non riceve passi nuovi
+    // che poi passerebbero alla volta da fare con Aura.steps.recover() (P-009 v3).
+    els.stepsField.hidden = task.done;
+    stepsEditor.load(task.done ? [] : ST.of(task), { checks: true });
     if (task.done) {
       const points = task.pointsAwarded || 0;
       els.editNoteText.textContent = 'Completata · ' + (points === 1 ? 'il suo punto non cambia' : 'i suoi ' + utils.formatNumber(points) + ' punti non cambiano');
@@ -1243,11 +1263,16 @@
     const previousDate = skipped.previous.date;
     const moved = state.tasks.find(t => t.id === id);
     const where = moved && !isVisibleIn(moved, activeTab, today) ? ' · ora in ' + TABS[T.tabOf(moved, today)].name : '';
+    // «Annulla» rimette anche i passi di prima (P-009), se sono ancora tutti da fare come li ha lasciati il salto.
+    const stepsBefore = ST.of(skipped.previous);
+    const resetSteps = ST.reset(stepsBefore);
     showToast('Spostata a ' + RP.dayLabel(skipped.date, today) + where, {
       action: 'Annulla',
       onAction: () => {
         const task = state.tasks.find(t => t.id === id);
-        if (task && !task.done && task.date === skipped.date) commit(state.tasks.map(t => (t.id === id ? { ...t, date: previousDate } : t)));
+        if (!task || task.done || task.date !== skipped.date) return;
+        const back = ST.same(ST.of(task), resetSteps) ? ST.withSteps(task, stepsBefore) : task;
+        commit(state.tasks.map(t => (t.id === id ? { ...back, date: previousDate } : t)));
       }
     });
     revealTask(id);
@@ -1267,7 +1292,9 @@
       time: els.timeInput.value,
       // Una volta completata tiene la regola salvata; senza giorno, però, non si ripete (una regola vuole un giorno).
       repeat: repeatKept && !utils.isISODate(els.dateInput.value) ? null : repeatRule,
-      alerts: alertsCount // senza un'ora non vale: validateInput lo toglie
+      alerts: alertsCount, // senza un'ora non vale: validateInput lo toglie
+      // Le righe vuote non si salvano (Aura.steps.fromSheet); senza il gruppo (un'attività completata) i passi restano
+      steps: els.stepsField.hidden ? undefined : stepsEditor.read()
     };
   }
 
@@ -1575,10 +1602,16 @@
     const today = utils.todayISO();
     const edited = state.tasks.find(t => t.id === id);
     const moved = edited && !isVisibleIn(edited, activeTab, today);
+    // I passi di prima tornano solo se sono ancora come li ha lasciati il foglio (P-009): una spunta data dopo resta.
+    // Un'attività che prima non aveva il campo dei passi torna senza (null), non con il campo vuoto.
+    const stepsBefore = ST.hasField(result.previous) ? ST.of(result.previous) : null;
+    const stepsAfter = ST.of(edited);
     showToast(moved ? 'Modifiche salvate · ora in ' + TABS[T.tabOf(edited, today)].name : 'Modifiche salvate', {
       action: 'Annulla',
       onAction: () => {
-        const undo = T.updateTask(state.tasks, id, before);
+        const current = state.tasks.find(t => t.id === id);
+        const value = current && ST.same(ST.of(current), stepsAfter) ? { ...before, steps: stepsBefore } : before;
+        const undo = T.updateTask(state.tasks, id, value);
         if (undo.changed) commit(undo.tasks);
       }
     });

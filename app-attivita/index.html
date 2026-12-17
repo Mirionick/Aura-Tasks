@@ -26,6 +26,7 @@
   <script src="js/theme.js"></script>
   <script src="js/utils.js" defer></script>
   <script src="js/repeat.js" defer></script>
+  <script src="js/steps.js" defer></script>
   <script src="js/tasks.js" defer></script>
   <script src="js/nlp.js" defer></script>
   <script src="js/points.js" defer></script>
@@ -72,6 +73,7 @@
   <script src="js/ui-music.js" defer></script>
   <script src="js/ui-sound.js" defer></script>
   <script src="js/ui-swipe.js" defer></script>
+  <script src="js/ui-steps.js" defer></script>
   <script src="js/app.js" defer></script>
 </head>
 <body>
@@ -83,6 +85,7 @@
     <symbol id="i-close" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></symbol>
     <symbol id="i-clock" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5"/><path d="M12 7.5V12l3 2"/></symbol>
     <symbol id="i-repeat" viewBox="0 0 24 24"><path d="M17 2.5l3.5 3.5L17 9.5"/><path d="M3.5 11.5V10a4 4 0 0 1 4-4h13"/><path d="M7 21.5L3.5 18 7 14.5"/><path d="M20.5 12.5V14a4 4 0 0 1-4 4h-13"/></symbol>
+    <symbol id="i-steps" viewBox="0 0 24 24"><path d="M3.5 6.5l1.75 1.75L8.5 5M11.5 6.5h9M11.5 12h9M11.5 17.5h9"/><circle cx="6" cy="12" r="1.25"/><circle cx="6" cy="17.5" r="1.25"/></symbol>
     <symbol id="i-skip" viewBox="0 0 24 24"><path d="M4.5 16.5a7.5 7.5 0 0 1 15 0"/><path d="M16.5 14l3 3 3-3"/><circle cx="12" cy="18.5" r=".8"/></symbol>
     <symbol id="i-alarm" viewBox="0 0 24 24"><circle cx="12" cy="13" r="7.5"/><path d="M12 9.5V13l2.5 1.5M5 4.5L2.5 7M19 4.5L21.5 7"/></symbol>
     <symbol id="i-sparkle" viewBox="0 0 24 24"><path d="M12 3.5l1.9 5 5 1.9-5 1.9-1.9 5-1.9-5-5-1.9 5-1.9zM19 15.5l.8 2 2 .8-2 .8-.8 2-.8-2-2-.8 2-.8z"/></symbol>
@@ -810,6 +813,18 @@
             <svg class="icon" aria-hidden="true" focusable="false"><use href="#i-skip"></use></svg>
             Salta questa volta
           </button>
+        </fieldset>
+
+        <!-- «Passi» (P-009, passo 9.1): una riga per passo, dal modello #step-row-template (js/ui-steps.js). Senza passi
+             resta solo «Aggiungi un passo»; al decimo si spegne, e la nota dice perché. -->
+        <fieldset class="field field--steps" id="steps-field">
+          <legend class="field__label">Passi <span class="field__optional">· facoltativi</span></legend>
+          <ol class="step-rows" id="step-rows"></ol>
+          <button class="btn btn--soft btn--small steps-add" id="steps-add" type="button">
+            <svg class="icon" aria-hidden="true" focusable="false"><use href="#i-plus"></use></svg>
+            Aggiungi un passo
+          </button>
+          <p class="field__hint" id="steps-note" aria-live="polite" hidden></p>
         </fieldset>
       </div>
 
@@ -2139,6 +2154,12 @@
             <span class="sr-only">Energia</span>
             <span class="pill__text"></span>
           </span>
+          <!-- I passi (P-009): «2/5»; il lettore di schermo legge «Passi: 2 fatti su 5» (js/ui-steps.js) -->
+          <span class="meta meta--steps">
+            <svg class="icon" aria-hidden="true" focusable="false"><use href="#i-steps"></use></svg>
+            <span class="sr-only"></span>
+            <span class="meta__steps" aria-hidden="true"></span>
+          </span>
           <span class="meta meta--date">
             <svg class="icon" aria-hidden="true" focusable="false"><use href="#i-calendar"></use></svg>
             <span class="meta__date"></span>
@@ -2147,6 +2168,24 @@
       </div>
       <button class="icon-btn task__delete" type="button" data-action="delete">
         <svg class="icon" aria-hidden="true" focusable="false"><use href="#i-trash"></use></svg>
+      </button>
+    </li>
+  </template>
+
+  <!-- Un passo nel foglio dell'attività (P-009, passo 9.1; js/ui-steps.js): la spunta (solo modificando un'attività da
+       fare), il testo e «Togli». I nomi per il lettore di schermo («Passo 2») li scrive js/ui-steps.js. -->
+  <template id="step-row-template">
+    <li class="step-row">
+      <label class="check step-row__check">
+        <input class="check__input" type="checkbox">
+        <span class="check__box" aria-hidden="true">
+          <svg class="icon" focusable="false"><use href="#i-check"></use></svg>
+        </span>
+      </label>
+      <input class="input step-row__input" type="text" maxlength="80" enterkeyhint="next" autocapitalize="sentences"
+             autocomplete="off" placeholder="Es. Scrivere la scaletta">
+      <button class="icon-btn step-row__remove" type="button">
+        <svg class="icon" aria-hidden="true" focusable="false"><use href="#i-close"></use></svg>
       </button>
     </li>
   </template>
