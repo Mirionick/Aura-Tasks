@@ -1,8 +1,8 @@
-# I passi di un'attività (passo 9.1 realizzato, gratuito; da provare sull'iPhone)
+# I passi di un'attività (passi 9.1 e 9.2 realizzati, gratuiti; da provare sull'iPhone)
 
-Passo 9.1 di [P-009](../../docs/proposte/P-009.md): ogni attività può avere dei **passi**, una lista breve da spuntare. «Preparare la presentazione» diventa «Scrivere la scaletta», «Fare le slide», «Provarla a voce», e la card dice a che punto sei («2/5»). Sono regole dell'app: funzionano senza internet, senza l'assistente e senza il server. Vengono dopo: il foglio «Passi» con «Completa» dopo l'ultimo passo e il passo nel focus (9.2), «Dividi in passi» con l'assistente (9.3 sul server, 9.4 nell'app).
+Passi 9.1 e 9.2 di [P-009](../../docs/proposte/P-009.md): ogni attività può avere dei **passi**, una lista breve da spuntare. «Preparare la presentazione» diventa «Scrivere la scaletta», «Fare le slide», «Provarla a voce», e la card dice a che punto sei («2/5»). Un tocco su «2/5» apre il foglio «Passi», dove si spuntano; nel focus a tutto schermo c'è il passo da fare, con il suo cerchio; dopo l'ultimo, l'avviso offre «Completa» (9.2). Sono regole dell'app: funzionano senza internet, senza l'assistente e senza il server. Viene dopo «Dividi in passi» con l'assistente (9.3 sul server, 9.4 nell'app).
 
-Regole pure in `js/steps.js` (`Aura.steps`), con i test in `tests/steps.test.js`; il gruppo «Passi» del foglio e il numero sulla card in `js/ui-steps.js` (`Aura.stepsUI`), con i test in `tests/ui-steps.test.js`; in `index.html` il gruppo `#steps-field`, il modello di riga `#step-row-template`, `.meta--steps` nel modello della card e l'icona `i-steps`.
+Regole pure in `js/steps.js` (`Aura.steps`), con i test in `tests/steps.test.js`; il gruppo «Passi» del foglio, il numero sulla card e il foglio «Passi» in `js/ui-steps.js` (`Aura.stepsUI`), con i test in `tests/ui-steps.test.js`; il passo nel focus in `js/ui-focus.js`. In `index.html` il gruppo `#steps-field`, il modello di riga `#step-row-template`, `.meta--steps` nel modello della card, l'icona `i-steps`, il foglio `#steps-sheet` con il modello di riga `#steps-check-template` e, nel focus, la riga `#focus-step`.
 
 ## Nel foglio «Nuova attività» e «Modifica attività»
 - In fondo ai campi, dopo «Si ripete», il gruppo **«Passi · facoltativi»**. Senza passi è una riga sola: «Aggiungi un passo».
@@ -18,9 +18,26 @@ Regole pure in `js/steps.js` (`Aura.steps`), con i test in `tests/steps.test.js`
 - **Solo il foglio cambia i passi.** Le modifiche dell'assistente, di «Organizza», dell'Agenda (anche trascinando la card sul computer) e i loro «Annulla» li lasciano come sono: i passi non sono tra i campi modificabili di tutti (`EDITABLE_FIELDS`), e `updateTask()` li cambia solo quando riceve `steps`.
 
 ## Sulla card
-- Nella riga sotto il titolo, dopo durata ed energia, un'icona a lista e «2/5», solo per le attività con dei passi. Per il lettore dello schermo: «Passi: 2 fatti su 5» («1 fatto su 5»).
-- Con tutti i passi fatti il numero prende il colore della spunta (`.meta--steps-done`). L'attività non si completa da sola: «Completa» dopo l'ultimo passo arriva con il passo 9.2.
+- Nella riga sotto il titolo, dopo durata ed energia, un'icona a lista e «2/5», solo per le attività con dei passi. Con tutti i passi fatti il numero prende il colore della spunta (`.meta--steps-done`), e il bordo anche.
+- **Un'attività da fare**: «2/5» è un pulsante (passo 9.2) dal bordo sottile e tondo, con l'area di tocco di 44 × 44 px. Un tocco apre il foglio «Passi», non «Modifica attività»: il pulsante sta sopra il tocco della card, come «Metti a…» nell'Agenda. Uno scorrimento della card (scorrere per completare o eliminare) o, sul computer, un trascinamento la muovono come prima. Per il lettore dello schermo: «Passi, 2 fatti su 5: Preparare la presentazione», e apre un foglio (`aria-haspopup="dialog"`).
+- **Un'attività completata**: «2/5» dice solo come sono finiti i passi, senza pulsante. Per il lettore dello schermo: «Passi: 2 fatti su 5» («1 fatto su 5»).
 - È la stessa card in Focus, nell'Agenda e sul computer.
+
+## Il foglio «Passi» (passo 9.2)
+- Un foglio piccolo, con il titolo dell'attività, «2 fatti su 5» e i passi in ordine, ognuno con la sua spunta. Sul computer è una finestra al centro, come gli altri fogli piccoli.
+- **Un tocco spunta o toglie la spunta, e si salva subito**, senza avviso: tutta la riga è la spunta, alta almeno 44 px. Una spunta data per sbaglio si toglie con un altro tocco (decisione 5 di P-009: nessun «Annulla»). I passi fatti sono barrati.
+- **Con l'ultimo passo fatto** compare l'avviso «Tutti i passi fatti» con **«Completa»**, dentro il foglio (fuori non si vedrebbe). «Completa» chiude il foglio e completa l'attività come la sua spunta: punti, festa, «Annulla». Niente si completa da solo; togliendo una spunta l'avviso sparisce. Con il focus di quell'attività in corso, «Completa» completa come il «Completa» del focus: l'avviso dice anche i minuti di focus, e «Annulla» li toglie insieme al completamento (P-009 v4).
+- **«Modifica passi»**, in fondo, apre «Modifica attività» sul gruppo «Passi», con il fuoco sul suo nome.
+- Il foglio segue i dati: un passo spuntato su un altro dispositivo, o in un'altra scheda del browser, si vede subito. Se l'attività viene completata o eliminata, o resta senza passi, il foglio si chiude. Le righe restano le stesse da un disegno all'altro, così il fuoco della tastiera non si perde.
+- Si apre solo per un'attività da fare con dei passi.
+- **Sul computer**: Tab va da «Chiudi» alle spunte e a «Modifica passi»; Spazio spunta il passo che ha il fuoco, e il fuoco resta lì. Esc chiude. Chiudendo, il fuoco torna sul «2/5» della card.
+
+## Nel focus a tutto schermo (passo 9.2)
+- Solo per un'attività con dei passi: sotto il titolo e la durata, in una riga di vetro, il primo passo da fare, «Passo 2 di 5 · Fare le slide», con un cerchio da spuntare (44 × 44 px; per il lettore dello schermo «Segna fatto: Fare le slide»).
+- **Il cerchio** segna fatto il passo, e compare quello dopo, con una breve dissolvenza. Dopo l'ultimo la riga dice «Tutti i passi fatti», senza cerchio, e l'avviso con «Completa» compare dentro il focus: completa come il «Completa» del focus. Il fuoco della tastiera, se era sul cerchio, passa al testo.
+- **Il testo** apre il foglio «Passi», senza «Modifica passi»: lì si vedono tutti i passi e si toglie una spunta data per sbaglio (P-009 v4). Chiudendolo si torna al focus, che intanto continua a contare.
+- **La schermata resta ferma** come prima (passo 0b di P-002), da 320 × 568 a 1366 × 768 px, anche con il testo grande dove lo era già: la riga ha un'altezza sola, perché sugli schermi alti fino a 760 px il passo sta su una riga, con i puntini, e altrimenti su due al massimo. Sugli schermi alti fino a 700 px, solo con la riga del passo (`.has-step`), l'anello è un po' più piccolo (30vh invece di 34vh) e il tempo con lui, sempre un quarto del suo lato: «1:30:00» non esce dal cerchio. In orizzontale si scorre, come prima.
+- Senza passi il focus è quello di prima, identico pixel per pixel.
 
 ## Dati
 - Un campo facoltativo, `steps`: un elenco di `{ id, title, done }`. C'è solo nelle attività che hanno avuto dei passi; le altre restano uguali e la versione dei dati resta la 9. Togliendo tutti i passi il campo resta, vuoto (`[]`): è il segno che i passi sono stati tolti a mano, e il recupero non li rimette.
@@ -50,6 +67,7 @@ Le regole sono in [sincronizzazione.md](sincronizzazione.md), sezione «Conflitt
 
 ## Che cosa non cambia
 - Le attività senza passi: stessi dati, stessa card, stesso focus. Il loro foglio ha in più, in fondo, la riga «Aggiungi un passo».
+- Spuntare un passo non dà punti e non tocca il registro; con l'account la modifica va agli altri dispositivi come le altre.
 - I passi non danno punti e non cambiano quelli dell'attività; non contano per stelle, serie e sfide.
 - Promemoria, Siri, Claude, il link `?add=`, la frase di «Nuova attività», «Cosa faccio adesso?», «Organizza» e l'assistente non li vedono e non li cambiano.
 
@@ -57,24 +75,32 @@ Le regole sono in [sincronizzazione.md](sincronizzazione.md), sezione «Conflitt
 - Le righe stanno in un `<fieldset>` con la sua `<legend>`, in un elenco ordinato. Campi, spunte e «Togli» hanno i nomi detti sopra; «Togli» e le spunte hanno l'area di tocco di 44 × 44 px, come «Aggiungi un passo» (alto 44 px).
 - «Aggiungi un passo» spento resta nell'ordine del Tab, con `aria-disabled` e la nota letta dal lettore dello schermo (`aria-live="polite"`).
 - Il fuoco non si perde mai: dopo «Togli» e Backspace va su un passo vicino o su «Aggiungi un passo».
-- Nessuna animazione nuova.
+- Il foglio «Passi» (passo 9.2) ha il titolo dell'attività come nome (`aria-labelledby`) e «2 fatti su 5» come descrizione (`aria-describedby`); si apre con il fuoco sul titolo. Ogni spunta è un `<input type="checkbox">` nella sua `<label>`, con il titolo del passo come nome.
+- Nel focus il cerchio è un pulsante con il nome «Segna fatto: …»; il testo è un pulsante che apre un foglio (`aria-haspopup="dialog"`).
+- Una sola animazione nuova: il passo dopo, nel focus, entra con una dissolvenza e uno spostamento di 8 px (`Aura.motion.slideIn`, solo `transform` e `opacity`); niente, con «Riduci movimento».
 
 ## Codice
-- `js/steps.js`: `LIMITS` (`titleMax` 80, `sheetMax` 10, `dataMax` 20), `cleanTitle`, `newId`, `sanitize`, `fromSheet` (le righe del foglio), `of`, `hasField`, `withSteps` (con `null` il campo sparisce, per «Annulla»), `same`, `progress`, `reset`, `merge`, `adopt`, `recover`. Niente DOM, niente localStorage.
-- `js/ui-steps.js`: `fillChip(el, progress)` riempie `.meta--steps` della card; `createEditor({ list, add, note, template })` restituisce `{ load(steps, { checks }), read(), count() }`, con Invio, Backspace, «Togli» e il limite di 10.
+- `js/steps.js`: `LIMITS` (`titleMax` 80, `sheetMax` 10, `dataMax` 20), `cleanTitle`, `newId`, `sanitize`, `fromSheet` (le righe del foglio), `of`, `hasField`, `withSteps` (con `null` il campo sparisce, per «Annulla»), `same`, `progress`, `reset`, `check` (una spunta: la stessa attività se è completata, se il passo non c'è o se è già così), `next` (il primo passo da fare, con posizione e totale), `merge`, `adopt`, `recover`. Niente DOM, niente localStorage.
+- `js/ui-steps.js`: `progressText(progress)` («2 fatti su 5»); `fillChip(el, progress, title)` riempie `.meta--steps` della card e, con il titolo di un'attività da fare, la rende un pulsante (`data-action="steps"`; restituisce l'elemento sulla card); `createEditor({ list, add, note, template })` restituisce `{ load(steps, { checks }), read(), count() }`, con Invio, Backspace, «Togli» e il limite di 10; `createSheet(ctx)` restituisce `{ open(id, { from }), sync(), close() }` per il foglio «Passi» (`from`: `'card'` o `'focus'`).
+- `js/ui-focus.js`: `renderStep()` disegna la riga del passo e mette `.has-step` sul focus; `checkCurrentStep()` è il cerchio. Da `app.js` riceve `ctx.checkStep` e `ctx.openSteps`; restituisce anche `complete()`, il suo «Completa».
 - `js/tasks.js`: `validateInput()` prende `steps` solo se il foglio li manda (`fromSheet`); `createTask()` li salva; `updateTask()` li cambia solo con `value.steps` (un elenco, o `null` per togliere il campo), e cambiare solo i passi è una modifica; `nextOccurrence()` e `skipOccurrence()` li fanno ripartire da fare.
 - `js/storage.js`: `sanitizeTask()` li ripulisce; `fromData()` chiama `recover()`.
 - `js/sync.js`: `mergeTask()` li unisce passo per passo quando sono cambiati da tutte e due le parti; `adopt()` tiene le spunte di qui e, se l'account non ha il campo, i passi di qui.
-- `js/app.js`: il gruppo nel foglio (nascosto per un'attività completata), il numero sulla card, gli «Annulla» di «Modifiche salvate» e di «Salta questa volta».
-- `css/style.css`: `.step-rows`, `.step-row` (`__check`, `__input`, `__remove`), `.steps-add`, `.meta--steps-done`.
+- `js/app.js`: il gruppo nel foglio (nascosto per un'attività completata), il numero sulla card, gli «Annulla» di «Modifiche salvate» e di «Salta questa volta». Per il passo 9.2: `checkStep(id, stepId, done, host)` salva la spunta (non durante l'animazione della card) e mostra o toglie «Tutti i passi fatti»; `completeFromSteps(id)` è il suo «Completa»; `focusCard(id)` riporta il fuoco sul «2/5»; `openEditSheet(id, { part: 'steps' })` apre la modifica sul gruppo «Passi»; il foglio si aggiorna (`stepsCtl.sync()`) a ogni modifica dei dati, anche da un altro dispositivo o da un'altra scheda.
+- `css/style.css`: `.step-rows`, `.step-row` (`__check`, `__input`, `__remove`), `.steps-add`, `.meta--steps-done`; per il passo 9.2 `.steps-chip`, `.steps-sheet`, `.steps-check`, `.focus__step` e le regole di `.has-step` sugli schermi bassi.
 
 ## Test
 - `tests/steps.test.js`: il titolo ripulito e tagliato (anche un'emoji a cavallo dell'ottantesimo carattere); la pulizia (campi in più, titoli vuoti, più di 20, id doppi o non validi con lo stesso id a ogni lettura); le righe del foglio, e gli id nuovi con dei byte finti (quelli da 248 in su scartati); `withSteps`, `same`, `progress`, `reset`; l'unione in ogni caso della regola, anche con dieci passi nuovi per parte e il limite di 20, e 400 casi a caso con il seme fisso, anche dentro l'unione di un'attività; l'unione senza base; il recupero (da una volta, risalendo la serie, fermato dal campo vuoto, i casi in cui non succede, nessun giro infinito); `fromData()`; il backup, anche uno fatto da una versione di prima; il foglio, la modifica (le altre modifiche lasciano i passi come sono), la volta dopo e «Salta questa volta»; `sync.merge()` e `sync.adopt()`; il peso sotto i 4 KB; con il server finto di `tests/sync.test.js`, la volta dopo mandata da una versione di prima che riprende i passi e li rimanda, e la stessa volta completata qui e su una versione di prima senza internet che tiene i passi.
-- `tests/ui-steps.test.js`: il numero sulla card e il lettore dello schermo; righe e nomi; `read()`; «Aggiungi un passo»; Invio (anche mentre la tastiera compone); Backspace; «Togli»; il limite di 10 (anche con 14 passi arrivati dai dati).
+- `tests/steps.test.js` (passo 9.2): `check` (spuntare, togliere, la stessa attività se è già così, se il passo non c'è, se è completata o senza passi) e `next` (il primo da fare, anche prima di uno fatto; nessuno con tutti fatti o senza passi).
+- `tests/ui-steps.test.js`: il numero sulla card e il lettore dello schermo; righe e nomi; `read()`; «Aggiungi un passo»; Invio (anche mentre la tastiera compone); Backspace; «Togli»; il limite di 10 (anche con 14 passi arrivati dai dati). Per il passo 9.2: «2/5» pulsante solo da fare, con il suo nome; il foglio «Passi» (titolo, conto, righe, quando non si apre, «Modifica passi» solo dalla card); la spunta che si salva subito con il fuoco che resta, e quella rifiutata che torna com'era; il foglio che segue i dati e si chiude; «Modifica passi», il fuoco che torna sulla card, un foglio riaperto prima dell'evento della chiusura. L'evento `close` del foglio si manda a mano, perché con il tempo virtuale della CI non arriva.
+- L'app vera, con Playwright (fuori dal repository, risultati nel riassunto della PR): la spunta dalla card e dal focus, «Completa» con i punti, il fuoco con la tastiera sul computer, il focus fermo su 24 schermi contro `main`, l'app senza passi identica a `main` pixel per pixel.
 - `server/test/sync-devices.test.mjs` carica anche `steps.js` (lo usano `tasks.js`, `storage.js` e `sync.js`), e nella prova della convergenza le modifiche a caso cambiano anche i passi.
 
 ## Da verificare sull'iPhone
 - Il gruppo «Passi» in «Nuova attività»: «Aggiungi un passo», il tasto «Avanti» che aggiunge il passo dopo senza chiudere la tastiera, Backspace su un passo vuoto.
-- La card con «2/5» in Focus e in Agenda; con tutti i passi spuntati in «Modifica attività», il numero colorato.
+- La card con «2/5» in Focus e in Agenda; con tutti i passi spuntati, il numero colorato.
 - Un'attività che si ripete, con dei passi: completata, la volta dopo ha gli stessi passi, da fare.
 - Con l'account: i passi aggiunti sull'iPhone arrivano sul computer, e il contrario.
+- (9.2) Un tocco su «2/5» apre il foglio «Passi», mentre uno scorrimento della card la completa o la elimina come prima. Nel foglio le spunte si salvano subito; dopo l'ultimo passo «Completa» completa l'attività, con i punti e «Annulla».
+- (9.2) Nel focus, il cerchio fa comparire il passo dopo; dopo l'ultimo, «Completa» nell'avviso. Il testo del passo apre il foglio per togliere una spunta. Su uno schermo basso (Safari con le sue barre) la schermata resta ferma.
+- (9.2) Con l'account: un passo spuntato sull'iPhone si vede spuntato sul computer, anche con il foglio «Passi» aperto.

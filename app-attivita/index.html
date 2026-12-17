@@ -818,7 +818,7 @@
         <!-- «Passi» (P-009, passo 9.1): una riga per passo, dal modello #step-row-template (js/ui-steps.js). Senza passi
              resta solo «Aggiungi un passo»; al decimo si spegne, e la nota dice perché. -->
         <fieldset class="field field--steps" id="steps-field">
-          <legend class="field__label">Passi <span class="field__optional">· facoltativi</span></legend>
+          <legend class="field__label" id="steps-legend" tabindex="-1">Passi <span class="field__optional">· facoltativi</span></legend>
           <ol class="step-rows" id="step-rows"></ol>
           <button class="btn btn--soft btn--small steps-add" id="steps-add" type="button">
             <svg class="icon" aria-hidden="true" focusable="false"><use href="#i-plus"></use></svg>
@@ -1505,6 +1505,27 @@
     </div>
   </dialog>
 
+  <!-- «Passi» (P-009, passo 9.2; js/ui-steps.js): lo apre «2/5» sulla card di un'attività da fare, o il passo nel focus.
+       Il titolo dell'attività e i passi con la spunta: ogni spunta si salva subito. «Modifica passi» apre «Modifica
+       attività» sul gruppo «Passi» (dal focus non c'è: lì si spunta e basta). -->
+  <dialog class="sheet sheet--small steps-sheet" id="steps-sheet" aria-labelledby="steps-sheet-title" aria-describedby="steps-sheet-count">
+    <div class="sheet__panel">
+      <header class="sheet__header">
+        <h2 class="sheet__title" id="steps-sheet-title" tabindex="-1"></h2>
+        <button class="icon-btn" type="button" data-close aria-label="Chiudi">
+          <svg class="icon" aria-hidden="true" focusable="false"><use href="#i-close"></use></svg>
+        </button>
+      </header>
+      <div class="sheet__body">
+        <p class="steps-sheet__count" id="steps-sheet-count"></p>
+        <ul class="steps-check" id="steps-sheet-list" aria-label="Passi"></ul>
+      </div>
+      <footer class="sheet__footer" id="steps-sheet-footer">
+        <button class="btn btn--soft btn--block" id="steps-sheet-edit" type="button">Modifica passi</button>
+      </footer>
+    </div>
+  </dialog>
+
   <!-- «Quando te lo ricordo?»: lo apre la × dell'avviso della musica in Focus (js/ui-music.js) -->
   <dialog class="sheet sheet--small" id="music-later-sheet" aria-labelledby="music-later-title">
     <div class="sheet__panel">
@@ -2091,6 +2112,18 @@
         </p>
         <h2 class="focus__title" id="focus-title" tabindex="-1"></h2>
         <p class="focus__meta" id="focus-meta"></p>
+        <!-- Il passo da fare (P-009, passo 9.2; js/ui-focus.js), solo per le attività con dei passi: il cerchio lo segna fatto
+             e compare quello dopo; il testo apre il foglio «Passi», anche per togliere una spunta data per sbaglio. -->
+        <div class="focus__step" id="focus-step" hidden>
+          <button class="focus__step-check" id="focus-step-check" type="button">
+            <span class="check__box focus__step-box" aria-hidden="true">
+              <svg class="icon" focusable="false"><use href="#i-check"></use></svg>
+            </span>
+          </button>
+          <button class="focus__step-open" id="focus-step-open" type="button" aria-haspopup="dialog">
+            <span class="focus__step-text"><span class="focus__step-count" id="focus-step-count"></span><span class="focus__step-title" id="focus-step-title"></span></span>
+          </button>
+        </div>
       </header>
 
       <div class="focus__dial">
@@ -2187,6 +2220,21 @@
       <button class="icon-btn step-row__remove" type="button">
         <svg class="icon" aria-hidden="true" focusable="false"><use href="#i-close"></use></svg>
       </button>
+    </li>
+  </template>
+
+  <!-- Un passo nel foglio «Passi» (P-009, passo 9.2): tutta la riga è l'etichetta della spunta, così il tocco vale ovunque -->
+  <template id="steps-check-template">
+    <li class="steps-check__row">
+      <label class="steps-check__label">
+        <span class="check steps-check__check">
+          <input class="check__input" type="checkbox">
+          <span class="check__box" aria-hidden="true">
+            <svg class="icon" focusable="false"><use href="#i-check"></use></svg>
+          </span>
+        </span>
+        <span class="steps-check__text"></span>
+      </label>
     </li>
   </template>
 
