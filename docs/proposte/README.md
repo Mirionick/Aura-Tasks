@@ -39,5 +39,6 @@ Lo scheletro di un file:
 - [P-005 v3 — Attività che si ripetono e scorrimento sulle card](P-005.md)
 - [P-006 v2 — Connettore per Claude: «Aggiungi ad Aura»](P-006.md)
 - [P-007 v2 — Aura sul computer](P-007.md)
+- [P-008 v4 — Aura organizza la giornata](P-008.md)
 
 **P-001 v2**, il protocollo di lavoro tra gli agenti, è stata approvata prima che esistesse questa cartella: la sua approvazione è in [decisioni.md](../decisioni.md) e ciò che stabilisce è in [AGENTS.md](../../AGENTS.md).
