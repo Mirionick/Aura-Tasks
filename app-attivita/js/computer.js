@@ -1,8 +1,9 @@
 /*
- * Aura Tasks — Aura sul computer (P-007, passo 7.1; specifica in docs/computer.md): logica pura.
+ * Aura Tasks — Aura sul computer (P-007, passi 7.1 e 7.3; specifica in docs/computer.md): logica pura.
  * Da quale larghezza vale la disposizione per il computer, che cosa dice il fondo della barra laterale (l'account con la
  * sincronizzazione) e che cosa dicono la riga «Aura sul computer» delle Impostazioni e il suo foglio: installata, da
- * installare con un clic, da installare dal menu del browser.
+ * installare con un clic, da installare dal menu del browser. Poi le scorciatoie da tastiera (passo 7.3): quale tasto
+ * fa che cosa e quando vale, e l'elenco del foglio «Scorciatoie da tastiera».
  * Niente DOM e niente rete: tutto arriva come parametro, così i test sono ripetibili. La pagina la tocca js/ui-computer.js.
  */
 (function (Aura) {
@@ -36,8 +37,84 @@
         status: 'Si installa dal menu del browser: i passi sono qui sotto.',
         tone: 'off'
       }
-    }
+    },
+    // L'interruttore «Scorciatoie da tastiera» delle Impostazioni, sotto il nome (passo 7.3)
+    keys: { on: 'Accese · premi ? per l\'elenco', off: 'Spente' }
   };
+
+  /* ---------- Scorciatoie da tastiera (passo 7.3) ---------- */
+
+  // L'elenco del foglio «Scorciatoie da tastiera», a gruppi. In ogni riga `keys` sono le alternative (1, 2 e 3), e ognuna
+  // è uno o più tasti da premere insieme; 'mod' è Ctrl, o ⌘ sul Mac (vedi keyLabel).
+  const SHORTCUTS = [
+    {
+      title: 'Ovunque',
+      rows: [
+        { keys: [['N']], text: 'Nuova attività' },
+        { keys: [['1'], ['2'], ['3']], text: 'Focus, Agenda, Motivazione' },
+        { keys: [['/']], text: 'Scrivi ad Aura' },
+        { keys: [['?']], text: 'Questo elenco' }
+      ]
+    },
+    {
+      title: 'In Agenda',
+      rows: [
+        { keys: [['←'], ['→']], text: 'Il giorno prima e quello dopo; con «Settimana», la settimana' },
+        { keys: [['T']], text: 'Oggi' }
+      ]
+    },
+    {
+      title: 'Avvisi e fogli',
+      rows: [
+        { keys: [['mod', 'Z']], text: '«Annulla», finché si vede l\'avviso' },
+        { keys: [['Esc']], text: 'Chiude il foglio aperto' }
+      ]
+    }
+  ];
+  // I tasti che sono un segno: il segno si vede, la parola la legge il lettore dello schermo
+  const SPOKEN = { '←': 'freccia sinistra', '→': 'freccia destra', '/': 'barra', '?': 'punto interrogativo', '⌘': 'Comando' };
+
+  // Che cosa fa ogni tasto (event.key, minuscolo per le lettere): ovunque, solo in Agenda, solo le frecce in Agenda
+  const KEYS = { n: 'add', 1: 'tab:focus', 2: 'tab:agenda', 3: 'tab:motivation', '/': 'write', '?': 'help' };
+  const AGENDA_KEYS = { t: 'today' };
+  const ARROWS = { ArrowLeft: 'prev', ArrowRight: 'next' };
+  const own = (map, key) => Object.prototype.hasOwnProperty.call(map, key);
+
+  /**
+   * Un tasto dell'elenco come si vede (`shown`) e, se è un segno, come si legge (`spoken`, altrimenti null).
+   * `mac`: ⌘ al posto di Ctrl.
+   */
+  function keyLabel(key, mac = false) {
+    const shown = key === 'mod' ? (mac ? '⌘' : 'Ctrl') : key;
+    return { shown, spoken: own(SPOKEN, shown) ? SPOKEN[shown] : null };
+  }
+
+  /**
+   * Quale scorciatoia è il tasto premuto, adesso. `press` ha i campi dell'evento keydown (key, ctrlKey, metaKey, altKey,
+   * shiftKey, repeat, isComposing, defaultPrevented). `state`:
+   * - on: l'interruttore «Scorciatoie da tastiera» (prefs.shortcuts); wide: la disposizione del computer;
+   * - typing: il fuoco è in un campo dove si scrive; sheet: c'è un foglio aperto; busy: si sta trascinando una card;
+   * - arrows: il fuoco è su un elemento che usa già le frecce (pulsanti di opzione, cursori): lì ← e → restano sue;
+   * - tab: la scheda aperta; undo: si vede un avviso con «Annulla»; mac: ⌘ al posto di Ctrl.
+   * Restituisce 'add', 'tab:focus', 'tab:agenda', 'tab:motivation', 'write', 'help', 'prev', 'next', 'today', 'undo'
+   * oppure null: allora il tasto fa quello che fa sempre (Esc chiude i fogli da sé, come oggi).
+   */
+  function shortcut(press, state) {
+    if (!state.on || !state.wide || state.typing || state.sheet || state.busy) return null;
+    if (!press || typeof press.key !== 'string' || press.defaultPrevented || press.isComposing) return null;
+    const key = press.key.length === 1 ? press.key.toLowerCase() : press.key;
+    const mod = state.mac ? press.metaKey : press.ctrlKey;
+    const other = state.mac ? press.ctrlKey : press.metaKey;
+    if (mod || other || press.altKey) {
+      // Solo Ctrl+Z (⌘Z sul Mac) e nient'altro: con Maiuscolo è «Ripeti», con Alt (o AltGr) è un'altra cosa
+      const undo = mod && !other && !press.altKey && !press.shiftKey && !press.repeat && key === 'z';
+      return undo && state.undo ? 'undo' : null;
+    }
+    if (own(ARROWS, key)) return state.tab === 'agenda' && !press.shiftKey && !state.arrows ? ARROWS[key] : null;
+    if (press.repeat) return null; // tenuto premuto: una volta sola (le frecce invece continuano)
+    if (state.tab === 'agenda' && own(AGENDA_KEYS, key)) return AGENDA_KEYS[key];
+    return own(KEYS, key) ? KEYS[key] : null;
+  }
 
   /**
    * Che cosa dice il fondo della barra laterale. `account`: la riga «Account» delle Impostazioni (Aura.settings.describe),
@@ -69,5 +146,5 @@
     };
   }
 
-  Aura.computer = { WIDE, TEXTS, footer, install };
+  Aura.computer = { WIDE, TEXTS, SHORTCUTS, footer, install, keyLabel, shortcut };
 })(window.Aura = window.Aura || {});

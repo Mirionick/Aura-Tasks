@@ -333,7 +333,8 @@
     });
 
     onOpening(); // l'avvio è un'apertura; il ritorno dopo 30 minuti lo dice js/ui-assistant.js (ctx.onOpening)
-    return { shown, stripOverride, onOverrideTap, onOpening, openTour, face: onFace };
+    // write: «/» sul computer (P-007, passo 7.3), come il tocco sul volto
+    return { shown, stripOverride, onOverrideTap, onOpening, openTour, face: onFace, write: onAvatarTap };
   }
 
   Aura.avatarUI = { init };
