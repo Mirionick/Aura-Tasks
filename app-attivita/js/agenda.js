@@ -97,12 +97,12 @@
    * Le volte in cui torneranno le attività che si ripetono (P-005, passo 5.3): anteprime calcolate dalla regola, non
    * attività. Per ogni serie, dalla sua volta da fare, i giorni della regola come se la si completasse adesso: il primo è
    * quello che darebbe Aura.repeat.afterDone() (dopo il più tardi tra il suo giorno e oggi), poi uno dopo l'altro, fino a
-   * 8 settimane da oggi. Restituisce { 'YYYY-MM-DD': [la volta da fare di ogni serie che torna quel giorno, in ordine d'ora] }.
+   * 8 settimane da oggi, o fino al giorno `horizon` se lo si passa (il piano di «Organizza» chiede fino al suo giorno, anche
+   * più avanti: P-008). Restituisce { 'YYYY-MM-DD': [la volta da fare di ogni serie che torna quel giorno, in ordine d'ora] }.
    * Con due volte da fare nella stessa serie (può succedere dopo una sincronizzazione) si parte dalla più avanti, e nessuna
    * anteprima cade nel giorno di un'attività da fare della stessa serie.
    */
-  function returnsByDay(tasks, today) {
-    const horizon = utils.addDays(today, 7 * AGENDA.returnWeeks);
+  function returnsByDay(tasks, today, horizon = utils.addDays(today, 7 * AGENDA.returnWeeks)) {
     const series = new Map(); // serie → { task: la volta da fare più avanti, taken: giorni con un'attività da fare della serie }
     const entry = key => {
       if (!series.has(key)) series.set(key, { task: null, taken: new Set() });

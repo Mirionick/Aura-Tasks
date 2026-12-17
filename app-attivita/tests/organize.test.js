@@ -140,6 +140,19 @@
     assertEqual(O.plan(list, { day: DAY, now: at(9, 40) }), result, 'stessi dati, stesso piano');
   });
 
+  test('organize.plan: anche oltre le 8 settimane che mostra l\'Agenda, le volte che tornano con l\'ora occupano il loro tempo', () => {
+    const far = '2027-03-04'; // giovedì, 11 settimane dopo il 17 dicembre 2026
+    const list = [
+      make('palestra', { duration: 60, energy: 'high', date: DAY, time: '09:00', repeat: { every: 'week', days: [4] }, seriesId: 'palestra' }),
+      make('lontana', { date: far })
+    ];
+    assertEqual(A.returnsByDay(list, DAY)[far], undefined, 'l\'Agenda la mostra solo fino a 8 settimane da oggi');
+    const result = O.plan(list, { day: far, now: at(8) });
+    assertEqual(result.busy.map(block => [block.task.id, block.start, block.end, block.back]), [['palestra', 540, 600, true]],
+      'la palestra torna anche quel giovedì');
+    assertEqual(rows(result), [['lontana', '10:10', '10:40', false]], 'dopo la palestra e la sua pausa, non sopra');
+  });
+
   test('organize.plan: oggi si parte dopo adesso, alla prima ora tonda ai 5 minuti; un altro giorno dall\'inizio della giornata', () => {
     const list = [make('una', { date: DAY }), make('domani', { date: TOMORROW })];
     const first = (now, day = DAY) => A.formatMinutes(O.plan(list, { day, now }).items[0].start);

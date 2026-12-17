@@ -55,10 +55,11 @@
 
   /**
    * Gli impegni del giorno `day`: le attività da fare con l'ora e le volte che tornano quel giorno con l'ora (le righe
-   * «Torna: …» di P-005, passo 5.3: `returns` da A.returnsByDay(), che si può passare già fatto). Le completate non occupano
-   * tempo. [{ start, end, task, back }] in ordine d'ora, in minuti dalla mezzanotte; `back` è true per una volta che torna.
+   * «Torna: …» di P-005, passo 5.3: `returns` da A.returnsByDay(), calcolate fino a `day` anche oltre le 8 settimane che
+   * mostra l'Agenda, o passate già fatte). Le completate non occupano tempo. [{ start, end, task, back }] in ordine d'ora,
+   * in minuti dalla mezzanotte; `back` è true per una volta che torna.
    */
-  function commitments(tasks, day, today, returns = A.returnsByDay(tasks, today)) {
+  function commitments(tasks, day, today, returns = A.returnsByDay(tasks, today, day)) {
     const block = (task, back) => {
       const start = A.toMinutes(task.time);
       return { start, end: start + task.duration, task, back };
@@ -237,7 +238,7 @@
    * - `begin` e `end`: la giornata in minuti dalla mezzanotte. Oggi `begin` viene dopo adesso, o dopo la fine del focus in
    *   corso, alla prima ora tonda ai 5 minuti: se arriva a `end`, oggi la giornata è finita.
    */
-  function plan(tasks, { day, now = Date.now(), range = ORGANIZE.day, exclude = [], focus = null, returns = null } = {}) {
+  function plan(tasks, { day, now = Date.now(), range = ORGANIZE.day, exclude = [], focus = null } = {}) {
     const today = utils.todayISO(now);
     const window = cleanDay(range);
     const end = A.toMinutes(window.to);
@@ -252,7 +253,7 @@
     }
     const skip = new Set(exclude);
     const all = candidates(tasks, day, today, focus ? focus.taskId : null);
-    const blocks = commitments(tasks, day, today, returns || A.returnsByDay(tasks, today));
+    const blocks = commitments(tasks, day, today);
     const { placed, left } = arrange(all.filter(task => !skip.has(task.id)), begin < end ? freeSpans(begin, end, blocks) : [], day);
     return {
       day,

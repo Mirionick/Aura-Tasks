@@ -134,6 +134,9 @@
     assertEqual([days[0], days[1], days[days.length - 1]], ['2026-11-23', '2026-11-26', HORIZON], 'da lunedì prossimo, fino al limite compreso');
     assert(days.every(day => [1, 4].includes(window.Aura.repeat.weekdayOf(day))), 'solo lunedì e giovedì');
     assertEqual(returns['2026-11-23'], [gym], 'la volta da fare della serie');
+    const longer = datesOf(A.returnsByDay([gym], TODAY, '2027-01-21'), gym.id);
+    assertEqual([longer.length, ...longer.slice(-3)], [18, HORIZON, '2027-01-18', '2027-01-21'],
+      'con un limite passato (il giorno del piano di «Organizza»), fino a quello');
   });
 
   test('agenda.returnsByDay: come dopo il completamento, una volta in ritardo torna da domani, una futura dopo il suo giorno', () => {
