@@ -6,7 +6,8 @@
  * Sul computer, con la finestra larga (P-007, passo 7.1), anche «La tua giornata» accanto alla lista di Focus: il giorno di
  * oggi disegnato allo stesso modo (vedi docs/computer.md). Lì l'Agenda ha anche «Mese | Settimana»: con «Settimana» i sette
  * giorni stanno uno accanto all'altro, e con il mouse le card si portano su un altro giorno o su «Da pianificare» (passo
- * 7.2; il gesto sta in js/ui-drag.js).
+ * 7.2; il gesto sta in js/ui-drag.js). Con la tastiera, ← e → vanno al giorno (o alla settimana) prima e dopo e T a oggi
+ * (passo 7.3: `step()` e `goToday()`, che chiama js/ui-computer.js).
  * Tocca la pagina come app.js, che con init() gli passa quello che serve: stato, commit, card, avvisi, foglio «Nuova attività»,
  * preferenze. La logica sta in js/agenda.js; qui solo disegno, gesti e movimenti (Aura.motion, solo transform e opacity).
  */
@@ -639,18 +640,34 @@
     redraw({ slide: step });
   }
 
-  /** «Oggi»: torna a oggi, dal mese o dalla settimana in cui si è. */
-  function goToday(event) {
+  /** «Oggi», anche con il tasto T sul computer (passo 7.3): torna a oggi, dal mese o dalla settimana in cui si è. */
+  function goToday() {
     // Arrivati a oggi «Oggi» si nasconde: se aveva il fuoco, il fuoco passa alla freccia accanto invece di perdersi
-    const button = event ? event.currentTarget : null;
-    const focused = Boolean(button) && document.activeElement === button;
+    const button = [els.today, els.wkToday].find(el => document.activeElement === el) || null;
     const today = utils.todayISO();
     const step = Math.sign(utils.daysBetween(view.selected, today));
     const sameView = shownMode() === 'week' ? A.mondayOf(today) === A.mondayOf(view.selected) : A.monthOf(today) === view.month;
     view.selected = today;
     view.month = A.monthOf(today);
     redraw({ slide: sameView ? null : step });
-    if (focused && button.hidden) (button === els.wkToday ? els.wkPrev : els.prev).focus();
+    if (button && button.hidden) (button === els.wkToday ? els.wkPrev : els.prev).focus();
+  }
+
+  /**
+   * ← e → della tastiera, sul computer (passo 7.3; quando valgono lo decide Aura.computer.shortcut): con «Mese» il giorno
+   * prima o dopo, e il calendario entra di lato se si passa al mese accanto; con «Settimana» la settimana, come le frecce.
+   */
+  function step(delta) {
+    if (weekOn()) {
+      go(delta);
+      return;
+    }
+    const date = utils.addDays(view.selected || utils.todayISO(), delta);
+    const month = A.monthOf(date);
+    const slide = month === view.month ? null : delta;
+    view.selected = date;
+    view.month = month;
+    redraw({ slide });
   }
 
   /**
@@ -914,7 +931,8 @@
       if (back) ctx.openEdit(back.dataset.openTask);
     });
 
-    return { render, tick, isVisible, addPreset, refreshSide, isDragging: () => dragCtl.active() };
+    // step e goToday: ←, → e T della tastiera sul computer (js/ui-computer.js, passo 7.3)
+    return { render, tick, isVisible, addPreset, refreshSide, isDragging: () => dragCtl.active(), step, goToday };
   }
 
   Aura.agendaUI = { init };

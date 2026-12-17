@@ -611,6 +611,7 @@ Non realizzato: P-003 lo ha sostituito (vedi «Rapporto con il piano di prima» 
 - **Preferenze**: `aura-tasks:prefs = { lastTab, lastTabAt, suggest: { minutes, energy }, agendaView, weeklyGoal, music }`.
   - `agendaView` (P-003, passo 3.2): `'month'` o `'week'`, la vista del calendario dell'Agenda; un valore diverso torna `'month'`.
   - `agendaWideView` (P-007, passo 7.2): lo stesso per «Mese | Settimana» sul computer (vedi [computer.md](computer.md)).
+  - `shortcuts` (P-007, passo 7.3): l'interruttore «Scorciatoie da tastiera» del computer, acceso salvo `false` (vedi [computer.md](computer.md)).
   - `weeklyGoal` (P-003, passo 3.3): l'obiettivo della settimana, 5, 10, 15, 20, 30 o 50 attività, oppure `null` (all'inizio); un valore diverso torna `null`.
   - `music` (P-004, passo 4.2): `{ service, remind, mood, folded }`, il servizio scelto, il rimando dell'avviso, l'ultimo umore e il carosello ridotto (vedi [musica.md](musica.md), «Dati»).
   - È senza versione, come `aura-tasks:remote`, e fuori dal backup, come il tema.

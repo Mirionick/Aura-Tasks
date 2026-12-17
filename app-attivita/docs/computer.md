@@ -1,10 +1,12 @@
-# Aura sul computer (passi 7.1 e 7.2 realizzati, gratuiti; da provare sul computer)
+# Aura sul computer (passi 7.1, 7.2 e 7.3 realizzati, gratuiti; da provare sul computer)
 
 Passo 7.1 di [P-007](../../docs/proposte/P-007.md): sul computer, con la finestra larga **almeno 1200 px**, Aura si dispone per lo schermo grande. È la stessa app, allo stesso indirizzo, con gli stessi dati: cambia solo la disposizione. Sotto i 1200 px (telefono, iPad in verticale, finestre strette) resta identica, pixel per pixel.
 
 La disposizione è un foglio di stile a parte, `css/pc.css`. Gli elementi nuovi sono tre, tutti nascosti sotto i 1200 px: «La tua giornata» in Focus, il fondo della barra laterale e la riga «Aura sul computer» delle Impostazioni, con il suo foglio. La logica pura sta in `js/computer.js` (`Aura.computer`), la pagina in `js/ui-computer.js` (`Aura.computerUI`) e, per «La tua giornata», in `js/ui-agenda.js`.
 
 Il passo 7.2 aggiunge all'Agenda «Mese | Settimana», la settimana su sette colonne e il trascinamento con il mouse: la logica in `js/agenda.js`, la pagina in `js/ui-agenda.js`, il gesto in `js/ui-drag.js` (`Aura.dragUI`).
+
+Il passo 7.3 aggiunge le scorciatoie da tastiera, con l'interruttore per spegnerle: quale tasto fa che cosa, e quando, lo decide `js/computer.js` (`shortcut()`); il tasto premuto, il foglio con l'elenco e gli interruttori li gestisce `js/ui-computer.js`; ogni scorciatoia la fa `js/app.js` (`runShortcut()`), con i pulsanti che ci sono già.
 
 ## Quando vale
 - **Da 1200 px di larghezza** della finestra, in px CSS: un portatile o un monitor, e l'iPad da 12,9 pollici in orizzontale (1366 px). L'iPad da 11 pollici in orizzontale (1194 px) resta con la disposizione del telefono: a 1024 px due colonne erano troppo strette (il giorno largo 250 px).
@@ -20,7 +22,7 @@ Il passo 7.2 aggiunge all'Agenda «Mese | Settimana», la settimana su sette col
   - senza il server (da `file://` o senza indirizzo del server), come la riga «Account» delle Impostazioni, per esempio «Solo nell'app pubblicata», e non si apre.
   - Si aggiorna a ogni cambio della sincronizzazione (`onChange` di `js/ui-sync.js`), all'accesso e all'uscita, e ogni minuto («alle 18:58» diventa «ieri alle 18:58» dopo mezzanotte).
 - **Campanella e rotella** restano in alto a destra, nell'intestazione.
-- Il passo 7.3 aggiungerà in fondo «Scorciatoie da tastiera».
+- **«Scorciatoie»** (passo 7.3), sotto l'account e più discreta: l'icona della tastiera, «Scorciatoie» e a destra il tasto «?», che è anche la scorciatoia per aprirla; con le scorciatoie spente, «Spente» al posto del «?». Apre il foglio «Scorciatoie da tastiera», anche con le scorciatoie spente: lì si riaccendono. La proposta diceva «Scorciatoie da tastiera», ma nella barra, larga 236 px, andava a capo su due righe; l'icona dice già il resto, e il nome intero è nel titolo del foglio e nelle Impostazioni. Il testo parte allo stesso punto di «Account» (36 px dal bordo della barra). Con il testo molto grande il «?» (o «Spente») va sotto, a destra, invece di schiacciare la parola.
 
 ## Intestazione e contenuto
 Fino a 1160 px di larghezza, al centro dello spazio a destra della barra. In basso non c'è più niente di fisso: il contenuto finisce con 64 px di margine, e con la tastiera il browser porta in vista l'elemento con il fuoco senza il margine per la barra del telefono.
@@ -64,7 +66,7 @@ In cima, a cavallo del bordo dell'intestazione come il calendario, una barra (`#
 - **Esc** durante il trascinamento, la finestra che perde il fuoco, o la card lasciata fuori da ogni posto: torna al suo posto.
 - **Il clic** che il browser manda subito dopo il tasto lasciato non apre la card. Il browser lo manda nello stesso giro di `pointerup`, quindi lo si ignora solo fino al giro dopo: un clic che arriva poi, anche subito, per esempio su «Annulla», vale come sempre.
 - **Il movimento**: la copia si solleva un poco (2 gradi, 103%). Lasciata su una colonna, la card scivola al suo posto da dove è stata lasciata; sul calendario la copia rimpicciolisce e sfuma nel giorno; tornando, scivola al suo posto. Con «Riduci movimento» niente di tutto questo: la card cambia posto e basta.
-- **Senza il mouse** si cambia il giorno come prima: con il foglio di modifica (il campo del giorno) e, con il mese, «Metti a…» in «Da pianificare». Ogni spostamento si fa anche con un clic, come chiede WCAG 2.5.7. Il passo 7.3 aggiunge la tastiera.
+- **Senza il mouse** si cambia il giorno come prima: con il foglio di modifica (il campo del giorno) e, con il mese, «Metti a…» in «Da pianificare». Ogni spostamento si fa anche con un clic, come chiede WCAG 2.5.7. Le frecce del passo 7.3 cambiano il giorno che si guarda, non spostano l'attività.
 - **Un ridisegno a metà** (un minuto che passa, la sincronizzazione) non ferma il trascinamento: la card da cui si è partiti si ritrova (`refresh()`).
 
 ## Motivazione
@@ -88,8 +90,31 @@ Le card su due colonne (`columns: 2`), nello stesso ordine di lettura del telefo
 - **«Installa Aura»** apre la finestra del browser. L'offerta si usa una volta sola: se si rifiuta, o il browser non la apre, restano i passi dal menu. Il fuoco va alla riga di stato, che dice com'è finita.
 - **L'offerta del browser** si ascolta da quando si carica la pagina, anche prima dell'avvio, e senza `preventDefault()`: dove il browser mostra da sé il suo invito (Chrome sui telefoni Android) continua a farlo.
 
+## Scorciatoie da tastiera
+Passo 7.3. Valgono solo con la disposizione del computer (da 1200 px), quando il fuoco non è in un campo dove si scrive e non c'è un foglio aperto. Lo stesso tasto premuto con Maiuscolo vale uguale (`n` e `N`; `?` e `/` si scrivono con Maiuscolo sulla tastiera italiana).
+
+| Tasto | Che cosa fa |
+|---|---|
+| `N` | «Nuova attività», come il pulsante in cima alla barra (in Agenda propone il giorno scelto) |
+| `1`, `2`, `3` | Focus, Agenda, Motivazione |
+| `/` | Scrivi ad Aura: come un tocco sul volto, il foglio «Aura»; senza il server, «Nuova attività» |
+| `?` | Il foglio «Scorciatoie da tastiera» |
+| `←`, `→`, in Agenda | Con «Mese» il giorno prima e quello dopo, anche nel mese prima o dopo (il calendario scivola); con «Settimana» la settimana prima e quella dopo, come le frecce della barra. Tenute premute continuano |
+| `T`, in Agenda | Oggi, come il pulsante «Oggi» |
+| `Ctrl+Z` (`⌘Z` sul Mac) | «Annulla» dell'avviso, finché si vede |
+| `Esc` | Chiude il foglio aperto, come sempre |
+
+- **Quando non valgono** (`shortcut()` restituisce `null` e il tasto fa quello che fa sempre): con l'interruttore spento, anche `Ctrl+Z`; con la finestra stretta; con il fuoco in un campo di testo, una data, un'ora, una scelta a tendina o un testo modificabile (lì `Ctrl+Z` annulla quello che si è scritto); con un foglio aperto (`dialog[open]`), compreso quello delle scorciatoie; durante un trascinamento; mentre si compone un carattere (`isComposing`, per esempio con le tastiere del cinese o del giapponese); quando un altro ha già usato il tasto (`defaultPrevented`); con Alt, e con Ctrl o ⌘ tranne `Ctrl+Z` (o `⌘Z`) da solo: con Maiuscolo è «Ripeti», con AltGr un'altra cosa.
+- **Le frecce** non valgono con Maiuscolo (che nel testo seleziona) né sugli elementi che le usano già: i pulsanti di opzione, i cursori, e gli elementi con un ruolo ARIA che le usa (`ARROW_ROLES` di `js/ui-computer.js`). Sui giorni del calendario le frecce spostano solo il fuoco, come prima. Tenuto premuto, ogni altro tasto vale una volta sola.
+- **Al posto di quello che farebbe**: una scorciatoia ferma il tasto (`preventDefault`), così `/` non apre la ricerca veloce di Firefox. Gli altri tasti restano come sono.
+- **Il fuoco**: le scorciatoie premono i pulsanti che ci sono già, quindi i fogli si aprono con il fuoco al loro posto e chiudendoli torna dov'era. Se il fuoco era nel contenuto e il suo elemento sparisce o non si vede più (la scheda cambiata, il giorno ridisegnato, «Oggi» nascosto), passa al contenuto (`#main`) invece di perdersi; premuto `T` con il fuoco su «Oggi», passa alla freccia accanto, come con il clic.
+- **Sul Mac** (e sull'iPad con la tastiera) l'elenco dice `⌘Z` e vale `⌘Z`; altrove `Ctrl+Z`. Lo dice `navigator.userAgentData.platform`, o `navigator.platform` dove manca.
+- **L'interruttore** «Scorciatoie da tastiera» c'è in due posti, sempre uguali: nelle Impostazioni, nel gruppo «Aiuto» dopo «Aura sul computer», con lo stato sotto il nome («Accese · premi ? per l'elenco» in verde, oppure «Spente») e tutta la riga che lo accende e lo spegne; e in cima al foglio, con «Spegnile se ti disturbano, per esempio con la dettatura o un lettore dello schermo». Lo chiede WCAG 2.1.4 per le scorciatoie di un tasto solo. La scelta resta su questo dispositivo (`prefs.shortcuts`, acceso salvo `false`), fuori dal backup e dalla sincronizzazione: su un altro computer si sceglie di nuovo.
+- **Il foglio** (`#keys-sheet`, piccolo): il titolo, «Valgono quando non stai scrivendo in un campo e non c'è un foglio aperto.», l'interruttore, poi l'elenco a tre gruppi, «Ovunque», «In Agenda» e «Avvisi e fogli», scritto da `Aura.computer.SHORTCUTS` (un test controlla che ogni riga dell'elenco faccia davvero quello che dice). Ogni tasto è disegnato come un tasto vero (`<kbd>`, con il bordo più spesso sotto). A 1280 × 800 sta tutto senza scorrere.
+- **Per il lettore dello schermo**: ogni gruppo è un titolo e un elenco che porta il suo nome; i tasti che sono un segno si leggono a parole («freccia sinistra», «barra», «punto interrogativo», «Comando»), mentre il segno si vede soltanto.
+
 ## Accessibilità e movimento
-- Gli elementi sono gli stessi del telefono, nello stesso ordine: con la tastiera prima l'intestazione, poi il contenuto, poi le schede, «Nuova attività» e l'account. «La tua giornata» viene dopo la lista di Focus.
+- Gli elementi sono gli stessi del telefono, nello stesso ordine: con la tastiera prima l'intestazione, poi il contenuto, poi le schede, «Nuova attività», l'account e «Scorciatoie». «La tua giornata» viene dopo la lista di Focus.
 - Nella settimana, con la tastiera: «Mese», «Settimana», «Oggi» (fuori dalla settimana di oggi) e le frecce, poi le card giorno per giorno, ciascuna colonna con il suo «Aggiungi» in fondo, poi «Da pianificare». Invio apre la modifica, ed Esc riporta il fuoco sulla card. Premuto «Oggi», il pulsante sparisce e il fuoco passa alla freccia accanto, anche con il mese.
 - Le misure del testo passano da `var(--px)`, come in `style.css`: crescono con «Dimensione testo» e con lo zoom. La CI lo controlla in tutti i fogli di stile (`check_font_sizes()`).
 - Nelle animazioni solo `transform` e `opacity`: la pillola scivola in verticale con `translateY`.
@@ -117,6 +142,17 @@ Passo 7.2:
 - `sw.js`: `js/ui-drag.js` tra i file offline.
 - Niente dati nuovi oltre la preferenza del dispositivo: schema, backup, sincronizzazione, server e CSP non cambiano.
 
+Passo 7.3:
+- `js/computer.js` (logica pura, testata): `SHORTCUTS` (l'elenco del foglio, a gruppi), `shortcut(press, state)` (quale scorciatoia è il tasto premuto, adesso, oppure `null`), `keyLabel()` (come si vede un tasto e, se è un segno, come si legge) e `TEXTS.keys`.
+- `js/ui-computer.js`: il tasto premuto (`keydown` sulla finestra, ascoltato una volta sola), che cosa sa la pagina per `shortcut()` (`typing()`, `ownArrows()`, il foglio aperto, il trascinamento, il Mac), il fuoco dopo una scorciatoia (`keepFocus()`), il foglio con l'elenco (`buildKeys()`, `openKeys()`) e i due interruttori, con «Scorciatoie» in fondo alla barra (`renderKeys()`). `init()` restituisce anche `openKeys`; da `app.js` riceve `getPrefs`, `setPrefs`, `activeTab`, `canUndo`, `isDragging` e `runShortcut`.
+- `js/app.js`: `runShortcut(action)`, che fa ogni scorciatoia con i pulsanti che ci sono già («Nuova attività», le schede, «Annulla» dell'avviso) o con le funzioni dell'Agenda e del volto; `canUndo()`, vero mentre si vede un avviso con «Annulla».
+- `js/ui-agenda.js`: `step(delta)` (il giorno prima o dopo; con «Settimana», la settimana) e `goToday()`, che non riceve più l'evento: se il fuoco era su «Oggi», che sparisce, passa alla freccia accanto.
+- `js/ui-avatar.js`: `write`, lo stesso del tocco sul volto.
+- `js/storage.js`: `shortcuts` in `sanitizePrefs()`.
+- `index.html`: l'icona `i-keyboard`, «Scorciatoie» in fondo alla barra laterale, la riga delle Impostazioni con l'interruttore, il foglio `#keys-sheet`.
+- `css/style.css`: l'elenco (`.keys`, `.key`) e la riga delle Impostazioni con l'interruttore (`.setting--switch`); `css/pc.css`: `.side-keys`.
+- Niente dati nuovi oltre la preferenza del dispositivo: schema, backup, sincronizzazione, server e CSP non cambiano.
+
 ## Test
 - `tests/computer.test.js`: la misura, il fondo della barra (senza accesso, con accesso, senza server), l'installazione nei quattro casi e chi vince.
 - `tests/ui-computer.test.js`: il fondo nella pagina, il foglio senza offerta, l'offerta rifiutata o non aperta, l'installazione riuscita.
@@ -125,6 +161,10 @@ Passo 7.2:
 - `.github/scripts/test_ci_checks.py`: `check_wide_layout()` (la stessa misura in `index.html` e in `js/computer.js`) e `check_font_sizes()` in ogni foglio di stile.
 - Passo 7.2, `tests/agenda.test.js`: le colonne della settimana, il giorno di «Nuova attività» e che cosa si vede; quando parte il trascinamento e con che cosa; i rifiuti; lo spostamento (solo il giorno; «Da pianificare» toglie anche ora e promemoria; «Annulla»; una ripetizione resta nella sua serie); le frasi; la preferenza `agendaWideView`.
 - Passo 7.2, `tests/ui-agenda.test.js`, con eventi del puntatore finti su una pagina visibile: le sette colonne e sotto i 1200 px niente; «Mese | Settimana» ricordato, a parte dal telefono, con il mese tutto il calendario; frecce, «Oggi» e il giorno proposto; «Aggiungi», la modifica e «Torna: …»; il trascinamento su un altro giorno con «Annulla» e il clic finale ignorato; da e verso «Da pianificare»; i rifiuti (ripetizione, dito, giorno passato, completata); Esc, lo stesso giorno, un clic semplice; il giorno del calendario del mese, con la copia della card di lato.
+- Passo 7.3, `tests/computer.test.js`: i tasti di ogni scheda, con le lettere maiuscole o minuscole; in Agenda anche le frecce e `T`, nelle altre schede no; `Ctrl+Z` e `⌘Z` solo da soli e solo con l'avviso; mai mentre si scrive, con un foglio aperto, trascinando, spente o con la finestra stretta; l'elenco del foglio ha ogni scorciatoia, e ogni riga fa quello che dice; come si vedono e come si leggono i tasti.
+- Passo 7.3, `tests/ui-computer.test.js`, con tasti finti sulla pagina: ogni tasto fa la sua cosa al posto di quello che farebbe, e gli altri restano come sono; «?» e il fondo della barra aprono l'elenco a gruppi; i due interruttori insieme, con «Spente» in fondo alla barra; niente mentre si scrive, con un foglio aperto o trascinando; niente con la finestra stretta; `Ctrl+Z` o `⌘Z` secondo il computer; il fuoco che passa al contenuto invece di perdersi.
+- Passo 7.3, `tests/ui-agenda.test.js`: `step()` e `goToday()` con il mese (anche nel mese prima) e con la settimana, e il fuoco da «Oggi» alla freccia. Qui, e nei test del passo 7.2, il fuoco si confronta con `===`: `assertEqual` confronta `JSON.stringify`, che per due elementi dà sempre `{}`.
+- `tests/core.test.js`: la preferenza `shortcuts`.
 
 ## Risultati del passo 7.1
 Prove dell'11 dicembre 2026 in Chromium 158 con Playwright 1.63, con l'orologio finto (giovedì 10 dicembre 2026, ore 9) e nove attività di esempio, nei due temi. La base è il passo 5.3 (versione 38).
@@ -168,6 +208,25 @@ Prove dell'11 dicembre 2026 in Chromium 158 con Playwright 1.63, con l'orologio 
 - **Test**: 632 test dell'app superati su 632 (18 nuovi) con il fuso di Roma, New York, Auckland, San Paolo e UTC, e nel controllo della CI.
 - **Non provato**: Edge e Chrome veri su Windows con un mouse e un trackpad veri, Safari sul Mac, l'iPad da 12,9 pollici con il dito. Vedi qui sotto.
 
+## Risultati del passo 7.3
+Prove del 17 dicembre 2026 in Chromium 158 con Playwright 1.63, con l'orologio finto (giovedì 10 dicembre 2026, ore 9) e nove attività di esempio, nei due temi, con la tastiera vera di Playwright (non eventi finti) e la CSP vera. La base è il passo 7.2 (versione 40).
+
+- **Il telefono non cambia**: 208 controlli superati su 208 con «Mese» scelto per il computer, e 208 su 208 con «Settimana». Da 320 a 1199 px le schede e le Impostazioni sono identiche alla base, pixel per pixel, nei due temi: «Scorciatoie», la riga delle Impostazioni e il foglio non si vedono.
+- **La tastiera vera, 92 controlli superati su 92** (skill browser-qa e accessibility), a 1280 × 800 nei due temi: «Scorciatoie» in fondo alla barra, su una riga e allineata ad «Account»; `N` apre «Nuova attività» con il fuoco nel foglio; `1`, `2` e `3` le schede; `/` il foglio del volto; `?` l'elenco, con il fuoco sul titolo, tre gruppi e otto righe; con il foglio aperto `2` non cambia scheda; l'interruttore del foglio raggiunto con Tab e spento, salvato, con «Spente» in fondo alla barra e `2` che non fa più niente; la riga delle Impostazioni, nel gruppo «Aiuto», che le riaccende con un clic; in Agenda `→` il giorno dopo, `←` tenuta premuta fino a novembre, `T` di nuovo oggi, e sui giorni del calendario le frecce che spostano solo il fuoco; con «Settimana» `→` la settimana dopo e `T` questa; la scheda cambiata con il fuoco al contenuto; una spunta, `Ctrl+Z` che la rimette da fare e un secondo `Ctrl+Z` che non fa niente; a 1100 px niente; in un campo i tasti scrivono; nessun errore e nessuna violazione della CSP.
+- **Le liste delle tre skill, 36 controlli superati su 36**: con la spaziatura del testo di WCAG 1.4.12, con il testo grande del browser e con tutti e due, a 1200 e 1440 px, niente tagliato né sovrapposto nella barra, nel foglio e nelle Impostazioni; i bersagli, con il mouse e con il dito: «Scorciatoie» 208 × 40 px, la riga delle Impostazioni 474 × 64, la riga dell'interruttore nel foglio 442 × 61; nel foglio l'ordine con Tab (Chiudi, l'interruttore, poi il browser e di nuovo Chiudi) e il fuoco mai coperto.
+- **axe-core 4.10.2** (WCAG 2.0, 2.1 e 2.2, livelli A e AA) sulla pagina con il fondo della barra, sul foglio con le scorciatoie accese e spente e sulle Impostazioni, a 1200 e 1440 px nei due temi: nessuna violazione, 32 controlli su 32, con il nome, il ruolo (`switch`) e lo stato giusti per i due interruttori.
+- **Mutazioni**: 28 piccoli errori messi apposta nel codice nuovo (una condizione tolta, un controllo saltato, il fuoco non spostato); i test li trovano tutti e 28. All'inizio tre passavano, perché i controlli del fuoco usavano `assertEqual`, che con due elementi passa sempre: ora si confrontano con `===`, anche quelli del passo 7.2.
+- **Skill make-interfaces-feel-better**, prima e dopo:
+
+| Che cosa | Prima | Dopo |
+|---|---|---|
+| La riga in fondo alla barra laterale | «Scorciatoie da tastiera» su due righe, 3 px più a destra di «Account» | «Scorciatoie» su una riga, con il «?» a destra, allineata ad «Account» |
+| Il foglio «Scorciatoie da tastiera» a 1280 × 800 | 28 px da scorrere | tutto in vista: righe di 44 px e titoli dei gruppi più vicini |
+| La riga in fondo alla barra con il testo grande e spaziato | «Scorciatoie» schiacciata contro il «?» | il «?» va sotto, a destra |
+
+- **Test**: 646 test dell'app superati su 646 (14 nuovi) con il fuso di Roma, New York, Auckland, San Paolo e UTC, nella finestra della CI (780 × 380 px) e nel controllo della CI; 53 test dei controlli della CI su 53.
+- **Non provato**: Edge e Chrome veri su Windows con una tastiera vera, Safari sul Mac con `⌘Z`, l'iPad da 12,9 pollici con la tastiera, un lettore dello schermo vero e la dettatura. Vedi qui sotto.
+
 ## Da verificare sul computer
 Con Edge e Chrome su Windows, dall'indirizzo dell'app pubblicata:
 1. La finestra a tutto schermo: barra laterale a sinistra, «La tua giornata» accanto alla lista, l'Agenda con il calendario a sinistra, Motivazione su due colonne. Stringendo la finestra sotto i 1200 px torna la colonna del telefono, e allargandola di nuovo la disposizione del computer.
@@ -178,3 +237,6 @@ Con Edge e Chrome su Windows, dall'indirizzo dell'app pubblicata:
 6. Agenda › «Settimana»: i sette giorni uno accanto all'altro. Con il mouse porta un'attività da oggi a domani: si sposta, e «Annulla» la riporta. Porta su «Da pianificare» un'attività che si ripete: torna al suo posto e l'avviso spiega perché. Lo stesso con il trackpad.
 7. Agenda › «Mese»: porta un'attività del giorno su un altro giorno del calendario; il giorno si accende mentre ci passi sopra.
 8. Ricaricando la pagina, l'Agenda è ancora su «Settimana» (o «Mese»), e sull'iPhone resta com'era.
+9. Fuori da un campo: `N` apre «Nuova attività», `1`, `2` e `3` cambiano scheda, `?` apre l'elenco delle scorciatoie. In Agenda `←` e `→` cambiano giorno (con «Settimana», settimana) e `T` torna a oggi.
+10. Spunta un'attività e, mentre si vede l'avviso, premi `Ctrl+Z` (`⌘Z` sul Mac): torna da fare. Scrivendo il titolo di un'attività le lettere si scrivono, e `Ctrl+Z` annulla solo il testo.
+11. Impostazioni › «Scorciatoie da tastiera»: spente, i tasti non fanno più niente e in fondo alla barra c'è «Spente»; riaccese, funzionano di nuovo. Ricaricando la pagina la scelta resta.

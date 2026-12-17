@@ -3003,8 +3003,30 @@
     showToast,
     onChange: () => { if (computerCtl) computerCtl.renderFooter(); } // sul computer, lo stato in fondo alla barra laterale
   });
-  // Aura sul computer (P-007, passo 7.1): con la finestra larga vale css/pc.css. Qui: se la disposizione larga è attiva
-  // (per «La tua giornata» in Focus), l'account in fondo alla barra laterale e il foglio «Aura sul computer».
+  /** Si vede un avviso con «Annulla»: Ctrl+Z (⌘Z sul Mac) lo preme, sul computer (P-007, passo 7.3). */
+  function canUndo() {
+    return els.toast.classList.contains('is-visible') && !els.toastAction.hidden && toastHandler !== null
+      && els.toastAction.textContent === 'Annulla';
+  }
+
+  /**
+   * Una scorciatoia da tastiera, sul computer (P-007, passo 7.3; quando vale lo decide Aura.computer.shortcut): fa quello
+   * che fanno il pulsante o il gesto che c'è già, con lo stesso codice.
+   */
+  function runShortcut(action) {
+    if (action === 'add') els.addButton.click(); // «Nuova attività», con il giorno scelto se si è in Agenda
+    else if (action.startsWith('tab:')) {
+      const button = els.tabButtons.find(item => item.dataset.tab === action.slice(4));
+      if (button) button.click(); // come un clic sulla scheda: sulla scheda già aperta torna in cima
+    } else if (action === 'write') avatarCtl.write(); // come il tocco sul volto: il foglio «Aura», pronto per scrivere
+    else if (action === 'prev' || action === 'next') agendaCtl.step(action === 'next' ? 1 : -1);
+    else if (action === 'today') agendaCtl.goToday();
+    else if (action === 'undo' && canUndo()) els.toastAction.click();
+  }
+
+  // Aura sul computer (P-007, passi 7.1 e 7.3): con la finestra larga vale css/pc.css. Qui: se la disposizione larga è
+  // attiva (per «La tua giornata» in Focus), l'account in fondo alla barra laterale, il foglio «Aura sul computer» e le
+  // scorciatoie da tastiera, con il loro foglio e l'interruttore (prefs.shortcuts).
   computerCtl = ComputerUI.init({
     openSheet,
     setupSheet,
@@ -3019,7 +3041,14 @@
     onInstallChange: () => { if (settingsCtl) settingsCtl.sync(); }, // la riga «Aura sul computer»
     // «La tua giornata» compare o sparisce; l'Agenda passa dalla disposizione del telefono a quella del computer (con
     // «Mese | Settimana») e viceversa
-    onWide: () => { if (agendaCtl) agendaCtl.render(new Date()); }
+    onWide: () => { if (agendaCtl) agendaCtl.render(new Date()); },
+    // Le scorciatoie da tastiera
+    getPrefs: () => prefs,
+    setPrefs,
+    activeTab: () => activeTab,
+    canUndo,
+    isDragging: () => Boolean(agendaCtl) && agendaCtl.isDragging(),
+    runShortcut
   });
   // La rotella e i fogli «Impostazioni» e «Privacy»: un indice che apre i fogli qui sopra.
   settingsCtl = SettingsUI.init({

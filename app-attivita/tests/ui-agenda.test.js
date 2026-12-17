@@ -409,7 +409,7 @@
     el('wk-today').click();
     assertEqual(el('wk').querySelector('.wk-col').dataset.dropDay, monday);
     assert(el('wk-today').hidden);
-    assertEqual(document.activeElement, el('wk-prev'), '«Oggi» sparisce: il fuoco passa alla freccia accanto');
+    assert(document.activeElement === el('wk-prev'), '«Oggi» sparisce: il fuoco passa alla freccia accanto');
     el('wk-prev').click();
     assertEqual(el('wk').querySelector('.wk-col').dataset.dropDay, utils.addDays(monday, -7));
     assertEqual(el('wk').querySelectorAll('[data-add-day]').length, 0, 'una settimana passata: niente «Aggiungi»');
@@ -420,7 +420,48 @@
     el('cal-today').focus();
     el('cal-today').click();
     assert(el('cal-today').hidden);
-    assertEqual(document.activeElement, el('cal-prev'), 'con il mese: alla freccia «Mese prima»');
+    assert(document.activeElement === el('cal-prev'), 'con il mese: alla freccia «Mese prima»');
+  });
+
+  weekTest('con la tastiera (passo 7.3): ← e → il giorno con il mese e la settimana con «Settimana»; T torna a oggi', async ({ ui, app, el }) => {
+    const today = utils.todayISO();
+    const monday = A.mondayOf(today);
+    const firstColumn = () => el('wk').querySelector('.wk-col').dataset.dropDay;
+    const selected = () => el('cal-grid').querySelector('.cal__day.is-selected').dataset.date;
+    app.tasks = [];
+    ui.render(new Date());
+    // «Settimana»: di sette giorni in sette, come le frecce in alto
+    ui.step(1);
+    assertEqual(firstColumn(), utils.addDays(monday, 7));
+    ui.step(-1);
+    ui.step(-1);
+    assertEqual(firstColumn(), utils.addDays(monday, -7));
+    ui.goToday();
+    assertEqual(firstColumn(), monday);
+    assert(el('wk-today').hidden);
+    // «Mese»: il giorno prima e quello dopo
+    el('view-month').click();
+    assertEqual(selected(), today);
+    ui.step(1);
+    assertEqual(selected(), utils.addDays(today, 1));
+    assertEqual(el('agenda-day-title').textContent, A.dayTitle(utils.addDays(today, 1), today), 'il giorno scelto sotto il calendario');
+    ui.step(-1);
+    ui.step(-1);
+    assertEqual(selected(), utils.addDays(today, -1));
+    // Dal primo del mese un passo indietro: il calendario passa al mese prima, con il giorno scelto
+    ui.goToday();
+    const days = Number(today.slice(8));
+    for (let i = 0; i < days; i++) ui.step(-1);
+    const lastOfBefore = utils.addDays(today, -days);
+    assertEqual(selected(), lastOfBefore);
+    assertEqual(lastOfBefore.slice(0, 7) < today.slice(0, 7), true, 'un giorno del mese prima');
+    assert(!el('cal-today').hidden, '«Oggi» da un altro mese');
+    // T con il fuoco su «Oggi»: «Oggi» sparisce e il fuoco passa alla freccia accanto, come con il clic
+    el('cal-today').focus();
+    ui.goToday();
+    assertEqual(selected(), today);
+    assert(el('cal-today').hidden);
+    assert(document.activeElement === el('cal-prev'), 'il fuoco passa a «Mese prima»');
   });
 
   weekTest('«Aggiungi» apre «Nuova attività» per quel giorno; una card apre la modifica, «Torna: …» la volta da fare', async ({ ui, app, el }) => {

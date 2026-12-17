@@ -2325,8 +2325,9 @@ button {
   .fab:hover { filter: brightness(1.07); transform: translateY(-1px); }
 }
 
-/* Solo sul computer, con la finestra larga (css/pc.css; P-007, passi 7.1 e 7.2): il fondo della barra laterale con l'account,
-   la riga «Aura sul computer» delle Impostazioni, «Mese | Settimana» e la settimana su sette colonne dell'Agenda */
+/* Solo sul computer, con la finestra larga (css/pc.css; P-007, passi 7.1, 7.2 e 7.3): il fondo della barra laterale con
+   l'account e «Scorciatoie», le righe «Aura sul computer» e «Scorciatoie da tastiera» delle Impostazioni, «Mese | Settimana»
+   e la settimana su sette colonne dell'Agenda */
 .side-foot,
 .settings__pc,
 .agenda-bar,
@@ -2745,6 +2746,13 @@ button.setting:not(:disabled):active { background: var(--hover); }
 .setting:disabled .setting__name,
 .setting:disabled .setting__go { opacity: .5; }
 
+/* Riga con l'interruttore al posto della freccia, senza un altro foglio: «Scorciatoie da tastiera», sul computer
+   (P-007, passo 7.3). Tutta la riga lo accende e lo spegne; il contorno del fuoco è quello dell'interruttore */
+.setting--switch { position: relative; }
+@media (hover: hover) {
+  .setting--switch:hover { background: var(--hover); }
+}
+
 /* Riga del tema: il nome e lo stato sopra, le tre scelte sotto, senza aprire un altro foglio */
 .setting--plain { min-height: 0; padding-bottom: 8px; cursor: default; }
 .settings--theme .theme-options {
@@ -2976,6 +2984,40 @@ button.setting:not(:disabled):active { background: var(--hover); }
 .steps__list { margin: 4px 0 0; padding-left: 22px; font-size: calc(14.5 * var(--px)); color: var(--text-2); }
 .steps__list li + li { margin-top: 8px; }
 .steps__list b { color: var(--text); }
+
+/* Foglio «Scorciatoie da tastiera» (P-007, passo 7.3; js/ui-computer.js): i gruppi, e in ogni riga i tasti e che cosa fanno */
+.keys__title { margin: 16px 2px 8px; color: var(--text-2); font-size: calc(13.5 * var(--px)); font-weight: 700; }
+.keys {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--field-bg);
+}
+.keys__row { display: flex; align-items: center; gap: 14px; min-height: 44px; padding: 7px 14px; }
+.keys__row + .keys__row { border-top: 1px solid var(--border); }
+.keys__caps { display: flex; flex: none; flex-wrap: wrap; align-items: center; gap: 4px; width: 108px; }
+.keys__plus { color: var(--text-3); font-size: calc(13 * var(--px)); font-weight: 700; }
+.keys__what { flex: 1; min-width: 0; font-size: calc(14.5 * var(--px)); font-weight: 600; line-height: 1.35; text-wrap: pretty; }
+/* Un tasto, come quello vero: il bordo più spesso sotto */
+.key {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 28px;
+  min-height: 28px;
+  padding: 2px 7px;
+  border: 1px solid var(--border-strong);
+  border-bottom-width: 2px;
+  border-radius: 7px;
+  background: var(--surface);
+  color: var(--text);
+  font: inherit;
+  font-size: calc(13.5 * var(--px));
+  font-weight: 700;
+  line-height: 1;
+}
 
 .remote-footer { text-align: center; }
 
