@@ -127,6 +127,36 @@
     assertEqual(ST.reset(three()), [step('aaaaaaa1', 'Cucina'), step('aaaaaaa2', 'Bagno'), step('aaaaaaa3', 'Camera')]);
   });
 
+  test('Passi: check spunta o toglie la spunta di un passo, e nient\'altro (passo 9.2)', () => {
+    const open = task('a', 'Pulizie', { steps: three(), date: TODAY });
+    const checked = ST.check(open, 'aaaaaaa2', true);
+    assertEqual(checked.steps, [step('aaaaaaa1', 'Cucina', true), step('aaaaaaa2', 'Bagno', true), step('aaaaaaa3', 'Camera')]);
+    assertEqual({ ...checked, steps: null }, { ...open, steps: null }, 'gli altri campi restano');
+    assertEqual(open.steps, three(), 'l\'originale non cambia');
+    assertEqual(ST.check(open, 'aaaaaaa1', false).steps[0], step('aaaaaaa1', 'Cucina'), 'la spunta si toglie');
+    assertEqual(ST.check(open, 'aaaaaaa1', 0).steps[0].done, false, 'done è sempre vero o falso');
+    assert(ST.check(open, 'aaaaaaa1', true) === open, 'già fatto: la stessa attività');
+    assert(ST.check(open, 'aaaaaaa2', false) === open, 'già da fare: la stessa attività');
+    assert(ST.check(open, 'zzzzzzzz', true) === open, 'un passo che non c\'è: la stessa attività');
+    const done = { ...open, done: true, completedAt: NOW };
+    assert(ST.check(done, 'aaaaaaa2', true) === done, 'completata: i passi non cambiano');
+    const plain = task('b', 'Spesa');
+    assert(ST.check(plain, 'aaaaaaa2', true) === plain, 'senza passi');
+    assertEqual(ST.check(null, 'aaaaaaa2', true), null);
+  });
+
+  test('Passi: next dà il primo passo da fare, con la sua posizione (passo 9.2)', () => {
+    const open = task('a', 'Pulizie', { steps: three() });
+    assertEqual(ST.next(open), { step: step('aaaaaaa2', 'Bagno'), index: 1, total: 3 });
+    const gap = task('a', 'Pulizie', { steps: [step('aaaaaaa1', 'Cucina'), step('aaaaaaa2', 'Bagno', true)] });
+    assertEqual(ST.next(gap), { step: step('aaaaaaa1', 'Cucina'), index: 0, total: 2 }, 'il primo da fare, anche prima di uno fatto');
+    const last = task('a', 'Pulizie', { steps: [step('aaaaaaa1', 'Cucina', true), step('aaaaaaa2', 'Bagno', true), step('aaaaaaa3', 'Camera')] });
+    assertEqual(ST.next(last).index, 2);
+    assertEqual(ST.next(ST.check(last, 'aaaaaaa3', true)), null, 'tutti fatti');
+    assertEqual(ST.next(task('b', 'Spesa')), null, 'senza passi');
+    assertEqual(ST.next({ steps: [] }), null, 'campo vuoto');
+  });
+
   /* ---------- Unione passo per passo ---------- */
 
   test('Passi: unione, se una parte è come la base vale l\'altra', () => {

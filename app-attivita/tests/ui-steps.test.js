@@ -1,7 +1,7 @@
 /*
- * Test dei passi nella pagina (js/ui-steps.js, P-009 passo 9.1; specifica in docs/passi.md): «2/5» sulla card e il
- * gruppo «Passi» del foglio (righe, spunte, Invio, Backspace, «Togli», il limite di 10). Con un gruppo finto che ha lo
- * stesso modello di riga di quello vero, fuori dallo schermo.
+ * Test dei passi nella pagina (js/ui-steps.js, P-009 passi 9.1 e 9.2; specifica in docs/passi.md): «2/5» sulla card, il
+ * gruppo «Passi» del foglio (righe, spunte, Invio, Backspace, «Togli», il limite di 10) e il foglio «Passi». Con un
+ * gruppo e un foglio finti che hanno gli stessi modelli e gli stessi id di quelli veri.
  */
 (function () {
   'use strict';
@@ -72,6 +72,23 @@
     UI.fillChip(el, { done: 3, total: 3 });
     assert(el.classList.contains('meta--steps-done'), 'tutti fatti: il colore della spunta');
     assertEqual(el.querySelector('.meta__steps').textContent, '3/3');
+    assert(UI.fillChip(el, { done: 3, total: 3 }) === el, 'senza titolo (completata) resta la riga');
+  });
+
+  test('Passi nella pagina: da fare, «2/5» è un pulsante che apre il foglio «Passi» (passo 9.2)', () => {
+    const card = node('div', {}, [chip()]);
+    const button = UI.fillChip(card.firstChild, { done: 2, total: 5 }, 'Preparare la presentazione');
+    assert(button.tagName === 'BUTTON' && card.firstChild === button, 'al posto della riga, sulla card');
+    assertEqual(button.type, 'button');
+    assertEqual(button.dataset.action, 'steps', 'lo gestisce app.js come «Modifica» e il cestino');
+    assertEqual(button.className, 'meta meta--steps steps-chip');
+    assertEqual(button.getAttribute('aria-label'), 'Passi, 2 fatti su 5: Preparare la presentazione');
+    assertEqual(button.getAttribute('aria-haspopup'), 'dialog');
+    assertEqual(button.querySelector('.meta__steps').textContent, '2/5', 'si vede come prima');
+    const all = UI.fillChip(node('div', {}, [chip()]).firstChild, { done: 1, total: 1 }, 'Spesa');
+    assert(all.classList.contains('meta--steps-done'), 'tutti fatti: il colore della spunta');
+    assertEqual(all.getAttribute('aria-label'), 'Passi, 1 fatto su 1: Spesa');
+    assertEqual(UI.progressText({ done: 0, total: 2 }), '0 fatti su 2');
   });
 
   /* ---------- Il gruppo «Passi» del foglio ---------- */
@@ -240,6 +257,187 @@
       assertEqual(group.add.getAttribute('aria-disabled'), 'true');
     } finally {
       group.done();
+    }
+  });
+
+  /* ---------- Il foglio «Passi» (passo 9.2) ---------- */
+
+  /** Il foglio «Passi» come in index.html (stessi id), e un ctx finto: l'attività sta in `box.task`; checkStep usa ST.check. */
+  function makeSheet(task) {
+    const dialog = node('dialog', { attrs: { id: 'steps-sheet' } }, [
+      node('h2', { attrs: { id: 'steps-sheet-title', tabindex: '-1' } }),
+      node('p', { attrs: { id: 'steps-sheet-count' } }),
+      node('ul', { attrs: { id: 'steps-sheet-list' } }),
+      node('footer', { attrs: { id: 'steps-sheet-footer' } }, [node('button', { text: 'Modifica passi', attrs: { id: 'steps-sheet-edit', type: 'button' } })])
+    ]);
+    const template = document.createElement('template');
+    template.id = 'steps-check-template';
+    template.content.appendChild(node('li', { cls: 'steps-check__row' }, [
+      node('label', { cls: 'steps-check__label' }, [
+        node('span', { cls: 'check' }, [node('input', { cls: 'check__input', attrs: { type: 'checkbox' } }), node('span', { cls: 'check__box' })]),
+        node('span', { cls: 'steps-check__text' })
+      ])
+    ]));
+    document.body.append(dialog, template);
+    const box = { task, calls: [], refuse: false };
+    const sheet = UI.createSheet({
+      getTask: id => (box.task && box.task.id === id ? box.task : null),
+      checkStep: (id, stepId, done, host) => {
+        box.calls.push(['checkStep', id, stepId, done, host === dialog]);
+        if (!box.refuse) box.task = ST.check(box.task, stepId, done);
+        return box.task;
+      },
+      openEdit: id => box.calls.push(['openEdit', id]),
+      focusCard: id => box.calls.push(['focusCard', id]),
+      openSheet: d => d.show(),
+      closeSheet: d => d.close(),
+      setupSheet: d => box.calls.push(['setupSheet', d === dialog]),
+      setAutofocus: (d, target) => box.calls.push(['autofocus', target.id])
+    });
+    const rows = () => Array.from(dialog.querySelectorAll('[data-step]'));
+    const texts = () => rows().map(row => (row.querySelector('.check__input').checked ? '✓ ' : '') + row.querySelector('.steps-check__text').textContent);
+    /* L'evento «close» che il browser manda dopo close(). Con il tempo virtuale della CI non arriva (CLAUDE-GUIDE, «Test»):
+       lo si manda a mano, come in ui-organize.test.js. Dove arriva anche quello vero, conta una volta sola (vedi sotto). */
+    const closed = () => dialog.dispatchEvent(new Event('close'));
+    const done = () => {
+      if (dialog.open) dialog.close();
+      dialog.remove();
+      template.remove();
+    };
+    return { dialog, box, sheet, rows, texts, closed, done };
+  }
+
+  const stepTask = (extra = {}) => ({ id: 'a', title: 'Pulizie', done: false, steps: [
+    { id: 'aaaaaaa1', title: 'Cucina', done: true }, { id: 'aaaaaaa2', title: 'Bagno', done: false }, { id: 'aaaaaaa3', title: 'Camera', done: false }
+  ], ...extra });
+
+  test('Passi nella pagina: il foglio «Passi» mostra il titolo, «1 fatto su 3» e i passi con la spunta', () => {
+    const f = makeSheet(stepTask());
+    try {
+      assertEqual(f.box.calls[0], ['setupSheet', true]);
+      assert(f.sheet.open('a', { from: 'card' }), 'si apre');
+      assert(f.dialog.open);
+      assertEqual(f.dialog.querySelector('#steps-sheet-title').textContent, 'Pulizie');
+      assertEqual(f.dialog.querySelector('#steps-sheet-count').textContent, '1 fatto su 3');
+      assertEqual(f.texts(), ['✓ Cucina', 'Bagno', 'Camera']);
+      assertEqual(f.rows().map(row => row.dataset.step), ['aaaaaaa1', 'aaaaaaa2', 'aaaaaaa3']);
+      assert(f.rows()[0].classList.contains('is-done') && !f.rows()[1].classList.contains('is-done'), 'i fatti sono barrati');
+      assert(f.box.calls.some(call => call[0] === 'autofocus' && call[1] === 'steps-sheet-title'), 'il fuoco sul titolo');
+      assert(!f.dialog.querySelector('#steps-sheet-footer').hidden, 'dalla card: «Modifica passi»');
+    } finally {
+      f.done();
+    }
+    const g = makeSheet(stepTask({ done: true }));
+    try {
+      assert(!g.sheet.open('a'), 'completata: non si apre');
+      g.box.task = { id: 'a', title: 'Spesa', done: false };
+      assert(!g.sheet.open('a'), 'senza passi: non si apre');
+      g.box.task = { id: 'a', title: 'Spesa', done: false, steps: [] };
+      assert(!g.sheet.open('a'), 'campo vuoto: non si apre');
+      assert(!g.sheet.open('b'), 'un\'attività che non c\'è');
+      assert(!g.dialog.open);
+      g.box.task = stepTask();
+      assert(g.sheet.open('a', { from: 'focus' }));
+      assert(g.dialog.querySelector('#steps-sheet-footer').hidden, 'dal focus: senza «Modifica passi»');
+    } finally {
+      g.done();
+    }
+  });
+
+  test('Passi nella pagina: nel foglio una spunta si salva subito, e il fuoco resta sulla stessa spunta', () => {
+    const f = makeSheet(stepTask());
+    try {
+      f.sheet.open('a');
+      const second = f.rows()[1].querySelector('.check__input');
+      second.focus();
+      second.click();
+      assertEqual(f.box.calls.filter(call => call[0] === 'checkStep'), [['checkStep', 'a', 'aaaaaaa2', true, true]]);
+      assertEqual(f.texts(), ['✓ Cucina', '✓ Bagno', 'Camera']);
+      assertEqual(f.dialog.querySelector('#steps-sheet-count').textContent, '2 fatti su 3');
+      assert(document.activeElement === second && second.isConnected, 'la riga è la stessa');
+      f.rows()[0].querySelector('.steps-check__text').click(); // tutta la riga è l'etichetta
+      assertEqual(f.box.calls.filter(call => call[0] === 'checkStep').pop(), ['checkStep', 'a', 'aaaaaaa1', false, true]);
+      assertEqual(f.texts(), ['Cucina', '✓ Bagno', 'Camera']);
+      f.box.refuse = true; // l'attività è in animazione: niente si salva
+      f.rows()[2].querySelector('.check__input').click();
+      assertEqual(f.texts(), ['Cucina', '✓ Bagno', 'Camera'], 'la spunta torna com\'è nei dati');
+    } finally {
+      f.done();
+    }
+  });
+
+  test('Passi nella pagina: il foglio segue i dati che cambiano, e si chiude se l\'attività è completata o eliminata', () => {
+    const f = makeSheet(stepTask());
+    try {
+      f.sheet.open('a');
+      const [first, second] = f.rows();
+      f.box.task = { ...f.box.task, title: 'Pulizie di casa', steps: [
+        { id: 'aaaaaaa3', title: 'Camera', done: true }, { id: 'aaaaaaa2', title: 'Bagno grande', done: false }, { id: 'aaaaaaa4', title: 'Balcone', done: false }
+      ] };
+      f.sheet.sync();
+      assertEqual(f.dialog.querySelector('#steps-sheet-title').textContent, 'Pulizie di casa');
+      assertEqual(f.texts(), ['✓ Camera', 'Bagno grande', 'Balcone'], 'l\'ordine e i titoli dei dati');
+      assert(f.rows()[1] === second, 'la riga di un passo che resta è la stessa');
+      assert(!first.isConnected, 'il passo tolto altrove sparisce');
+      assertEqual(f.dialog.querySelector('#steps-sheet-count').textContent, '1 fatto su 3');
+      f.box.task = { ...f.box.task, done: true };
+      f.sheet.sync();
+      assert(!f.dialog.open, 'completata altrove: si chiude');
+      f.closed();
+      f.box.task = stepTask();
+      assert(f.sheet.open('a'), 'si riapre');
+      f.box.task = null;
+      f.sheet.sync();
+      assert(!f.dialog.open, 'eliminata: si chiude');
+      f.closed();
+      f.box.task = stepTask();
+      f.sheet.open('a');
+      f.box.task = { ...f.box.task, steps: [] };
+      f.sheet.sync();
+      assert(!f.dialog.open, 'senza più passi: si chiude');
+      f.closed();
+      f.sheet.sync(); // chiuso: non fa niente
+      assert(!f.dialog.open);
+    } finally {
+      f.done();
+    }
+  });
+
+  test('Passi nella pagina: «Modifica passi» apre la modifica; chiudendo il foglio aperto dalla card il fuoco torna lì', () => {
+    const f = makeSheet(stepTask());
+    const focusCards = () => f.box.calls.filter(call => call[0] === 'focusCard');
+    try {
+      f.sheet.open('a', { from: 'card' });
+      f.dialog.querySelector('#steps-sheet-edit').click();
+      assert(!f.dialog.open, 'il foglio si chiude');
+      assertEqual(f.box.calls.filter(call => call[0] === 'openEdit'), [['openEdit', 'a']]);
+      f.closed();
+      assertEqual(focusCards(), [], 'il fuoco va nella modifica, non sulla card');
+      f.sheet.open('a', { from: 'card' });
+      assert(f.sheet.close(), 'era aperto');
+      assert(!f.sheet.close(), 'già chiuso');
+      f.closed();
+      assertEqual(focusCards(), [['focusCard', 'a']]);
+      f.closed(); // un altro «close» per la stessa chiusura (quello vero, dopo quello a mano) non fa niente di più
+      assertEqual(focusCards().length, 1, 'il fuoco torna una volta sola');
+      f.sheet.open('a', { from: 'focus' });
+      f.sheet.close();
+      f.closed();
+      assertEqual(focusCards().length, 1, 'dal focus il fuoco torna da solo nel focus');
+      // Riaperto prima che arrivi l'evento della chiusura: l'apertura nuova resta com'è
+      f.sheet.open('a', { from: 'card' });
+      f.sheet.close();
+      f.sheet.open('a', { from: 'card' });
+      f.closed();
+      assert(f.dialog.open, 'aperto');
+      f.dialog.querySelector('.check__input').click();
+      assertEqual(f.box.calls.filter(call => call[0] === 'checkStep').length, 1, 'le spunte valgono ancora');
+      assertEqual(focusCards().length, 1, 'e il fuoco non è andato sulla card');
+      f.sheet.close();
+      f.closed();
+      assertEqual(focusCards().length, 2, 'chiuso davvero, il fuoco torna sulla card');
+    } finally {
+      f.done();
     }
   });
 })();

@@ -155,6 +155,25 @@
     return sanitize(steps).map(step => (step.done ? { ...step, done: false } : step));
   }
 
+  /**
+   * Una spunta del foglio «Passi» o del focus (P-009, passo 9.2): l'attività con il passo `stepId` fatto (`done`) o da
+   * fare. Restituisce la stessa attività se è completata, se il passo non c'è o se è già così.
+   */
+  function check(task, stepId, done) {
+    if (!task || task.done) return task;
+    const list = of(task);
+    const index = list.findIndex(step => step.id === stepId);
+    if (index === -1 || list[index].done === Boolean(done)) return task;
+    return { ...task, steps: list.map((step, i) => (i === index ? { ...step, done: Boolean(done) } : step)) };
+  }
+
+  /** Il passo da fare adesso, per il focus: il primo non fatto, con la sua posizione ({ step, index, total }). null se non ce n'è. */
+  function next(task) {
+    const list = of(task);
+    const index = list.findIndex(step => !step.done);
+    return index === -1 ? null : { step: list[index], index, total: list.length };
+  }
+
   /** Mappa id → passo (una Map, perché un id è un testo che arriva da fuori). */
   function byId(list) {
     const map = new Map();
@@ -258,6 +277,8 @@
     same,
     progress,
     reset,
+    check,
+    next,
     merge,
     adopt,
     recover

@@ -111,6 +111,7 @@
     repeatHint: byId('repeat-hint'),
     repeatSkip: byId('repeat-skip'),
     stepsField: byId('steps-field'),
+    stepsLegend: byId('steps-legend'),
     stepRows: byId('step-rows'),
     stepsAdd: byId('steps-add'),
     stepsNote: byId('steps-note'),
@@ -202,6 +203,8 @@
   let sideReady = false;
   let agendaCtl = null;   // scheda Agenda a calendario (js/ui-agenda.js), pronta all'avvio
   let organizeCtl = null; // «Organizza» e il foglio «Organizza la giornata» (js/ui-organize.js, P-008), pronti all'avvio
+  let stepsCtl = null; // il foglio «Passi» (js/ui-steps.js, P-009 passo 9.2), pronto all'avvio
+  let stepsToastId = null; // l'attività dell'avviso «Tutti i passi fatti», mentre si vede (vedi syncSteps)
   let motivationCtl = null; // livello, «La tua settimana» e «I tuoi numeri» (js/ui-motivation.js), pronti all'avvio
   let rewardsCtl = null;    // «I tuoi premi» e il foglio del premio (js/ui-rewards.js), pronti all'avvio
   let challengesCtl = null; // «Sfide di oggi», la card in Motivazione (js/ui-challenges.js), pronta all'avvio
@@ -220,6 +223,8 @@
   let badgeKey = null;                  // ultimo numero sull'icona dato, con i suoi giorni: se non cambia non si rifà
 
   /* ---------- Stato ---------- */
+
+  const SAVE_FAILED = 'Impossibile salvare: la memoria del browser è piena o disattivata.'; // avviso di commitState e checkStep
 
   /**
    * Applica un nuovo elenco (e il registro dei punti, se cambia): salva e ridisegna, e le card scivolano al loro posto.
@@ -244,9 +249,10 @@
     if (plan && plan.exits.some(exit => exit.to === 'completed')) {
       setTimeout(() => M.flash(els.completedCount, 'is-bumping'), M.ms('move'));
     }
-    if (!saved) showToast('Impossibile salvare: la memoria del browser è piena o disattivata.', { duration: 6000 });
+    if (!saved) showToast(SAVE_FAILED, { duration: 6000 });
     scheduleReminderSync(); // con i promemoria spenti non fa nulla
     if (focusCtl) focusCtl.sync(); // l'attività del focus completata o eliminata: la sessione si chiude
+    syncSteps(); // il foglio «Passi» aperto: le spunte di adesso, o si chiude
     if (syncCtl) syncCtl.changed(); // con l'accesso fatto, la modifica va all'account 3 secondi dopo l'ultima
     return saved;
   }
@@ -261,6 +267,7 @@
     render();
     scheduleReminderSync(); // con i promemoria attivi, il server riceve l'elenco nuovo
     if (focusCtl) focusCtl.sync();
+    syncSteps();
     if (syncCtl) syncCtl.changed(); // con l'accesso fatto, i dati importati vanno anche agli altri dispositivi
   }
 
@@ -279,6 +286,7 @@
     render();
     scheduleReminderSync();
     if (focusCtl) focusCtl.sync();
+    syncSteps(); // un passo spuntato, o tolto, su un altro dispositivo
     return true;
   }
 
@@ -680,7 +688,8 @@
     // «2/5»: i passi fatti su quanti (P-009), solo per un'attività con dei passi.
     const stepsMeta = node.querySelector('.meta--steps');
     const progress = ST.progress(task);
-    if (progress) StepsUI.fillChip(stepsMeta, progress);
+    // Da fare, è un pulsante che apre il foglio «Passi» (passo 9.2); completata, dice solo come sono finiti.
+    if (progress) StepsUI.fillChip(stepsMeta, progress, task.done ? null : task.title);
     else stepsMeta.remove();
 
     const dateMeta = node.querySelector('.meta--date');
@@ -838,6 +847,63 @@
     if (from) setTimeout(() => floatPoints(result.points, from), delay);
     celebrate(id, result, firstToday, focusInfo, challenge);
     return true;
+  }
+
+  /**
+   * Una spunta del foglio «Passi» o del focus (P-009, passo 9.2): si salva subito, senza avviso. Con l'ultimo passo fatto,
+   * l'avviso «Tutti i passi fatti» offre «Completa», che completa l'attività come la sua spunta (punti, festa, «Annulla»);
+   * niente si completa da solo. Togliendo una spunta, anche altrove, quell'avviso sparisce (syncSteps). `host`: il foglio
+   * aperto che tiene l'avviso.
+   * Se il salvataggio non riesce, nel foglio resta l'avviso dell'errore, mai «Tutti i passi fatti» al suo posto.
+   * Restituisce l'attività com'è adesso (null se non c'è più).
+   */
+  function checkStep(id, stepId, done, host) {
+    const task = state.tasks.find(t => t.id === id);
+    if (!task || task.done || busy.has(id)) return task || null;
+    const next = ST.check(task, stepId, done);
+    if (next === task) return task;
+    if (!commit(state.tasks.map(t => (t === task ? next : t)))) {
+      // commitState l'ha già detto nella pagina, che il foglio copre: lo si ripete nel foglio (Codex sulla PR 50)
+      showToast(SAVE_FAILED, { duration: 6000, host });
+      return next;
+    }
+    const progress = ST.progress(next);
+    if (done && progress.done === progress.total) {
+      showToast('Tutti i passi fatti', { action: 'Completa', host, kind: 'steps', onAction: () => completeFromSteps(id) });
+      stepsToastId = id;
+    }
+    return next;
+  }
+
+  /**
+   * Dopo ogni modifica dei dati, anche da un altro dispositivo o da un'altra scheda: il foglio «Passi» con le spunte di
+   * adesso (o chiuso), e l'avviso «Tutti i passi fatti» solo finché è vero. Se un passo della sua attività torna da fare,
+   * o l'attività è completata o eliminata, l'avviso sparisce con il suo «Completa» (segnalazione di Codex sulla PR 50).
+   */
+  function syncSteps() {
+    if (stepsCtl) stepsCtl.sync();
+    if (toastKind !== 'steps') return;
+    const task = state.tasks.find(t => t.id === stepsToastId);
+    const progress = task && !task.done ? ST.progress(task) : null;
+    if (!progress || progress.done < progress.total) hideToast();
+  }
+
+  /**
+   * «Completa» nell'avviso «Tutti i passi fatti»: il foglio «Passi» si chiude; con il focus di questa attività in corso
+   * si completa come il «Completa» del focus (l'avviso dice i minuti, «Annulla» li toglie), altrimenti come la spunta.
+   */
+  function completeFromSteps(id) {
+    const closing = stepsCtl.close();
+    const session = focusCtl ? focusCtl.getSession() : null;
+    if (session && session.taskId === id) focusCtl.complete();
+    else completeTask(id, { delay: closing ? M.ms('exit') : 0 });
+  }
+
+  /** Il fuoco della tastiera torna sulla card, sul suo «2/5» (o sulla card, se i passi non ci sono più). */
+  function focusCard(id) {
+    const card = id ? cardOf(id) : null;
+    const target = card && (card.querySelector('[data-action="steps"]') || card.querySelector('.task__edit'));
+    if (target && target.getClientRects().length) target.focus({ preventScroll: true });
   }
 
   /** "+24" che sale dalla spunta (`from` è il suo rettangolo) e, se serie e punti si vedono, vola nel riquadro dei punti. */
@@ -1175,7 +1241,7 @@
   }
 
   /** Apre il foglio per modificare un'attività, già compilato. Anche le completate: i loro punti non cambiano. */
-  function openEditSheet(id) {
+  function openEditSheet(id, { part = null } = {}) {
     const task = state.tasks.find(t => t.id === id);
     if (!task || busy.has(id)) return; // card in animazione (completamento o eliminazione)
     resetAddSheet(true);
@@ -1207,8 +1273,11 @@
       els.editNote.hidden = false;
     }
     els.editFocus.hidden = task.done; // «Inizia focus» solo per le attività da fare
-    setAutofocus(els.addSheet, finePointer.matches ? els.title : els.addHeading);
+    // «Modifica passi» nel foglio «Passi» (P-009, passo 9.2): il foglio si apre sul gruppo «Passi», con il fuoco sul suo nome
+    const onSteps = part === 'steps' && !task.done;
+    setAutofocus(els.addSheet, onSteps ? els.stepsLegend : finePointer.matches ? els.title : els.addHeading);
     openSheet(els.addSheet);
+    if (onSteps) showPart(els.addSheet, els.stepsField);
   }
 
   /**
@@ -2714,6 +2783,7 @@
     const node = button.closest('.task');
     if (button.dataset.action === 'delete') onDelete(node.dataset.id);
     else if (button.dataset.action === 'edit') openEditSheet(node.dataset.id);
+    else if (button.dataset.action === 'steps') stepsCtl.open(node.dataset.id, { from: 'card' });
   });
   els.editFocus.addEventListener('pointerdown', () => focusCtl.prepareAudio()); // l'audio si prepara mentre il dito è ancora giù
   els.editFocus.addEventListener('click', onFocusFromEdit);
@@ -2910,6 +2980,7 @@
     keepChallenges();
     render();
     if (focusCtl) focusCtl.sync();
+    syncSteps();
   });
 
   window.addEventListener('scroll', updateScrim, { passive: true });
@@ -2970,7 +3041,10 @@
     beforeAudio: () => { if (soundCtl) soundCtl.beforeAudio(); },
     onAudioUnlocked: () => { if (soundCtl) soundCtl.refresh(); },
     onCancel: () => Boolean(soundCtl) && soundCtl.closeMenu(),
-    onFocusChange // con i promemoria attivi, la fine del focus va al server (fase 2b)
+    onFocusChange, // con i promemoria attivi, la fine del focus va al server (fase 2b)
+    // Il passo da fare (P-009, passo 9.2): il cerchio lo segna fatto, il testo apre il foglio «Passi»
+    checkStep,
+    openSteps: id => stepsCtl.open(id, { from: 'focus' })
   });
   assistantCtl = AssistantUI.init({
     focusCtl,
@@ -3150,6 +3224,18 @@
     setPrefs,
     focusSession: () => (focusCtl ? focusCtl.getSession() : null),
     remindersOn: () => remote.reminders.enabled
+  });
+
+  // Il foglio «Passi» (P-009, passo 9.2): lo aprono «2/5» sulla card e il passo nel focus.
+  stepsCtl = StepsUI.createSheet({
+    getTask: id => state.tasks.find(task => task.id === id) || null,
+    checkStep,
+    openEdit: id => openEditSheet(id, { part: 'steps' }),
+    focusCard,
+    openSheet,
+    closeSheet,
+    setupSheet,
+    setAutofocus
   });
 
   agendaCtl = AgendaUI.init({

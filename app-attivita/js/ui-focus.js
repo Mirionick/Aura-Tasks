@@ -9,7 +9,7 @@
 (function (Aura) {
   'use strict';
 
-  const { utils, tasks: T, suggest: SG, focus: F, challenges: C, storage, motion: M } = Aura;
+  const { utils, tasks: T, steps: ST, suggest: SG, focus: F, challenges: C, storage, motion: M } = Aura;
 
   const byId = id => document.getElementById(id);
   const TICK_MS = 250;           // aggiornamento del tempo, solo a pagina visibile (il tempo vero viene da Date.now())
@@ -304,6 +304,7 @@
 
     write('title', els.focusTitle, task ? task.title : '');
     write('meta', els.focusMeta, task ? utils.formatDuration(task.duration) + ' · energia ' + T.ENERGY[task.energy].label.toLowerCase() : '');
+    renderStep(task);
     const clock = F.clockLabel(remaining);
     if (shown.clock !== clock) {
       write('clock', els.focusClock, clock);
@@ -329,6 +330,40 @@
     els.focusToggle.hidden = finished;
     els.focusSheet.classList.toggle('is-paused', paused && !finished);
     els.focusSheet.classList.toggle('is-finished', finished);
+  }
+
+  /**
+   * Il passo da fare (P-009, passo 9.2), solo per un'attività con dei passi: «Passo 2 di 5» e il suo titolo, con il
+   * cerchio che lo segna fatto. Con tutti i passi fatti resta «Tutti i passi fatti», senza cerchio. Il testo apre sempre il
+   * foglio «Passi», dove si vedono tutti e si toglie una spunta data per sbaglio. Il passo che cambia entra con una
+   * dissolvenza (niente, con «Riduci movimento»).
+   */
+  function renderStep(task) {
+    const progress = task ? ST.progress(task) : null;
+    const current = progress ? ST.next(task) : null;
+    const key = !progress ? '' : current ? [current.step.id, current.index, current.total, current.step.title].join('|') : 'tutti|' + progress.total;
+    if (shown.step === key) return;
+    const advanced = Boolean(shown.step) && Boolean(key);
+    shown.step = key;
+    els.focusStep.hidden = !progress;
+    els.focusSheet.classList.toggle('has-step', Boolean(progress)); // sugli schermi bassi l'anello lascia il posto (style.css)
+    if (!progress) return;
+    els.focusStepCheck.hidden = !current;
+    els.focusStepCount.textContent = current ? 'Passo ' + (current.index + 1) + ' di ' + current.total : '';
+    els.focusStepTitle.textContent = current ? current.step.title : 'Tutti i passi fatti';
+    if (current) els.focusStepCheck.setAttribute('aria-label', 'Segna fatto: ' + current.step.title);
+    if (advanced) M.slideIn(els.focusStepOpen, 8);
+  }
+
+  /** Il cerchio: il passo di adesso è fatto (si salva subito, app.js checkStep). Dopo l'ultimo il fuoco va sul testo. */
+  function checkCurrentStep() {
+    const task = taskOf(session);
+    const current = task ? ST.next(task) : null;
+    if (!current) return;
+    const hadFocus = document.activeElement === els.focusStepCheck;
+    ctx.checkStep(task.id, current.step.id, true, els.focusSheet);
+    renderFocus();
+    if (hadFocus && els.focusStepCheck.hidden) els.focusStepOpen.focus({ preventScroll: true });
   }
 
   /** Decide se il tempo va aggiornato, se lo schermo va tenuto acceso e se l'aurora scorre. */
@@ -633,7 +668,9 @@
       'focusSheet:focus-sheet', 'focusTitle:focus-title', 'focusMeta:focus-meta', 'focusArc:focus-arc',
       'focusClock:focus-clock', 'focusState:focus-state', 'focusToggle:focus-toggle', 'focusToggleIcon:focus-toggle-icon',
       'focusToggleText:focus-toggle-text', 'focusExtend:focus-extend', 'focusComplete:focus-complete',
-      'focusCompleteText:focus-complete-text', 'focusExit:focus-exit', 'auroraRise:aurora-rise', 'auroraBloom:aurora-bloom'
+      'focusCompleteText:focus-complete-text', 'focusExit:focus-exit', 'auroraRise:aurora-rise', 'auroraBloom:aurora-bloom',
+      'focusStep:focus-step', 'focusStepCheck:focus-step-check', 'focusStepOpen:focus-step-open',
+      'focusStepCount:focus-step-count', 'focusStepTitle:focus-step-title'
     ].forEach(pair => {
       const [key, id] = pair.split(':');
       els[key] = byId(id);
@@ -676,6 +713,8 @@
     els.focusExtend.addEventListener('click', extendFocus);
     els.focusComplete.addEventListener('click', completeFocus);
     els.focusExit.addEventListener('click', exitFocus);
+    els.focusStepCheck.addEventListener('click', checkCurrentStep);
+    els.focusStepOpen.addEventListener('click', () => { if (session) ctx.openSteps(session.taskId); });
     // Riaprendo Aura con un focus in corso l'audio non è sbloccato: basta un tocco qualsiasi nel foglio
     // (touchend e click: su iPhone l'inizio del tocco non vale come gesto per l'audio).
     els.focusSheet.addEventListener('touchend', unlockAudio, { passive: true });
@@ -702,6 +741,7 @@
 
     return {
       openSuggest, startFocus, prepareAudio, sync, resume,
+      complete: completeFocus, // «Completa» nell'avviso «Tutti i passi fatti» (P-009, passo 9.2): come il «Completa» del focus
       getSession: () => session, // per i promemoria: la fine del focus va al server (Aura.reminders.focusReminder)
       // per i suoni del focus (js/ui-sound.js): l'audio, se c'è già, e il suo sblocco dentro un tocco
       getAudio: () => audio, unlockAudio,
