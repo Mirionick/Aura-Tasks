@@ -701,7 +701,7 @@ Già fatto: punti e serie (schema v2), linguaggio naturale con orario e link `?a
 2. ~~**Comando Rapido di Siri**~~: fatto, con la casella del server. Restano **Web Share Target** e **shortcuts** nel manifest per Android.
 3. ~~**Promemoria con notifiche Web Push**~~: fatto. L'esportazione `.ics` non si fa: il calendario è l'Agenda (decisione del Product Owner del 20 novembre 2026).
 4. **«Tre modalità»**: Focus (con «Cosa faccio adesso?» e la modalità focus), Agenda e Motivazione, in quattro fasi (vedi [docs/tre-modalita.md](tre-modalita.md)).
-5. **Assistente con l'IA**: scrivere o parlare ad Aura, che propone, aggiunge e sposta secondo i permessi dell'utente. Quattro passi, a partire da una prova tecnica (vedi [docs/assistente.md](assistente.md)). Fatti i passi 0 (prova tecnica), 1 (assistente scritto) e 2 (la voce, con il passo 3 di P-002); resta l'organizzazione della giornata (passo 3).
+5. **Assistente con l'IA**: scrivere o parlare ad Aura, che propone, aggiunge e sposta secondo i permessi dell'utente. Quattro passi, a partire da una prova tecnica (vedi [docs/assistente.md](assistente.md)). Fatti i passi 0 (prova tecnica), 1 (assistente scritto), 2 (la voce, con il passo 3 di P-002) e la prima metà del 3, organizzare la giornata ([P-008](../../docs/proposte/P-008.md)); la seconda metà, dividere un'attività in passi, è nella proposta [P-009](../../docs/proposte/P-009.md), insieme ai passi di un'attività.
 
 La licenza premium va fatta quando serve.
 

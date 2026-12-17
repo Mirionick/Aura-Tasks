@@ -40,5 +40,6 @@ Lo scheletro di un file:
 - [P-006 v2 — Connettore per Claude: «Aggiungi ad Aura»](P-006.md)
 - [P-007 v2 — Aura sul computer](P-007.md)
 - [P-008 v4 — Aura organizza la giornata](P-008.md)
+- [P-009 v2 — I passi di un'attività e «Dividi in passi»](P-009.md)
 
 **P-001 v2**, il protocollo di lavoro tra gli agenti, è stata approvata prima che esistesse questa cartella: la sua approvazione è in [decisioni.md](../decisioni.md) e ciò che stabilisce è in [AGENTS.md](../../AGENTS.md).
