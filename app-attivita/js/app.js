@@ -223,6 +223,8 @@
 
   /* ---------- Stato ---------- */
 
+  const SAVE_FAILED = 'Impossibile salvare: la memoria del browser è piena o disattivata.'; // avviso di commitState e checkStep
+
   /**
    * Applica un nuovo elenco (e il registro dei punti, se cambia): salva e ridisegna, e le card scivolano al loro posto.
    * `motion` sono le opzioni di Aura.motion.play, per esempio il ritardo mentre si chiude un foglio.
@@ -246,7 +248,7 @@
     if (plan && plan.exits.some(exit => exit.to === 'completed')) {
       setTimeout(() => M.flash(els.completedCount, 'is-bumping'), M.ms('move'));
     }
-    if (!saved) showToast('Impossibile salvare: la memoria del browser è piena o disattivata.', { duration: 6000 });
+    if (!saved) showToast(SAVE_FAILED, { duration: 6000 });
     scheduleReminderSync(); // con i promemoria spenti non fa nulla
     if (focusCtl) focusCtl.sync(); // l'attività del focus completata o eliminata: la sessione si chiude
     if (stepsCtl) stepsCtl.sync(); // il foglio «Passi» aperto: le spunte di adesso, o si chiude
@@ -850,6 +852,7 @@
    * Una spunta del foglio «Passi» o del focus (P-009, passo 9.2): si salva subito, senza avviso. Con l'ultimo passo fatto,
    * l'avviso «Tutti i passi fatti» offre «Completa», che completa l'attività come la sua spunta (punti, festa, «Annulla»);
    * niente si completa da solo. Togliendo una spunta, quell'avviso sparisce. `host`: il foglio aperto che tiene l'avviso.
+   * Se il salvataggio non riesce, nel foglio resta l'avviso dell'errore, mai «Tutti i passi fatti» al suo posto.
    * Restituisce l'attività com'è adesso (null se non c'è più).
    */
   function checkStep(id, stepId, done, host) {
@@ -857,7 +860,11 @@
     if (!task || task.done || busy.has(id)) return task || null;
     const next = ST.check(task, stepId, done);
     if (next === task) return task;
-    commit(state.tasks.map(t => (t === task ? next : t)));
+    if (!commit(state.tasks.map(t => (t === task ? next : t)))) {
+      // commitState l'ha già detto nella pagina, che il foglio copre: lo si ripete nel foglio (Codex sulla PR 50)
+      showToast(SAVE_FAILED, { duration: 6000, host });
+      return next;
+    }
     const progress = ST.progress(next);
     if (done && progress.done === progress.total) {
       showToast('Tutti i passi fatti', { action: 'Completa', host, kind: 'steps', onAction: () => completeFromSteps(id) });
