@@ -258,6 +258,31 @@
     assert(el('agenda-day-body').querySelector('.day__block > h3.day__group'), 'il titolo resta');
   });
 
+  sideTest('«Organizza» (P-008) oggi con solo attività in ritardo da mettere in fila: accanto a «Con orario», o sopra il giorno libero', async ({ ui, app, el }) => {
+    const now = todayAt(10);
+    const today = utils.toISODate(now);
+    app.organize = day => {
+      const button = document.createElement('button');
+      button.type = 'button';
+      button.className = 'organize-btn';
+      button.dataset.organizeDay = day;
+      return day === today ? button : null; // come ui-organize.js: solo oggi c'è qualcosa (quelle in ritardo)
+    };
+    const heads = id => Array.from(el(id).querySelectorAll('.day__head'), head => [head.firstElementChild.textContent, head.lastElementChild.className]);
+    app.tasks = [task('r', 'Ieri senza ora', { date: utils.addDays(today, -1) }), task('m', 'Medico', { date: today, time: '15:00' })];
+    ui.render(now);
+    assertEqual(heads('agenda-day-body'), [['Con orario', 'organize-btn']], 'senza «In giornata», accanto a «Con orario»');
+    assertEqual(heads('day-side-body'), [['Con orario', 'organize-btn']], 'anche in «La tua giornata», sul computer');
+    app.tasks = [task('r', 'Ieri senza ora', { date: utils.addDays(today, -1) })];
+    ui.render(now);
+    assertEqual(heads('agenda-day-body'), [['In giornata', 'organize-btn']], 'nel giorno libero, con il titolo «In giornata»');
+    const block = el('agenda-day-body').querySelector('.day__head').parentElement;
+    assert(block.querySelector('.day__empty'), 'e sotto la frase del giorno libero');
+    ui.step(1);
+    assertEqual(heads('agenda-day-body'), [], 'domani niente da mettere in fila: la frase da sola, come prima');
+    assert(el('agenda-day-body').firstElementChild.classList.contains('day__empty'));
+  });
+
   sideTest('resta su oggi quando nel calendario si sceglie un altro giorno', async ({ ui, app, el }) => {
     const today = utils.todayISO();
     app.tasks = dayTasks(today);

@@ -160,26 +160,30 @@
     const info = A.dayTasks(tasks, day, today);
     const blocks = [];
     let rows = [];
+    // «Organizza» (P-008, passo 8.1): solo oggi o in un giorno che viene, e se c'è qualcosa da mettere in fila. Sta accanto
+    // a «In giornata»; oggi, quando da mettere in fila ci sono solo attività in ritardo, accanto a «Con orario» o, nel
+    // giorno libero, sopra la sua frase, con il titolo «In giornata»
+    let action = day >= today ? ctx.organizeButton(day, now) : null;
     if (!info.untimed.length && !info.timed.length) {
       const empty = document.createElement('p');
       empty.className = 'day__empty';
       empty.dataset.flip = 'day:empty';
       empty.textContent = A.emptyText(day, today);
-      blocks.push(empty);
+      blocks.push(action ? group('In giornata', 'untimed', empty, action) : empty);
     }
     if (info.untimed.length) {
       const list = document.createElement('ul');
       list.className = 'task-list';
       info.untimed.forEach(task => list.appendChild(ctx.buildTask(task, now)));
-      // «Organizza» (P-008, passo 8.1): solo oggi o in un giorno che viene, e se c'è qualcosa da mettere in fila
-      blocks.push(group('In giornata', 'untimed', list, day >= today ? ctx.organizeButton(day, now) : null));
+      blocks.push(group('In giornata', 'untimed', list, action));
+      action = null;
     }
     if (info.timed.length) {
       rows = A.schedule(info.timed, day, now);
       const list = document.createElement('ol');
       list.className = 'sched';
       rows.forEach(row => list.appendChild(scheduleRow(row, now)));
-      blocks.push(group('Con orario', 'timed', list));
+      blocks.push(group('Con orario', 'timed', list, action));
     }
     const back = returns[day] || [];
     if (back.length) blocks.push(returnBlock(back));
