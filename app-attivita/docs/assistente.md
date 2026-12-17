@@ -19,12 +19,12 @@ Ognuno si pubblica da solo e si prova sull'iPhone prima del successivo.
 | 0 | Prova tecnica: server con trascrizione, risposte, limiti e conteggi; pagina di prova; scelta del modello; tempo di CPU con 30 secondi di audio | pubblicato l'11 novembre 2026: server, database e app v10 (vedi "Risultati del passo 0"); da provare sull'iPhone |
 | 1 | Assistente scritto: striscia con la proposta, foglio «Aura» con il campo, consenso, permessi, elenco, memoria breve, frasi di Siri, proposta dell'IA all'apertura | pubblicato il 13 novembre 2026 con l'app v12 (vedi "Risultati del passo 1"); da provare sull'iPhone, insieme alle fasi 1 e 2a di [tre-modalita.md](tre-modalita.md) |
 | 2 | Voce: microfono nel foglio e sul volto di Aura, risposta a voce | fatto con il passo 3 di P-002, app v33 (vedi "Risultati del passo 2"); da provare sull'iPhone alla fine, con il server ripubblicato; il limite del corpo aspetta la misura dei 30 secondi |
-| 3 | Organizzare la giornata intorno agli impegni; spezzare un'attività grande in passi | da fare, da specificare prima |
+| 3 | Organizzare la giornata intorno agli impegni; spezzare un'attività grande in passi | organizzare la giornata: proposta [P-008](../../docs/proposte/P-008.md), passo 8.1 fatto, regole dell'app senza IA (vedi [organizza-giornata.md](organizza-giornata.md)); da provare sull'iPhone. Il passo 8.2, dirlo ad Aura nel foglio «Aura», da fare. Spezzare un'attività in passi: da decidere con le sotto-attività, fuori da P-008 |
 
 - **Il passo 0 risponde con i fatti** alle domande aperte: il formato registrato dall'iPhone è accettato da Whisper? Ogni quanto iOS chiede il permesso del microfono? La voce si sblocca nell'app installata? Quanta CPU e quanto tempo servono? Come capisce l'italiano ogni modello?
 - **Il passo 0 non tocca l'interfaccia dell'app**: aggiunge solo una pagina di prova (`prove/voce.html`), aperta da un link provvisorio in fondo a Motivazione, che sparisce con il passo 2 (tolti entrambi con l'app v33).
 - **Il passo 1 cambia l'intestazione di Focus**: viene dopo le correzioni della v9 (una riguarda `suggest()`). Doveva aspettare anche la prova della fase 2a sull'iPhone; il 13 novembre 2026 l'utente ha scelto di pubblicarlo subito e di provare le fasi 1 e 2a insieme al passo 1, in un solo giro.
-- **Il passo 3** sta meglio dopo l'Agenda (fase 3 di [tre-modalita.md](tre-modalita.md)), che ha la linea del tempo.
+- **Il passo 3** sta meglio dopo l'Agenda (fase 3 di [tre-modalita.md](tre-modalita.md)), che ha la linea del tempo. La sua prima metà è [P-008](../../docs/proposte/P-008.md): «Organizza» non passa dal modello, sono regole dell'app con l'anteprima e un tocco, come dice la tabella qui sotto.
 
 ## Come funziona
 

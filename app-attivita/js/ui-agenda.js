@@ -160,25 +160,30 @@
     const info = A.dayTasks(tasks, day, today);
     const blocks = [];
     let rows = [];
+    // «Organizza» (P-008, passo 8.1): solo oggi o in un giorno che viene, e se c'è qualcosa da mettere in fila. Sta accanto
+    // a «In giornata»; oggi, quando da mettere in fila ci sono solo attività in ritardo, accanto a «Con orario» o, nel
+    // giorno libero, sopra la sua frase, con il titolo «In giornata»
+    let action = day >= today ? ctx.organizeButton(day, now) : null;
     if (!info.untimed.length && !info.timed.length) {
       const empty = document.createElement('p');
       empty.className = 'day__empty';
       empty.dataset.flip = 'day:empty';
       empty.textContent = A.emptyText(day, today);
-      blocks.push(empty);
+      blocks.push(action ? group('In giornata', 'untimed', empty, action) : empty);
     }
     if (info.untimed.length) {
       const list = document.createElement('ul');
       list.className = 'task-list';
       info.untimed.forEach(task => list.appendChild(ctx.buildTask(task, now)));
-      blocks.push(group('In giornata', 'untimed', list));
+      blocks.push(group('In giornata', 'untimed', list, action));
+      action = null;
     }
     if (info.timed.length) {
       rows = A.schedule(info.timed, day, now);
       const list = document.createElement('ol');
       list.className = 'sched';
       rows.forEach(row => list.appendChild(scheduleRow(row, now)));
-      blocks.push(group('Con orario', 'timed', list));
+      blocks.push(group('Con orario', 'timed', list, action));
     }
     const back = returns[day] || [];
     if (back.length) blocks.push(returnBlock(back));
@@ -446,15 +451,25 @@
     return block;
   }
 
-  /** Un gruppo del giorno scelto: titolo piccolo e lista, che scivolano insieme (data-flip). */
-  function group(title, key, list) {
+  /**
+   * Un gruppo del giorno scelto: titolo piccolo e lista, che scivolano insieme (data-flip). `action`, se c'è, sta accanto
+   * al titolo, fuori dal titolo stesso: «Organizza» accanto a «In giornata».
+   */
+  function group(title, key, list, action = null) {
     const block = document.createElement('div');
     block.className = 'day__block';
     block.dataset.flip = 'day:' + key;
     const heading = document.createElement('h3');
     heading.className = 'day__group';
     heading.textContent = title;
-    block.append(heading, list);
+    if (action) {
+      const head = document.createElement('div');
+      head.className = 'day__head';
+      head.append(heading, action);
+      block.append(head, list);
+    } else {
+      block.append(heading, list);
+    }
     return block;
   }
 

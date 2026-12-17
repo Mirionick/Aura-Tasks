@@ -36,6 +36,7 @@
   <script src="js/voice.js" defer></script>
   <script src="js/avatar.js" defer></script>
   <script src="js/agenda.js" defer></script>
+  <script src="js/organize.js" defer></script>
   <script src="js/motivation.js" defer></script>
   <script src="js/rewards.js" defer></script>
   <script src="js/shop.js" defer></script>
@@ -62,6 +63,7 @@
   <script src="js/ui-sync.js" defer></script>
   <script src="js/ui-computer.js" defer></script>
   <script src="js/ui-drag.js" defer></script>
+  <script src="js/ui-organize.js" defer></script>
   <script src="js/ui-agenda.js" defer></script>
   <script src="js/ui-motivation.js" defer></script>
   <script src="js/ui-rewards.js" defer></script>
@@ -1434,6 +1436,60 @@
     </div>
   </dialog>
 
+  <!-- «Organizza la giornata» (P-008, passo 8.1; js/ui-organize.js, specifica in docs/organizza-giornata.md): il piano del
+       giorno, da guardare prima di applicarlo. Lo apre «Organizza» in Agenda, in Focus e in «La tua giornata». Le righe del
+       piano le scrive js/ui-organize.js, con il modello organize-row-template, in fondo alla pagina. -->
+  <dialog class="sheet sheet--small organize-sheet" id="organize-sheet" aria-labelledby="organize-sheet-title">
+    <div class="sheet__panel">
+      <header class="sheet__header">
+        <h2 class="sheet__title" id="organize-sheet-title" tabindex="-1">Organizza la giornata</h2>
+        <button class="icon-btn" type="button" data-close aria-label="Chiudi">
+          <svg class="icon" aria-hidden="true" focusable="false"><use href="#i-close"></use></svg>
+        </button>
+      </header>
+      <div class="sheet__body">
+        <p class="organize-day" id="organize-day"></p>
+        <fieldset class="organize-range">
+          <legend class="sr-only">La tua giornata</legend>
+          <div class="date-picker organize-range__picker">
+            <svg class="icon" aria-hidden="true" focusable="false"><use href="#i-clock"></use></svg>
+            <span class="date-picker__label" id="organize-from-label" aria-hidden="true">Dalle 09:00</span>
+            <input class="date-picker__input" id="organize-from" type="time" step="300" required
+                   aria-label="La tua giornata comincia alle" aria-describedby="organize-range-error">
+          </div>
+          <div class="date-picker organize-range__picker">
+            <svg class="icon" aria-hidden="true" focusable="false"><use href="#i-clock"></use></svg>
+            <span class="date-picker__label" id="organize-to-label" aria-hidden="true">Alle 20:00</span>
+            <input class="date-picker__input" id="organize-to" type="time" step="300" required
+                   aria-label="La tua giornata finisce alle" aria-describedby="organize-range-error">
+          </div>
+        </fieldset>
+        <p class="field__error" id="organize-range-error" hidden></p>
+        <p class="organize-status" id="organize-status" role="status"></p>
+        <p class="sr-only" id="organize-count" role="status"></p>
+        <ol class="organize-list" id="organize-list" aria-label="Il piano"></ol>
+        <section class="organize-group" id="organize-off" aria-labelledby="organize-off-title" hidden>
+          <h3 class="organize-group__title" id="organize-off-title">Tolte dal piano</h3>
+          <ul class="organize-list" id="organize-off-list"></ul>
+        </section>
+        <section class="organize-group" id="organize-left" aria-labelledby="organize-left-title" hidden>
+          <h3 class="organize-group__title" id="organize-left-title">Non ci stanno</h3>
+          <ul class="organize-list" id="organize-left-list"></ul>
+        </section>
+        <p class="organize-note" id="organize-why" hidden></p>
+        <p class="organize-note" id="organize-remind" hidden>Ti avviso prima di ognuna, come per ogni attività con l'ora.</p>
+        <p class="organize-note" id="organize-repeats" hidden></p>
+      </div>
+      <footer class="sheet__footer">
+        <button class="btn btn--soft btn--block" id="organize-tomorrow" type="button" hidden>Organizza domani</button>
+        <button class="btn btn--primary btn--block" id="organize-apply" type="button">
+          <svg class="icon" aria-hidden="true" focusable="false"><use href="#i-sparkle"></use></svg>
+          <span id="organize-apply-text">Organizza</span>
+        </button>
+      </footer>
+    </div>
+  </dialog>
+
   <!-- «Quando te lo ricordo?»: lo apre la × dell'avviso della musica in Focus (js/ui-music.js) -->
   <dialog class="sheet sheet--small" id="music-later-sheet" aria-labelledby="music-later-title">
     <div class="sheet__panel">
@@ -2092,6 +2148,34 @@
       <button class="icon-btn task__delete" type="button" data-action="delete">
         <svg class="icon" aria-hidden="true" focusable="false"><use href="#i-trash"></use></svg>
       </button>
+    </li>
+  </template>
+
+  <!-- Una riga del piano di «Organizza la giornata» (js/ui-organize.js): l'ora, poi la spunta con titolo, durata ed energia.
+       Tutta la riga è l'etichetta della spunta; l'ora la dice anche al lettore di schermo, dentro il titolo. -->
+  <template id="organize-row-template">
+    <li class="organize-row">
+      <span class="organize-row__time" aria-hidden="true"></span>
+      <label class="organize-item">
+        <input class="organize-item__input" type="checkbox">
+        <span class="organize-item__box" aria-hidden="true">
+          <svg class="icon" focusable="false"><use href="#i-check"></use></svg>
+        </span>
+        <span class="organize-item__text">
+          <span class="organize-item__title"></span>
+          <span class="organize-item__meta">
+            <span class="organize-item__duration"></span>
+            <span class="pill">
+              <svg class="energy-bars" viewBox="0 0 14 12" aria-hidden="true" focusable="false">
+                <rect x="0" y="7" width="3.2" height="5" rx="1.2"/><rect x="5.4" y="3.5" width="3.2" height="8.5" rx="1.2"/><rect x="10.8" y="0" width="3.2" height="12" rx="1.2"/>
+              </svg>
+              <span class="sr-only">Energia</span>
+              <span class="pill__text"></span>
+            </span>
+            <span class="organize-item__late" hidden></span>
+          </span>
+        </span>
+      </label>
     </li>
   </template>
 
