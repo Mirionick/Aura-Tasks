@@ -2965,7 +2965,9 @@
     stripOverride: () => (avatarCtl ? avatarCtl.stripOverride() : null),
     onOverrideTap: kind => { if (avatarCtl) avatarCtl.onOverrideTap(kind); },
     face: (where, state, text) => { if (avatarCtl) avatarCtl.face(where, state, text); },
-    onOpening: () => { if (avatarCtl) avatarCtl.onOpening(); }
+    onOpening: () => { if (avatarCtl) avatarCtl.onOpening(); },
+    // «organizza la giornata» detto ad Aura (P-008, passo 8.2): lo stesso foglio di «Organizza», per quel giorno
+    openOrganize: date => { if (organizeCtl) organizeCtl.open(date); }
   });
   // Il volto di Aura accanto alla striscia (P-002, passo 2): «Cosa devo ricordarti?», la presentazione con il tour e il
   // consenso, la domanda della sera. Le preferenze stanno in prefs.avatar, fuori dal backup; al server non va niente.

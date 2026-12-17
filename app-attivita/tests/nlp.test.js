@@ -154,4 +154,49 @@
     const { dateSaid, ...rest } = nlp.parseDetails('domani alle 10 dentista 30 min', NOW);
     assertEqual(rest, parse('domani alle 10 dentista 30 min'), 'gli altri campi sono quelli di parseTaskText');
   });
+
+  /* ---------- «Organizza la giornata» (P-008, passo 8.2) ---------- */
+
+  test('nlp.organizeIntent: le frasi che aprono «Organizza la giornata», per il giorno detto o per oggi', () => {
+    const day = text => { const r = nlp.organizeIntent(text, NOW); return r && r.date; };
+    assertEqual(day('organizza la giornata'), '2026-10-29');
+    assertEqual(day('Organizza la mia giornata!'), '2026-10-29');
+    assertEqual(day('organizza'), '2026-10-29', 'il comando da solo: oggi');
+    assertEqual(day('organizzami domani'), '2026-10-30');
+    assertEqual(day('metti in fila le cose di oggi'), '2026-10-29');
+    assertEqual(day('Aura, puoi organizzare la giornata di domani per favore?'), '2026-10-30');
+    assertEqual(day('mi organizzi sabato?'), '2026-10-31');
+    assertEqual(day('riorganizza la giornata'), '2026-10-29');
+    assertEqual(day('pianifica dopodomani'), '2026-10-31');
+    assertEqual(day('metti in ordine le attività di lunedì'), '2026-11-02');
+    assertEqual(day('sistemami i miei impegni di domani'), '2026-10-30');
+    assertEqual(day('organizza il resto della giornata'), '2026-10-29');
+    assertEqual(day('organizza il 15/11'), '2026-11-15');
+    assertEqual(day('organizza giovedì'), '2026-11-05', 'i giorni come per le attività: oggi è giovedì, «giovedì» è il prossimo');
+    assertEqual(day('ORGANIZZA LA GIORNATA DI DOMANI'), '2026-10-30');
+    assertEqual(day('domani organizzami la giornata'), '2026-10-30', 'il giorno anche prima del comando');
+    assertEqual(day('  organizza    la   giornata  '), '2026-10-29', 'gli spazi in più non contano');
+    assertEqual(day('Aura, per favore organizzami la giornata di domani, grazie'), '2026-10-30');
+    assertEqual(day('riorganizza tutta la mia giornata'), '2026-10-29');
+    assertEqual(day('pianifica il mio giorno'), '2026-10-29');
+    assertEqual(day('organizza la giornata' + ' per favore'.repeat(9)), '2026-10-29', '120 caratteri: ancora un comando');
+  });
+
+  test('nlp.organizeIntent: con altro nella frase è un\'attività da aggiungere, non un piano', () => {
+    const none = text => assertEqual(nlp.organizeIntent(text, NOW), null, text);
+    none('organizza la festa di Marco');
+    none('sistema la bici domani');
+    none('metti in fila i libri');
+    none('organizza oggi alle 10 la riunione');
+    none('organizza la giornata dalle 9 alle 18');
+    none('organizza oggi e domani');
+    none('organizzazione della giornata');
+    none('chiamare Luca per organizzare la cena');
+    none('non organizzare la giornata');
+    none('organizzami la giornata e la cena');
+    none('organizza la giornata' + ' per favore'.repeat(10)); // 131 caratteri: una frase così lunga chiede altro
+    none('');
+    none(null);
+    none(undefined);
+  });
 })();

@@ -308,5 +308,36 @@
     return { title, duration, energy, date, time, repeat };
   }
 
-  Aura.nlp = { parseTaskText, parseDetails };
+  /* ---------- «Organizza la giornata» (P-008, passo 8.2) ---------- */
+
+  // Il comando, al più dopo «Aura», «per favore», «puoi», «mi»: «organizza», «organizzami», «riorganizza», «pianifica»,
+  // «sistema», «metti in fila», «metti in ordine», nelle forme che si dicono a qualcuno.
+  const ORGANIZE_HEAD = '(?:aura )?(?:per (?:favore|piacere) )?(?:(?:mi )?(?:puoi|potresti|riesci a|vuoi) )?(?:mi )?' +
+    '(?:(?:ri)?organizz(?:a|ami|are|iamo|i)|pianific(?:a|ami|are|hiamo|hi)|sistem(?:a|ami|are|iamo|i)|' +
+    'mett(?:i|imi|ere|iamo) in (?:fila|ordine))';
+  /** Le sole parole che possono restare, oltre al comando e al giorno: «la mia giornata», «le cose da fare», «per favore». */
+  const ORGANIZE_WORDS = ['la', 'il', 'i', 'le', 'mia', 'mio', 'miei', 'mie', 'questa', 'questo', 'giornata', 'giorno', 'cose',
+    'attivita', 'impegni', 'tutto', 'tutta', 'tutte', 'resto', 'della', 'del', 'da', 'fare', 'di', 'per', 'favore', 'piacere',
+    'grazie', 'me'];
+  /** Tutta la frase senza il giorno, con gli spazi singoli: il comando all'inizio e dopo solo quelle parole. */
+  const ORGANIZE_PHRASE = new RegExp('^' + ORGANIZE_HEAD + '(?: (?:' + ORGANIZE_WORDS.join('|') + '))*$');
+  const ORGANIZE_MAX = 120; // caratteri, senza gli spazi in più: una frase più lunga chiede altro
+
+  /**
+   * «organizza la giornata», «organizzami domani», «metti in fila le cose di oggi»: il comando che apre il foglio
+   * «Organizza la giornata» (P-008, passo 8.2) per quel giorno, detto prima o dopo il comando, oppure oggi (i giorni come
+   * per le attività: «venerdì» è il prossimo venerdì). Restituisce { date } oppure null: null anche se nella frase c'è altro,
+   * perché «organizza la festa di Marco» o «sistema la bici domani» sono attività da aggiungere, e «non organizzare…» non
+   * è un comando.
+   */
+  function organizeIntent(text, now) {
+    const plain = fold(String(text == null ? '' : text)).replace(/[,.;:!?"«»()]/g, ' ').replace(/\s+/g, ' ').trim();
+    if (plain.length > ORGANIZE_MAX) return null;
+    const today = utils.todayISO(now);
+    const scan = scanner(plain);
+    const date = findDate(scan, today) || today; // il giorno può stare anche prima del comando: «domani organizzami»
+    return ORGANIZE_PHRASE.test(scan.rest().replace(/\s+/g, ' ').trim()) ? { date } : null;
+  }
+
+  Aura.nlp = { parseTaskText, parseDetails, organizeIntent };
 })(window.Aura = window.Aura || {});

@@ -14,7 +14,7 @@
 (function (Aura) {
   'use strict';
 
-  const { utils, assistant: A, suggest: SG, storage, remote: R, motion: M } = Aura;
+  const { utils, assistant: A, suggest: SG, storage, remote: R, motion: M, nlp } = Aura;
 
   const byId = id => document.getElementById(id);
   const els = {};
@@ -37,7 +37,8 @@
     addSheet: 'ho compilato il foglio con le regole',
     inboxAsk: 'serve un tuo tocco.', // dopo «Da Siri: », «Da Claude: » o «Da Siri e da Claude: »
     changed: 'Non si può più annullare: l\'attività è cambiata.',
-    gone: 'Questa attività non c\'è più.'
+    gone: 'Questa attività non c\'è più.',
+    organizePast: 'Posso organizzare oggi o i giorni che vengono.'
   };
 
   /* ---------- Stato ---------- */
@@ -389,9 +390,34 @@
     openWith({ say: Aura.avatar.TEXTS.remind, listen: true });
   }
 
+  /**
+   * «organizza la giornata», «organizzami domani», «metti in fila le cose di oggi» (P-008, passo 8.2): le regole di
+   * js/nlp.js le riconoscono prima del modello, e si apre il foglio «Organizza la giornata» per quel giorno, al posto
+   * del foglio «Aura». Nessuna richiesta al server, niente quota; il piano si applica solo con il tocco su «Organizza».
+   * Un giorno passato non si organizza: lo dice Aura. Vero se la frase era una di queste.
+   */
+  function organizeFromText(text, typed) {
+    const now = Date.now();
+    const intent = nlp.organizeIntent(text, new Date(now));
+    if (!intent) return false;
+    if (typed) {
+      els.input.value = '';
+      setHeard('');
+    }
+    if (intent.date < utils.todayISO(now)) {
+      answer(TEXTS.organizePast);
+      syncSheet(); // il campo vuoto: torna il microfono
+      return true;
+    }
+    ctx.closeSheet(els.sheet);
+    ctx.openOrganize(intent.date);
+    return true;
+  }
+
   /** `origin`: 'text' (scritto nel campo) oppure 'voice' (capito da una registrazione: il campo non si tocca). */
   async function sendMessage(text, { origin = 'text' } = {}) {
     const typed = origin !== 'voice';
+    if (organizeFromText(text, typed)) return;
     if (typed) setHeard('');
     busy = true;
     listening = false;
