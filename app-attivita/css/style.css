@@ -2090,6 +2090,53 @@ button {
 }
 .sched__line { position: relative; height: 2px; border-radius: 1px; background: var(--danger); }
 .sched__line::before { content: ""; position: absolute; top: -3px; left: -4px; width: 8px; height: 8px; border-radius: 50%; background: var(--danger); }
+/* «Organizza» (P-008, passo 8.1; js/ui-organize.js): accanto a «In giornata» nel giorno scelto e in «La tua giornata», e
+   nell'intestazione di «Oggi» (o «In ritardo») in Focus. Una pillola piccola, che non cambia l'altezza della riga: i
+   margini negativi la fanno contare 14 px, meno del titolo, e la pillola sporge nello spazio sopra e sotto. L'area del
+   tocco arriva a 44 × 44 px con ::after, anche per la sola stellina: più in alto che in basso, perché sotto c'è subito la
+   prima card, che le sta sopra. Il titolo resta un titolo a sé, il pulsante gli sta accanto. */
+.organize-btn {
+  position: relative;
+  display: inline-flex;
+  flex: none;
+  align-self: center;
+  align-items: center;
+  gap: 5px;
+  min-height: 30px;
+  margin: -8px 0;
+  padding: 0 11px 0 9px;
+  border: 0;
+  border-radius: 999px;
+  background: var(--accent-soft);
+  color: var(--accent-text);
+  font-size: calc(13 * var(--px));
+  font-weight: 700;
+  letter-spacing: 0;
+  line-height: 1.2;
+  text-transform: none;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: transform var(--dur-quick) var(--ease-out);
+}
+.organize-btn::after { content: ""; position: absolute; inset: -13px -7px -7px; }
+.organize-btn .icon { width: 15px; height: 15px; }
+.organize-btn:active { transform: scale(.96); }
+@media (hover: hover) {
+  .organize-btn:hover { filter: brightness(.97); }
+}
+/* Quando la pillola intera non ci sta nella riga (schermo stretto, testo grande): solo la stellina, in un cerchio. Lo
+   decide fit() in js/ui-organize.js; il nome resta per il lettore di schermo (aria-label). */
+.organize-btn--compact { justify-content: center; width: 30px; padding: 0; }
+.organize-btn--compact .organize-btn__text { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+.day__head { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin: 0 4px 8px; }
+.day__head .day__group { margin: 0; white-space: nowrap; }
+.section__header.has-organize .section__info { margin-left: auto; }
+/* Con il testo grande, se nella riga non c'è posto nemmeno per la stellina: sopra il titolo e il pulsante, sotto i numeri,
+   come le intestazioni che col testo grande vanno a capo da sole (fit()); l'a capo lo fa flex-wrap. Qui il pulsante
+   conta tutta la sua altezza, così non sporge sui numeri sotto. */
+.section__header.is-organize-stacked .organize-btn { order: 1; margin: 0; }
+.section__header.is-organize-stacked .section__info { order: 2; margin-left: 0; }
+
 /* «Torna: …» sotto il giorno scelto (P-005, passo 5.3): anteprime, non attività, con il bordo tratteggiato degli spazi
    liberi; un tocco apre la modifica di quella da fare */
 .returns { display: grid; gap: 8px; margin: 0; padding: 0; list-style: none; }
@@ -2884,6 +2931,85 @@ button.setting:not(:disabled):active { background: var(--hover); }
 
 /* Foglio «Quando te lo ricordo?»: una frase e quattro righe, ognuna con il giorno in cui l'avviso torna */
 .sheet-intro { margin: 0 2px 14px; color: var(--text-2); font-size: calc(15 * var(--px)); line-height: 1.45; text-wrap: pretty; }
+
+/* Foglio «Organizza la giornata» (P-008, passo 8.1): il giorno, «la tua giornata» con i due orari, poi il piano in
+   ordine d'ora come «Con orario» (l'ora a sinistra). Le attività hanno la spunta, quadrata per non sembrare il «Fatto»
+   delle card; gli impegni sono in grigio, tratteggiati come gli spazi liberi, e senza spunta. */
+.organize-day { margin: 0 2px; color: var(--text-2); font-size: calc(15 * var(--px)); font-weight: 650; }
+.organize-range { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; min-width: 0; margin: 0; padding: 0; border: 0; }
+.organize-range__picker { padding: 0 14px; }
+.organize-range__picker .date-picker__label { white-space: nowrap; font-variant-numeric: tabular-nums; }
+.organize-status { margin: 14px 2px 0; color: var(--text-2); font-size: calc(15 * var(--px)); line-height: 1.45; }
+.organize-status:empty { margin: 0; }
+.organize-list { display: grid; gap: 8px; margin: 16px 0 0; padding: 0; list-style: none; }
+.organize-row { display: grid; grid-template-columns: minmax(calc(46 * var(--px)), max-content) minmax(0, 1fr); gap: 8px; align-items: start; } /* l'ora si allarga con la spaziatura del testo (WCAG 1.4.12) */
+.organize-row__time {
+  padding-top: 15px;
+  color: var(--text-2);
+  font-size: calc(14 * var(--px));
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+}
+.organize-item {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 52px;
+  padding: 8px 12px;
+  border: 1px solid var(--card-border);
+  border-radius: var(--radius);
+  background: var(--surface);
+  box-shadow: var(--shadow-card);
+  cursor: pointer;
+}
+.organize-item__input { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; opacity: 0; cursor: pointer; }
+.organize-item__box {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 24px;
+  height: 24px;
+  border: 2px solid var(--border-strong);
+  border-radius: 7px;
+  transition: background-color var(--dur-color) var(--ease-out), border-color var(--dur-color) var(--ease-out);
+}
+.organize-item__box .icon { width: 15px; height: 15px; stroke: var(--on-accent); stroke-width: 3; opacity: 0; }
+.organize-item__input:checked + .organize-item__box { background: var(--accent); border-color: var(--accent); }
+.organize-item__input:checked + .organize-item__box .icon { opacity: 1; }
+.organize-item__input:focus-visible + .organize-item__box { outline: 2px solid var(--accent-text); outline-offset: 3px; }
+.organize-item__text { min-width: 0; }
+.organize-item__title { display: block; font-size: calc(15.5 * var(--px)); font-weight: 600; line-height: 1.35; overflow-wrap: anywhere; }
+.organize-item__meta { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; margin-top: 4px; color: var(--text-2); font-size: calc(13 * var(--px)); }
+.organize-item__late { color: var(--danger); font-weight: 600; }
+.organize-row.is-off .organize-item { background: transparent; box-shadow: none; } /* tolta o senza posto: piatta, con il testo pieno (contrasto AA) */
+.organize-busy {
+  display: grid;
+  gap: 2px;
+  min-height: 52px;
+  align-content: center;
+  padding: 6px 12px;
+  border: 1.5px dashed var(--border-strong);
+  border-radius: var(--radius);
+  color: var(--text-2);
+}
+.organize-busy__title { font-size: calc(14.5 * var(--px)); font-weight: 600; overflow-wrap: anywhere; }
+.organize-busy__meta { font-size: calc(12.5 * var(--px)); color: var(--text-3); }
+.organize-group { margin-top: 20px; }
+.organize-group .organize-list { margin-top: 8px; }
+.organize-group__title {
+  margin: 0 2px;
+  color: var(--text-2);
+  font-size: calc(12 * var(--px));
+  font-weight: 700;
+  letter-spacing: .07em;
+  text-transform: uppercase;
+}
+.organize-note { margin: 14px 2px 0; color: var(--text-3); font-size: calc(13.5 * var(--px)); line-height: 1.45; text-wrap: pretty; }
+.organize-note + .organize-note { margin-top: 6px; }
+.organize-sheet .sheet__footer { display: grid; gap: 8px; } /* uno dei due pulsanti può essere nascosto: niente margine in più */
+.organize-sheet .sheet__footer .btn + .btn { margin-top: 0; }
 
 /* In fondo alle Impostazioni: il collegamento al server e «Scollega questo dispositivo» */
 .settings-device__on { display: grid; gap: 12px; }

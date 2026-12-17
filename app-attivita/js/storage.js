@@ -8,7 +8,7 @@
 (function (Aura) {
   'use strict';
 
-  const { utils, repeat: RP, tasks: T, points: P, focus: F, challenges: CH, suggest: S, assistant: A, avatar: AV, agenda: AG, motivation: MO, rewards: RW, shop: SH, music: MU } = Aura;
+  const { utils, repeat: RP, tasks: T, points: P, focus: F, challenges: CH, suggest: S, assistant: A, avatar: AV, agenda: AG, organize: OR, motivation: MO, rewards: RW, shop: SH, music: MU } = Aura;
 
   const KEY = 'aura-tasks:data';
   const BACKUP_PREFIX = 'aura-tasks:backup-';
@@ -323,7 +323,8 @@
    * rimando dell'avviso, ultimo umore, carosello ridotto; vedi Aura.music), volto di Aura (avatar: presentazione, saluto
    * e domanda della sera; vedi Aura.avatar), «Continua senza account» scelto alla fine del tour (withoutAccount: l'invito
    * ad accedere non torna più su questo dispositivo; docs/sincronizzazione.md), le scorciatoie da tastiera sul computer
-   * (shortcuts: accese, se non sono state spente; P-007, passo 7.3). Le preferenze non vanno nel backup.
+   * (shortcuts: accese, se non sono state spente; P-007, passo 7.3), «la tua giornata» di «Organizza la giornata»
+   * (organize: { from, to }, dalle 9 alle 20 se non è stata cambiata; P-008, passo 8.1). Le preferenze non vanno nel backup.
    * I valori non validi tornano a quelli di partenza; i campi sconosciuti vengono conservati.
    */
   function sanitizePrefs(raw) {
@@ -346,7 +347,8 @@
       music: MU.sanitize(base.music),
       avatar: AV.sanitize(base.avatar),
       withoutAccount: base.withoutAccount === true,
-      shortcuts: base.shortcuts !== false
+      shortcuts: base.shortcuts !== false,
+      organize: OR.cleanDay(base.organize)
     };
   }
 

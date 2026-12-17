@@ -24,7 +24,7 @@
     reminders: RM, remote: R, motion: M, settings: Settings, focusUI: FocusUI, assistantUI: AssistantUI, avatarUI: AvatarUI, settingsUI: SettingsUI,
     agendaUI: AgendaUI, motivationUI: MotivationUI, rewardsUI: RewardsUI, challengesUI: ChallengesUI, shopUI: ShopUI,
     musicUI: MusicUI, swipeUI: SwipeUI, soundUI: SoundUI, claudeUI: ClaudeUI, accountUI: AccountUI, syncUI: SyncUI,
-    computerUI: ComputerUI, update: U } = Aura;
+    computerUI: ComputerUI, organizeUI: OrganizeUI, update: U } = Aura;
 
   const byId = id => document.getElementById(id);
   const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
@@ -196,6 +196,7 @@
   // schermo senza aspettare il giorno disegnato una volta in più (con la CPU lenta, circa 100 ms). Vedi docs/computer.md.
   let sideReady = false;
   let agendaCtl = null;   // scheda Agenda a calendario (js/ui-agenda.js), pronta all'avvio
+  let organizeCtl = null; // «Organizza» e il foglio «Organizza la giornata» (js/ui-organize.js, P-008), pronti all'avvio
   let motivationCtl = null; // livello, «La tua settimana» e «I tuoi numeri» (js/ui-motivation.js), pronti all'avvio
   let rewardsCtl = null;    // «I tuoi premi» e il foglio del premio (js/ui-rewards.js), pronti all'avvio
   let challengesCtl = null; // «Sfide di oggi», la card in Motivazione (js/ui-challenges.js), pronta all'avvio
@@ -398,6 +399,7 @@
     // Sotto la striscia, l'avviso o il carosello della musica (js/ui-music.js): solo quando la striscia si vede
     if (musicCtl) musicCtl.render(!els.suggestRow.hidden);
     renderSections(els.sections, focusSections, now);
+    addOrganizeButton(focusSections, now);
     renderCompletedToday(T.completedOn(state.tasks, today), now);
     renderEmpty(focusSections.length === 0, completed.length, agendaCount, today);
     // Agenda: calendario, giorno scelto, Prossimi giorni e Da pianificare (js/ui-agenda.js)
@@ -411,6 +413,7 @@
     if (soundCtl) soundCtl.render(); // «Suono» nel focus a tutto schermo: il suono in uso e quelli che hai
     applyLook();
     renderHistory(completed, now);
+    if (organizeCtl) organizeCtl.refresh(); // il foglio «Organizza la giornata», se è aperto, rifà il piano con le attività di adesso
     renderedPassed = T.passedCount(state.tasks, now);
 
     // Se l'elemento che aveva il focus è stato ridisegnato, il focus resta nella lista (utile da tastiera).
@@ -572,6 +575,20 @@
       fragment.appendChild(el);
     });
     container.replaceChildren(fragment);
+  }
+
+  /**
+   * «Organizza» (P-008, passo 8.1) nell'intestazione di «Oggi», o di «In ritardo» quando «Oggi» non c'è: c'è solo se oggi
+   * c'è qualcosa da mettere in fila (lo decide js/ui-organize.js).
+   */
+  function addOrganizeButton(sections, now) {
+    if (!organizeCtl) return;
+    const section = sections.find(item => item.key === 'today') || sections.find(item => item.key === 'overdue');
+    const btn = section ? organizeCtl.button(utils.toISODate(now), now) : null;
+    if (!btn) return;
+    const header = els.sections.querySelector('.section--' + section.key + ' .section__header');
+    header.classList.add('has-organize');
+    header.appendChild(btn);
   }
 
   /** «Completate oggi», in fondo a Focus: chiusa, con le card che ci volano dentro. */
@@ -3083,8 +3100,25 @@
   });
 
   // L'Agenda a calendario: legge la vista salvata (mese o settimana) e scrive la scheda a ogni render().
+  // «Organizza la giornata» (P-008, passo 8.1): il pulsante, che mettono qui sopra Focus e l'Agenda, e il foglio del piano.
+  organizeCtl = OrganizeUI.init({
+    getState: () => state,
+    commit,
+    showToast,
+    openSheet,
+    closeSheet,
+    setupSheet,
+    setAutofocus,
+    showPart,
+    getPrefs: () => prefs,
+    setPrefs,
+    focusSession: () => (focusCtl ? focusCtl.getSession() : null),
+    remindersOn: () => remote.reminders.enabled
+  });
+
   agendaCtl = AgendaUI.init({
     getState: () => state,
+    organizeButton: (day, now) => organizeCtl.button(day, now), // «Organizza» accanto a «In giornata» (P-008, passo 8.1)
     commit,
     buildTask,
     showToast,

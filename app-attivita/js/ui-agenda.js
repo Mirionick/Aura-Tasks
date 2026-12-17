@@ -171,7 +171,8 @@
       const list = document.createElement('ul');
       list.className = 'task-list';
       info.untimed.forEach(task => list.appendChild(ctx.buildTask(task, now)));
-      blocks.push(group('In giornata', 'untimed', list));
+      // «Organizza» (P-008, passo 8.1): solo oggi o in un giorno che viene, e se c'è qualcosa da mettere in fila
+      blocks.push(group('In giornata', 'untimed', list, day >= today ? ctx.organizeButton(day, now) : null));
     }
     if (info.timed.length) {
       rows = A.schedule(info.timed, day, now);
@@ -446,15 +447,25 @@
     return block;
   }
 
-  /** Un gruppo del giorno scelto: titolo piccolo e lista, che scivolano insieme (data-flip). */
-  function group(title, key, list) {
+  /**
+   * Un gruppo del giorno scelto: titolo piccolo e lista, che scivolano insieme (data-flip). `action`, se c'è, sta accanto
+   * al titolo, fuori dal titolo stesso: «Organizza» accanto a «In giornata».
+   */
+  function group(title, key, list, action = null) {
     const block = document.createElement('div');
     block.className = 'day__block';
     block.dataset.flip = 'day:' + key;
     const heading = document.createElement('h3');
     heading.className = 'day__group';
     heading.textContent = title;
-    block.append(heading, list);
+    if (action) {
+      const head = document.createElement('div');
+      head.className = 'day__head';
+      head.append(heading, action);
+      block.append(head, list);
+    } else {
+      block.append(heading, list);
+    }
     return block;
   }
 

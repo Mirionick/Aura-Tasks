@@ -147,7 +147,8 @@
       setEdited: () => {},
       isActive: () => false, // niente movimenti
       isWide: () => app.wide,
-      wideLayout: () => app.wide
+      wideLayout: () => app.wide,
+      organizeButton: (day, now) => (app.organize ? app.organize(day, now) : null) // «Organizza» (P-008): di solito nessuno
     });
     return { ui, app, box, side, el: id => document.getElementById(id) };
   }
@@ -218,6 +219,43 @@
     assert(keys.includes('side:task:b') && keys.includes('side:now') && keys.includes('side:day:timed'), keys.join(', '));
     const agendaKeys = new Set(Array.from(el('agenda-day-body').querySelectorAll('[data-flip]'), node => node.dataset.flip));
     assert(keys.every(key => !agendaKeys.has(key)), 'nessuna chiave in comune con il giorno dell\'Agenda');
+  });
+
+  sideTest('«Organizza» (P-008) sta accanto a «In giornata», oggi e nei giorni che vengono, mai in un giorno passato', async ({ ui, app, el }) => {
+    const now = todayAt(10);
+    const today = utils.toISODate(now);
+    const asked = [];
+    app.organize = day => {
+      asked.push(day);
+      const button = document.createElement('button');
+      button.type = 'button';
+      button.className = 'organize-btn';
+      button.dataset.organizeDay = day;
+      return button;
+    };
+    app.tasks = dayTasks(today).concat(
+      task('g', 'Ieri senza ora', { date: utils.addDays(today, -1) }),
+      task('h', 'Domani senza ora', { date: utils.addDays(today, 1) })
+    );
+    ui.render(now);
+    const head = el('agenda-day-body').querySelector('.day__head');
+    assert(head, 'titolo e pulsante insieme');
+    assertEqual(Array.from(head.children, child => [child.tagName, child.className]), [['H3', 'day__group'], ['BUTTON', 'organize-btn']]);
+    assertEqual([head.firstElementChild.textContent, head.lastElementChild.dataset.organizeDay], ['In giornata', today]);
+    assert(el('day-side-body').querySelector('.day__head > .organize-btn'), 'anche in «La tua giornata», sul computer');
+    assert(asked.length && asked.every(day => day === today), asked.join(', '));
+    asked.length = 0;
+    ui.step(-1);
+    assert(el('agenda-day-body').textContent.includes('Ieri senza ora'), 'ieri, con la sua attività in giornata');
+    assertEqual(el('agenda-day-body').querySelectorAll('.day__head').length, 0, 'in un giorno passato niente «Organizza»');
+    assert(asked.every(day => day >= today), 'e non lo chiede neanche: ' + asked.join(', '));
+    ui.step(2);
+    assertEqual(el('agenda-day-body').querySelector('.day__head .organize-btn').dataset.organizeDay, utils.addDays(today, 1), 'domani sì');
+    // Niente da mettere in fila: ui-organize.js non dà il pulsante, e resta il titolo da solo come prima
+    app.organize = () => null;
+    ui.render(now);
+    assertEqual(el('agenda-day-body').querySelectorAll('.day__head').length, 0);
+    assert(el('agenda-day-body').querySelector('.day__block > h3.day__group'), 'il titolo resta');
   });
 
   sideTest('resta su oggi quando nel calendario si sceglie un altro giorno', async ({ ui, app, el }) => {
