@@ -1,6 +1,6 @@
-# Organizza la giornata (passo 8.1 realizzato, gratuito; da provare sull'iPhone)
+# Organizza la giornata (passi 8.1 e 8.2 realizzati, gratuito; da provare sull'iPhone)
 
-Passo 8.1 di [P-008](../../docs/proposte/P-008.md), la prima metà del passo 3 dell'assistente ([assistente.md](assistente.md)): con un tocco su **«Organizza»** Aura mette in fila le attività del giorno senza ora negli spazi liberi tra gli impegni, con le pause. Prima mostra il piano, con le spunte; dopo il tocco su «Organizza (N)» l'avviso ha «Annulla». Sono regole dell'app: funziona senza internet e senza l'assistente, e al server non va niente.
+Passo 8.1 di [P-008](../../docs/proposte/P-008.md), la prima metà del passo 3 dell'assistente ([assistente.md](assistente.md)): con un tocco su **«Organizza»** Aura mette in fila le attività del giorno senza ora negli spazi liberi tra gli impegni, con le pause. Prima mostra il piano, con le spunte; dopo il tocco su «Organizza (N)» l'avviso ha «Annulla». Sono regole dell'app: funziona senza internet e senza l'assistente, e al server non va niente. Dal passo 8.2 lo stesso foglio si apre anche dicendolo ad Aura, nel foglio «Aura» (vedi «Dirlo ad Aura»).
 
 Regole pure in `js/organize.js` (`Aura.organize`), con i test in `tests/organize.test.js`; il pulsante, il foglio e i gesti in `js/ui-organize.js` (`Aura.organizeUI`), con i test in `tests/ui-organize.test.js`; il foglio `#organize-sheet` e il modello di riga `#organize-row-template` in `index.html`.
 
@@ -66,6 +66,15 @@ Con le stesse attività, lo stesso piano (`arrange()`):
 - `undo()` rimette giorno e ora di prima alle attività ancora come le ha lasciate il piano: da fare, senza ripetizione, con il giorno e l'ora del piano. Una che nel frattempo è stata completata o ha cambiato giorno o ora, qui o su un altro dispositivo, resta com'è: vince la modifica più recente, come per l'«Annulla» dell'assistente (revisione di Codex sulla PR 45).
 - Promemoria e sincronizzazione seguono come per ogni modifica.
 
+## Dirlo ad Aura (passo 8.2)
+- Con l'assistente acceso, nel foglio «Aura», scritte nel campo o dette con il microfono, frasi come **«organizza la giornata»**, **«organizzami domani»** o **«metti in fila le cose di oggi»** chiudono il foglio «Aura» e aprono «Organizza la giornata» per quel giorno, come il tocco su «Organizza».
+- Le riconosce `Aura.nlp.organizeIntent()` in `js/nlp.js`, prima del modello: **nessuna richiesta al server**, niente quota; scritte, funzionano anche senza internet (a voce serve internet per capire la registrazione, come sempre). Le regole e gli esempi sono in [linguaggio-naturale.md](linguaggio-naturale.md).
+- Il giorno si dice come per le attività («oggi», «domani», «dopodomani», «sabato», «il 15/11»), prima o dopo il comando; senza giorno vale oggi. Un giorno passato non si organizza: Aura risponde «Posso organizzare oggi o i giorni che vengono.» e il foglio «Aura» resta aperto.
+- Con altro nella frase («organizza la festa di Marco», «organizza oggi alle 10 la riunione») non è il comando: la frase va all'assistente, come prima.
+- **Il piano non si applica mai da solo**, con nessun permesso dell'assistente: serve sempre il tocco su «Organizza (N)».
+- Con l'assistente spento il foglio «Aura» chiede prima il consenso, come per ogni frase; dopo «Attiva» la frase apre il foglio.
+- Le frasi di Siri e di Claude non cambiano: arrivano mentre Aura è chiusa, e un piano si guarda a foglio aperto.
+
 ## Dati
 Nessun campo nuovo nelle attività, nessuna versione nuova dei dati. «La tua giornata» è `prefs.organize = { from: 'HH:MM', to: 'HH:MM' }`, ripulita da `storage.sanitizePrefs` con `organize.cleanDay()`: sul dispositivo, fuori dal backup e dalla sincronizzazione, come le altre preferenze.
 
@@ -80,14 +89,17 @@ Nessun campo nuovo nelle attività, nessuna versione nuova dei dati. «La tua gi
 - `js/organize.js`: `cleanDay`, `candidates`, `repeating`, `commitments`, `freeSpans`, `pack`, `arrange`, `plan`, `apply`, `undo` e le frasi (`rangeText`, `lateText`, `repeatsText`, `applyLabel`, `doneText`). Niente DOM, niente localStorage; `now` è un parametro.
 - `js/ui-organize.js`: `init(ctx)` restituisce `{ button, open, refresh, tick, isOpen, fit }`. `ctx.now()`, se c'è, è l'orologio (i test); `ctx.focusSession()` la sessione del focus; `ctx.remindersOn()` dice se i promemoria sono accesi.
 - `js/ui-agenda.js`: `group()` mette l'azione accanto al titolo di «In giornata», in `.day__head`, con `ctx.organizeButton(day, now)`.
+- Passo 8.2: `js/nlp.js` con `organizeIntent(testo, adesso)`, che restituisce `{ date }` oppure `null`; `js/ui-assistant.js` con `organizeFromText()`, la prima cosa che fa `sendMessage()` (scritto, a voce e dopo il consenso), che apre il foglio con `ctx.openOrganize(giorno)` di `app.js`.
 - `css/style.css`: `.organize-btn` con `.organize-btn--compact`, `.section__header.is-organize-stacked`, `.day__head` e il foglio (`.organize-*`).
 
 ## Test
 - `tests/organize.test.js`: chi entra e chi no, gli impegni con le volte che tornano (anche in un giorno oltre le 8 settimane dell'Agenda), gli spazi con le pause, il piano di esempio della proposta con le ore esatte, l'inizio di oggi dopo adesso e dopo il focus (anche in pausa e oltre mezzanotte), la giornata finita, le spunte tolte, l'ordine dell'urgenza e dell'energia, il modo trovato spostandole quando la fila dell'energia non ci sta (con l'esempio della revisione di Codex), l'ultima di uno spazio stretto, il tetto dei passi, 400 giornate a caso (mai sopra un impegno o nella sua pausa, ore tonde, dentro la giornata, oggi dopo adesso, ogni attività in un gruppo solo, chi resta fuori non ci sta davvero), il confronto con la prova di tutti i modi (la regola dell'ultima contro tutti gli ordini; `pack()` contro tutti i modi di dividerle tra gli spazi; `arrange()` contro chi entrerebbe provando ogni modo, nell'ordine dell'urgenza), `apply()` e `undo()` con le modifiche venute dopo, le frasi.
 - `tests/ui-organize.test.js`: il pulsante e quando non c'è, i tre modi nella riga del titolo (al pixel, con le regole del CSS copiate nel test, e una riga che non va a capo), il pulsante che si rifà quando la finestra cambia larghezza e si rimisura quando il testo cambia misura, la prima scelta fatta dal `ResizeObserver` senza la segnalazione «ResizeObserver loop», il fuoco dopo la chiusura del foglio, l'apertura da un tocco qualunque, le righe del foglio e le note, le spunte con il fuoco, «la tua giornata» con l'errore (che sparisce riaprendo il foglio), la giornata finita e «Organizza domani», il posto che manca, «Organizza (N)» con «Annulla» (anche dopo una modifica arrivata intanto), il piano che si rifà ogni minuto solo quando comincia più tardi e «Organizza (N)» che applica solo il piano mostrato (anche se intanto l'ora va avanti o un'attività prende un'ora altrove), il salvataggio che non riesce, il piano che segue l'app e il focus, la mezzanotte.
 - `tests/ui-agenda.test.js`: «Organizza» accanto a «In giornata» oggi e domani, mai in un giorno passato; oggi con solo attività in ritardo, accanto a «Con orario» o sopra la frase del giorno libero, anche in «La tua giornata».
+- Passo 8.2, `tests/nlp.test.js`: le frasi riconosciute, con il loro giorno, e quelle che restano all'assistente (con altro nella frase, troppo lunghe, vuote). `tests/ui-assistant.test.js`, sul foglio «Aura» finto: la frase scritta apre il foglio del giorno giusto senza nessuna richiesta al server e svuota il campo; un'altra frase va all'assistente come prima; un giorno passato ha la risposta di Aura; la frase detta a voce.
 
 ## Da verificare sull'iPhone
 - «Organizza» in Focus e in Agenda: si vede accanto al titolo senza mandarlo a capo; con il testo grande, sugli schermi stretti, la sola stellina, o il titolo con «Organizza» sopra e i numeri sotto.
 - Il foglio: i due orari con la rotella di iOS, le spunte, «Organizza (N)», l'avviso con «Annulla».
 - Con i promemoria accesi, l'avviso di un'attività organizzata arriva alla sua ora.
+- Nel foglio «Aura», scritto e a voce: «organizzami domani» apre subito «Organizza la giornata» di domani; «organizza la festa di Marco» resta all'assistente.

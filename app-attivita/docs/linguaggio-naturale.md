@@ -72,4 +72,19 @@ Cosa riconosce:
 - Testo vuoto.
 - Accenti nel titolo.
 
+**«Organizza la giornata» detto ad Aura** (P-008, passo 8.2; vedi [organizza-giornata.md](organizza-giornata.md)): `Aura.nlp.organizeIntent(testo, adesso)` restituisce `{ date }` oppure `null`.
+- Il comando all'inizio della frase, al più dopo «Aura», «per favore», «puoi», «potresti», «riesci a», «vuoi» e «mi»: «organizza», «organizzami», «organizzare», «riorganizza», «pianifica», «sistema», «metti in fila», «metti in ordine», nelle forme che si dicono a qualcuno («organizzi», «organizziamo»…).
+- Il giorno come per le attività, prima o dopo il comando; senza giorno, oggi.
+- Oltre al comando e al giorno possono restare solo parole come «la mia giornata», «le cose da fare», «i miei impegni», «il resto», «per favore», «grazie». Con altro («organizza la festa di Marco», «organizza oggi alle 10 la riunione», «organizza oggi e domani») è `null`: è un'attività, o una domanda per l'assistente.
+- Maiuscole, accenti, punteggiatura e spazi in più non contano. Una frase più lunga di 120 caratteri è `null`.
+
+| Testo | Giorno |
+|---|---|
+| "organizza la giornata" | 2026-10-29 (oggi) |
+| "organizzami domani" | 2026-10-30 |
+| "Aura, puoi organizzare la giornata di domani per favore?" | 2026-10-30 |
+| "metti in ordine le attività di lunedì" | 2026-11-02 |
+| "organizza giovedì" | 2026-11-05 (oggi è giovedì: il prossimo) |
+| "organizza la festa di Marco" | `null` |
+
 **Idea per dopo**: dettatura dentro l'app con la Web Speech API (`webkitSpeechRecognition`, `lang = 'it-IT'`), dove disponibile. Su iPhone è più affidabile la dettatura del Comando Rapido (vedi [promemoria-e-siri.md](promemoria-e-siri.md)).
