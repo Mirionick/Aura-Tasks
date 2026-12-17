@@ -540,6 +540,114 @@ test('apertura: senza messaggio si chiede una proposta; a lista vuota lo si dice
   assert.ok(promptOf(s.calls[2]).includes('Adesso non c\'è nessuna attività da fare.'), 'solo attività dei prossimi giorni');
 });
 
+/* ---------- «Dividi in passi» (P-009, passo 9.3) ---------- */
+
+const PRESENTAZIONE = { ref: 't1', title: 'Preparare la presentazione', duration: 120, energy: 'high', date: '2026-10-30', time: '10:00' };
+
+test('passi: la richiesta «steps» manda solo titolo, durata ed energia di un\'attività; niente ora, messaggio, memoria, calendario né codice', async () => {
+  const s = setup();
+  await s.register(CODE_A);
+  const body = chatBody({
+    kind: 'steps',
+    message: 'MESSAGGIO-DA-IGNORARE',
+    context: { minutes: 30, energy: 'medium' },
+    tasks: [{ ...PRESENTAZIONE, steps: [{ id: 'abcd1234', title: 'PASSO-GIA-SCRITTO', done: false }], note: 'NOTA-IN-PIU' }],
+    recent: [{ said: 'FRASE-DI-PRIMA', reply: 'Risposta.', did: ['add t1'] }]
+  });
+  const result = await s.call('POST', '/api/assistant/chat', { code: CODE_A, body });
+  assert.equal(result.status, 200);
+  const { input } = s.calls[0];
+  assert.deepEqual(input.messages.map(message => message.role), ['system', 'user']);
+  assert.ok(input.messages[0].content.includes('{"type":"steps","task":"t5","steps":['), 'le istruzioni spiegano l\'azione «steps»');
+  const user = input.messages[1].content;
+  assert.equal(user, [
+    'L\'utente ha toccato «Dividi in passi» su questa attività (sigla | titolo | durata | energia richiesta):',
+    't1 | Preparare la presentazione | 120 min | energia alta',
+    'Rispondi con UNA sola azione "steps" per t1, con i passi per farla. "minutes" è 0 ed "energy" è "none".'
+  ].join('\n'));
+  const sent = JSON.stringify(input);
+  for (const hidden of [CODE_A, hashOf(CODE_A), 'Bearer', 'MESSAGGIO-DA-IGNORARE', 'PASSO-GIA-SCRITTO', 'abcd1234', 'NOTA-IN-PIU', 'FRASE-DI-PRIMA', '2026-10-30', '10:00', '2026-10-29', '09:00', 'Adesso', 'Calendario', 'Ultima scelta']) {
+    assert.ok(!sent.includes(hidden), hidden + ' non deve arrivare al modello');
+  }
+  // Conta come un messaggio, non come una proposta all'apertura
+  assert.equal(result.data.left, ASSISTANT_LIMITS.messagesPerDay - 1);
+  assert.deepEqual([usageOf(s, CODE_A).messages, usageOf(s, CODE_A).opens], [1, 0]);
+  const clean = cleanChatInput(body);
+  assert.deepEqual([clean.message, clean.recent, clean.context, clean.now], ['', [], { minutes: null, energy: null }, null]);
+
+  // Una sola attività, valida: altrimenti 400, senza chiamare l'IA
+  const send = change => s.call('POST', '/api/assistant/chat', { code: CODE_A, body: chatBody({ kind: 'steps', ...change }) });
+  for (const tasks of [[], [PRESENTAZIONE, { ...PRESENTAZIONE, ref: 't2' }], [{ ...PRESENTAZIONE, energy: 'altissima' }], [{ ...PRESENTAZIONE, title: '   ' }]]) {
+    assert.equal((await send({ tasks })).status, 400, JSON.stringify(tasks).slice(0, 80));
+  }
+  assert.equal(s.calls.length, 1, 'le richieste non valide non arrivano all\'IA');
+  assert.equal((await send({ tasks: [PRESENTAZIONE], message: '' })).status, 200, 'senza messaggio va bene');
+  assert.equal((await send({ tasks: [PRESENTAZIONE], now: undefined })).status, 200, 'senza ora va bene');
+  assert.equal((await send({ tasks: [PRESENTAZIONE], now: { date: 'ieri', time: '25:99' } })).status, 200, 'un\'ora sbagliata non conta');
+  assert.equal((await s.call('POST', '/api/assistant/chat', { code: CODE_A, body: chatBody({ now: undefined }) })).status, 400, 'un messaggio senza ora no');
+});
+
+test('passi: l\'azione «steps» ricontrollata (sigla vera, da 2 a 8 passi, vuoti tolti, lunghi tagliati); con «Dividi in passi» solo lei', async () => {
+  const s = setup();
+  await s.register(CODE_A);
+  s.answer(() => modelReply({
+    say: 'Ecco i passi per «Riordinare la scrivania».',
+    actions: [
+      { type: 'steps', task: 't3', steps: ['  Togliere   tutto dal piano ', '', 42, null, 'Buttare le carte', 'P'.repeat(100)], altro: 'x' },
+      { type: 'steps', task: 't9', steps: ['Uno', 'Due'] },
+      { type: 'steps', task: 't1', steps: ['Uno solo'] },
+      { type: 'steps', task: 't1', steps: ['   ', '', 'Uno solo'] },
+      { type: 'steps', task: 't1', steps: 'Leggere, rispondere' },
+      { type: 'steps', steps: ['Uno', 'Due'] },
+      { type: 'steps', task: 't2', steps: Array.from({ length: 12 }, (_, i) => 'Passo ' + (i + 1)) }
+    ]
+  }));
+  const recent = [{ said: 'dividi la scrivania in passi', reply: 'Ecco i passi per «Riordinare la scrivania».', did: ['steps t3'] }];
+  const result = await s.call('POST', '/api/assistant/chat', { code: CODE_A, body: chatBody({ message: 'fanne di meno', recent }) });
+  assert.equal(result.status, 200);
+  assert.deepEqual(result.data.actions, [
+    { type: 'steps', task: 't3', steps: ['Togliere tutto dal piano', 'Buttare le carte', 'P'.repeat(ASSISTANT_LIMITS.stepLength - 1) + '…'] },
+    { type: 'steps', task: 't2', steps: Array.from({ length: ASSISTANT_LIMITS.steps }, (_, i) => 'Passo ' + (i + 1)) }
+  ]);
+  assert.equal(result.data.dropped, 5);
+  assert.deepEqual([ASSISTANT_LIMITS.steps, ASSISTANT_LIMITS.stepLength], [8, 80], 'da 2 a 8 passi di 80 caratteri (P-009)');
+  assert.ok(promptOf(s.calls[0]).includes('(ha proposto i passi di t3)'), 'la memoria breve sa dei passi proposti');
+
+  // «Dividi in passi»: una sola azione, «steps»; le altre si scartano, e tempo ed energia non valgono
+  s.answer(() => modelReply({
+    say: 'Ecco i passi.',
+    minutes: 30,
+    energy: 'low',
+    actions: [
+      { type: 'suggest', task: 't1', reason: 'Ci sta' },
+      { type: 'add', title: 'Comprare il proiettore' },
+      { type: 'steps', task: 't1', steps: ['Scrivere la scaletta', 'Fare le slide'] },
+      { type: 'steps', task: 't1', steps: ['Provarla a voce', 'Stamparla'] }
+    ]
+  }));
+  const steps = await s.call('POST', '/api/assistant/chat', { code: CODE_A, body: chatBody({ kind: 'steps', tasks: [PRESENTAZIONE] }) });
+  assert.deepEqual(steps.data.actions, [{ type: 'steps', task: 't1', steps: ['Scrivere la scaletta', 'Fare le slide'] }]);
+  assert.equal(steps.data.context, null);
+  assert.equal(steps.data.dropped, 3);
+  assert.equal(steps.data.say, 'Ecco i passi.');
+  s.answer(() => modelReply({ say: 'Ecco.', actions: [{ type: 'steps', task: 't2', steps: ['Uno', 'Due'] }] }));
+  const other = await s.call('POST', '/api/assistant/chat', { code: CODE_A, body: chatBody({ kind: 'steps', tasks: [PRESENTAZIONE] }) });
+  assert.deepEqual([other.data.actions, other.data.dropped], [[], 1], 'solo l\'attività mandata');
+});
+
+test('passi: 8 passi da 80 caratteri stanno nella risposta; lo schema e il limite dei token lo permettono', async () => {
+  const s = setup();
+  await s.register(CODE_A);
+  await s.call('POST', '/api/assistant/chat', { code: CODE_A, body: chatBody({ kind: 'steps', tasks: [PRESENTAZIONE] }) });
+  const { input } = s.calls[0];
+  const schema = input.response_format.json_schema.properties.actions.items;
+  assert.ok(schema.properties.type.enum.includes('steps'));
+  assert.deepEqual(schema.properties.steps, { type: 'array', items: { type: 'string' } });
+  // La risposta più lunga: 8 passi di 80 caratteri, con la frase. A 3 caratteri per token, per eccesso.
+  const longest = JSON.stringify({ say: 'Ecco i passi per «' + 'x'.repeat(60) + '».', minutes: 0, energy: 'none', actions: [{ type: 'steps', task: 't1', steps: Array.from({ length: 8 }, () => 'y'.repeat(80)) }] });
+  assert.ok(Math.ceil(longest.length / 3) <= ASSISTANT_LIMITS.maxTokens, longest.length + ' caratteri');
+});
+
 test('richiesta: attività oltre le 40 e titoli lunghi si tagliano; si tengono solo i campi previsti', () => {
   const tasks = Array.from({ length: 55 }, (_, i) => ({ ref: 't' + (i + 1), title: 'Attività ' + (i + 1), duration: 10, energy: 'low', date: null, time: null }));
   tasks[0].title = 'T'.repeat(300);

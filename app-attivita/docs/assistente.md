@@ -19,7 +19,7 @@ Ognuno si pubblica da solo e si prova sull'iPhone prima del successivo.
 | 0 | Prova tecnica: server con trascrizione, risposte, limiti e conteggi; pagina di prova; scelta del modello; tempo di CPU con 30 secondi di audio | pubblicato l'11 novembre 2026: server, database e app v10 (vedi "Risultati del passo 0"); da provare sull'iPhone |
 | 1 | Assistente scritto: striscia con la proposta, foglio «Aura» con il campo, consenso, permessi, elenco, memoria breve, frasi di Siri, proposta dell'IA all'apertura | pubblicato il 13 novembre 2026 con l'app v12 (vedi "Risultati del passo 1"); da provare sull'iPhone, insieme alle fasi 1 e 2a di [tre-modalita.md](tre-modalita.md) |
 | 2 | Voce: microfono nel foglio e sul volto di Aura, risposta a voce | fatto con il passo 3 di P-002, app v33 (vedi "Risultati del passo 2"); da provare sull'iPhone alla fine, con il server ripubblicato; il limite del corpo aspetta la misura dei 30 secondi |
-| 3 | Organizzare la giornata intorno agli impegni; spezzare un'attività grande in passi | organizzare la giornata: proposta [P-008](../../docs/proposte/P-008.md), passi 8.1 e 8.2 fatti, regole dell'app senza IA (vedi [organizza-giornata.md](organizza-giornata.md)): «Organizza» in Agenda, Focus e «La tua giornata», e le frasi come «organizzami domani» nel foglio «Aura», riconosciute prima del modello; da provare sull'iPhone. Spezzare un'attività in passi: proposta [P-009](../../docs/proposte/P-009.md), passi 9.3 (server) e 9.4 (app), dopo i passi di un'attività: 9.1 e 9.2 fatti, senza IA (vedi [passi.md](passi.md)) |
+| 3 | Organizzare la giornata intorno agli impegni; spezzare un'attività grande in passi | organizzare la giornata: proposta [P-008](../../docs/proposte/P-008.md), passi 8.1 e 8.2 fatti, regole dell'app senza IA (vedi [organizza-giornata.md](organizza-giornata.md)): «Organizza» in Agenda, Focus e «La tua giornata», e le frasi come «organizzami domani» nel foglio «Aura», riconosciute prima del modello; da provare sull'iPhone. Spezzare un'attività in passi: proposta [P-009](../../docs/proposte/P-009.md). I passi di un'attività (9.1 e 9.2, senza IA, vedi [passi.md](passi.md)) sono fatti; «Dividi in passi» ha il server pronto (9.3: la richiesta e l'azione `steps`, vedi "Server"), da pubblicare, e aspetta l'app (9.4) |
 
 - **Il passo 0 risponde con i fatti** alle domande aperte: il formato registrato dall'iPhone è accettato da Whisper? Ogni quanto iOS chiede il permesso del microfono? La voce si sblocca nell'app installata? Quanta CPU e quanto tempo servono? Come capisce l'italiano ogni modello?
 - **Il passo 0 non tocca l'interfaccia dell'app**: aggiunge solo una pagina di prova (`prove/voce.html`), aperta da un link provvisorio in fondo a Motivazione, che sparisce con il passo 2 (tolti entrambi con l'app v33).
@@ -115,6 +115,7 @@ Da fare 6 · Tempo 3 h · Fatte oggi 1
 - **Quando spariscono**: dopo 10 minuti, spegnendo l'assistente e con «Scollega questo dispositivo».
 - **Cosa conta come scambio**: i messaggi scritti, quelli a voce e le frasi di Siri. Le proposte all'apertura no.
 - **Server**: ne accetta al massimo 3 e ne taglia la lunghezza. La regola dei 10 minuti la applica l'app, con un test.
+  - Tra le cose fatte accetta `add`, `update`, `suggest`, `ask` e, dal passo 9.3 di P-009, `steps` («ha proposto i passi di t3»), che l'app manderà con il passo 9.4.
 - **Correzioni** (scelta dell'utente, 11 novembre 2026): una correzione come «no, facciamo alle 5» l'assistente la fa da solo, ma solo sull'attività che ha appena aggiunto in questa conversazione.
   - Vale cioè per un'aggiunta che sta negli scambi della memoria breve, se l'utente non ha toccato l'attività nel frattempo e «Aggiungere da solo» è acceso.
   - L'avviso dice cosa è cambiato e ha «Annulla» («Corretta: Chiamare il medico · Domani alle 17:00»). La correzione resta nell'elenco «Cosa ha fatto l'assistente».
@@ -241,7 +242,7 @@ Codice in `server/`, sullo stesso Worker di promemoria e Siri.
 | Richiesta | Riceve | Risponde |
 |---|---|---|
 | `POST /api/assistant/transcribe` | l'audio come **corpo della richiesta**, in testo base64 (`Content-Type: text/plain`), con il formato nell'intestazione `X-Audio-Type` | `{ text, seconds }` |
-| `POST /api/assistant/chat` | `{ kind, message, now, context, tasks, recent }` | `{ say, context, actions, left }` |
+| `POST /api/assistant/chat` | `{ kind, message, now, context, tasks, recent }` | `{ say, context, actions, dropped, left }` |
 
 - **Perché due richieste e non una**: il testo capito compare subito, e se l'IA non risponde resta utilizzabile con le regole.
 - **Audio senza analisi**: il telefono codifica la registrazione in base64. Il server legge il corpo con `readBody()`, che controlla la lunghezza, e lo passa a Whisper così com'è: niente JSON da analizzare, per restare nei 10 ms di CPU del piano gratuito. `X-Audio-Type` è tra le intestazioni ammesse dal CORS.
@@ -261,11 +262,15 @@ Codice in `server/`, sullo stesso Worker di promemoria e Siri.
   ]
 }
 ```
-- `kind`: `message` (scritto o a voce), `open` (proposta all'apertura, senza messaggio) oppure `siri`.
+- `kind`: `message` (scritto o a voce), `open` (proposta all'apertura, senza messaggio), `siri` oppure `steps` («Dividi in passi», qui sotto).
 - `now`: giorno e ora **locali** del telefono. Per una frase di Siri è il momento della dettatura.
 - `context`: l'ultima scelta di tempo ed energia.
 - `tasks`: solo le attività da fare, con sigle `t1`, `t2`… al posto degli id. L'app tiene la corrispondenza.
 - `recent`: la memoria breve.
+- **`kind: "steps"`** (P-009, passo 9.3): il pulsante «Dividi in passi» del foglio dell'attività, che l'app avrà con il passo 9.4.
+  - In `tasks` c'è **una sola** attività (l'app la chiama `t1`), con titolo, durata ed energia scritti nel foglio. Con nessuna o con più di una la richiesta non è valida (400) e il modello non si chiama.
+  - Ora (`now`), messaggio, memoria breve e ultima scelta non servono: se arrivano, il server non li tiene.
+  - Conta come un messaggio (vedi "Conteggi e limiti").
 
 ### La risposta
 ```json
@@ -292,12 +297,19 @@ Codice in `server/`, sullo stesso Worker di promemoria e Siri.
 | `update` | `task`, più solo i campi da cambiare tra `date`, `time`, `duration`, `energy`; `null` vuol dire «togli» (il modello scrive `"none"`) |
 | `complete` | `task` |
 | `delete` | `task` |
+| `steps` | `task`, `steps`: da 2 a 8 titoli di passi, nell'ordine in cui si fanno, ognuno fino a 80 caratteri (P-009, passo 9.3) |
+
+- **L'azione `steps`** si ricontrolla come le altre: la sigla deve esistere e `steps` deve essere un elenco. I titoli vuoti si tolgono, quelli lunghi si tagliano a 80 caratteri con «…», quelli dopo l'ottavo si lasciano; con meno di 2 passi l'azione si scarta. Con un messaggio («dividi la presentazione in passi») il modello sceglie l'attività tra quelle mandate, come per `update`.
+- **Con `kind: "steps"`** la risposta tiene una sola azione, la prima `steps` valida: tutte le altre contano in `dropped`. `context` è sempre `null`, perché tempo ed energia lì non c'entrano.
+- **Un'app senza il passo 9.4** che riceve l'azione `steps` la conta come scartata e risponde «Non ci sono riuscita: prova a dirlo in un altro modo», senza la frase del modello (test in `tests/assistant.test.js`). Così il server si può pubblicare prima che ogni telefono abbia l'app nuova.
 
 ### Cosa va al modello
 - Istruzioni fisse, il calendario dei prossimi 14 giorni, il messaggio, l'ora, le attività da fare (titolo, durata, energia, giorno, ora) e la memoria breve.
 - **Il calendario** lo calcola il server dalla data locale mandata dall'app: i modelli sbagliano i conti con le date.
 - **Le attività** vanno in due gruppi: «da fare adesso» (in ritardo, oggi, senza data) e «più avanti, da non proporre per adesso». Senza questa divisione il modello proponeva per adesso un'attività di domani.
 - **Le istruzioni** (`SYSTEM` in `server/src/assistant.js`) sono nate dalla prova sulle 40 frasi: eseguire senza chiedere conferma, mai le sigle nella frase, niente proposte non richieste, giorno vuoto se l'utente non lo nomina. Ogni ritocco va riprovato con `eval-assistant.mjs`.
+  - La riga dell'azione `steps` (P-009, passo 9.3) si prova con le frasi da 41 a 62 (`--only 41-62`): due frasi scritte ad Aura e 20 attività con «Dividi in passi». Lo script controlla che ci sia una sola azione `steps` sull'attività giusta, con da 2 a 8 passi, nessuno tagliato, ripetuto o uguale al titolo, ognuno con un verbo all'infinito. Con il modello vero si fa prima di pubblicare il server, dal PC del Product Owner (consuma la quota dell'account), con tutte le 62 frasi: la riga nuova sta nelle istruzioni di ogni messaggio, quindi si riprovano anche le prime 40.
+- **Con «Dividi in passi»** (`kind: "steps"`, P-009 passo 9.3): le stesse istruzioni fisse e una richiesta di tre righe, con titolo, durata ed energia di quell'attività. Niente ora, calendario, altre attività, memoria breve né ultima scelta: per i passi non servono, e costerebbero. Le istruzioni chiedono da 2 a 8 passi concreti, nell'ordine in cui si fanno, brevi e che cominciano con un verbo, mai il titolo ripetuto. Un test controlla la richiesta parola per parola.
 - **Il codice del dispositivo** serve solo a contare. Un test controlla che né il codice né la sua impronta compaiano in ciò che va al modello.
 - **Risposta del modello**: JSON, con `response_format` dove il modello lo supporta. Il server la ricontrolla (forma, lunghezze, elenco chiuso). Se non è valida risponde errore e l'app usa le regole; nessun secondo tentativo, che costerebbe.
 - **Whisper**: lingua italiana (`language: "it"`) e filtro del silenzio (`vad_filter: true`). Le frasi che Whisper inventa sul silenzio («Sottotitoli a cura di…») si scartano.
@@ -318,7 +330,8 @@ Codice in `server/`, sullo stesso Worker di promemoria e Siri.
 | Memoria breve | 3 scambi; di ognuno 500 caratteri dell'utente e 200 di Aura |
 | Registrazione | 30 secondi; corpo fino a 1,2 milioni di caratteri (circa 900 kB di audio) |
 | Risposta del modello | 350 token |
-| Per dispositivo, al giorno | 60 messaggi (Siri compreso), 8 proposte all'apertura, 5 minuti di voce |
+| Passi di un'azione `steps` | da 2 a 8, di 80 caratteri l'uno |
+| Per dispositivo, al giorno | 60 messaggi (Siri e «Dividi in passi» compresi), 8 proposte all'apertura, 5 minuti di voce |
 | Per indirizzo IP | 12 richieste al minuto (binding `RATE_LIMIT_ASSISTANT`) |
 | In tutto, al giorno | 8.500 neuroni su 10.000: il resto è margine |
 
@@ -719,7 +732,7 @@ Sull'iPhone, nell'elenco finale:
   - «Annulla» dall'elenco solo se l'attività non è cambiata;
   - la copia di 3 ore, la fascia della giornata e il tetto di 8;
   - `dropped` con la frase di riserva, e la pulizia dei dati salvati.
-- **Server**: `npm test` con un'IA finta (`env.AI`), che non consuma quota. Copre limiti, conteggi, tetto, risposta non valida, pulizia, il corpo dell'audio passato senza analisi, e che cosa va al modello.
+- **Server**: `npm test` con un'IA finta (`env.AI`), che non consuma quota. Copre limiti, conteggi, tetto, risposta non valida, pulizia, il corpo dell'audio passato senza analisi, e che cosa va al modello. Dal passo 9.3 di P-009 anche «Dividi in passi»: la richiesta con una sola attività, ciò che va al modello, la quota, l'azione `steps` ricontrollata e lo spazio nei 350 token.
 - **Interfaccia**, con Playwright in Edge e in WebKit «iPhone 13» e il server simulato: striscia e foglio con la stessa attività (20 aperture col caso vero); consenso; aggiunta automatica con la sua riga, elenco e «Annulla»; modifica che chiede; correzione sull'attività appena aggiunta e su un'altra; completare ed eliminare con la domanda; frasi di Siri con l'assistente acceso e spento, una e tre insieme, e con l'IA che non risponde; senza internet, a quota finita e con una risposta non valida; i due temi; `file://` senza errori. Per la voce (passo 2), in Chromium con il microfono finto: vedi "Risultati del passo 2".
 - **Apertura**: nessuna richiesta prima del primo disegno; intestazione e card visibili misurate prima e dopo; fotogrammi persi all'apertura confrontati con la v9; la striscia non sposta le card quando arriva la risposta.
 - **Voce sul PC**: Edge con microfono finto e un audio italiano, fino a Whisper vero.

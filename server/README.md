@@ -32,7 +32,8 @@ Tutto il resto resta sul telefono.
 - giorno e ora locali del telefono;
 - le attività **da fare** (in ritardo, di oggi, senza data e dei prossimi 7 giorni, al massimo 40): titolo, durata, energia, giorno e ora, con una sigla al posto dell'id;
 - gli ultimi scambi con l'assistente, fino a 3 e solo degli ultimi 10 minuti;
-- all'apertura di Aura, una richiesta senza messaggio per la proposta «da cui cominciare» (al massimo 8 al giorno).
+- all'apertura di Aura, una richiesta senza messaggio per la proposta «da cui cominciare» (al massimo 8 al giorno);
+- con «Dividi in passi» (P-009, nell'app dal passo 9.4), solo titolo, durata ed energia di quell'attività, senza ora, messaggio né scambi: conta come un messaggio.
 
 Non riceve mai le attività completate, punti e serie, né i backup. L'assistente si spegne dal suo interruttore nell'app; «Scollega questo dispositivo» cancella anche i conteggi. Cloudflare dichiara di non usare i contenuti per addestrare modelli e di trattarli solo per il tempo della risposta ([Data usage](https://developers.cloudflare.com/workers-ai/platform/data-usage/)).
 
@@ -87,14 +88,14 @@ Non riceve mai le attività completate, punti e serie, né i backup. L'assistent
   npm install --no-save @modelcontextprotocol/client@2.4.0 @modelcontextprotocol/sdk@1.32.2
   node scripts/prova-connettore.mjs
   ```
-- **Prova dei modelli** (`scripts/eval-assistant.mjs`): manda una quarantina di frasi italiane a ogni modello candidato e dice quante ne capisce, con neuroni e tempi.
+- **Prova dei modelli** (`scripts/eval-assistant.mjs`): manda una sessantina di frasi italiane a ogni modello candidato e dice quante ne capisce, con neuroni e tempi. Le frasi da 41 a 62 sono quelle di «Dividi in passi» (P-009, passo 9.3).
   ```
   npm run db:init:local
   npx wrangler dev --var ASSISTANT_EVAL:1
   node scripts/eval-assistant.mjs --models gemma,mistral,llama33
   ```
   `ASSISTANT_EVAL` vale solo qui: permette alla richiesta di scegliere il modello e aggiunge alla risposta token, neuroni e testo grezzo. **Non va mai messa sul server pubblicato.**
-  Una passata su questi tre modelli consuma circa 5.000 neuroni, cioè metà della quota del giorno; una sul solo modello in uso (`--models gemma`) circa 600. I risultati dell'11 novembre 2026 sono in `app-attivita/docs/assistente.md`.
+  Una passata su questi tre modelli con le prime 40 frasi consuma circa 5.000 neuroni, cioè metà della quota del giorno; una sul solo modello in uso (`--models gemma`) circa 600. Le 22 frasi di «Dividi in passi» si possono provare da sole con `--only 41-62`; prima di pubblicare il passo 9.3, però, si fa la passata intera sul modello in uso (`node scripts/eval-assistant.mjs --models gemma`, 62 frasi), perché la riga nuova delle istruzioni vale per ogni messaggio. I risultati dell'11 novembre 2026 sono in `app-attivita/docs/assistente.md`.
 
 ## API
 Il codice del dispositivo viaggia nell'intestazione `Authorization: Bearer <codice>`.
@@ -110,7 +111,7 @@ Il codice del dispositivo viaggia nell'intestazione `Authorization: Bearer <codi
 | `PUT /api/reminders` | Elenco completo dei promemoria del dispositivo (`id`, `at`, `fireAt`, `title`, `time`), con la fine del focus in corso |
 | `POST /api/push/test` | "Prova una notifica" |
 | `POST /api/assistant/transcribe` | Trascrive una registrazione. Il **corpo** è l'audio in testo base64 (`Content-Type: text/plain`), il formato sta in `X-Audio-Type`: solo `audio/mp4`, `audio/webm` o `audio/ogg` (anche con `;codecs=…`), gli stessi che l'app può mandare; gli altri ricevono 415. Il server controlla solo la lunghezza e passa il corpo a Whisper così com'è, con `language: "it"`, `vad_filter: true` e `condition_on_previous_text: false` (contro la frase che Whisper inventa quando la voce è tagliata a metà). Risponde `{ text, seconds }` |
-| `POST /api/assistant/chat` | Risponde a un messaggio: riceve `{ kind, message, now, context, tasks, recent }`, risponde `{ say, context, actions, left }`. Forma e regole in `app-attivita/docs/assistente.md` |
+| `POST /api/assistant/chat` | Risponde a un messaggio, o divide un'attività in passi (`kind: "steps"`): riceve `{ kind, message, now, context, tasks, recent }`, risponde `{ say, context, actions, dropped, left }`. Forma e regole in `app-attivita/docs/assistente.md` |
 | `POST /api/claude/code` | Un codice nuovo per collegare Claude, valido 10 minuti: `{ code, expiresAt }` |
 | `GET /api/claude` · `DELETE /api/claude` | Stato del collegamento (`{ links: [{ createdAt, usedAt }], code }`) · «Scollega Claude» |
 | `GET /api/account/config` | L'accesso con Google è attivo su questo server? `{ google }` |

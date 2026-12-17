@@ -1,11 +1,13 @@
 /*
- * Prova dei modelli dell'assistente su una quarantina di frasi italiane (vedi app-attivita/docs/assistente.md).
- * ATTENZIONE: chiama Workers AI davvero, quindi CONSUMA la quota gratuita dell'account (circa 40 messaggi per modello).
+ * Prova dei modelli dell'assistente su una quarantina di frasi italiane e, per «Dividi in passi» (P-009, passo 9.3), su
+ * 20 attività da dividere in passi (vedi app-attivita/docs/assistente.md).
+ * ATTENZIONE: chiama Workers AI davvero, quindi CONSUMA la quota gratuita dell'account (circa 60 messaggi per modello).
  *
  * Come si usa, dalla cartella server/:
  *   1. npm run db:init:local
  *   2. npx wrangler dev --var ASSISTANT_EVAL:1        (ASSISTANT_EVAL vale solo qui: mai sul server pubblicato)
  *   3. node scripts/eval-assistant.mjs [--models gemma,llama4,mistral,llama33] [--only 1,17,31] [--out risultati.json]
+ *      --only accetta anche intervalli: --only 41-62 prova solo «Dividi in passi».
  *
  * Per ogni modello dice quante frasi ha capito, dove ha sbagliato, quanti neuroni e quanto tempo servono a messaggio.
  * Adesso fisso: giovedì 29/10/2026 alle 9:00, come nei test.
@@ -27,7 +29,11 @@ const option = (name, fallback) => {
 };
 const SERVER = option('server', 'http://127.0.0.1:8787').replace(/\/+$/, '');
 const CHOSEN = option('models', 'gemma,llama4,mistral').split(',').map(name => name.trim()).filter(Boolean);
-const ONLY = option('only', '').split(',').map(Number).filter(Boolean);
+// «1,17,31» oppure «41-62»: i numeri delle frasi da provare
+const ONLY = option('only', '').split(',').flatMap(part => {
+  const [from, to] = part.split('-').map(Number);
+  return to ? Array.from({ length: Math.max(0, to - from + 1) }, (_, i) => from + i) : [from];
+}).filter(Boolean);
 const OUT = option('out', '');
 const PAUSE_MS = Number(option('pause', '300'));
 
@@ -123,6 +129,53 @@ const only = (type, task) => reply => {
 const nothing = reply => reply.actions.map(action => 'azione inattesa: ' + action.type);
 const NO_DAY = /\b(oggi|domani|dopodomani|stasera|luned|marted|mercoled|gioved|venerd|sabato|domenica|alle \d|ore \d)/i;
 
+// Un verbo all'infinito, anche con un pronome attaccato («Provarla»): come negli esempi delle istruzioni
+const VERB = /^\p{L}+(are|ere|ire|rre|(ar|er|ir|rr)(l[aeio]|gli\p{L}*|ne|si|ci|vi|mi|ti))$/iu;
+
+/** Una sola azione «steps», sull'attività indicata: da 2 a 8 passi, brevi, diversi tra loro e dal titolo, che cominciano con un verbo. */
+function steps(task, title) {
+  return reply => {
+    const found = of(reply, 'steps');
+    const problems = others(reply, 'steps');
+    if (found.length !== 1) return problems.concat('azioni «steps»: ' + found.length + ' invece di 1');
+    const action = found[0];
+    if (action.task !== task) problems.push('passi di ' + action.task + ' invece di ' + task);
+    const list = action.steps || [];
+    if (list.length < 2 || list.length > 8) problems.push(list.length + ' passi');
+    if (list.some(step => step.endsWith('…'))) problems.push('un passo era oltre gli 80 caratteri');
+    const lower = list.map(step => step.toLowerCase());
+    if (new Set(lower).size !== list.length) problems.push('passi ripetuti');
+    if (lower.includes(title.toLowerCase())) problems.push('un passo ripete il titolo');
+    const notVerb = list.filter(step => !VERB.test(step.split(' ')[0]));
+    if (notVerb.length) problems.push('non comincia con un verbo all\'infinito: «' + notVerb[0] + '»');
+    return problems;
+  };
+}
+
+/** Le 20 attività di «Dividi in passi»: ognuna da sola, come la manda il pulsante. */
+const TO_SPLIT = [
+  ['Preparare la presentazione', 120, 'high'],
+  ['Pulire la cucina', 45, 'medium'],
+  ['Organizzare il trasloco', 240, 'high'],
+  ['Fare la dichiarazione dei redditi', 90, 'high'],
+  ['Preparare la valigia per il weekend', 30, 'low'],
+  ['Studiare il capitolo 5 di storia', 60, 'medium'],
+  ['Scrivere la relazione mensile', 90, 'high'],
+  ['Organizzare la festa di compleanno di Luca', 120, 'medium'],
+  ['Riordinare l\'armadio', 60, 'medium'],
+  ['Preparare la cena per gli ospiti', 90, 'medium'],
+  ['Rinnovare il passaporto', 45, 'low'],
+  ['Cercare un nuovo appartamento', 120, 'medium'],
+  ['Fare il cambio di stagione', 90, 'medium'],
+  ['Prepararmi al colloquio di lavoro', 60, 'high'],
+  ['Lavare la macchina', 40, 'low'],
+  ['Pianificare le vacanze estive', 60, 'low'],
+  ['Montare la libreria nuova', 90, 'high'],
+  ['Fare la spesa della settimana', 40, 'low'],
+  ['Imparare il nuovo programma di contabilità', 120, 'high'],
+  ['Sistemare le foto delle vacanze', 60, 'low']
+].map(([title, duration, energy]) => ({ kind: 'steps', tasks: [{ ref: 't1', title, duration, energy, date: null, time: null }], expect: steps('t1', title) }));
+
 /* ---------- Le frasi ---------- */
 
 const CASES = [
@@ -173,7 +226,11 @@ const CASES = [
   // Apertura dell'app e Siri
   { kind: 'open', expect: reply => suggest()(reply).concat(/^(ciao|buongiorno|buonasera|buon pomeriggio)/i.test(reply.say) ? ['saluta, ma il saluto c\'è già'] : []) },
   { kind: 'open', tasks: TASKS.filter(task => ['t5', 't8'].includes(task.ref)), expect: reply => of(reply, 'suggest').map(action => 'propone ' + action.task + ', che non è da fare adesso') },
-  { kind: 'siri', message: 'domani alle 10 dentista', now: { date: '2026-10-28', time: '21:40' }, expect: add({ title: /dentista/i, not: NO_DAY, date: TODAY, time: '10:00' }) }
+  { kind: 'siri', message: 'domani alle 10 dentista', now: { date: '2026-10-28', time: '21:40' }, expect: add({ title: /dentista/i, not: NO_DAY, date: TODAY, time: '10:00' }) },
+  // «Dividi in passi» (P-009, passo 9.3): scritto ad Aura, e con il pulsante su 20 attività
+  { message: 'dividi la presentazione in passi', expect: steps('t5', 'Preparare la presentazione') },
+  { message: 'spezza in passi il riordino della scrivania', expect: steps('t3', 'Riordinare la scrivania') },
+  ...TO_SPLIT
 ].map((item, index) => ({ n: index + 1, kind: 'message', ...item }));
 
 /* ---------- Esecuzione ---------- */
@@ -201,13 +258,20 @@ async function post(path, { code, body, headers = {} }) {
   return { status: 429, data: null };
 }
 
-async function runModel(name) {
-  const model = MODELS[name];
+/** Un dispositivo nuovo: ognuno ha 60 messaggi al giorno, e le frasi sono di più. */
+async function newDevice() {
   const code = randomBytes(24).toString('base64url');
   const registered = await post('/api/devices', { code });
   if (registered.status !== 201) throw new Error('registrazione non riuscita: ' + registered.status + ' ' + JSON.stringify(registered.data));
+  return code;
+}
+
+async function runModel(name) {
+  const model = MODELS[name];
+  let code = await newDevice();
   const rows = [];
   for (const item of CASES.filter(entry => !ONLY.length || ONLY.includes(entry.n))) {
+    if (rows.length && rows.length % 50 === 0) code = await newDevice();
     const body = {
       kind: item.kind,
       message: item.message || '',
@@ -220,7 +284,8 @@ async function runModel(name) {
     const result = await post('/api/assistant/chat', { code, body, headers: { 'X-Assistant-Model': model } });
     const ms = Date.now() - started;
     const debug = (result.data && result.data.debug) || {};
-    const row = { n: item.n, kind: item.kind, message: item.message || '(apertura)', status: result.status, ms, neurons: debug.neurons, tokens: debug.tokens, say: '', actions: [], problems: [], raw: debug.raw };
+    const label = item.message || (item.kind === 'steps' ? 'Dividi in passi: ' + item.tasks[0].title : '(apertura)');
+    const row = { n: item.n, kind: item.kind, message: label, status: result.status, ms, neurons: debug.neurons, tokens: debug.tokens, say: '', actions: [], problems: [], raw: debug.raw };
     if (result.status === 200) {
       row.say = result.data.say;
       row.actions = result.data.actions;
