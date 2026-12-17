@@ -116,6 +116,15 @@
     assertEqual([asked.say, asked.modelSay], ['Puoi ripetere?', true], 'nessuna azione e niente scartato: la frase del modello');
   });
 
+  test('assistente: l\'azione «steps» del server (P-009, passo 9.3) senza il passo 9.4 nell\'app → «Non ci sono riuscita»', () => {
+    // Il server pubblicato con il passo 9.3 può rispondere a un telefono con l'app di prima: l'azione si conta scartata,
+    // e la frase del modello («Ecco i passi…») non compare, perché quei passi l'app non li mostra.
+    const result = plan([make({ title: 'Preparare la presentazione' })],
+      [{ type: 'steps', task: 't1', steps: ['Scrivere la scaletta', 'Preparare le slide'] }],
+      { extra: { say: 'Ecco i passi per «Preparare la presentazione».' } });
+    assertEqual([result.auto, result.ask, result.proposal, result.say, result.modelSay], [[], [], null, A.TEXTS.failed, false]);
+  });
+
   /* ---------- Un'ora senza giorno, Siri, freni ---------- */
 
   test('assistente: un\'ora senza giorno la decide l\'app, come l\'aggiunta rapida', () => {

@@ -35,6 +35,8 @@ export const ASSISTANT_LIMITS = {
   sayLength: 200,                  // frase dell'assistente
   reasonLength: 140,
   actions: 6,
+  steps: 8,                        // passi di un'azione «steps» (P-009, passo 9.3), almeno 2
+  stepLength: 80,                  // caratteri di un passo, come nell'app
   chatBody: 32 * 1024,             // caratteri
   audioChars: 1200000,             // corpo in base64: circa 900 kB di audio
   audioSeconds: 30,
@@ -46,7 +48,7 @@ export const ASSISTANT_LIMITS = {
 };
 const L = ASSISTANT_LIMITS;
 
-const KINDS = ['message', 'open', 'siri'];
+const KINDS = ['message', 'open', 'siri', 'steps'];
 const ENERGIES = ['low', 'medium', 'high'];
 const ENERGY_NAMES = { low: 'bassa', medium: 'media', high: 'alta' };
 // Solo i formati che registra il MediaRecorder dei browser (P-002, passo 3): mp4 l'iPhone, webm Chrome ed Edge, ogg
@@ -55,8 +57,8 @@ const AUDIO_TYPES = ['audio/mp4', 'audio/webm', 'audio/ogg'];
 const REF = /^t[1-9]\d{0,2}$/;
 const DATE = /^(\d{4})-(\d{2})-(\d{2})$/;
 const TIME = /^([01]\d|2[0-3]):[0-5]\d$/;
-const DID = /^(add|update|suggest|ask) t[1-9]\d{0,2}$/;
-const DID_NAMES = { add: 'ha aggiunto', update: 'ha cambiato', suggest: 'ha proposto', ask: 'ha chiesto conferma su' };
+const DID = /^(add|update|suggest|ask|steps) t[1-9]\d{0,2}$/;
+const DID_NAMES = { add: 'ha aggiunto', update: 'ha cambiato', suggest: 'ha proposto', ask: 'ha chiesto conferma su', steps: 'ha proposto i passi di' };
 const WEEKDAYS = ['domenica', 'lunedì', 'martedì', 'mercoledì', 'giovedì', 'venerdì', 'sabato'];
 const MONTHS = ['gennaio', 'febbraio', 'marzo', 'aprile', 'maggio', 'giugno', 'luglio', 'agosto', 'settembre', 'ottobre', 'novembre', 'dicembre'];
 const TOTAL = '*'; // riga del totale di tutti i dispositivi
@@ -136,15 +138,19 @@ function cleanExchange(item) {
 /**
  * La richiesta dell'app, ripulita: si tengono solo i campi previsti. null se i dati non sono validi.
  * Attività e scambi in più si tagliano; un'attività malformata rende non valida tutta la richiesta.
+ * `kind: "steps"` («Dividi in passi», P-009 passo 9.3): una sola attività, senza ora, messaggio, memoria breve né
+ * ultima scelta (se arrivano, non si tengono); di quell'attività al modello vanno solo titolo, durata ed energia.
  */
 export function cleanChatInput(body) {
   if (!body || typeof body !== 'object' || Array.isArray(body)) return null;
   const kind = KINDS.includes(body.kind) ? body.kind : null;
   const now = body.now && typeof body.now === 'object' ? body.now : {};
-  if (!kind || !isDate(now.date) || !isTime(now.time)) return null;
-  const message = kind === 'open' ? '' : cleanText(body.message).slice(0, L.messageLength);
-  if (kind !== 'open' && !message) return null;
-  const given = body.context && typeof body.context === 'object' ? body.context : {};
+  const timed = kind !== 'steps'; // i passi non dipendono dall'ora
+  if (!kind || (timed && (!isDate(now.date) || !isTime(now.time)))) return null;
+  const alone = kind === 'open' || kind === 'steps'; // senza messaggio
+  const message = alone ? '' : cleanText(body.message).slice(0, L.messageLength);
+  if (!alone && !message) return null;
+  const given = body.context && typeof body.context === 'object' && kind !== 'steps' ? body.context : {};
   const context = { minutes: minutesOf(given.minutes), energy: ENERGIES.includes(given.energy) ? given.energy : null };
   if (!Array.isArray(body.tasks)) return null;
   const refs = new Set();
@@ -155,8 +161,9 @@ export function cleanChatInput(body) {
     refs.add(task.ref);
     tasks.push(task);
   }
-  const recent = (Array.isArray(body.recent) ? body.recent : []).slice(-L.recent).map(cleanExchange).filter(Boolean);
-  return { kind, message, now: { date: now.date, time: now.time }, context, tasks, recent };
+  if (kind === 'steps' && body.tasks.length !== 1) return null;
+  const recent = kind === 'steps' ? [] : (Array.isArray(body.recent) ? body.recent : []).slice(-L.recent).map(cleanExchange).filter(Boolean);
+  return { kind, message, now: timed ? { date: now.date, time: now.time } : null, context, tasks, recent };
 }
 
 /* ---------- Ciò che va al modello ---------- */
@@ -171,6 +178,7 @@ const SYSTEM = [
   '- {"type":"complete","task":"t4"} l\'utente dice di aver già fatto un\'attività dell\'elenco.',
   '- {"type":"delete","task":"t6"} l\'utente chiede di togliere un\'attività dell\'elenco.',
   '- {"type":"suggest","task":"t3","reason":"...","alternatives":["t1"]} propone UNA attività tra quelle "da fare adesso" dell\'elenco, mai tra quelle "più avanti"; "reason" è il motivo in poche parole.',
+  '- {"type":"steps","task":"t5","steps":["Scrivere la scaletta","Preparare le slide","Provarla a voce"]} divide in passi un\'attività dell\'elenco, solo se l\'utente lo chiede ("dividi la presentazione in passi", "spezza le pulizie"): da 2 a 8 passi concreti, nell\'ordine in cui si fanno, ognuno breve (al massimo 80 caratteri) e che comincia con un verbo; mai un passo che ripete solo il titolo dell\'attività. In "say": "Ecco i passi per «Preparare la presentazione»."',
   '',
   'Regole:',
   '1. Esegui subito: se la richiesta è chiara metti l\'azione, senza chiedere conferma e senza fare domande. Fai solo ciò che l\'utente chiede.',
@@ -199,7 +207,7 @@ const REPLY_SCHEMA = {
       items: {
         type: 'object',
         properties: {
-          type: { type: 'string', enum: ['suggest', 'add', 'update', 'complete', 'delete'] },
+          type: { type: 'string', enum: ['suggest', 'add', 'update', 'complete', 'delete', 'steps'] },
           task: { type: 'string' },
           title: { type: 'string' },
           date: { type: 'string' },
@@ -207,7 +215,8 @@ const REPLY_SCHEMA = {
           duration: { type: 'integer' },
           energy: { type: 'string', enum: ['low', 'medium', 'high'] },
           reason: { type: 'string' },
-          alternatives: { type: 'array', items: { type: 'string' } }
+          alternatives: { type: 'array', items: { type: 'string' } },
+          steps: { type: 'array', items: { type: 'string' } }
         },
         required: ['type']
       }
@@ -235,11 +244,24 @@ function exchangeLine(exchange, index) {
 }
 
 /**
+ * «Dividi in passi» (P-009, passo 9.3): solo l'attività, con titolo, durata ed energia. Niente ora, calendario, altre
+ * attività né memoria breve: per i passi non servono, e costerebbero.
+ */
+function stepsRequest(task) {
+  return [
+    'L\'utente ha toccato «Dividi in passi» su questa attività (sigla | titolo | durata | energia richiesta):',
+    [task.ref, task.title, task.duration + ' min', 'energia ' + ENERGY_NAMES[task.energy]].join(' | '),
+    'Rispondi con UNA sola azione "steps" per ' + task.ref + ', con i passi per farla. "minutes" è 0 ed "energy" è "none".'
+  ].join('\n');
+}
+
+/**
  * I messaggi per il modello, costruiti solo dalla richiesta ripulita: istruzioni fisse, poi adesso, calendario,
  * ultima scelta di tempo ed energia, attività da fare, scambi recenti e la richiesta.
  */
 export function buildMessages(input) {
   const { kind, message, now, context, tasks, recent } = input;
+  if (kind === 'steps') return [{ role: 'system', content: SYSTEM }, { role: 'user', content: stepsRequest(tasks[0]) }];
   const lines = [];
   lines.push((kind === 'siri' ? 'Momento in cui l\'utente ha dettato la frase: ' : 'Adesso: ') + longDay(now.date) + ' ' + now.date.slice(0, 4) + ', ore ' + now.time + '.');
   lines.push('Calendario:');
@@ -350,6 +372,12 @@ function cleanAction(item, refs) {
     return Object.keys(action).length > 2 ? action : null;
   }
   if (item.type === 'complete' || item.type === 'delete') return task ? { type: item.type, task } : null;
+  if (item.type === 'steps') {
+    // Da 2 a 8 titoli: i vuoti si tolgono, i lunghi si tagliano, quelli oltre l'ottavo si lasciano
+    if (!task || !Array.isArray(item.steps)) return null;
+    const steps = item.steps.map(title => cut(cleanText(title), L.stepLength)).filter(Boolean).slice(0, L.steps);
+    return steps.length >= 2 ? { type: 'steps', task, steps } : null;
+  }
   return null; // elenco chiuso: tutto il resto si scarta
 }
 
@@ -363,14 +391,15 @@ export function sanitizeReply(raw, input) {
   if (!raw || typeof raw !== 'object' || (typeof raw.say !== 'string' && !Array.isArray(raw.actions))) return null;
   const refs = new Set(input.tasks.map(task => task.ref));
   const given = Array.isArray(raw.actions) ? raw.actions : [];
+  const onlySteps = input.kind === 'steps'; // «Dividi in passi»: una sola azione, «steps»; tempo ed energia non contano
   const actions = [];
   for (const item of given) {
-    if (actions.length >= L.actions) break;
+    if (actions.length >= (onlySteps ? 1 : L.actions)) break;
     const action = cleanAction(item, refs);
-    if (action) actions.push(action);
+    if (action && (!onlySteps || action.type === 'steps')) actions.push(action);
   }
-  const minutes = minutesOf(raw.minutes);
-  const energy = ENERGIES.includes(raw.energy) ? raw.energy : null;
+  const minutes = onlySteps ? null : minutesOf(raw.minutes);
+  const energy = !onlySteps && ENERGIES.includes(raw.energy) ? raw.energy : null;
   return {
     say: cut(cleanText(raw.say), L.sayLength),
     context: minutes || energy ? { minutes, energy } : null,
@@ -532,8 +561,9 @@ function modelFor(request, env) {
 }
 
 /**
- * Risponde a un messaggio (scritto, dettato o di Siri) oppure propone qualcosa all'apertura dell'app.
- * Al modello va solo ciò che costruisce buildMessages() dalla richiesta ripulita.
+ * Risponde a un messaggio (scritto, dettato o di Siri), propone qualcosa all'apertura dell'app oppure divide
+ * un'attività in passi (P-009, passo 9.3: conta come un messaggio). Al modello va solo ciò che costruisce
+ * buildMessages() dalla richiesta ripulita.
  */
 export async function chat(request, env, deps, deviceId) {
   if (!hasAI(env)) throw new HttpError(503, ASSISTANT_TEXTS.unavailable);
