@@ -589,6 +589,49 @@
     assertEqual(app.tasks, before, 'tutto com\'era');
   });
 
+  organizeTest('se intanto l\'ora va avanti, «Organizza (N)» mostra prima il piano di adesso e lo applica con un altro tocco', async ({ ui, app, el }) => {
+    app.tasks = sample();
+    ui.open(TODAY);
+    const first = () => planRows(el('organize-list'))[0][0];
+    assertEqual(first(), '09:45', 'alle 9:40 si parte dalle 9:45');
+    app.now = at(9, 46); // nessun disegno nel frattempo
+    el('organize-apply').click();
+    assertEqual(app.commits, 0, 'il piano che si vedeva non c\'è più: niente si salva');
+    assert(ui.isOpen(), 'il foglio resta aperto');
+    assertEqual(first(), '09:50', 'con il piano di adesso');
+    assertEqual(el('organize-status').textContent, 'Il piano è cambiato: ecco quello di adesso.');
+    el('organize-apply').click();
+    assertEqual(app.commits, 1, 'con un altro tocco si applica quello che si vede');
+    assertEqual(app.tasks.find(item => item.id === 'banca').time, '09:50');
+  });
+
+  organizeTest('anche se intanto un\'attività del piano prende un\'ora altrove, «Organizza (N)» mostra prima il piano nuovo', async ({ ui, app, el }) => {
+    app.tasks = [task('a', 'Prima', { date: TOMORROW }), task('b', 'Seconda', { date: TOMORROW })];
+    ui.open(TOMORROW);
+    app.tasks = app.tasks.map(item => (item.id === 'b' ? { ...item, time: '17:00' } : item)); // senza un disegno nel frattempo
+    el('organize-apply').click();
+    assertEqual(app.commits, 0, 'nel piano nuovo c\'è un\'attività in meno: niente si salva');
+    assertEqual(el('organize-status').textContent, 'Il piano è cambiato: ecco quello di adesso.');
+    el('organize-apply').click();
+    assertEqual(app.commits, 1);
+    assertEqual(app.tasks.map(item => [item.id, item.time]), [['a', '09:00'], ['b', '17:00']]);
+  });
+
+  organizeTest('ogni minuto, a foglio aperto, il piano di oggi si rifà solo se la giornata comincia più tardi', async ({ ui, app, el }) => {
+    app.tasks = sample();
+    ui.tick();
+    assert(!ui.isOpen() && el('organize-list').children.length === 0, 'a foglio chiuso niente');
+    ui.open(TODAY);
+    const row = el('organize-list').firstElementChild;
+    app.now = at(9, 44);
+    ui.tick();
+    assert(el('organize-list').firstElementChild === row, 'alle 9:44 si parte ancora dalle 9:45: le righe restano');
+    app.now = at(9, 45);
+    ui.tick();
+    assertEqual(planRows(el('organize-list'))[0][0], '09:50', 'alle 9:45 si parte dalle 9:50');
+    assertEqual(el('organize-status').textContent, '', 'senza frase: il piano si è solo spostato');
+  });
+
   organizeTest('«Annulla» lascia com\'è un\'attività cambiata intanto, per esempio da un altro dispositivo', async ({ ui, app, el }) => {
     app.tasks = [task('a', 'Prima', { date: TOMORROW }), task('b', 'Seconda', { date: TOMORROW })];
     ui.open(TOMORROW);

@@ -2865,6 +2865,7 @@
       if (agendaCtl) agendaCtl.tick(now); // la linea dell'ora in «Con orario», se il giorno scelto è oggi, e in «La tua giornata»
       if (computerCtl) computerCtl.renderFooter(); // «Sincronizzato alle 18:58» diventa «ieri alle 18:58» dopo mezzanotte
       if (challengesCtl) challengesCtl.tick(now); // «Hai tempo fino alle 18» diventa «Entro le 18»
+      if (organizeCtl) organizeCtl.tick(); // a foglio aperto, il piano di oggi parte sempre dopo adesso
       if (avatarCtl && activeTab === 'focus') avatarCtl.shown(); // alle 18 la domanda della sera, anche senza un disegno
     }
   }, 60 * 1000);

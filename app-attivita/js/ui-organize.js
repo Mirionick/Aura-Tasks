@@ -13,6 +13,7 @@
   let els = null;
   let day = null;        // il giorno del foglio aperto, 'YYYY-MM-DD'
   let excluded = new Set(); // gli id tolti dal piano con la spunta, finché il foglio resta aperto
+  let shown = null;      // il piano che si vede nel foglio (render()): «Organizza (N)» applica solo questo
   let fitter = null;     // il ResizeObserver sulle altre parti delle righe con il pulsante (fit())
   let watched = [];      // le parti che fitter guarda
   let placed = [];       // i pulsanti nelle righe, da rifare quando la finestra cambia larghezza
@@ -178,6 +179,14 @@
     if (isOpen()) render();
   }
 
+  /**
+   * Ogni minuto, dall'orologio di app.js: con il foglio aperto, se con l'ora che passa la giornata comincia più tardi (oggi
+   * si parte sempre dopo adesso, o dopo la fine del focus), il piano si rifà. Altrimenti niente cambia, e le righe restano.
+   */
+  function tick() {
+    if (isOpen() && current().begin !== shown.begin) render();
+  }
+
   /* ---------- Il foglio ---------- */
 
   function render() {
@@ -186,6 +195,7 @@
     if (day < today) day = today; // a mezzanotte, con il foglio aperto, il giorno passato diventa oggi
     const spot = focusedId();
     const result = current(now);
+    shown = result;
     const window = range();
     els.day.textContent = A.dayTitle(day, today);
     syncPicker(els.from, els.fromLabel, 'Dalle ', window.from);
@@ -364,8 +374,19 @@
   }
 
   /** «Organizza (N)»: il piano che si vede prende le sue ore; l'avviso con «Annulla» rimette tutto com'era. */
+  /** Le stesse attività alle stesse ore. */
+  const samePlan = (a, b) => a.items.length === b.items.length &&
+    a.items.every((item, i) => item.task.id === b.items[i].task.id && item.start === b.items[i].start);
+
   function onApply() {
     const result = current();
+    // Intanto il piano è cambiato (oggi l'ora è andata avanti, o sono cambiate le attività): prima si mostra quello nuovo,
+    // e con un altro tocco si applica. Così si applica sempre il piano che si vede.
+    if (!samePlan(result, shown)) {
+      render();
+      if (result.items.length) els.status.textContent = 'Il piano è cambiato: ecco quello di adesso.';
+      return;
+    }
     const done = O.apply(ctx.getState().tasks, result.items, day);
     if (!done.count) {
       render();
@@ -443,7 +464,7 @@
     placed = [];
     fitter = typeof ResizeObserver === 'function' ? new ResizeObserver(onResize) : null;
     window.addEventListener('resize', onWindowResize); // una volta sola anche se init() gira di nuovo (la stessa funzione)
-    return { button, open, refresh, isOpen, fit };
+    return { button, open, refresh, tick, isOpen, fit };
   }
 
   Aura.organizeUI = { init };
