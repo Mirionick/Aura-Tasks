@@ -204,6 +204,7 @@
   let agendaCtl = null;   // scheda Agenda a calendario (js/ui-agenda.js), pronta all'avvio
   let organizeCtl = null; // «Organizza» e il foglio «Organizza la giornata» (js/ui-organize.js, P-008), pronti all'avvio
   let stepsCtl = null; // il foglio «Passi» (js/ui-steps.js, P-009 passo 9.2), pronto all'avvio
+  let stepsToastId = null; // l'attività dell'avviso «Tutti i passi fatti», mentre si vede (vedi syncSteps)
   let motivationCtl = null; // livello, «La tua settimana» e «I tuoi numeri» (js/ui-motivation.js), pronti all'avvio
   let rewardsCtl = null;    // «I tuoi premi» e il foglio del premio (js/ui-rewards.js), pronti all'avvio
   let challengesCtl = null; // «Sfide di oggi», la card in Motivazione (js/ui-challenges.js), pronta all'avvio
@@ -251,7 +252,7 @@
     if (!saved) showToast(SAVE_FAILED, { duration: 6000 });
     scheduleReminderSync(); // con i promemoria spenti non fa nulla
     if (focusCtl) focusCtl.sync(); // l'attività del focus completata o eliminata: la sessione si chiude
-    if (stepsCtl) stepsCtl.sync(); // il foglio «Passi» aperto: le spunte di adesso, o si chiude
+    syncSteps(); // il foglio «Passi» aperto: le spunte di adesso, o si chiude
     if (syncCtl) syncCtl.changed(); // con l'accesso fatto, la modifica va all'account 3 secondi dopo l'ultima
     return saved;
   }
@@ -266,7 +267,7 @@
     render();
     scheduleReminderSync(); // con i promemoria attivi, il server riceve l'elenco nuovo
     if (focusCtl) focusCtl.sync();
-    if (stepsCtl) stepsCtl.sync();
+    syncSteps();
     if (syncCtl) syncCtl.changed(); // con l'accesso fatto, i dati importati vanno anche agli altri dispositivi
   }
 
@@ -285,7 +286,7 @@
     render();
     scheduleReminderSync();
     if (focusCtl) focusCtl.sync();
-    if (stepsCtl) stepsCtl.sync(); // un passo spuntato su un altro dispositivo
+    syncSteps(); // un passo spuntato, o tolto, su un altro dispositivo
     return true;
   }
 
@@ -851,7 +852,8 @@
   /**
    * Una spunta del foglio «Passi» o del focus (P-009, passo 9.2): si salva subito, senza avviso. Con l'ultimo passo fatto,
    * l'avviso «Tutti i passi fatti» offre «Completa», che completa l'attività come la sua spunta (punti, festa, «Annulla»);
-   * niente si completa da solo. Togliendo una spunta, quell'avviso sparisce. `host`: il foglio aperto che tiene l'avviso.
+   * niente si completa da solo. Togliendo una spunta, anche altrove, quell'avviso sparisce (syncSteps). `host`: il foglio
+   * aperto che tiene l'avviso.
    * Se il salvataggio non riesce, nel foglio resta l'avviso dell'errore, mai «Tutti i passi fatti» al suo posto.
    * Restituisce l'attività com'è adesso (null se non c'è più).
    */
@@ -868,10 +870,22 @@
     const progress = ST.progress(next);
     if (done && progress.done === progress.total) {
       showToast('Tutti i passi fatti', { action: 'Completa', host, kind: 'steps', onAction: () => completeFromSteps(id) });
-    } else if (!done && toastKind === 'steps') {
-      hideToast();
+      stepsToastId = id;
     }
     return next;
+  }
+
+  /**
+   * Dopo ogni modifica dei dati, anche da un altro dispositivo o da un'altra scheda: il foglio «Passi» con le spunte di
+   * adesso (o chiuso), e l'avviso «Tutti i passi fatti» solo finché è vero. Se un passo della sua attività torna da fare,
+   * o l'attività è completata o eliminata, l'avviso sparisce con il suo «Completa» (segnalazione di Codex sulla PR 50).
+   */
+  function syncSteps() {
+    if (stepsCtl) stepsCtl.sync();
+    if (toastKind !== 'steps') return;
+    const task = state.tasks.find(t => t.id === stepsToastId);
+    const progress = task && !task.done ? ST.progress(task) : null;
+    if (!progress || progress.done < progress.total) hideToast();
   }
 
   /**
@@ -2966,7 +2980,7 @@
     keepChallenges();
     render();
     if (focusCtl) focusCtl.sync();
-    if (stepsCtl) stepsCtl.sync();
+    syncSteps();
   });
 
   window.addEventListener('scroll', updateScrim, { passive: true });
