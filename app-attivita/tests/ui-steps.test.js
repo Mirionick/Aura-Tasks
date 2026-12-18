@@ -389,7 +389,7 @@
     }
   });
 
-  test('Passi nella pagina: senza risposta «Dividi in passi» lo dice e le righe restano; dopo la riapertura una risposta non conta', async () => {
+  test('Passi nella pagina: senza risposta «Dividi in passi» lo dice e le righe restano; dopo la riapertura o con un altro titolo una risposta non conta', async () => {
     const s = makeSplit();
     try {
       s.editor.load([{ id: 'aaaaaaa1', title: 'Cucina', done: false }], { checks: false });
@@ -415,6 +415,25 @@
       late.resolve({ ok: true, steps: ['Lavare i piatti', 'Asciugarli'] });
       await tick();
       assertEqual([s.editor.count(), s.note.hidden], [0, true]);
+      // Il titolo cambia mentre Aura pensa: la risposta era per il titolo di prima e non conta; si può chiedere di nuovo
+      const old = deferred();
+      s.state.next = () => old.promise;
+      s.button.click();
+      s.split.sync(); // senza cambi Aura pensa ancora
+      assertEqual(s.button.getAttribute('aria-busy'), 'true');
+      s.state.title = 'Cena con gli amici';
+      s.split.sync(); // come a ogni lettera del titolo
+      assertEqual([s.note.hidden, s.button.hasAttribute('aria-busy'), s.button.hasAttribute('aria-disabled')], [true, false, false]);
+      old.resolve({ ok: true, steps: ['Lavare i piatti', 'Asciugarli'] });
+      await tick();
+      assertEqual([s.editor.count(), s.note.hidden], [0, true], 'la risposta per il titolo di prima non tocca niente');
+      s.state.next = () => Promise.resolve({ ok: true, steps: ['Fare la spesa', 'Cucinare'] });
+      s.button.click();
+      await tick();
+      assertEqual([s.state.requests.slice(-1)[0].title, s.editor.count()], ['Cena con gli amici', 2]);
+      s.state.title = 'Cena con i colleghi';
+      s.split.sync();
+      assertEqual(s.note.textContent, 'Ecco 2 passi proposti: puoi cambiarli o toglierli. Si salvano con il foglio.', 'a risposta arrivata, la nota resta');
     } finally {
       s.done();
     }

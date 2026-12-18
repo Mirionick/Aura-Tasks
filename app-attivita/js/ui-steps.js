@@ -215,7 +215,8 @@
    * sua nota, sotto il gruppo), editor (quello di createEditor), canUse() (l'assistente acceso e il gruppo in vista),
    * fields() (titolo, durata ed energia scritti nel foglio), request(fields) (una promessa di { ok: true, steps } o di
    * { ok: false }), reveal(row) (facoltativo: porta in vista la prima riga proposta) }. Restituisce { sync, reset }:
-   * - sync(): il pulsante c'è solo con canUse() e un titolo scritto; è spento mentre Aura pensa e con 10 passi scritti;
+   * - sync(): il pulsante c'è solo con canUse() e un titolo scritto; è spento mentre Aura pensa e con 10 passi scritti.
+   *   Se mentre Aura pensa il titolo cambia, la risposta non conta più: era per il titolo di prima;
    * - reset(): a ogni apertura del foglio. Una risposta chiesta prima non tocca più niente.
    * I passi arrivati diventano righe «Proposto» (editor.propose): si salvano solo con il foglio. Senza risposta la nota
    * dice «Adesso non riesco: scrivi tu i passi.» (Aura.assistant.TEXTS.split), e le righe restano com'erano. Il pulsante
@@ -224,13 +225,22 @@
   function createSplit(els) {
     let round = 0;       // cresce a ogni richiesta e a ogni reset(): la risposta di un giro passato si ignora
     let pending = false;
+    let asked = '';      // il titolo della richiesta in corso
 
     function say(text) {
       els.note.textContent = text || '';
       els.note.hidden = !text;
     }
 
+    /** La risposta che Aura sta preparando non conta più. */
+    function drop() {
+      round += 1;
+      pending = false;
+      say(null);
+    }
+
     function sync() {
+      if (pending && els.fields().title !== asked) drop(); // i passi sarebbero per il titolo di prima
       els.button.hidden = !(els.canUse() && els.fields().title.trim());
       const off = pending || els.editor.filled() >= ST.LIMITS.sheetMax;
       if (off) els.button.setAttribute('aria-disabled', 'true');
@@ -240,9 +250,7 @@
     }
 
     function reset() {
-      round += 1;
-      pending = false;
-      say(null);
+      drop();
       sync();
     }
 
@@ -252,6 +260,7 @@
       const fields = els.fields();
       if (!fields.title.trim()) return;
       const mine = ++round;
+      asked = fields.title;
       pending = true;
       say(SPLIT.thinking);
       sync();
