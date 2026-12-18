@@ -57,7 +57,8 @@ body { padding-left: var(--side-w); }
   .tabbar__tab:not([aria-current]):hover { background: var(--hover); }
 }
 
-/* «Nuova attività» in cima alla barra laterale, sopra di lei */
+/* «Nuova attività» in cima alla barra laterale, sopra di lei. La barra è larga 236 px: la scritta cresce con il testo
+   del browser solo fino a 21 px, come le altre parti strette (--px-ui), così resta su una riga dentro la pillola */
 .fab {
   z-index: 36;
   top: 22px;
@@ -67,6 +68,7 @@ body { padding-left: var(--side-w); }
   justify-content: center;
   width: calc(var(--side-w) - 28px);
   height: 52px;
+  font-size: calc(16 * var(--px-ui));
 }
 
 /* In fondo alla barra laterale: l'account con la sincronizzazione (js/ui-computer.js) */

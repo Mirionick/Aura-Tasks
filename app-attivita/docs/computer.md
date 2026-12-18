@@ -15,7 +15,7 @@ Il passo 7.3 aggiunge le scorciatoie da tastiera, con l'interruttore per spegner
 
 ## La barra laterale
 - **La barra delle schede** (`#tabbar`, la stessa del telefono) diventa una barra a sinistra, larga 236 px e alta quanto la finestra: Focus, Agenda e Motivazione uno sotto l'altro, con la stessa pillola che scivola, in verticale (`translateY`).
-- **«Nuova attività»** (`#add-button`, lo stesso pulsante) sta in cima alla barra, sopra le schede. Apre lo stesso foglio di oggi; in Agenda propone il giorno scelto, come sul telefono.
+- **«Nuova attività»** (`#add-button`, lo stesso pulsante) sta in cima alla barra, sopra le schede. Apre lo stesso foglio di oggi; in Agenda propone il giorno scelto, come sul telefono. La barra è larga 236 px: la scritta cresce con il testo del browser solo fino a 21 px (`--px-ui`), così resta su una riga dentro il pulsante anche con il testo «molto grande».
 - **In fondo, l'account** (`#side-foot`): un pallino colorato, «Account» e lo stato della sincronizzazione in breve, su una riga. Apre il foglio «Account». Che cosa dice:
   - senza l'accesso: «Accedi per sincronizzare» (pallino grigio);
   - con l'accesso, la sincronizzazione in breve (`brief()` di `js/ui-sync.js`): «Sincronizzato alle 18:58» (verde), «Sincronizzo…» (viola), «Non ancora sincronizzato» (grigio), «Senza internet: riprovo da solo», «Server occupato: riprovo da solo», «Non ancora attiva sul server», «Ferma: troppi dati sul server», «Ferma fino a domani», «Risposta strana: riprovo più tardi», «Memoria del browser piena», «Accedi di nuovo con Google», «C'è una domanda per te» (ambra). Ogni frase sta in una riga (al massimo 34 caratteri, lo controlla un test). Le parole dicono lo stato a tutti; il pallino è solo per gli occhi (`aria-hidden`);

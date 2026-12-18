@@ -3015,8 +3015,10 @@ button.setting:not(:disabled):active { background: var(--hover); }
    ordine d'ora come «Con orario» (l'ora a sinistra). Le attività hanno la spunta, quadrata per non sembrare il «Fatto»
    delle card; gli impegni sono in grigio, tratteggiati come gli spazi liberi, e senza spunta. */
 .organize-day { margin: 0 2px; color: var(--text-2); font-size: calc(15 * var(--px)); font-weight: 650; }
-.organize-range { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; min-width: 0; margin: 0; padding: 0; border: 0; }
-.organize-range__picker { padding: 0 14px; }
+/* «Dalle» e «Alle» affiancati, larghi uguali; con il testo grande, quando uno dei due non ci starebbe intero, vanno uno
+   sotto l'altro (min-width: max-content decide quando), invece di tagliare l'orario */
+.organize-range { display: flex; flex-wrap: wrap; gap: 10px; min-width: 0; margin: 10px 0 0; padding: 0; border: 0; }
+.organize-range__picker { flex: 1 1 0; min-width: max-content; margin-top: 0; padding: 0 14px; }
 .organize-range__picker .date-picker__label { white-space: nowrap; font-variant-numeric: tabular-nums; }
 .organize-status { margin: 14px 2px 0; color: var(--text-2); font-size: calc(15 * var(--px)); line-height: 1.45; }
 .organize-status:empty { margin: 0; }
@@ -3800,7 +3802,8 @@ button.setting:not(:disabled):active { background: var(--hover); }
 }
 
 /* L'anello si adatta all'altezza dello schermo (38vh): su un iPhone SE titolo, anello e comandi stanno in una schermata */
-.focus__dial { position: relative; display: grid; place-items: center; flex: none; width: min(74vw, 38vh, 320px); aspect-ratio: 1; }
+/* --dial: il lato dell'anello, che segue lo schermo (le regole per gli schermi bassi cambiano lei, non width) */
+.focus__dial { --dial: min(74vw, 38vh, 320px); position: relative; display: grid; place-items: center; flex: none; width: var(--dial); aspect-ratio: 1; }
 .focus__ring { position: absolute; inset: 0; width: 100%; height: 100%; transform: rotate(-90deg); }
 .focus__track,
 .focus__arc { fill: none; stroke-width: 6; }
@@ -3819,7 +3822,9 @@ button.setting:not(:disabled):active { background: var(--hover); }
   font-variant-numeric: tabular-nums;
 }
 .focus__clock--hours { --clock-scale: .76; }
-.focus__state { min-height: 1.45em; font-size: calc(15 * var(--px)); font-weight: 700; color: var(--hero-text-2); font-variant-numeric: tabular-nums; }
+/* La riga sotto il tempo («Fino alle 20:00») cresce con il testo dell'iPhone fino a poco meno di un decimo del lato
+   dell'anello: oltre, sugli schermi piccoli, toccava il cerchio. Con il testo normale non cambia niente */
+.focus__state { min-height: 1.45em; font-size: min(calc(15 * var(--px)), calc(var(--dial) * .095)); font-weight: 700; color: var(--hero-text-2); font-variant-numeric: tabular-nums; }
 
 .focus__controls { display: grid; justify-items: center; gap: 14px; width: min(100%, calc(352 * var(--px))); }
 .focus__toggle {
@@ -3990,7 +3995,7 @@ button.setting:not(:disabled):active { background: var(--hover); }
     padding-bottom: calc(env(safe-area-inset-bottom, 0px) + 14px);
   }
   .focus__title { font-size: calc(20 * var(--px)); -webkit-line-clamp: 2; }
-  .focus__dial { width: min(64vw, 34vh, 320px); }
+  .focus__dial { --dial: min(64vw, 34vh, 320px); }
   .focus__controls { gap: 10px; }
   .focus__toggle { min-height: 52px; }
   .focus__btn { min-height: 48px; }
@@ -3998,7 +4003,7 @@ button.setting:not(:disabled):active { background: var(--hover); }
      Il tempo rimpicciolisce con l'anello (un quarto del suo lato, come senza passi); con le ore, di un quarto in più */
   .sheet--focus.has-step .focus__head { gap: 2px; }
   .sheet--focus.has-step .focus__step { margin-top: 0; }
-  .sheet--focus.has-step .focus__dial { width: min(64vw, 30vh, 320px); }
+  .sheet--focus.has-step .focus__dial { --dial: min(64vw, 30vh, 320px); }
   .sheet--focus.has-step .focus__clock { font-size: calc(var(--clock-scale) * clamp(35px, min(16vw, 7.5vh), 76px)); } /* px fisso: il timer segue già lo schermo */
 }
 
