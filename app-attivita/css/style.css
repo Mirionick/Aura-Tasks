@@ -2863,7 +2863,7 @@ button.setting:not(:disabled):active { background: var(--hover); }
 .setting__icon { color: var(--accent-text); }
 .setting__text { display: grid; gap: 1px; flex: 1; min-width: 0; }
 .setting__name { font-size: calc(16 * var(--px)); font-weight: 700; }
-.setting__state { font-size: calc(13.5 * var(--px)); font-weight: 600; color: var(--text-2); }
+.setting__state { font-size: calc(13.5 * var(--px)); font-weight: 600; color: var(--text-2); text-wrap: pretty; } /* mai una parola sola a capo */
 .setting__state[data-tone="on"] { color: var(--low); }
 .setting__go { width: 18px; height: 18px; color: var(--text-3); }
 /* Senza il server: la riga resta leggibile (lo stato dice perché), ma non si tocca */
@@ -3503,7 +3503,7 @@ button.setting:not(:disabled):active { background: var(--hover); }
 .panel > .switch-row + .fixed-row { margin-top: 4px; }
 .switch-row__text { display: grid; font-size: calc(15 * var(--px)); font-weight: 600; }
 .switch-row--main .switch-row__text { font-size: calc(17 * var(--px)); font-weight: 800; }
-.switch-row__hint { font-size: calc(13.5 * var(--px)); font-weight: 600; color: var(--text-2); }
+.switch-row__hint { font-size: calc(13.5 * var(--px)); font-weight: 600; color: var(--text-2); text-wrap: pretty; }
 /* La frase del consenso, subito sotto l'interruttore che accende l'assistente */
 .switch-row__note { margin: 2px 0 10px; font-size: calc(14.5 * var(--px)); color: var(--text-2); }
 .switch-row__hint[data-tone="on"] { color: var(--low); }
@@ -3808,13 +3808,17 @@ button.setting:not(:disabled):active { background: var(--hover); }
 /* Lunghezza dell'anello: 2π × 54. js/ui-focus.js sposta stroke-dashoffset a scatti, una volta al secondo, senza transizioni */
 .focus__arc { stroke: var(--progress-fill); stroke-linecap: round; stroke-dasharray: 339.292; stroke-dashoffset: 0; }
 .focus__readout { position: relative; display: grid; justify-items: center; gap: 4px; }
+/* Con le ore («1:30:00», tre cifre in più di «25:00» per due) il tempo è più piccolo di un quarto: largo come
+   «25:00», resta lontano dall'anello, anche sugli schermi bassi (js/ui-focus.js mette la classe) */
 .focus__clock {
-  font-size: clamp(40px, min(16vw, 8.5vh), 76px); /* px fisso: il timer segue già lo schermo */
+  --clock-scale: 1;
+  font-size: calc(var(--clock-scale) * clamp(40px, min(16vw, 8.5vh), 76px)); /* px fisso: il timer segue già lo schermo */
   font-weight: 800;
   line-height: 1;
   letter-spacing: -.02em;
   font-variant-numeric: tabular-nums;
 }
+.focus__clock--hours { --clock-scale: .76; }
 .focus__state { min-height: 1.45em; font-size: calc(15 * var(--px)); font-weight: 700; color: var(--hero-text-2); font-variant-numeric: tabular-nums; }
 
 .focus__controls { display: grid; justify-items: center; gap: 14px; width: min(100%, calc(352 * var(--px))); }
@@ -3991,11 +3995,11 @@ button.setting:not(:disabled):active { background: var(--hover); }
   .focus__toggle { min-height: 52px; }
   .focus__btn { min-height: 48px; }
   /* Con la riga del passo l'anello è un po' più piccolo e l'intestazione più stretta: la schermata resta ferma.
-     Il tempo rimpicciolisce con l'anello (un quarto del suo lato, come senza passi), così «1:30:00» non esce dal cerchio */
+     Il tempo rimpicciolisce con l'anello (un quarto del suo lato, come senza passi); con le ore, di un quarto in più */
   .sheet--focus.has-step .focus__head { gap: 2px; }
   .sheet--focus.has-step .focus__step { margin-top: 0; }
   .sheet--focus.has-step .focus__dial { width: min(64vw, 30vh, 320px); }
-  .sheet--focus.has-step .focus__clock { font-size: clamp(35px, min(16vw, 7.5vh), 76px); } /* px fisso: il timer segue già lo schermo */
+  .sheet--focus.has-step .focus__clock { font-size: calc(var(--clock-scale) * clamp(35px, min(16vw, 7.5vh), 76px)); } /* px fisso: il timer segue già lo schermo */
 }
 
 /* In pausa il tempo si attenua; a tempo finito «Completata» diventa il pulsante principale e l'anello sparisce */

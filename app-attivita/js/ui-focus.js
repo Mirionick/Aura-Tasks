@@ -308,6 +308,7 @@
     const clock = F.clockLabel(remaining);
     if (shown.clock !== clock) {
       write('clock', els.focusClock, clock);
+      els.focusClock.classList.toggle('focus__clock--hours', F.clockHasHours(clock)); // «1:30:00» respira nel cerchio
       // L'anello si accorcia a scatti, una volta al secondo, senza transizioni.
       els.focusArc.style.strokeDashoffset = String(RING * (1 - remaining / session.durationMs));
       // L'aurora sale con il tempo: passi di un decimo di punto percentuale, che a occhio non si vedono.

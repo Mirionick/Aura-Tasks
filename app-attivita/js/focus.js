@@ -167,6 +167,11 @@
     return (hours ? hours + ':' + pad(minutes) : pad(minutes)) + ':' + pad(seconds);
   }
 
+  /** Il tempo ha le ore («1:05:00» e non «24:59»)? Allora è più largo, e il focus lo scrive più piccolo nel cerchio. */
+  function clockHasHours(label) {
+    return String(label).split(':').length > 2;
+  }
+
   const FIT_SLACK_PX = 1; // scrollHeight e clientHeight sono arrotondati: un pixel di differenza non è contenuto da scorrere
 
   /**
@@ -214,6 +219,7 @@
     sanitizeLog,
     sanitizeSession,
     clockLabel,
+    clockHasHours,
     fitsWithoutScroll,
     auroraRise
   };

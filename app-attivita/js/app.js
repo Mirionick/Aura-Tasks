@@ -1993,7 +1993,7 @@
     unconfigured: 'Il server di Aura non è ancora configurato.'
   };
   const SUPPORT_NOTES = {
-    'ios-install': 'Su iPhone i promemoria funzionano con Aura aggiunta alla schermata Home (Condividi → "Aggiungi alla schermata Home") e aperta dall\'icona, con iOS 16.4 o successivo.',
+    'ios-install': 'Su iPhone i promemoria funzionano con Aura aggiunta alla schermata Home (Condividi → «Aggiungi alla schermata Home») e aperta dall\'icona, con iOS 16.4 o successivo.',
     unsupported: 'Questo browser non supporta le notifiche push.',
     denied: 'Le notifiche per Aura sono bloccate: riattivale nelle impostazioni (su iPhone: Impostazioni → Notifiche → Aura Tasks).'
   };
@@ -2083,8 +2083,8 @@
     const account = Boolean(accountCtl && accountCtl.state().signedIn); // il server tiene l'account: la frase lo dice
     els.footnoteText.textContent = Settings.privacyLine({ connected: Boolean(remote.code), assistantOn, claudeOn, account });
     els.siriText.textContent = assistantOn
-      ? 'Di\' "Ehi Siri, Aura" e detta l\'impegno: quando apri Aura, l\'assistente lo sistema secondo i suoi permessi.'
-      : 'Di\' "Ehi Siri, Aura" e detta l\'impegno: quando apri Aura lo trovi già compilato, da confermare.';
+      ? 'Di\' «Ehi Siri, Aura» e detta l\'impegno: quando apri Aura, l\'assistente lo sistema secondo i suoi permessi.'
+      : 'Di\' «Ehi Siri, Aura» e detta l\'impegno: quando apri Aura lo trovi già compilato, da confermare.';
     els.siriAssistantNote.hidden = !assistantOn;
     if (settingsCtl) settingsCtl.sync(); // le righe di «Impostazioni» dicono lo stato di adesso
     if (computerCtl) computerCtl.renderFooter(); // sul computer, l'account in fondo alla barra laterale

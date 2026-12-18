@@ -109,10 +109,15 @@
     ['manca', null, {}, 7].forEach(value => assertEqual(F.sanitizeLog(value), [], String(value)));
   });
 
-  test('focus.clockLabel: mm:ss, con le ore se servono, arrotondato per eccesso', () => {
+  test('focus.clockLabel: mm:ss, con le ore se servono, arrotondato per eccesso; clockHasHours riconosce le ore', () => {
     assertEqual(
       [F.clockLabel(25 * MIN), F.clockLabel(25 * MIN - 1), F.clockLabel(61 * 1000), F.clockLabel(0), F.clockLabel(-5), F.clockLabel(65 * MIN)],
       ['25:00', '25:00', '01:01', '00:00', '00:00', '1:05:00']
+    );
+    // Con le ore il focus scrive il tempo più piccolo (css .focus__clock--hours): dall'ora esatta in su, non prima
+    assertEqual(
+      [60 * MIN, 60 * MIN - 1000, 60 * MIN - 1, 90 * MIN, 59 * MIN, 0].map(ms => F.clockHasHours(F.clockLabel(ms))),
+      [true, false, true, true, false, false]
     );
   });
 
