@@ -1,7 +1,8 @@
 /*
- * Test dei passi nella pagina (js/ui-steps.js, P-009 passi 9.1 e 9.2; specifica in docs/passi.md): «2/5» sulla card, il
- * gruppo «Passi» del foglio (righe, spunte, Invio, Backspace, «Togli», il limite di 10) e il foglio «Passi». Con un
- * gruppo e un foglio finti che hanno gli stessi modelli e gli stessi id di quelli veri.
+ * Test dei passi nella pagina (js/ui-steps.js, P-009 passi 9.1, 9.2 e 9.4; specifica in docs/passi.md): «2/5» sulla
+ * card, il gruppo «Passi» del foglio (righe, spunte, Invio, Backspace, «Togli», il limite di 10, «Dividi in passi» con
+ * le righe «Proposto») e il foglio «Passi». Con un gruppo e un foglio finti che hanno gli stessi modelli e gli stessi id
+ * di quelli veri.
  */
 (function () {
   'use strict';
@@ -20,7 +21,7 @@
   }
 
   /** Il gruppo «Passi», come in index.html: elenco, «Aggiungi un passo», nota e modello di riga. */
-  function makeGroup() {
+  function makeGroup({ onChange = null } = {}) {
     const root = node('div', { attrs: { style: 'position:fixed;left:0;top:0;width:360px' } });
     const list = node('ol', { cls: 'step-rows' });
     const add = node('button', { cls: 'steps-add', text: 'Aggiungi un passo', attrs: { type: 'button' } });
@@ -41,8 +42,8 @@
     form.appendChild(node('button', { text: 'Salva', attrs: { type: 'submit' } }));
     root.appendChild(form);
     document.body.appendChild(root);
-    const editor = UI.createEditor({ list, add, note, template });
-    return { root, list, add, note, editor, submitted: () => submitted, done: () => root.remove() };
+    const editor = UI.createEditor({ list, add, note, template, onChange });
+    return { root, list, add, note, form, editor, submitted: () => submitted, done: () => root.remove() };
   }
 
   const rows = group => Array.from(group.list.querySelectorAll('.step-row'));
@@ -257,6 +258,237 @@
       assertEqual(group.add.getAttribute('aria-disabled'), 'true');
     } finally {
       group.done();
+    }
+  });
+
+  /* ---------- «Dividi in passi» (passo 9.4) ---------- */
+
+  const tick = () => new Promise(resolve => setTimeout(resolve, 0));
+  const isProposed = row => row.classList.contains('step-row--proposed');
+
+  /** Una promessa che il test risolve quando vuole: la risposta del server che arriva dopo. */
+  function deferred() {
+    const box = {};
+    box.promise = new Promise((resolve, reject) => {
+      box.resolve = resolve;
+      box.reject = reject;
+    });
+    return box;
+  }
+
+  test('Passi nella pagina: i passi proposti vanno dopo quelli scritti, al posto delle righe vuote, segnati «Proposto»', () => {
+    let changes = 0;
+    const group = makeGroup({ onChange: () => { changes += 1; } });
+    try {
+      group.editor.load([{ id: 'aaaaaaa1', title: 'Cucina', done: true }], { checks: true });
+      group.add.click();
+      group.add.click(); // due righe vuote
+      inputs(group)[2].focus(); // la seconda ha il fuoco: resta, perché qualcuno ci sta scrivendo
+      const before = changes;
+      const added = group.editor.propose(['Bagno', ' cucina ', 'Camera', 'bagno']);
+      assertEqual(added.length, 2);
+      assert(added[0] === rows(group)[2] && added[1] === rows(group)[3], 'restituisce le righe aggiunte, in fondo');
+      assertEqual(inputs(group).map(input => input.value), ['Cucina', '', 'Bagno', 'Camera'], 'la riga vuota senza fuoco sparisce');
+      assertEqual(rows(group).map(isProposed), [false, false, true, true]);
+      assertEqual(inputs(group).map(input => input.getAttribute('aria-label')), ['Passo 1', 'Passo 2', 'Passo 3, proposto', 'Passo 4, proposto']);
+      const tag = rows(group)[2].querySelector('.step-row__tag');
+      assertEqual([tag.textContent, tag.getAttribute('aria-hidden')], ['Proposto', 'true']);
+      assert(tag.parentElement.classList.contains('step-row__field') && tag.previousElementSibling === inputs(group)[2], '«Proposto» con il campo');
+      assert(tag.parentElement.nextElementSibling === rows(group)[2].querySelector('.step-row__remove'), 'prima di «Togli», come il campo');
+      assert(!rows(group)[2].querySelector('.check').hidden && !rows(group)[2].querySelector('.check__input').checked, 'da fare, con la spunta come le altre');
+      assert(changes > before, 'il foglio lo sa (onChange)');
+      assertEqual(group.editor.read(), [{ title: 'Cucina', done: true, id: 'aaaaaaa1' }, { title: '', done: false },
+        { title: 'Bagno', done: false }, { title: 'Camera', done: false }], 'si salvano come le altre, senza id');
+      assertEqual(group.editor.filled(), 3);
+      // Solo passi che ci sono già: niente cambia, nemmeno la riga vuota senza il fuoco
+      assertEqual(group.editor.propose(['bagno', 'CUCINA']), []);
+      assertEqual(group.editor.count(), 4);
+      document.activeElement.blur();
+      assertEqual(group.editor.propose(['bagno']), []);
+      assertEqual(inputs(group).map(input => input.value), ['Cucina', '', 'Bagno', 'Camera'], 'la riga vuota resta');
+      assertEqual(group.editor.room(), 7, 'le tre righe con un testo tengono il posto, quella vuota no');
+      // Una riga proposta si cambia e si toglie come le altre
+      rows(group)[3].querySelector('.step-row__remove').click();
+      assertEqual(inputs(group).map(input => input.getAttribute('aria-label')), ['Passo 1', 'Passo 2', 'Passo 3, proposto']);
+      // Fino a 10 in tutto
+      group.editor.load(Array.from({ length: 8 }, (_, i) => ({ title: 'Passo ' + (i + 1) })), { checks: false });
+      assertEqual(group.editor.propose(['A', 'B', 'C', 'D']).length, 2);
+      assertEqual([group.editor.count(), group.add.getAttribute('aria-disabled'), group.note.textContent], [10, 'true', 'Al massimo 10 passi.']);
+      assertEqual(group.editor.propose(['E', 'F']), [], 'pieno');
+      // Riaprendo il foglio non resta niente di proposto
+      group.editor.load([{ title: 'Uno' }], { checks: false });
+      assertEqual(rows(group).map(isProposed), [false]);
+    } finally {
+      group.done();
+    }
+  });
+
+  /**
+   * «Dividi in passi» con un gruppo finto: `state.canUse` e `state.title` fanno da assistente e da titolo del foglio,
+   * `state.next()` è la risposta di request(), `state.requests` le richieste, `state.reveals` le righe portate in vista.
+   */
+  function makeSplit() {
+    let split = null;
+    const group = makeGroup({ onChange: () => { if (split) split.sync(); } });
+    const button = node('button', { cls: 'steps-split', text: 'Dividi in passi', attrs: { type: 'button', hidden: '' } });
+    const note = node('p', { attrs: { hidden: '' } });
+    group.add.after(button);
+    group.note.after(note);
+    const state = { canUse: true, title: 'Preparare la presentazione', duration: 90, energy: 'high', next: null, requests: [], reveals: [] };
+    split = UI.createSplit({
+      button,
+      note,
+      editor: group.editor,
+      canUse: () => state.canUse,
+      fields: () => ({ title: state.title.trim(), duration: state.duration, energy: state.energy }),
+      request: fields => {
+        state.requests.push(fields);
+        return state.next();
+      },
+      reveal: row => state.reveals.push(row)
+    });
+    split.reset();
+    return { ...group, button, note, split, state };
+  }
+
+  test('Passi nella pagina: «Dividi in passi» c\'è solo con l\'assistente acceso e un titolo; mentre Aura pensa è spento', async () => {
+    const s = makeSplit();
+    try {
+      s.state.canUse = false;
+      s.split.sync();
+      assert(s.button.hidden, 'assistente spento: il pulsante non c\'è');
+      s.button.click();
+      assertEqual(s.state.requests, [], 'e nessuna richiesta');
+      s.state.canUse = true;
+      s.state.title = '   ';
+      s.split.sync();
+      assert(s.button.hidden, 'senza titolo');
+      s.button.click();
+      assertEqual(s.state.requests, [], 'e nessuna richiesta');
+      s.state.title = 'Preparare la presentazione';
+      s.split.sync();
+      assert(!s.button.hidden && !s.button.hasAttribute('aria-disabled'), 'con l\'assistente e un titolo');
+      const answer = deferred();
+      s.state.next = () => answer.promise;
+      s.button.click();
+      assertEqual(s.state.requests, [{ title: 'Preparare la presentazione', duration: 90, energy: 'high' }]);
+      assertEqual([s.button.getAttribute('aria-disabled'), s.button.getAttribute('aria-busy'), s.note.textContent, s.note.hidden],
+        ['true', 'true', 'Ci penso…', false]);
+      s.button.click();
+      assertEqual(s.state.requests.length, 1, 'un altro tocco mentre pensa non chiede di nuovo');
+      answer.resolve({ ok: true, steps: ['Scrivere la scaletta', 'Preparare le slide', 'Provarla a voce'] });
+      await tick();
+      assertEqual(inputs(s).map(input => input.value), ['Scrivere la scaletta', 'Preparare le slide', 'Provarla a voce']);
+      assertEqual(rows(s).map(isProposed), [true, true, true]);
+      assertEqual(s.note.textContent, 'Ecco 3 passi proposti: puoi cambiarli o toglierli. Si salvano con il foglio.');
+      assert(!s.button.hasAttribute('aria-disabled') && !s.button.hasAttribute('aria-busy'), 'di nuovo acceso');
+      assert(s.state.reveals.length === 1 && s.state.reveals[0] === rows(s)[0], 'la prima riga proposta in vista');
+      assertEqual(s.submitted(), 0, 'il foglio non si salva da solo');
+    } finally {
+      s.done();
+    }
+  });
+
+  test('Passi nella pagina: senza risposta «Dividi in passi» lo dice e le righe restano; dopo la riapertura o con un altro titolo, durata o energia una risposta non conta', async () => {
+    const s = makeSplit();
+    try {
+      s.editor.load([{ id: 'aaaaaaa1', title: 'Cucina', done: false }], { checks: false });
+      s.state.next = () => Promise.resolve({ ok: false });
+      s.button.click();
+      await tick();
+      assertEqual([inputs(s).map(input => input.value), s.note.textContent], [['Cucina'], 'Adesso non riesco: scrivi tu i passi.']);
+      s.state.next = () => Promise.reject(new Error('rete'));
+      s.button.click();
+      await tick();
+      assertEqual([s.note.textContent, s.editor.count()], [Aura.assistant.TEXTS.split, 1], 'anche se la richiesta si rompe');
+      s.state.next = () => Promise.resolve({ ok: true, steps: ['cucina'] });
+      s.button.click();
+      await tick();
+      assertEqual([s.note.textContent, s.editor.count()], [UI.SPLIT.same, 1], 'solo passi che ci sono già');
+      // Il foglio si riapre mentre Aura pensa: la risposta arriva dopo e non tocca il foglio nuovo
+      const late = deferred();
+      s.state.next = () => late.promise;
+      s.button.click();
+      s.editor.load([], { checks: false });
+      s.split.reset();
+      assertEqual([s.note.hidden, s.button.hasAttribute('aria-busy'), s.button.hasAttribute('aria-disabled')], [true, false, false]);
+      late.resolve({ ok: true, steps: ['Lavare i piatti', 'Asciugarli'] });
+      await tick();
+      assertEqual([s.editor.count(), s.note.hidden], [0, true]);
+      // Il titolo cambia mentre Aura pensa: la risposta era per il titolo di prima e non conta; si può chiedere di nuovo
+      const old = deferred();
+      s.state.next = () => old.promise;
+      s.button.click();
+      s.split.sync(); // senza cambi Aura pensa ancora
+      assertEqual(s.button.getAttribute('aria-busy'), 'true');
+      s.state.title = 'Cena con gli amici';
+      s.split.sync(); // come a ogni lettera del titolo
+      assertEqual([s.note.hidden, s.button.hasAttribute('aria-busy'), s.button.hasAttribute('aria-disabled')], [true, false, false]);
+      old.resolve({ ok: true, steps: ['Lavare i piatti', 'Asciugarli'] });
+      await tick();
+      assertEqual([s.editor.count(), s.note.hidden], [0, true], 'la risposta per il titolo di prima non tocca niente');
+      s.state.next = () => Promise.resolve({ ok: true, steps: ['Fare la spesa', 'Cucinare'] });
+      s.button.click();
+      await tick();
+      assertEqual([s.state.requests.slice(-1)[0].title, s.editor.count()], ['Cena con gli amici', 2]);
+      s.state.title = 'Cena con i colleghi';
+      s.split.sync();
+      assertEqual(s.note.textContent, 'Ecco 2 passi proposti: puoi cambiarli o toglierli. Si salvano con il foglio.', 'a risposta arrivata, la nota resta');
+      // Lo stesso con la durata e con l'energia, che la richiesta manda
+      for (const change of [() => { s.state.duration = 120; }, () => { s.state.energy = 'low'; }]) {
+        const pend = deferred();
+        s.state.next = () => pend.promise;
+        s.editor.load([], { checks: false });
+        s.button.click();
+        change();
+        s.split.sync();
+        assertEqual([s.note.hidden, s.button.hasAttribute('aria-busy')], [true, false]);
+        pend.resolve({ ok: true, steps: ['Uno', 'Due'] });
+        await tick();
+        assertEqual(s.editor.count(), 0, 'la risposta per i valori di prima non tocca niente');
+      }
+    } finally {
+      s.done();
+    }
+  });
+
+  test('Passi nella pagina: con 10 passi scritti «Dividi in passi» è spento; con un posto solo ne arriva uno', async () => {
+    const s = makeSplit();
+    try {
+      s.editor.load(Array.from({ length: 10 }, (_, i) => ({ id: 'aaaaaaa' + i, title: 'Passo ' + i, done: false })), { checks: false });
+      assertEqual(s.button.getAttribute('aria-disabled'), 'true');
+      s.button.click();
+      assertEqual(s.state.requests, [], 'spento: nessuna richiesta');
+      rows(s)[9].querySelector('.step-row__remove').click();
+      assert(!s.button.hasAttribute('aria-disabled'), 'con un passo in meno si riaccende');
+      s.state.next = () => Promise.resolve({ ok: true, steps: ['Nuovo', 'Altro'] });
+      s.button.click();
+      await tick();
+      assertEqual([s.editor.count(), s.note.textContent], [10, 'Ecco un passo proposto: puoi cambiarlo o toglierlo. Si salva con il foglio.']);
+      assertEqual(s.button.getAttribute('aria-disabled'), 'true');
+      // Pieno mentre Aura pensa (scritto a mano intanto)
+      rows(s)[9].querySelector('.step-row__remove').click();
+      const answer = deferred();
+      s.state.next = () => answer.promise;
+      s.button.click();
+      s.add.click();
+      inputs(s)[9].value = 'Scritto a mano';
+      answer.resolve({ ok: true, steps: ['Nuovo 2', 'Altro 2'] });
+      await tick();
+      assertEqual([s.editor.count(), s.note.textContent], [10, UI.SPLIT.full]);
+      // La riga che si sta scrivendo tiene il suo posto: con 9 passi e lei, non ne arriva un undicesimo
+      rows(s)[9].querySelector('.step-row__remove').click();
+      const later = deferred();
+      s.state.next = () => later.promise;
+      s.button.click();
+      s.add.click();
+      inputs(s)[9].focus();
+      assertEqual([s.editor.filled(), s.editor.room()], [9, 0]);
+      later.resolve({ ok: true, steps: ['Nuovo 3', 'Altro 3'] });
+      await tick();
+      assertEqual([s.editor.count(), inputs(s)[9].value, s.note.textContent], [10, '', UI.SPLIT.full]);
+    } finally {
+      s.done();
     }
   });
 

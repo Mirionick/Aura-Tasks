@@ -3,12 +3,13 @@
  * Prepara ciò che si manda al server (attività con sigle, memoria breve), ricontrolla la risposta con le regole del
  * modulo, decide che cosa è automatico e che cosa chiede secondo i permessi, applica, registra nell'elenco e annulla.
  * Niente DOM, niente localStorage, niente rete: l'ora è sempre un parametro, così i test sono ripetibili.
- * Regola fissa: completare ed eliminare non sono mai automatici, con nessun permesso.
+ * Regola fissa: completare ed eliminare non sono mai automatici, con nessun permesso; nemmeno i passi proposti da
+ * «Dividi in passi» (P-009, passo 9.4), che aspettano sempre un tocco.
  */
 (function (Aura) {
   'use strict';
 
-  const { utils, tasks: T, nlp, suggest: SG } = Aura;
+  const { utils, tasks: T, nlp, suggest: SG, steps: ST } = Aura;
 
   const ASSISTANT = {
     messageMax: 500,
@@ -17,6 +18,7 @@
     horizonDays: 7,      // oltre a in ritardo, oggi e senza data: i prossimi 7 giorni
     memory: { max: 3, ttlMs: 10 * 60 * 1000, said: 500, reply: 200 },
     autoMax: 3,          // più di 3 azioni automatiche nello stesso messaggio: diventano tutte domande
+    stepsMax: 8,         // passi di un'azione «steps» (P-009), come il server: da 2 a 8
     open: { reuseMs: 3 * 60 * 60 * 1000, perDay: 8, waitMs: 4000, returnMs: 30 * 60 * 1000 },
     log: { max: 50, keepMs: 30 * utils.DAY_MS },
     // Permessi e interruttori, all'inizio (aura-tasks:prefs.assistant). Senza consenso (consentAt) non parte niente.
@@ -29,11 +31,12 @@
   // Gli avvisi per le frasi della casella dicono da dove vengono; 'inbox' quando ci sono frasi di Siri e di Claude insieme.
   const FROM = { siri: 'Da Siri: ', claude: 'Da Claude: ', inbox: 'Da Siri e da Claude: ' };
   const LOG_TYPES = ['add', 'update', 'correct'];
-  const DID_TYPES = ['add', 'update', 'suggest', 'ask'];
+  const DID_TYPES = ['add', 'update', 'suggest', 'ask', 'steps'];
   const CHANGE_TYPES = ['add', 'update', 'complete', 'delete']; // le azioni che cambiano qualcosa (non le proposte)
 
   const TEXTS = {
     failed: 'Non ci sono riuscita: prova a dirlo in un altro modo.',
+    split: 'Adesso non riesco: scrivi tu i passi.', // «Dividi in passi» senza risposta (P-009, passo 9.4)
     nothingFits: 'Con questo tempo e questa energia non trovo niente di adatto.'
   };
 
@@ -141,6 +144,34 @@
     return { payload, refs };
   }
 
+  /**
+   * La richiesta di «Dividi in passi» dal foglio dell'attività (P-009, passo 9.4): solo titolo, durata ed energia
+   * scritti nel foglio, con la sigla `t1`. Niente ora, messaggio, memoria breve né altre attività (passo 9.3).
+   */
+  function buildStepsRequest({ title, duration, energy }) {
+    return {
+      kind: 'steps',
+      tasks: [{ ref: 't1', title: cut(clean(title), ASSISTANT.titleMax), duration, energy, date: null, time: null }]
+    };
+  }
+
+  /** I titoli di un'azione «steps», ripuliti come quelli del foglio: al massimo 8; null se ne restano meno di 2. */
+  function stepTitles(list) {
+    if (!Array.isArray(list)) return null;
+    const titles = list.map(title => ST.cleanTitle(title)).filter(Boolean).slice(0, ASSISTANT.stepsMax);
+    return titles.length >= 2 ? titles : null;
+  }
+
+  /** I passi proposti per `t1` nella risposta a buildStepsRequest(): la prima azione «steps» valida; null se non c'è. */
+  function stepsFrom(reply) {
+    const actions = Array.isArray(reply && reply.actions) ? reply.actions : [];
+    for (const action of actions) {
+      const titles = action && action.type === 'steps' && action.task === 't1' ? stepTitles(action.steps) : null;
+      if (titles) return titles;
+    }
+    return null;
+  }
+
   /* ---------- Tempo ed energia detti ---------- */
 
   /** La scelta di «Quanto tempo hai?» da salvare per dei minuti detti: la più vicina per difetto; da 120 in su «120+». */
@@ -172,8 +203,9 @@
    * - message: il testo dell'utente, letto anche con le regole di js/nlp.js;
    * - memory: la memoria breve (per le correzioni); choice: la scelta attuale di tempo ed energia.
    * Restituisce { auto, ask, proposal, context, say, modelSay }:
-   * - auto e ask: le azioni, già validate. Ognuna ha `kind` (add, update, complete, delete) e, se diventa domanda per
-   *   un freno, `brake` ('words', 'past', 'duplicate', 'many');
+   * - auto e ask: le azioni, già validate. Ognuna ha `kind` (add, update, complete, delete, steps) e, se diventa
+   *   domanda per un freno, `brake` ('words', 'past', 'duplicate', 'many'). I passi proposti (`steps`, P-009 passo
+   *   9.4) sono sempre una domanda, con `steps` (i titoli che ci stanno) ed `existing` (quanti passi ha già);
    * - proposal: { taskId, reason } solo se l'attività è tra tutte le candidate delle regole (Aura.suggest.candidates);
    * - say: la frase del modello quando vale (proposte, nessuna azione), oppure una frase dell'app; null se le frasi
    *   le scrive l'app dalle azioni (describeDone, askText).
@@ -199,6 +231,7 @@
     const entries = [];
     let invalid = 0;
     let unchanged = null; // la prima modifica che non cambia niente (l'attività è già così)
+    let none = null;      // i primi passi proposti che non si possono aggiungere (P-009, passo 9.4): 10 passi, o già tutti
     let proposal = null;
     let suggested = false;
 
@@ -210,6 +243,13 @@
         const fits = id && SG.candidates(tasks, { minutes: use.minutes, energy: use.energy, today, now }).some(task => task.id === id);
         // Il motivo del modello arriva spesso con la minuscola («è breve»): nel foglio comincia la riga.
         if (fits && !proposal) proposal = { taskId: id, reason: utils.capitalize(clean(action.reason)) || null };
+        return;
+      }
+      if (action.type === 'steps') {
+        const entry = planSteps(action, { refs, openTask });
+        if (!entry) invalid++;
+        else if (entry.none) none = none || entry;
+        else entries.push(entry);
         return;
       }
       let entry = null;
@@ -252,12 +292,30 @@
       } else if (unchanged && !proposal) {
         // Il modello direbbe «Ho spostato…», magari con un'ora letta a modo suo: ma non c'era niente da cambiare.
         say = '«' + unchanged.title + '» è già così.';
+      } else if (none && !proposal) {
+        say = '«' + none.title + '» ' + (none.none === 'full' ? 'ha già ' + none.count + ' passi: per aggiungerne, togline qualcuno.' : 'ha già questi passi.');
       } else {
         say = clean(reply && reply.say);
         modelSay = true;
       }
     }
     return { auto, ask, proposal, context, say, modelSay };
+  }
+
+  /**
+   * Un'azione «steps» (P-009, passo 9.4): i passi per un'attività da fare, sempre da confermare con un tocco («Aggiungi
+   * i passi»). Con dei passi già scritti vanno dopo, fino a 10, senza quelli che ha già (Aura.steps.addable). null se
+   * l'azione non vale (attività che non c'è o completata, meno di 2 passi); con `none` se non ne resta nessuno da
+   * aggiungere: 'full' (l'attività ha già 10 passi, `count`) o 'same' (li ha già tutti).
+   */
+  function planSteps(action, { refs, openTask }) {
+    const task = openTask(refs[action.task]);
+    const titles = task ? stepTitles(action.steps) : null;
+    if (!titles) return null;
+    const existing = ST.of(task).length;
+    const steps = ST.addable(ST.of(task).map(step => step.title), titles);
+    if (!steps.length) return { kind: 'steps', none: existing >= ST.LIMITS.sheetMax ? 'full' : 'same', count: existing, taskId: task.id, title: task.title };
+    return { kind: 'steps', taskId: task.id, title: task.title, steps, existing };
   }
 
   /**
@@ -523,7 +581,10 @@
     };
   }
 
-  /** Automatico o domanda, secondo i permessi. Completare ed eliminare: sempre una domanda. */
+  /**
+   * Automatico o domanda, secondo i permessi. Completare, eliminare e i passi proposti (P-009, decisione 6): sempre una
+   * domanda, con l'ultimo `return false`.
+   */
   function isAutomatic(entry, perms) {
     if (entry.brake) return false;
     if (entry.kind === 'add') return perms.autoAdd === true;
@@ -597,6 +658,35 @@
   function markUndone(log, ids) {
     const set = new Set(ids);
     return log.map(entry => (set.has(entry.id) ? { ...entry, undone: true } : entry));
+  }
+
+  /**
+   * «Aggiungi i passi» (P-009, passo 9.4): i passi proposti dopo quelli dell'attività, fino a 10 e senza quelli che ha
+   * già (anche se scritti dopo la domanda), da fare e con un id nuovo. Restituisce { status: 'ok', tasks, before, after,
+   * added }, oppure { status } 'gone' (l'attività non c'è più o è completata), 'full' (ha già 10 passi) o 'same' (li ha
+   * già tutti). `before` è null se l'attività non aveva il campo dei passi: «Annulla» lo toglie, come prima.
+   */
+  function applySteps(tasks, entry) {
+    const task = tasks.find(item => item.id === entry.taskId && !item.done);
+    if (!task) return { status: 'gone' };
+    const current = ST.of(task);
+    const fresh = ST.addable(current.map(step => step.title), entry.steps);
+    if (!fresh.length) return { status: current.length >= ST.LIMITS.sheetMax ? 'full' : 'same' };
+    const next = ST.withSteps(task, ST.fromSheet(current.concat(fresh.map(title => ({ title, done: false })))));
+    return {
+      status: 'ok',
+      tasks: tasks.map(item => (item === task ? next : item)),
+      before: ST.hasField(task) ? current : null,
+      after: ST.of(next),
+      added: fresh.length
+    };
+  }
+
+  /** «Annulla» di applySteps(): solo se l'attività è da fare e ha ancora i passi lasciati (`after`); altrimenti null. */
+  function undoSteps(tasks, taskId, { before, after }) {
+    const task = tasks.find(item => item.id === taskId);
+    if (!task || task.done || !ST.same(ST.of(task), after)) return null;
+    return tasks.map(item => (item === task ? ST.withSteps(task, before) : item));
   }
 
   /* ---------- Frasi scritte dall'app, dai dati veri ---------- */
@@ -687,7 +777,13 @@
    * (`log`, le righe di applyAuto) e le domande rimaste in attesa (`ask`).
    */
   function recallReply({ say = '', log = [], ask = [] }, today) {
-    return [clean(say)].concat(log.map(entry => recallDone(entry, today)), ask.map(entry => askText(entry, today))).filter(Boolean).join(' ');
+    return [clean(say)].concat(log.map(entry => recallDone(entry, today)), ask.map(entry => recallAsk(entry, today))).filter(Boolean).join(' ');
+  }
+
+  /** Una domanda nella memoria breve: i passi proposti con i loro titoli, così «fanne di meno» sa di quali si parla. */
+  function recallAsk(entry, today) {
+    if (entry.kind === 'steps') return 'Ho proposto i passi per «' + entry.title + '»: ' + entry.steps.join('; ') + '.';
+    return askText(entry, today);
   }
 
   /** La domanda di un'azione che aspetta un tocco: «Sposto «Palestra» a domani alle 18:00?», «Elimino «X»?». */
@@ -695,6 +791,10 @@
     const title = '«' + entry.title + '»';
     if (entry.kind === 'complete') return 'Segno ' + title + ' come fatta?';
     if (entry.kind === 'delete') return 'Elimino ' + title + '?';
+    if (entry.kind === 'steps') { // i titoli dei passi li mostra il foglio, sotto
+      const after = !entry.existing ? '' : entry.existing === 1 ? ', dopo quello che ha già' : ', dopo quelli che ha già';
+      return 'Ecco i passi per ' + title + after + ':';
+    }
     if (entry.kind === 'add') {
       const when = whenLabel(entry.value, today);
       if (entry.brake === 'duplicate') return 'C\'è già ' + title + ' · ' + when + ': la aggiungo lo stesso?';
@@ -715,6 +815,7 @@
     if (entry.kind === 'add') return 'Aggiungi';
     if (entry.kind === 'complete') return 'Fatto';
     if (entry.kind === 'delete') return 'Elimina';
+    if (entry.kind === 'steps') return 'Aggiungi i passi';
     return onlyMoved(entry.before, entry.value) ? 'Sposta' : 'Cambia';
   }
 
@@ -813,11 +914,15 @@
     addExchange,
     selectTasks,
     buildRequest,
+    buildStepsRequest,
+    stepsFrom,
     chipFor,
     contextOf,
     planReply,
     isAutomatic,
     applyAuto,
+    applySteps,
+    undoSteps,
     canUndo,
     undoEntries,
     addToLog,

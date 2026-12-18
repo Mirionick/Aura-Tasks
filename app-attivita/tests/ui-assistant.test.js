@@ -1,8 +1,10 @@
 /*
- * Test del foglio «Aura» nella pagina (js/ui-assistant.js): per ora le frasi che aprono «Organizza la giornata» (P-008,
- * passo 8.2; specifica in docs/organizza-giornata.md, «Dirlo ad Aura»). Con un foglio finto che ha gli stessi id di
- * quello vero, fuori dallo schermo, con il server, il microfono e il resto dell'app finti: ogni richiesta al server
- * passa da Aura.remote.api.chat, che qui conta le chiamate. Alla fine di ogni test tutto torna com'era.
+ * Test del foglio «Aura» nella pagina (js/ui-assistant.js): le frasi che aprono «Organizza la giornata» (P-008, passo
+ * 8.2; specifica in docs/organizza-giornata.md, «Dirlo ad Aura») e i passi proposti, nel foglio «Aura» e per il
+ * pulsante «Dividi in passi» (P-009, passo 9.4; docs/passi.md). Con un foglio finto che ha gli stessi id di quello
+ * vero, fuori dallo schermo, con il server, il microfono e il resto dell'app finti: ogni richiesta al server passa da
+ * Aura.remote.api.chat, che qui conta le chiamate. Alla fine di ogni test tutto torna com'era, anche la memoria
+ * dell'assistente nel localStorage.
  */
 (function () {
   'use strict';
@@ -47,18 +49,24 @@
 
   /**
    * Il foglio «Aura» acceso, con l'app finta: `app.organized` sono i giorni aperti in «Organizza la giornata»,
-   * `app.closed` i fogli chiusi, `app.chats` le richieste al server, `app.syncs` quante volte il foglio ha rifatto il
-   * microfono; `app.heard(text)` è un testo capito dalla voce.
+   * `app.closed` i fogli chiusi, `app.chats` le richieste al server (`app.payloads` che cosa mandano), `app.syncs` quante
+   * volte il foglio ha rifatto il microfono; `app.heard(text)` è un testo capito dalla voce. `app.tasks` sono i dati
+   * (`app.commits` i salvataggi); con `app.answer(payload)` il server risponde, altrimenti non risponde.
    */
   function assistantTest(name, body) {
     test('Foglio «Aura» (pagina): ' + name, async () => {
       const box = fixture();
-      const keep = { availability: Aura.remote.availability, chat: Aura.remote.api.chat, voice: Aura.voiceUI.init };
-      const app = { organized: [], closed: [], chats: [], heard: null, opened: [], syncs: 0 };
+      const keep = {
+        availability: Aura.remote.availability, chat: Aura.remote.api.chat, voice: Aura.voiceUI.init,
+        store: localStorage.getItem(Aura.storage.ASSISTANT_KEY)
+      };
+      localStorage.removeItem(Aura.storage.ASSISTANT_KEY); // niente memoria breve dei test di prima
+      const app = { organized: [], closed: [], chats: [], payloads: [], answer: null, heard: null, opened: [], syncs: 0, tasks: [], commits: 0 };
       Aura.remote.availability = () => 'ok';
-      Aura.remote.api.chat = async () => {
+      Aura.remote.api.chat = async (code, payload) => {
         app.chats.push('chat');
-        return { ok: false, status: 0, data: null };
+        app.payloads.push(payload);
+        return app.answer ? { ok: true, status: 200, data: app.answer(payload) } : { ok: false, status: 0, data: null };
       };
       Aura.voiceUI.init = voiceCtx => {
         app.heard = voiceCtx.heard;
@@ -74,9 +82,16 @@
       };
       try {
         const ui = Aura.assistantUI.init({
-          focusCtl: { setSuggestTitle() {}, currentChoice: () => prefs.suggest, isSuggestOpen: () => false },
-          getState: () => ({ tasks: [] }),
-          commit: () => true,
+          focusCtl: {
+            setSuggestTitle() {}, currentChoice: () => prefs.suggest, isSuggestOpen: () => false, refreshSuggestion() {},
+            showSuggested() {}, setSessionChoice() {}, openSuggest() {}
+          },
+          getState: () => ({ tasks: app.tasks }),
+          commit: tasks => {
+            app.tasks = tasks;
+            app.commits += 1;
+            return true;
+          },
           completeTask() {},
           onDelete() {},
           openAddSheet: text => app.opened.push(text),
@@ -96,11 +111,13 @@
           disconnect() {},
           openOrganize: date => app.organized.push(date)
         });
-        await body({ ui, app, el: id => document.getElementById(id) });
+        await body({ ui, app, prefs, el: id => document.getElementById(id) });
       } finally {
         Aura.remote.availability = keep.availability;
         Aura.remote.api.chat = keep.chat;
         Aura.voiceUI.init = keep.voice;
+        if (keep.store === null) localStorage.removeItem(Aura.storage.ASSISTANT_KEY);
+        else localStorage.setItem(Aura.storage.ASSISTANT_KEY, keep.store);
         box.remove();
       }
     });
@@ -152,5 +169,122 @@
     assertEqual(app.organized, [utils.addDays(today(), 1)]);
     assertEqual(app.chats, []);
     assertEqual(el('assist-input').value, 'bozza', 'a voce il campo non si tocca');
+  });
+
+  /* ---------- I passi proposti (P-009, passo 9.4) ---------- */
+
+  const STEPS = ['Scrivere la scaletta', 'Preparare le slide', 'Provarla a voce'];
+  const presentation = () => Aura.tasks.createTask({ title: 'Preparare la presentazione', duration: 90, energy: 'high', date: null, time: null, repeat: null }, Date.now());
+  const stepsAnswer = (steps = STEPS) => () => ({ say: 'Ecco i passi.', context: null, actions: [{ type: 'steps', task: 't1', steps }], dropped: 0, left: 41 });
+  const asks = el => Array.from(el('assist-asks').children);
+  const labels = li => Array.from(li.querySelectorAll('button')).map(button => button.textContent);
+  const press = (li, label) => Array.from(li.querySelectorAll('button')).find(button => button.textContent === label).click();
+  const listed = li => Array.from(li.querySelectorAll('.ask__steps li')).map(item => item.textContent);
+
+  assistantTest('«dividi in passi»: i passi aspettano «Aggiungi i passi», anche con tutti i permessi; «Annulla» li toglie', async ({ app, prefs, el }) => {
+    Object.assign(prefs.assistant, { autoAdd: true, autoEdit: true });
+    app.tasks = [presentation()];
+    app.answer = stepsAnswer();
+    await send(el, 'dividi la presentazione in passi');
+    assertEqual(app.commits, 0, 'niente si salva prima del tocco');
+    const [li] = asks(el);
+    assertEqual(asks(el).length, 1);
+    assertEqual(li.querySelector('.ask__text').textContent, 'Ecco i passi per «Preparare la presentazione»:');
+    assertEqual([listed(li), li.querySelector('.ask__steps').start], [STEPS, 1]);
+    assertEqual(labels(li), ['Aggiungi i passi', 'No']);
+    press(li, 'Aggiungi i passi');
+    assertEqual(app.commits, 1);
+    assertEqual(Aura.steps.of(app.tasks[0]).map(step => [step.title, step.done]), STEPS.map(title => [title, false]));
+    assertEqual([li.querySelector('.ask__done').textContent, labels(li)], ['Aggiunti.', ['Annulla']]);
+    assertEqual(app.closed, [], 'il foglio resta aperto');
+    press(li, 'Annulla');
+    assertEqual(app.commits, 2);
+    assert(!('steps' in app.tasks[0]), 'com\'era, senza il campo dei passi');
+    assertEqual(li.querySelector('.ask__done').textContent, 'Annullata.');
+  });
+
+  assistantTest('i passi proposti vanno dopo quelli che ci sono, fino a 10; «No» lascia tutto com\'è', async ({ app, el }) => {
+    const nine = Array.from({ length: 9 }, (_, i) => ({ id: 'abcdefg' + i, title: 'Passo ' + i, done: false }));
+    app.tasks = [{ ...presentation(), steps: nine }];
+    app.answer = stepsAnswer();
+    await send(el, 'spezza la presentazione in passi');
+    const [li] = asks(el);
+    assertEqual(li.querySelector('.ask__text').textContent, 'Ecco i passi per «Preparare la presentazione», dopo quelli che ha già:');
+    assertEqual([listed(li), li.querySelector('.ask__steps').start], [['Scrivere la scaletta'], 10], 'solo quello che ci sta, come decimo');
+    press(li, 'No');
+    assertEqual([app.commits, li.querySelector('.ask__done').textContent], [0, 'Va bene, lascio com\'è.']);
+  });
+
+  assistantTest('«Aggiungi i passi» dopo un cambio: solo quelli nuovi, e «Annulla» solo finché i passi restano quelli', async ({ app, el }) => {
+    app.tasks = [presentation()];
+    app.answer = stepsAnswer();
+    await send(el, 'dividi la presentazione in passi');
+    const [li] = asks(el);
+    // Intanto, da un altro foglio o dispositivo, uno dei passi proposti c'è già
+    app.tasks = [Aura.steps.withSteps(app.tasks[0], [{ id: 'abcdefgh', title: 'Preparare le slide', done: false }])];
+    press(li, 'Aggiungi i passi');
+    assertEqual(Aura.steps.of(app.tasks[0]).map(step => step.title), ['Preparare le slide', 'Scrivere la scaletta', 'Provarla a voce']);
+    assertEqual(li.querySelector('.ask__done').textContent, 'Aggiunti 2 passi su 3.');
+    app.tasks = [Aura.steps.check(app.tasks[0], 'abcdefgh', true)];
+    press(li, 'Annulla');
+    assertEqual([li.querySelector('.ask__done').textContent, app.commits], ['Non si può più annullare: l\'attività è cambiata.', 1]);
+    // Passi che ci sono già tutti: lo dice Aura, senza domanda
+    await send(el, 'dividi la presentazione in passi');
+    assertEqual([asks(el).length, el('assist-say').textContent], [0, '«Preparare la presentazione» ha già questi passi.']);
+    // Intanto l'attività ha già tutti i passi proposti: niente da aggiungere, niente salvato
+    app.answer = stepsAnswer(['Prenotare la sala', 'Mandare l\'invito']);
+    await send(el, 'dividi la presentazione in passi');
+    const [same] = asks(el);
+    app.tasks = [Aura.steps.withSteps(app.tasks[0], Aura.steps.of(app.tasks[0]).concat([
+      { id: 'abcdefg1', title: 'prenotare la sala', done: false }, { id: 'abcdefg2', title: 'Mandare l\'invito', done: true }]))];
+    press(same, 'Aggiungi i passi');
+    assertEqual([same.querySelector('.ask__done').textContent, app.commits], ['Ha già questi passi.', 1]);
+    // Un'attività completata intanto
+    app.answer = stepsAnswer(['Stampare le note', 'Provare il proiettore']);
+    await send(el, 'dividi la presentazione in passi');
+    const [again] = asks(el);
+    app.tasks = app.tasks.map(task => ({ ...task, done: true }));
+    press(again, 'Aggiungi i passi');
+    assertEqual([again.querySelector('.ask__done').textContent, app.commits], ['Questa attività non c\'è più.', 1]);
+  });
+
+  assistantTest('nella memoria breve i passi proposti sono «steps t1»: il messaggio dopo sa di quale attività si parla', async ({ app, el }) => {
+    app.tasks = [presentation()];
+    app.answer = stepsAnswer();
+    await send(el, 'dividi la presentazione in passi');
+    app.answer = () => ({ say: 'Va bene.', context: null, actions: [], dropped: 0, left: 40 });
+    await send(el, 'fanne di meno');
+    assertEqual(app.payloads.length, 2);
+    assertEqual(app.payloads[1].recent[0].did, ['steps t1']);
+    assert(app.payloads[1].recent[0].reply.includes('Scrivere la scaletta; Preparare le slide'), 'con i titoli proposti');
+  });
+
+  assistantTest('«Dividi in passi» del foglio dell\'attività: solo titolo, durata ed energia; niente memoria e niente salvato', async ({ ui, app, prefs, el }) => {
+    const fields = { title: 'Preparare la presentazione', duration: 90, energy: 'high' };
+    app.answer = stepsAnswer();
+    assertEqual(await ui.splitSteps(fields), { ok: true, steps: STEPS });
+    assertEqual(app.payloads, [{ kind: 'steps', tasks: [{ ref: 't1', title: 'Preparare la presentazione', duration: 90, energy: 'high', date: null, time: null }] }]);
+    assertEqual(app.commits, 0);
+    assertEqual(Aura.storage.loadAssistant().left.count, 41, 'conta come un messaggio: «Ne restano» segue il server');
+    const fail = { ok: false };
+    app.answer = () => ({ say: 'Non so.', context: null, actions: [], dropped: 0, left: 40 });
+    assertEqual(await ui.splitSteps(fields), fail, 'una risposta senza passi');
+    app.answer = null;
+    assertEqual(await ui.splitSteps(fields), fail, 'il server non risponde');
+    app.answer = () => ({ say: 'Fatto.', context: null, actions: [], dropped: 0, left: 39 });
+    await send(el, 'ciao');
+    assertEqual(app.payloads[app.payloads.length - 1].recent, [], 'le richieste di «Dividi in passi» non entrano nella memoria breve');
+    prefs.assistant.enabled = false;
+    const before = app.chats.length;
+    assertEqual(await ui.splitSteps(fields), fail);
+    assertEqual(app.chats.length, before, 'assistente spento: nessuna richiesta');
+  });
+
+  assistantTest('da Siri e da Claude i passi restano fuori: la frase va nel foglio «Nuova attività», come prima', async ({ ui, app, el }) => {
+    app.tasks = [presentation()];
+    app.answer = stepsAnswer();
+    const outcome = await ui.handleSiri([{ id: 's1', text: 'dividi la presentazione in passi', source: 'siri', createdAt: Date.now() }]);
+    assertEqual(outcome, { done: [], fallback: ['s1'] });
+    assertEqual([app.commits, asks(el).length], [0, 0]);
   });
 })();
