@@ -216,7 +216,7 @@
    * fields() (titolo, durata ed energia scritti nel foglio), request(fields) (una promessa di { ok: true, steps } o di
    * { ok: false }), reveal(row) (facoltativo: porta in vista la prima riga proposta) }. Restituisce { sync, reset }:
    * - sync(): il pulsante c'è solo con canUse() e un titolo scritto; è spento mentre Aura pensa e con 10 passi scritti.
-   *   Se mentre Aura pensa il titolo cambia, la risposta non conta più: era per il titolo di prima;
+   *   Se mentre Aura pensa cambiano il titolo, la durata o l'energia, la risposta non conta più: era per quelli di prima;
    * - reset(): a ogni apertura del foglio. Una risposta chiesta prima non tocca più niente.
    * I passi arrivati diventano righe «Proposto» (editor.propose): si salvano solo con il foglio. Senza risposta la nota
    * dice «Adesso non riesco: scrivi tu i passi.» (Aura.assistant.TEXTS.split), e le righe restano com'erano. Il pulsante
@@ -225,7 +225,8 @@
   function createSplit(els) {
     let round = 0;       // cresce a ogni richiesta e a ogni reset(): la risposta di un giro passato si ignora
     let pending = false;
-    let asked = '';      // il titolo della richiesta in corso
+    let asked = '';      // titolo, durata ed energia della richiesta in corso
+    const snapshot = fields => JSON.stringify([fields.title, fields.duration, fields.energy]);
 
     function say(text) {
       els.note.textContent = text || '';
@@ -240,7 +241,7 @@
     }
 
     function sync() {
-      if (pending && els.fields().title !== asked) drop(); // i passi sarebbero per il titolo di prima
+      if (pending && snapshot(els.fields()) !== asked) drop(); // i passi sarebbero per l'attività com'era prima
       els.button.hidden = !(els.canUse() && els.fields().title.trim());
       const off = pending || els.editor.filled() >= ST.LIMITS.sheetMax;
       if (off) els.button.setAttribute('aria-disabled', 'true');
@@ -260,7 +261,7 @@
       const fields = els.fields();
       if (!fields.title.trim()) return;
       const mine = ++round;
-      asked = fields.title;
+      asked = snapshot(fields);
       pending = true;
       say(SPLIT.thinking);
       sync();

@@ -1453,6 +1453,7 @@
       chip.setAttribute('aria-pressed', String(Number(chip.dataset.minutes) === value));
     });
     syncAlerts(); // con «All'ora» e con l'avviso alla fine gli orari degli avvisi dipendono dalla durata
+    stepsSplit.sync(); // «Dividi in passi» manda la durata: cambiata mentre Aura pensa, la risposta non conta
   }
 
   /** Pulsanti − e +: passi da 5 minuti, agganciati ai multipli di 5. */
@@ -2884,7 +2885,9 @@
     button.addEventListener('click', () => stepDuration(Number(button.dataset.step)));
   });
   els.form.addEventListener('change', event => {
-    if (event.target.name === 'energy') syncEnergyHint();
+    if (event.target.name !== 'energy') return;
+    syncEnergyHint();
+    stepsSplit.sync(); // come la durata
   });
   els.dateChips.addEventListener('click', event => {
     const chip = event.target.closest('[data-date]');

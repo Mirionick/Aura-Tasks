@@ -334,13 +334,13 @@
     const note = node('p', { attrs: { hidden: '' } });
     group.add.after(button);
     group.note.after(note);
-    const state = { canUse: true, title: 'Preparare la presentazione', next: null, requests: [], reveals: [] };
+    const state = { canUse: true, title: 'Preparare la presentazione', duration: 90, energy: 'high', next: null, requests: [], reveals: [] };
     split = UI.createSplit({
       button,
       note,
       editor: group.editor,
       canUse: () => state.canUse,
-      fields: () => ({ title: state.title.trim(), duration: 90, energy: 'high' }),
+      fields: () => ({ title: state.title.trim(), duration: state.duration, energy: state.energy }),
       request: fields => {
         state.requests.push(fields);
         return state.next();
@@ -389,7 +389,7 @@
     }
   });
 
-  test('Passi nella pagina: senza risposta «Dividi in passi» lo dice e le righe restano; dopo la riapertura o con un altro titolo una risposta non conta', async () => {
+  test('Passi nella pagina: senza risposta «Dividi in passi» lo dice e le righe restano; dopo la riapertura o con un altro titolo, durata o energia una risposta non conta', async () => {
     const s = makeSplit();
     try {
       s.editor.load([{ id: 'aaaaaaa1', title: 'Cucina', done: false }], { checks: false });
@@ -434,6 +434,19 @@
       s.state.title = 'Cena con i colleghi';
       s.split.sync();
       assertEqual(s.note.textContent, 'Ecco 2 passi proposti: puoi cambiarli o toglierli. Si salvano con il foglio.', 'a risposta arrivata, la nota resta');
+      // Lo stesso con la durata e con l'energia, che la richiesta manda
+      for (const change of [() => { s.state.duration = 120; }, () => { s.state.energy = 'low'; }]) {
+        const pend = deferred();
+        s.state.next = () => pend.promise;
+        s.editor.load([], { checks: false });
+        s.button.click();
+        change();
+        s.split.sync();
+        assertEqual([s.note.hidden, s.button.hasAttribute('aria-busy')], [true, false]);
+        pend.resolve({ ok: true, steps: ['Uno', 'Due'] });
+        await tick();
+        assertEqual(s.editor.count(), 0, 'la risposta per i valori di prima non tocca niente');
+      }
     } finally {
       s.done();
     }
