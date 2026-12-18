@@ -1,13 +1,20 @@
 /*
- * Aura Tasks — i passi nella pagina (P-009, passi 9.1 e 9.2; specifica in docs/passi.md): il gruppo «Passi» del foglio
- * «Nuova attività» e «Modifica attività», «2/5» sulla card e il foglio «Passi». I testi passano solo da textContent.
+ * Aura Tasks — i passi nella pagina (P-009, passi 9.1, 9.2 e 9.4; specifica in docs/passi.md): il gruppo «Passi» del
+ * foglio «Nuova attività» e «Modifica attività», con «Dividi in passi», «2/5» sulla card e il foglio «Passi». I testi
+ * passano solo da textContent.
  */
 (function (Aura) {
   'use strict';
 
-  const { steps: ST } = Aura;
+  const { steps: ST, assistant: A } = Aura;
 
   const LIMIT_NOTE = 'Al massimo ' + ST.LIMITS.sheetMax + ' passi.';
+  // «Dividi in passi» (passo 9.4): le note sotto il gruppo. Senza risposta: A.TEXTS.split, «Adesso non riesco…».
+  const SPLIT = {
+    thinking: 'Ci penso…',
+    same: 'Hai già scritto i passi che avrei proposto.',
+    full: 'Non ci stanno altri passi.'
+  };
 
   /** «2 fatti su 5» («1 fatto su 5»), da { done, total } di Aura.steps.progress. */
   function progressText(progress) {
@@ -39,10 +46,18 @@
 
   /**
    * Il gruppo «Passi» del foglio. `els`: { list (l'elenco delle righe), add (il pulsante «Aggiungi un passo»), note (la
-   * nota sotto), template (il modello di una riga) }. Restituisce { load, read, count }:
+   * nota sotto), template (il modello di una riga), onChange (facoltativo: dopo ogni riga aggiunta o tolta) }.
+   * Restituisce { load, read, count, filled, room, propose }:
    * - load(steps, { checks }): le righe dei passi; `checks` mostra le spunte (in «Modifica attività», per un'attività da
    *   fare). Senza spunte un passo resta com'era, fatto o da fare (la spunta nascosta tiene il suo stato);
-   * - read(): le righe, nell'ordine: [{ id, title, done }] (una riga nuova non ha id; Aura.steps.fromSheet glielo dà).
+   * - read(): le righe, nell'ordine: [{ id, title, done }] (una riga nuova non ha id; Aura.steps.fromSheet glielo dà);
+   * - filled(): quante righe hanno un testo;
+   * - room(): quanti passi proposti ci stanno: 10 meno le righe che restano, cioè quelle con un testo e quella vuota con
+   *   il fuoco, dove qualcuno sta scrivendo;
+   * - propose(titles): i passi di «Dividi in passi» (passo 9.4), dopo quelli scritti e al posto delle righe vuote (non
+   *   quella con il fuoco), fino a 10 e senza quelli che ci sono già (Aura.steps.addable). Sono righe come le altre,
+   *   segnate «Proposto»: si cambiano, si tolgono e si salvano con il foglio. Restituisce le righe aggiunte; senza
+   *   nessuna le righe restano com'erano.
    *
    * Invio in un passo aggiunge quello dopo, senza salvare il foglio; Backspace in un passo vuoto lo toglie e torna al
    * precedente. Al decimo passo «Aggiungi un passo» si spegne, con la nota «Al massimo 10 passi.».
@@ -53,12 +68,15 @@
     const rows = () => Array.from(els.list.children);
     const inputOf = row => row.querySelector('.step-row__input');
     const full = () => rows().length >= ST.LIMITS.sheetMax;
+    const blank = row => !ST.cleanTitle(inputOf(row).value);
+    const kept = () => rows().filter(row => !blank(row) || row.contains(document.activeElement));
 
-    /** Nomi per il lettore dello schermo («Passo 2», «Togli il passo 2»), il pulsante e la nota. */
+    /** Nomi per il lettore dello schermo («Passo 2», «Passo 3, proposto», «Togli il passo 2»), il pulsante e la nota. */
     function refresh() {
       rows().forEach((row, index) => {
         const n = index + 1;
-        inputOf(row).setAttribute('aria-label', 'Passo ' + n);
+        const proposed = row.classList.contains('step-row--proposed');
+        inputOf(row).setAttribute('aria-label', 'Passo ' + n + (proposed ? ', proposto' : ''));
         row.querySelector('.step-row__remove').setAttribute('aria-label', 'Togli il passo ' + n);
         row.querySelector('.check__input').setAttribute('aria-label', 'Passo ' + n + ' fatto');
       });
@@ -67,15 +85,30 @@
       else els.add.removeAttribute('aria-disabled');
       els.note.textContent = atLimit ? LIMIT_NOTE : '';
       els.note.hidden = !atLimit;
+      if (els.onChange) els.onChange();
     }
 
-    function makeRow(step) {
+    function makeRow(step, { proposed = false } = {}) {
       const row = els.template.content.firstElementChild.cloneNode(true);
       if (step.id) row.dataset.id = step.id;
       inputOf(row).value = step.title || ''; // fino a 80 caratteri: maxlength del modello, come Aura.steps.LIMITS
       const check = row.querySelector('.check');
       check.hidden = !checks;
       row.querySelector('.check__input').checked = Boolean(step.done);
+      if (proposed) {
+        // «Proposto» sta sul bordo in alto del campo, così non toglie spazio al testo; il lettore di schermo lo sente nel
+        // nome del campo («Passo 3, proposto»)
+        row.classList.add('step-row--proposed');
+        const input = inputOf(row);
+        const field = document.createElement('span');
+        field.className = 'step-row__field';
+        input.before(field);
+        const tag = document.createElement('span');
+        tag.className = 'step-row__tag';
+        tag.setAttribute('aria-hidden', 'true');
+        tag.textContent = 'Proposto';
+        field.append(input, tag);
+      }
       return row;
     }
 
@@ -156,7 +189,97 @@
       });
     }
 
-    return { load, read, count: () => rows().length };
+    function propose(titles) {
+      const stay = kept();
+      const fresh = ST.addable(stay.map(row => inputOf(row).value), titles);
+      if (!fresh.length) return [];
+      rows().filter(row => !stay.includes(row)).forEach(row => row.remove());
+      const added = fresh.map(title => makeRow({ title, done: false }, { proposed: true }));
+      els.list.append(...added);
+      refresh();
+      return added;
+    }
+
+    return {
+      load,
+      read,
+      count: () => rows().length,
+      filled: () => rows().filter(row => !blank(row)).length,
+      room: () => ST.LIMITS.sheetMax - kept().length,
+      propose
+    };
+  }
+
+  /**
+   * «Dividi in passi» (P-009, passo 9.4) nel gruppo «Passi», accanto a «Aggiungi un passo». `els`: { button, note (la
+   * sua nota, sotto il gruppo), editor (quello di createEditor), canUse() (l'assistente acceso e il gruppo in vista),
+   * fields() (titolo, durata ed energia scritti nel foglio), request(fields) (una promessa di { ok: true, steps } o di
+   * { ok: false }), reveal(row) (facoltativo: porta in vista la prima riga proposta) }. Restituisce { sync, reset }:
+   * - sync(): il pulsante c'è solo con canUse() e un titolo scritto; è spento mentre Aura pensa e con 10 passi scritti;
+   * - reset(): a ogni apertura del foglio. Una risposta chiesta prima non tocca più niente.
+   * I passi arrivati diventano righe «Proposto» (editor.propose): si salvano solo con il foglio. Senza risposta la nota
+   * dice «Adesso non riesco: scrivi tu i passi.» (Aura.assistant.TEXTS.split), e le righe restano com'erano. Il pulsante
+   * non salva e non chiude niente: è un aiuto per scrivere i passi.
+   */
+  function createSplit(els) {
+    let round = 0;       // cresce a ogni richiesta e a ogni reset(): la risposta di un giro passato si ignora
+    let pending = false;
+
+    function say(text) {
+      els.note.textContent = text || '';
+      els.note.hidden = !text;
+    }
+
+    function sync() {
+      els.button.hidden = !(els.canUse() && els.fields().title.trim());
+      const off = pending || els.editor.filled() >= ST.LIMITS.sheetMax;
+      if (off) els.button.setAttribute('aria-disabled', 'true');
+      else els.button.removeAttribute('aria-disabled');
+      if (pending) els.button.setAttribute('aria-busy', 'true');
+      else els.button.removeAttribute('aria-busy');
+    }
+
+    function reset() {
+      round += 1;
+      pending = false;
+      say(null);
+      sync();
+    }
+
+    async function onClick() {
+      // Le condizioni di sync(), lette adesso: l'assistente può essersi spento dopo l'ultimo sync()
+      if (pending || els.editor.filled() >= ST.LIMITS.sheetMax || !els.canUse()) return;
+      const fields = els.fields();
+      if (!fields.title.trim()) return;
+      const mine = ++round;
+      pending = true;
+      say(SPLIT.thinking);
+      sync();
+      let result = null;
+      try {
+        result = await els.request(fields);
+      } catch (err) {
+        result = null; // come una risposta che non c'è
+      }
+      if (mine !== round) return; // il foglio si è riaperto intanto
+      pending = false;
+      if (result && result.ok) {
+        const added = els.editor.propose(result.steps);
+        if (added.length) {
+          say(added.length === 1 ? 'Ecco un passo proposto: puoi cambiarlo o toglierlo. Si salva con il foglio.'
+            : 'Ecco ' + added.length + ' passi proposti: puoi cambiarli o toglierli. Si salvano con il foglio.');
+          if (els.reveal) els.reveal(added[0]);
+        } else {
+          say(els.editor.room() > 0 ? SPLIT.same : SPLIT.full);
+        }
+      } else {
+        say(A.TEXTS.split);
+      }
+      sync();
+    }
+
+    els.button.addEventListener('click', onClick);
+    return { sync, reset };
   }
 
   /**
@@ -248,5 +371,5 @@
     return { open, sync, close };
   }
 
-  Aura.stepsUI = { fillChip, progressText, createEditor, createSheet, LIMIT_NOTE };
+  Aura.stepsUI = { fillChip, progressText, createEditor, createSplit, createSheet, LIMIT_NOTE, SPLIT };
 })(window.Aura = window.Aura || {});

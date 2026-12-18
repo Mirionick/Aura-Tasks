@@ -10,6 +10,8 @@
  * Aura pensa, ascolta e parla (ctx.face).
  * Il microfono del campo, il volto tenuto premuto, la voce del telefono e «Ascolta» sono di js/ui-voice.js (P-002,
  * passo 3), avviato da qui: il testo capito torna con heard() e parte come un messaggio scritto, con l'origine «A voce».
+ * «Dividi in passi» (P-009, passo 9.4): il pulsante del foglio dell'attività chiede qui i passi (splitSteps), e i passi
+ * proposti in risposta a un messaggio aspettano «Aggiungi i passi» nel foglio «Aura».
  */
 (function (Aura) {
   'use strict';
@@ -251,6 +253,22 @@
     return R.troubleMessage(result, navigator.onLine);
   }
 
+  /**
+   * «Dividi in passi» nel foglio dell'attività (P-009, passo 9.4): al server vanno solo titolo, durata ed energia scritti
+   * lì (Aura.assistant.buildStepsRequest). Restituisce { ok: true, steps } (da 2 a 8 titoli) oppure { ok: false }, e il
+   * foglio dice «Adesso non riesco: scrivi tu i passi.»: assistente spento, senza internet, a quota finita, server che
+   * non risponde (o non ancora pubblicato con il passo 9.3) o risposta senza passi validi. Non cambia niente da sola e
+   * non entra nella memoria breve: i passi li tiene il foglio, finché non si salva.
+   */
+  async function splitSteps(fields) {
+    if (!isActive()) return { ok: false };
+    const result = await chatCall(A.buildStepsRequest(fields));
+    if (!result.ok) return { ok: false };
+    noteLeft(result.data);
+    const steps = A.stepsFrom(result.data);
+    return steps ? { ok: true, steps } : { ok: false };
+  }
+
   /* ---------- Foglio «Aura»: campo, frase, conferme ---------- */
 
   let busy = false;
@@ -466,7 +484,8 @@
     }
     plan.ask.forEach(entry => {
       rows.push(askRow(entry, today));
-      if (entry.taskId) did.push({ type: 'ask', taskId: entry.taskId });
+      // Nella memoria breve i passi proposti sono «steps tN» (passo 9.3): «fanne di meno» sa di quale attività si parla
+      if (entry.taskId) did.push({ type: entry.kind === 'steps' ? 'steps' : 'ask', taskId: entry.taskId });
     });
     if (plan.proposal) {
       focusCtl.showSuggested(plan.proposal);
@@ -563,12 +582,27 @@
     return row(message, finish => [button('Annulla', 'btn--ghost', () => finish({ message: back() ? 'Annullata.' : TEXTS.changed }))]);
   }
 
-  /** Azione che aspetta un tocco: «Sposto «Palestra» a domani alle 18:00?» con «Sposta» e «No». */
+  /**
+   * Azione che aspetta un tocco: «Sposto «Palestra» a domani alle 18:00?» con «Sposta» e «No». Per i passi proposti
+   * (P-009, passo 9.4) sotto la domanda c'è il loro elenco, numerato dopo quelli che l'attività ha già.
+   */
   function askRow(entry, today) {
-    return row(A.askText(entry, today), finish => [
+    const li = row(A.askText(entry, today), finish => [
       button(A.confirmLabel(entry), 'btn--soft', () => finish(confirmAsk(entry))),
       button('No', 'btn--ghost', () => finish({ message: 'Va bene, lascio com\'è.' }))
     ]);
+    if (entry.kind === 'steps') {
+      const list = document.createElement('ol');
+      list.className = 'ask__steps';
+      list.start = entry.existing + 1;
+      entry.steps.forEach(title => {
+        const item = document.createElement('li');
+        item.textContent = title;
+        list.appendChild(item);
+      });
+      li.querySelector('.ask__text').after(list);
+    }
+    return li;
   }
 
   /**
@@ -578,6 +612,7 @@
   function confirmAsk(entry) {
     const T = Aura.tasks;
     const state = ctx.getState();
+    if (entry.kind === 'steps') return confirmSteps(entry);
     if (entry.kind === 'add') {
       const task = T.createTask(entry.value, Date.now());
       if (!ctx.commit(state.tasks.concat(task))) return { message: 'Non sono riuscita a salvare.' };
@@ -624,6 +659,26 @@
     };
   }
 
+  /**
+   * «Aggiungi i passi» (P-009, passo 9.4): i passi proposti dopo quelli dell'attività, fino a 10 (Aura.assistant.
+   * applySteps). Il foglio resta aperto, e la riga dice com'è andata, con «Annulla» finché i passi restano quelli lasciati.
+   */
+  function confirmSteps(entry) {
+    const result = A.applySteps(ctx.getState().tasks, entry);
+    if (result.status === 'gone') return { message: TEXTS.gone };
+    if (result.status === 'full') return { message: 'Non ci stanno altri passi: al massimo ' + Aura.steps.LIMITS.sheetMax + '.' };
+    if (result.status === 'same') return { message: 'Ha già questi passi.' };
+    if (!ctx.commit(result.tasks)) return { message: 'Non sono riuscita a salvare.' };
+    const all = result.added === entry.steps.length;
+    return {
+      message: all ? 'Aggiunti.' : (result.added === 1 ? 'Aggiunto 1 passo su ' : 'Aggiunti ' + result.added + ' passi su ') + entry.steps.length + '.',
+      undo: () => {
+        const tasks = A.undoSteps(ctx.getState().tasks, entry.taskId, result);
+        return Boolean(tasks) && Boolean(ctx.commit(tasks));
+      }
+    };
+  }
+
   /* ---------- Frasi della casella (Siri e Claude) ---------- */
 
   /**
@@ -664,7 +719,9 @@
       noteLeft(result.data);
       const now = Date.now();
       const plan = A.planReply(result.data, { tasks: ctx.getState().tasks, refs, perms: prefs(), now, at, message: item.text, memory: store.memory, choice });
-      const others = plan.ask.filter(entry => entry.kind !== 'add');
+      // I passi da Siri e da Claude restano fuori (P-009, «Che cosa resta fuori»): la frase va avanti senza di loro
+      const asked = plan.ask.filter(entry => entry.kind !== 'steps');
+      const others = asked.filter(entry => entry.kind !== 'add');
       if (!plan.auto.length && !others.length) {
         fallback.push(item.id); // non capita, oppure un'aggiunta da confermare: il foglio di sempre
         continue;
@@ -677,12 +734,12 @@
         autoLog.push(...log);
         did.push(...applied.did);
       }
-      plan.ask.forEach(entry => {
+      asked.forEach(entry => {
         asks.push(entry);
         askedFrom.push(origin);
         if (entry.taskId) did.push({ type: 'ask', taskId: entry.taskId });
       });
-      store.memory = A.addExchange(store.memory, { said: item.text, reply: A.recallReply({ log, ask: plan.ask }, utils.todayISO(now)), did }, now);
+      store.memory = A.addExchange(store.memory, { said: item.text, reply: A.recallReply({ log, ask: asked }, utils.todayISO(now)), did }, now);
       save();
       done.push(item.id);
     }
@@ -929,6 +986,8 @@
       handleSiri,
       forget,
       isActive,
+      /** «Dividi in passi» nel foglio dell'attività (P-009, passo 9.4): i passi proposti, o il perché non ci sono. */
+      splitSteps,
       /** Il foglio «Assistente», anche da «Impostazioni»: dall'inizio, oppure da «Cosa ha fatto l'assistente» ('log'). */
       openSheet: openAssistantSheet,
       /** Quante righe ha adesso l'elenco «Cosa ha fatto l'assistente». */

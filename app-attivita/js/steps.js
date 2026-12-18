@@ -135,6 +135,27 @@
     return { ...task, steps: list };
   }
 
+  /**
+   * I passi proposti da «Dividi in passi» (P-009, passo 9.4) che si aggiungono dopo `current`, i titoli dei passi che
+   * restano: ognuno tiene il suo posto, anche vuoto (nel foglio, la riga che si sta scrivendo). I proposti sono ripuliti
+   * come gli altri, senza i vuoti e senza quelli che ci sono già (maiuscole e spazi a parte), finché in tutto non sono
+   * 10. Restituisce i titoli, nell'ordine proposto; un elenco vuoto se non ne resta nessuno.
+   */
+  function addable(current, titles) {
+    const key = title => title.toLocaleLowerCase('it-IT');
+    const known = (Array.isArray(current) ? current : []).map(cleanTitle);
+    const seen = new Set(known.map(key));
+    const room = LIMITS.sheetMax - known.length;
+    const list = [];
+    (Array.isArray(titles) ? titles : []).forEach(value => {
+      const title = cleanTitle(value);
+      if (!title || seen.has(key(title)) || list.length >= room) return;
+      seen.add(key(title));
+      list.push(title);
+    });
+    return list;
+  }
+
   /** true se due elenchi di passi sono uguali (stessi passi, nello stesso ordine); null o assente vale un elenco vuoto. */
   function same(a, b) {
     const x = Array.isArray(a) ? a : [];
@@ -274,6 +295,7 @@
     of,
     hasField,
     withSteps,
+    addable,
     same,
     progress,
     reset,

@@ -19,7 +19,7 @@ Ognuno si pubblica da solo e si prova sull'iPhone prima del successivo.
 | 0 | Prova tecnica: server con trascrizione, risposte, limiti e conteggi; pagina di prova; scelta del modello; tempo di CPU con 30 secondi di audio | pubblicato l'11 novembre 2026: server, database e app v10 (vedi "Risultati del passo 0"); da provare sull'iPhone |
 | 1 | Assistente scritto: striscia con la proposta, foglio «Aura» con il campo, consenso, permessi, elenco, memoria breve, frasi di Siri, proposta dell'IA all'apertura | pubblicato il 13 novembre 2026 con l'app v12 (vedi "Risultati del passo 1"); da provare sull'iPhone, insieme alle fasi 1 e 2a di [tre-modalita.md](tre-modalita.md) |
 | 2 | Voce: microfono nel foglio e sul volto di Aura, risposta a voce | fatto con il passo 3 di P-002, app v33 (vedi "Risultati del passo 2"); da provare sull'iPhone alla fine, con il server ripubblicato; il limite del corpo aspetta la misura dei 30 secondi |
-| 3 | Organizzare la giornata intorno agli impegni; spezzare un'attività grande in passi | organizzare la giornata: proposta [P-008](../../docs/proposte/P-008.md), passi 8.1 e 8.2 fatti, regole dell'app senza IA (vedi [organizza-giornata.md](organizza-giornata.md)): «Organizza» in Agenda, Focus e «La tua giornata», e le frasi come «organizzami domani» nel foglio «Aura», riconosciute prima del modello; da provare sull'iPhone. Spezzare un'attività in passi: proposta [P-009](../../docs/proposte/P-009.md). I passi di un'attività (9.1 e 9.2, senza IA, vedi [passi.md](passi.md)) sono fatti; «Dividi in passi» ha il server pronto (9.3: la richiesta e l'azione `steps`, vedi "Server"), da pubblicare, e aspetta l'app (9.4) |
+| 3 | Organizzare la giornata intorno agli impegni; spezzare un'attività grande in passi | organizzare la giornata: proposta [P-008](../../docs/proposte/P-008.md), passi 8.1 e 8.2 fatti, regole dell'app senza IA (vedi [organizza-giornata.md](organizza-giornata.md)): «Organizza» in Agenda, Focus e «La tua giornata», e le frasi come «organizzami domani» nel foglio «Aura», riconosciute prima del modello; da provare sull'iPhone. Spezzare un'attività in passi: proposta [P-009](../../docs/proposte/P-009.md). I passi di un'attività (9.1 e 9.2, senza IA, vedi [passi.md](passi.md)) sono fatti, e così «Dividi in passi»: il server (9.3: la richiesta e l'azione `steps`, vedi "Server"), da pubblicare, e l'app (9.4: il pulsante nel foglio dell'attività e «Aggiungi i passi» nel foglio «Aura», vedi [passi.md](passi.md)); da provare sull'iPhone dopo la pubblicazione |
 
 - **Il passo 0 risponde con i fatti** alle domande aperte: il formato registrato dall'iPhone è accettato da Whisper? Ogni quanto iOS chiede il permesso del microfono? La voce si sblocca nell'app installata? Quanta CPU e quanto tempo servono? Come capisce l'italiano ogni modello?
 - **Il passo 0 non tocca l'interfaccia dell'app**: aggiunge solo una pagina di prova (`prove/voce.html`), aperta da un link provvisorio in fondo a Motivazione, che sparisce con il passo 2 (tolti entrambi con l'app v33).
@@ -115,7 +115,7 @@ Da fare 6 · Tempo 3 h · Fatte oggi 1
 - **Quando spariscono**: dopo 10 minuti, spegnendo l'assistente e con «Scollega questo dispositivo».
 - **Cosa conta come scambio**: i messaggi scritti, quelli a voce e le frasi di Siri. Le proposte all'apertura no.
 - **Server**: ne accetta al massimo 3 e ne taglia la lunghezza. La regola dei 10 minuti la applica l'app, con un test.
-  - Tra le cose fatte accetta `add`, `update`, `suggest`, `ask` e, dal passo 9.3 di P-009, `steps` («ha proposto i passi di t3»), che l'app manderà con il passo 9.4.
+  - Tra le cose fatte accetta `add`, `update`, `suggest`, `ask` e, dal passo 9.3 di P-009, `steps` («ha proposto i passi di t3»), che l'app manda dal passo 9.4 per i passi proposti nel foglio «Aura». La frase di Aura di quello scambio ha anche i titoli proposti («Ho proposto i passi per «Presentazione»: Scrivere la scaletta; …»), così «fanne di meno» sa di quali si parla. Le richieste del pulsante «Dividi in passi» non sono scambi: non entrano nella memoria breve.
 - **Correzioni** (scelta dell'utente, 11 novembre 2026): una correzione come «no, facciamo alle 5» l'assistente la fa da solo, ma solo sull'attività che ha appena aggiunto in questa conversazione.
   - Vale cioè per un'aggiunta che sta negli scambi della memoria breve, se l'utente non ha toccato l'attività nel frattempo e «Aggiungere da solo» è acceso.
   - L'avviso dice cosa è cambiato e ha «Annulla» («Corretta: Chiamare il medico · Domani alle 17:00»). La correzione resta nell'elenco «Cosa ha fatto l'assistente».
@@ -144,6 +144,8 @@ Da fare 6 · Tempo 3 h · Fatte oggi 1
 | Completare | **mai**: mostra «Fatto», lo tocca l'utente |
 | Eliminare | **mai**: mostra «Elimina», lo tocca l'utente |
 | Passo 3: organizzare la giornata, spezzare un'attività | sempre con anteprima e un tocco |
+
+- **I passi proposti** (`steps`, P-009 passo 9.4) sono sempre una domanda, con qualunque permesso: «Ecco i passi per «Pulizie»:» con l'elenco, «Aggiungi i passi» e «No». Il tocco li aggiunge dopo quelli che l'attività ha già, fino a 10 e senza quelli che ha già, e la riga ha «Annulla» (`applySteps`, `undoSteps`). Le regole e le frasi sono in [passi.md](passi.md), «Dividi in passi».
 
 - **Il titolo** non cambia mai da solo: non è tra i permessi. Si apre «Modifica attività».
 - **Freni sulle azioni automatiche**: diventano una domanda quando
@@ -267,7 +269,7 @@ Codice in `server/`, sullo stesso Worker di promemoria e Siri.
 - `context`: l'ultima scelta di tempo ed energia.
 - `tasks`: solo le attività da fare, con sigle `t1`, `t2`… al posto degli id. L'app tiene la corrispondenza.
 - `recent`: la memoria breve.
-- **`kind: "steps"`** (P-009, passo 9.3): il pulsante «Dividi in passi» del foglio dell'attività, che l'app avrà con il passo 9.4.
+- **`kind: "steps"`** (P-009, passo 9.3): il pulsante «Dividi in passi» del foglio dell'attività, che l'app ha dal passo 9.4.
   - In `tasks` c'è **una sola** attività (l'app la chiama `t1`), con titolo, durata ed energia scritti nel foglio. Con nessuna o con più di una la richiesta non è valida (400) e il modello non si chiama.
   - Ora (`now`), messaggio, memoria breve e ultima scelta non servono: se arrivano, il server non li tiene.
   - Conta come un messaggio (vedi "Conteggi e limiti").
@@ -301,7 +303,7 @@ Codice in `server/`, sullo stesso Worker di promemoria e Siri.
 
 - **L'azione `steps`** si ricontrolla come le altre: la sigla deve esistere e `steps` deve essere un elenco. I titoli vuoti si tolgono, quelli lunghi si tagliano a 80 caratteri con «…», quelli dopo l'ottavo si lasciano; con meno di 2 passi l'azione si scarta. Con un messaggio («dividi la presentazione in passi») il modello sceglie l'attività tra quelle mandate, come per `update`.
 - **Con `kind: "steps"`** la risposta tiene una sola azione, la prima `steps` valida: tutte le altre contano in `dropped`. `context` è sempre `null`, perché tempo ed energia lì non c'entrano.
-- **Un'app senza il passo 9.4** che riceve l'azione `steps` la conta come scartata e risponde «Non ci sono riuscita: prova a dirlo in un altro modo», senza la frase del modello (test in `tests/assistant.test.js`). Così il server si può pubblicare prima che ogni telefono abbia l'app nuova.
+- **Un'app di prima del passo 9.4** (fino alla versione 45) che riceve l'azione `steps` la conta come scartata e risponde «Non ci sono riuscita: prova a dirlo in un altro modo», senza la frase del modello. Così il server si può pubblicare prima che ogni telefono abbia l'app nuova. Dal passo 9.4 l'app la mostra come domanda («Aggiungi i passi»).
 
 ### Cosa va al modello
 - Istruzioni fisse, il calendario dei prossimi 14 giorni, il messaggio, l'ora, le attività da fare (titolo, durata, energia, giorno, ora) e la memoria breve.
@@ -350,6 +352,7 @@ Codice in `server/`, sullo stesso Worker di promemoria e Siri.
 - **`js/voice.js`** (passo 2), logica pura con i suoi test: i formati (`pickType`, `serverType`), i tempi e i testi (`VOICE`, `TEXTS`, `clock`, `listenText`), il gesto (`release`, `tap`, `outcome`), le frasi (`heardText`, `speakable`), la voce italiana (`pickVoice`), le righe del foglio «Assistente» (`canRecord`, `micNote`, `lastSent`) e gli errori della trascrizione (`transcribeTrouble`).
 - **`js/ui-voice.js`** (passo 2): il microfono del foglio, il volto tenuto premuto, la registrazione (MediaRecorder, limite, chiusura del microfono), la voce del telefono e «Ascolta». Riceve da `ui-assistant.js` ciò che serve con `Aura.voiceUI.init()`.
 - **`js/ui-assistant.js`** (passo 1): striscia, campo nel foglio (dal passo 2 con il microfono di `ui-voice.js`, a cui passa la frase capita, «Hai detto» e la risposta da dire), primo uso, foglio «Assistente», conferme, elenco, proposta all'apertura, frasi di Siri. Riceve da `app.js` ciò che serve con `Aura.assistantUI.init()`, come `Aura.focusUI.init()`. Dal passo 2 di P-002 dà al volto di Aura (`js/avatar.js` e `js/ui-avatar.js`, vedi [aura-volto.md](aura-volto.md)) `openWith({ say })`, `answer()` e `consent()`, e gli chiede che cosa scrivere nella striscia mentre Aura si presenta e la sera. Dal passo 2 gli dà anche `voiceTookTap()` (il volto è stato tenuto premuto: il clic che segue è già gestito) e `voiceCanRecord()` (il tour dice del volto tenuto premuto solo dove si può registrare).
+- **«Dividi in passi»** (P-009, passo 9.4; vedi [passi.md](passi.md)): in `js/assistant.js` `buildStepsRequest` (solo titolo, durata ed energia, con la sigla `t1`), `stepsFrom` (i passi di `t1` nella risposta, ripuliti, da 2 a 8), le voci `steps` di `planReply` (sempre domande; con `none` quando non ne resta nessuno da aggiungere, e allora la frase è dell'app), `applySteps` e `undoSteps`, `TEXTS.split`; in `js/ui-assistant.js` `splitSteps(fields)` per il pulsante del foglio dell'attività (`createSplit` in `js/ui-steps.js`), la riga con l'elenco e «Aggiungi i passi» (`confirmSteps`), e le frasi della casella, che lasciano fuori i passi.
 - **`js/ui-focus.js`**: il foglio resta suo. `openSuggest({ taskId, reason })` lo apre sull'attività della striscia; `showSuggested()` mostra una proposta dell'IA e i minuti detti («· hai detto 40 minuti»); `ruleProposal()` dà alla striscia la proposta delle regole, senza caso.
 - **`js/suggest.js`**: `candidates()` e l'opzione `first` di `suggest()` (vedi [tre-modalita.md](tre-modalita.md)).
 - **`js/nlp.js`**: `parseDetails()`, cioè `parseTaskText()` più `dateSaid` (la frase nomina un giorno?), per la regola dell'ora senza giorno.
@@ -363,7 +366,7 @@ Codice in `server/`, sullo stesso Worker di promemoria e Siri.
 - **Da riusare**: `Aura.suggest.suggest`, `Aura.nlp.parseTaskText`, `validateInput` / `createTask` / `updateTask`, `commit`, `showToast`, `completeTask`, `onDelete`, `openAddSheet`, `openSheet` / `closeSheet` / `setupSheet`, `ensureDevice` / `withDevice`, `checkInbox` e la coda della casella, `troubleMessage`, `availability`, lo sblocco dell'audio di `ui-focus.js`.
 
 ## Nota sulla privacy: che cosa deve dire
-- **Cosa parte**: quello che l'utente scrive, oppure la registrazione della sua voce; l'ora; le attività da fare (titolo, durata, energia, giorno, ora); gli ultimi scambi con l'assistente, fino a 3 e solo degli ultimi 10 minuti.
+- **Cosa parte**: quello che l'utente scrive, oppure la registrazione della sua voce; l'ora; le attività da fare (titolo, durata, energia, giorno, ora); gli ultimi scambi con l'assistente, fino a 3 e solo degli ultimi 10 minuti. Toccando «Dividi in passi» (P-009, passo 9.4) partono solo il titolo, la durata e l'energia scritti nel foglio dell'attività.
 - **Siri**: con l'assistente acceso, anche le frasi dettate a «Ehi Siri, Aura» passano dall'assistente, quando si apre Aura.
 - **Cosa non parte mai**: attività completate, punti e serie, backup. Il codice del dispositivo arriva al server solo per contare le richieste, e non va al modello.
 - **Quando**: solo con l'assistente acceso. Il microfono è aperto solo mentre si parla. All'apertura di Aura parte la richiesta per la proposta.

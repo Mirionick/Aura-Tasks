@@ -116,13 +116,125 @@
     assertEqual([asked.say, asked.modelSay], ['Puoi ripetere?', true], 'nessuna azione e niente scartato: la frase del modello');
   });
 
-  test('assistente: l\'azione «steps» del server (P-009, passo 9.3) senza il passo 9.4 nell\'app → «Non ci sono riuscita»', () => {
-    // Il server pubblicato con il passo 9.3 può rispondere a un telefono con l'app di prima: l'azione si conta scartata,
-    // e la frase del modello («Ecco i passi…») non compare, perché quei passi l'app non li mostra.
-    const result = plan([make({ title: 'Preparare la presentazione' })],
-      [{ type: 'steps', task: 't1', steps: ['Scrivere la scaletta', 'Preparare le slide'] }],
-      { extra: { say: 'Ecco i passi per «Preparare la presentazione».' } });
-    assertEqual([result.auto, result.ask, result.proposal, result.say, result.modelSay], [[], [], null, A.TEXTS.failed, false]);
+  /* ---------- «Dividi in passi» (P-009, passo 9.4) ---------- */
+
+  const STEPS = ['Scrivere la scaletta', 'Preparare le slide', 'Provarla a voce'];
+  const stepsAction = (task, steps = STEPS) => ({ type: 'steps', task, steps });
+  const stepList = n => Array.from({ length: n }, (_, i) => ({ id: 'abcdefg' + i, title: 'Passo ' + i, done: i < 2 }));
+
+  test('assistente: «Dividi in passi» manda solo titolo, durata ed energia, con la sigla t1', () => {
+    const payload = A.buildStepsRequest({ title: '  Preparare   la presentazione ', duration: 120, energy: 'high' });
+    assertEqual(payload, { kind: 'steps', tasks: [{ ref: 't1', title: 'Preparare la presentazione', duration: 120, energy: 'high', date: null, time: null }] });
+    assertEqual(Object.keys(payload), ['kind', 'tasks'], 'niente ora, messaggio, memoria né ultima scelta');
+    assertEqual(A.buildStepsRequest({ title: 'x'.repeat(200), duration: 30, energy: 'low' }).tasks[0].title.length, A.ASSISTANT.titleMax);
+  });
+
+  test('assistente: dalla risposta di «Dividi in passi» i passi di t1, ripuliti; con meno di 2 niente', () => {
+    const answer = actions => ({ say: 'Ecco i passi.', context: null, actions, dropped: 0, left: 50 });
+    assertEqual(A.stepsFrom(answer([stepsAction('t1', ['  Scrivere   la scaletta ', '', 42, 'P'.repeat(100), 'Provarla'])])),
+      ['Scrivere la scaletta', 'P'.repeat(80), 'Provarla']);
+    assertEqual(A.stepsFrom(answer([{ type: 'add', title: 'X' }, stepsAction('t2'), stepsAction('t1', ['Uno solo']), stepsAction('t1', ['A', 'B'])])),
+      ['A', 'B'], 'la prima azione valida, solo per t1');
+    assertEqual(A.stepsFrom(answer([stepsAction('t1', Array.from({ length: 12 }, (_, i) => 'Passo ' + (i + 1)))])).length, A.ASSISTANT.stepsMax);
+    assertEqual(A.ASSISTANT.stepsMax, 8, 'come il server (passo 9.3)');
+    for (const bad of [answer([]), answer([stepsAction('t1', 'Scrivere, provare')]), answer([stepsAction('t1', ['  ', 'Uno'])]), null, {}]) {
+      assertEqual(A.stepsFrom(bad), null, JSON.stringify(bad));
+    }
+  });
+
+  test('assistente: i passi proposti sono sempre una domanda, con qualunque permesso', () => {
+    const task = make({ title: 'Preparare la presentazione' });
+    let entry = null;
+    for (const perms of [{ autoAdd: true, autoEdit: true }, { autoAdd: false, autoEdit: false }, ON]) {
+      const result = plan([task], [stepsAction('t1')], { perms, extra: { say: 'Ecco i passi.' } });
+      assertEqual([result.auto.length, result.ask.length, result.say], [0, 1, null], JSON.stringify(perms));
+      entry = result.ask[0];
+      assertEqual(entry, { kind: 'steps', taskId: task.id, title: 'Preparare la presentazione', steps: STEPS, existing: 0, auto: false });
+    }
+    assertEqual(A.isAutomatic({ kind: 'steps' }, { autoAdd: true, autoEdit: true }), false, 'decisione 6 di P-009');
+    // Insieme ad altre azioni: le aggiunte seguono i permessi, i passi chiedono
+    const both = plan([task], [{ type: 'add', title: 'Comprare il proiettore', duration: 20, energy: 'low', date: null, time: null }, stepsAction('t1')]);
+    assertEqual([kinds(both.auto), kinds(both.ask)], [['add'], ['steps']]);
+    assertEqual(A.askText(entry, TODAY), 'Ecco i passi per «Preparare la presentazione»:');
+    assertEqual(A.confirmLabel(entry), 'Aggiungi i passi');
+    assertEqual(A.recallReply({ ask: [entry] }, TODAY),
+      'Ho proposto i passi per «Preparare la presentazione»: Scrivere la scaletta; Preparare le slide; Provarla a voce.',
+      'nella memoria breve, con i titoli: «fanne di meno» sa di quali si parla');
+  });
+
+  test('assistente: con dei passi già scritti quelli proposti vanno dopo, fino a 10; con 10 lo dice Aura', () => {
+    const eight = plan([make({ title: 'Trasloco', steps: stepList(8) })], [stepsAction('t1')]);
+    assertEqual([eight.ask[0].steps, eight.ask[0].existing], [STEPS.slice(0, 2), 8], 'solo quelli che ci stanno');
+    assertEqual(A.askText(eight.ask[0], TODAY), 'Ecco i passi per «Trasloco», dopo quelli che ha già:');
+    const one = plan([make({ title: 'Cena', steps: stepList(1) })], [stepsAction('t1')]);
+    assertEqual(A.askText(one.ask[0], TODAY), 'Ecco i passi per «Cena», dopo quello che ha già:');
+    const full = plan([make({ title: 'Trasloco', steps: stepList(10) })], [stepsAction('t1')], { extra: { say: 'Ecco i passi.' } });
+    assertEqual([full.ask, full.say, full.modelSay], [[], '«Trasloco» ha già 10 passi: per aggiungerne, togline qualcuno.', false]);
+    const twelve = plan([make({ title: 'Trasloco', steps: stepList(12) })], [stepsAction('t1')]);
+    assertEqual(twelve.say, '«Trasloco» ha già 12 passi: per aggiungerne, togline qualcuno.', 'dopo l\'unione di due dispositivi');
+  });
+
+  test('assistente: i passi proposti che l\'attività ha già non si ripetono', () => {
+    const written = [{ id: 'abcdefg1', title: 'scrivere la  scaletta', done: true }];
+    const some = plan([make({ title: 'Presentazione', steps: written })], [stepsAction('t1', ['Scrivere la scaletta', 'Preparare le slide', 'preparare le slide'])]);
+    assertEqual([some.ask[0].steps, some.ask[0].existing], [['Preparare le slide'], 1], 'maiuscole e spazi a parte, e una volta sola');
+    const same = plan([make({ title: 'Presentazione', steps: [...written, { id: 'abcdefg2', title: 'Preparare le slide', done: false }] })],
+      [stepsAction('t1', ['Scrivere la scaletta', 'Preparare le slide'])], { extra: { say: 'Ecco i passi.' } });
+    assertEqual([same.ask, same.say, same.modelSay], [[], '«Presentazione» ha già questi passi.', false]);
+    assertEqual(Aura.steps.addable(['Uno', ' ', 'Due'], ['due', 'Tre', 42, '', 'tre', 'Quattro']), ['Tre', 'Quattro']);
+    assertEqual(Aura.steps.addable(Array.from({ length: 9 }, (_, i) => 'Passo ' + i), ['A', 'B']), ['A'], 'fino a 10 in tutto');
+    assertEqual(Aura.steps.addable(Array.from({ length: 9 }, (_, i) => 'Passo ' + i).concat(' '), ['A']), [], 'anche una riga vuota tiene il suo posto');
+    assertEqual([Aura.steps.addable(null, null), Aura.steps.addable(Array(10).fill('X'), ['A'])], [[], []]);
+  });
+
+  test('assistente: passi per un\'attività che non c\'è, o meno di 2 passi: «Non ci sono riuscita»', () => {
+    const task = make({ title: 'Pulire la cucina' });
+    for (const action of [stepsAction('t2'), stepsAction('t1', ['Solo uno']), stepsAction('t1', ['  ', '']), stepsAction('t1', 'Lavare, asciugare'), { type: 'steps', steps: STEPS }]) {
+      const result = plan([task], [action], { extra: { say: 'Ecco i passi.' } });
+      assertEqual([result.ask, result.say, result.modelSay], [[], A.TEXTS.failed, false], JSON.stringify(action));
+    }
+    // Un'attività completata intanto: le sigle vengono dalla richiesta, ma i passi vanno solo a quelle da fare
+    const refs = A.buildRequest([task], { kind: 'message', message: '', now: NOW, context: CHOICE }).refs;
+    const after = A.planReply(reply([stepsAction('t1')]), { tasks: [{ ...task, done: true }], refs, perms: ON, now: NOW, message: '', memory: [], choice: CHOICE });
+    assertEqual([after.ask, after.say], [[], A.TEXTS.failed]);
+  });
+
+  test('assistente: nella memoria breve i passi proposti diventano «steps t1»', () => {
+    const a = make({ id: 'a' });
+    const memory = A.addExchange([], { said: 'dividi in passi', reply: 'Ho proposto i passi…', did: [{ type: 'steps', taskId: 'a' }] }, NOW);
+    const { payload } = A.buildRequest([a], { now: NOW, message: 'fanne di meno', context: CHOICE, memory });
+    assertEqual(payload.recent[0].did, ['steps t1']);
+  });
+
+  test('assistente: «Aggiungi i passi» li mette dopo quelli che ci sono, fino a 10; «Annulla» li toglie', () => {
+    const entry = { kind: 'steps', taskId: 'p', title: 'Presentazione', steps: STEPS, existing: 0 };
+    const ok = A.applySteps([make({ id: 'p', title: 'Presentazione' })], entry);
+    assertEqual([ok.status, ok.added, ok.before], ['ok', 3, null]);
+    const steps = ok.tasks[0].steps;
+    assertEqual(steps.map(step => [step.title, step.done]), STEPS.map(title => [title, false]));
+    assert(steps.every(step => /^[A-Za-z0-9]{8}$/.test(step.id)) && new Set(steps.map(step => step.id)).size === 3, 'id nuovi, diversi');
+    assertEqual(ok.after, steps);
+    const back = A.undoSteps(ok.tasks, 'p', ok);
+    assert(!('steps' in back[0]), 'senza il campo dei passi, come prima');
+    // Dopo quelli già scritti, fino a 10; poi non ci stanno più
+    const more = A.applySteps([make({ id: 'n', steps: stepList(9) })], { ...entry, taskId: 'n' });
+    const nine = more.tasks[0].steps;
+    assertEqual([more.added, nine.length, nine[9].title, nine[0].done, nine[0].id], [1, 10, 'Scrivere la scaletta', true, 'abcdefg0']);
+    assertEqual(A.applySteps(more.tasks, { ...entry, taskId: 'n' }).status, 'full');
+    assertEqual(A.applySteps(ok.tasks, entry).status, 'same', 'scritti intanto, anche dal foglio');
+    const partly = A.applySteps([make({ id: 'p', steps: [{ id: 'abcdefgh', title: 'Preparare le slide', done: true }] })], entry);
+    assertEqual(partly.after.map(step => step.title), ['Preparare le slide', 'Scrivere la scaletta', 'Provarla a voce']);
+    assertEqual(A.undoSteps(more.tasks, 'n', more)[0].steps, stepList(9), 'tornano i 9 di prima');
+    // Il campo vuoto resta vuoto con «Annulla» (per Aura.steps.recover)
+    const filled = A.applySteps([make({ id: 'e', steps: [] })], { ...entry, taskId: 'e' });
+    assertEqual(A.undoSteps(filled.tasks, 'e', filled)[0].steps, []);
+    // «Annulla» solo se i passi sono ancora quelli lasciati e l'attività è da fare
+    const checked = filled.tasks.map(task => Aura.steps.check(task, task.steps[0].id, true));
+    assertEqual(A.undoSteps(checked, 'e', filled), null, 'una spunta data dopo');
+    assertEqual(A.undoSteps(filled.tasks.map(task => ({ ...task, done: true })), 'e', filled), null, 'completata');
+    assertEqual(A.undoSteps([], 'e', filled), null, 'eliminata');
+    assertEqual(A.applySteps([make({ id: 'd', done: true })], { ...entry, taskId: 'd' }).status, 'gone');
+    assertEqual(A.applySteps([], entry).status, 'gone');
   });
 
   /* ---------- Un'ora senza giorno, Siri, freni ---------- */

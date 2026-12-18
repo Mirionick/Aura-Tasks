@@ -2685,6 +2685,31 @@ button {
 .steps-add { min-height: var(--tap); } /* piccolo nell'aspetto, ma da 44 px come ogni bersaglio */
 .steps-add[aria-disabled="true"] { opacity: .55; cursor: not-allowed; }
 .steps-add[aria-disabled="true"]:active { transform: none; }
+/* «Aggiungi un passo» e «Dividi in passi» (P-009, passo 9.4) in una riga, che va a capo se non ci stanno */
+.steps-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+.steps-split { min-height: var(--tap); }
+.steps-split[aria-disabled="true"] { opacity: .55; cursor: not-allowed; }
+.steps-split[aria-busy="true"] { cursor: progress; }
+.steps-split[aria-disabled="true"]:active { transform: none; }
+/* Un passo proposto da «Dividi in passi», finché il foglio non si salva: «Proposto» sul bordo in alto del campo, senza
+   togliere spazio al testo, e un po' di posto sopra la riga per lui */
+.step-row--proposed { margin-top: calc(4 * var(--px)); }
+.step-row__field { position: relative; display: flex; flex: 1; min-width: 0; }
+.step-row__tag {
+  position: absolute;
+  top: 0;
+  left: 12px;
+  transform: translateY(-50%);
+  padding: 0 7px;
+  border-radius: 999px;
+  color: var(--accent-text);
+  background: linear-gradient(var(--accent-soft), var(--accent-soft)), var(--surface-raised);
+  font-size: calc(12 * var(--px));
+  font-weight: 700;
+  line-height: 1.4;
+  white-space: nowrap;
+  pointer-events: none; /* un tocco sopra arriva al campo */
+}
 
 /* Il foglio «Passi» (P-009, passo 9.2): tutta la riga è l'etichetta della spunta, alta almeno 44 px */
 .steps-sheet__count { margin: 0 0 6px; color: var(--text-2); font-size: calc(14 * var(--px)); font-weight: 600; }
@@ -3378,6 +3403,9 @@ button.setting:not(:disabled):active { background: var(--hover); }
   background: var(--field-bg);
 }
 .ask__text { margin: 0; font-weight: 650; overflow-wrap: anywhere; }
+/* I passi proposti da Aura (P-009, passo 9.4), sotto la domanda: numerati dopo quelli che l'attività ha già */
+.ask__steps { display: grid; gap: 4px; margin: 8px 0 0; padding-left: 1.6em; overflow-wrap: anywhere; }
+.ask__steps li::marker { color: var(--text-2); font-variant-numeric: tabular-nums; }
 .ask__actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; }
 .ask__actions .btn { flex: 1 1 auto; min-height: var(--tap); }
 /* Dopo il tocco: la frase dell'esito, con «Annulla» accanto se si può tornare indietro */

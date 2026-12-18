@@ -115,6 +115,8 @@
     stepRows: byId('step-rows'),
     stepsAdd: byId('steps-add'),
     stepsNote: byId('steps-note'),
+    stepsSplit: byId('steps-split'),
+    stepsSplitNote: byId('steps-split-note'),
     stepTemplate: byId('step-row-template'),
     timeHint: byId('time-hint'),
     alertsField: byId('alerts-field'),
@@ -1187,7 +1189,41 @@
   let repeatKept = false;   // una volta completata: il campo non si vede e la regola resta quella salvata
   let alertsCount = 1;      // «Quante volte avvisarti» (P-002, passo 4): 1, 2 o 3
   // «Passi» (P-009, passo 9.1): le righe del foglio, con Invio, Backspace e il limite di 10 (js/ui-steps.js)
-  const stepsEditor = StepsUI.createEditor({ list: els.stepRows, add: els.stepsAdd, note: els.stepsNote, template: els.stepTemplate });
+  let stepsSplit = null; // «Dividi in passi» (passo 9.4), qui sotto: segue le righe e il titolo
+  const stepsEditor = StepsUI.createEditor({
+    list: els.stepRows, add: els.stepsAdd, note: els.stepsNote, template: els.stepTemplate,
+    onChange: () => { if (stepsSplit) stepsSplit.sync(); }
+  });
+
+  /**
+   * Titolo, durata ed energia scritti nel foglio, per «Dividi in passi»: una durata o un'energia che non vanno prendono
+   * quelle di partenza (30 minuti, media), come il foglio vuoto.
+   */
+  function splitFields() {
+    const { value, errors } = T.validateInput({ title: els.title.value, duration: els.duration.value, energy: els.form.elements.energy.value });
+    return {
+      title: value.title,
+      duration: errors.duration ? T.DEFAULTS.duration : value.duration,
+      energy: errors.energy ? T.DEFAULTS.energy : value.energy
+    };
+  }
+
+  // Con l'assistente acceso (js/ui-assistant.js): i passi proposti diventano righe «Proposto», da salvare con il foglio
+  stepsSplit = StepsUI.createSplit({
+    button: els.stepsSplit,
+    note: els.stepsSplitNote,
+    editor: stepsEditor,
+    canUse: () => Boolean(assistantCtl && assistantCtl.isActive()) && !els.stepsField.hidden,
+    fields: splitFields,
+    request: fields => assistantCtl.splitSteps(fields),
+    // La prima riga proposta in vista, se intanto il foglio è scorso via; non mentre si scrive in un altro campo, che
+    // finirebbe fuori vista (sul telefono, con la tastiera aperta)
+    reveal: row => {
+      const active = document.activeElement;
+      if (active && active.matches('input, textarea, select') && !els.stepsField.contains(active)) return;
+      row.scrollIntoView({ block: 'nearest' });
+    }
+  });
 
   /** Svuota il foglio. In modifica cambiano titolo e pulsante, e spariscono la frase libera e la riga di Siri. */
   function resetAddSheet(editing) {
@@ -1211,6 +1247,7 @@
     alertsCount = 1;
     els.stepsField.hidden = false;
     stepsEditor.load([], { checks: false });
+    stepsSplit.reset(); // niente nota, e una risposta chiesta prima non tocca il foglio nuovo
   }
 
   /**
@@ -1380,6 +1417,7 @@
     syncDuration();
     syncEnergyHint();
     syncDate(); // abilita l'ora solo se c'è un giorno; senza giorno «Si ripete» torna «Mai»
+    stepsSplit.sync(); // un titolo dalla frase o dall'attività da modificare: «Dividi in passi» può comparire
   }
 
   function applyPhrase() {
@@ -2827,7 +2865,10 @@
   els.addButton.addEventListener('click', () => openAddSheet(null, null, activeTab === 'agenda' && agendaCtl ? agendaCtl.addPreset() : null));
   els.form.addEventListener('submit', onSubmit);
 
-  els.title.addEventListener('input', () => setError('title', null));
+  els.title.addEventListener('input', () => {
+    setError('title', null);
+    stepsSplit.sync(); // «Dividi in passi» c'è solo con un titolo scritto
+  });
   els.duration.addEventListener('input', () => {
     syncDuration();
     setError('duration', null);
