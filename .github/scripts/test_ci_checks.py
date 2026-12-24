@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
 """Test dei controlli che run-frontend-tests.py fa prima dei test dell'app: la versione uguale in sw.js e in
 js/update.js, le misure del testo dei fogli di stile (css/*.css) che seguono «Dimensione testo» dell'iPhone, la larghezza
-della disposizione per il computer uguale nel <link> di css/pc.css e in js/computer.js, e i testi sulla privacy che
-nominano le note delle attività.
+della disposizione per il computer uguale nel <link> di css/pc.css e in js/computer.js, i testi sulla privacy che
+nominano le note delle attività e quello che si condivide, e l'elenco dei file che servono per aprirsi senza rete.
 
 Senza dipendenze. Dalla cartella del repository:
     python3 -B -m unittest discover -s .github/scripts -p "test_*.py"
@@ -257,6 +257,64 @@ class PrivacyNotes(FakeApp):
         self.assertEqual(runner.check_privacy_notes().count(","), 2)  # mancano gli altri tre
 
 
+class PrivacyShared(FakeApp):
+    """Il testo sulla privacy di Siri, che deve nominare quello che si condivide dall'iPhone (P-010, passo 10.4)."""
+
+    def check(self, *texts: str) -> str | None:
+        self.write("index.html", "\n".join(f'<p class="panel__note" data-privacy="siri">{text}</p>' for text in texts))
+        return runner.check_privacy_shared()
+
+    def test_accetta_il_testo_che_lo_nomina(self) -> None:
+        self.assertIsNone(self.check("La frase, e il link che condividi, restano sul server."))
+        self.assertIsNone(self.check("La frase che detti.", "Quello che <b>condividi</b> resta sul server."))  # anche in un secondo testo
+
+    def test_ferma_un_testo_che_non_lo_nomina(self) -> None:
+        for text in (
+            "La frase resta sul server. Il codice apre la tua casella: non condividerlo.",  # «condividerlo» parla del codice
+            "Il link che condividi resta nella nota.",  # non dice dove passa
+            '<b class="condividi">La frase</b> resta sul server.',
+        ):
+            self.assertIn("docs/condividi.md", self.check(text) or "", text)
+
+    def test_un_testo_di_un_altra_funzione_non_conta(self) -> None:
+        self.write("index.html", '<p data-privacy="claude">Quello che condividi resta sul server.</p>')
+        self.assertIn("docs/condividi.md", runner.check_privacy_shared() or "")
+
+
+class AppFiles(FakeApp):
+    """APP_FILES di sw.js: i file per aprirsi senza rete."""
+
+    FILES = ["./", "./index.html", "./manifest.webmanifest", "./js/app.js", "./icons/icon.svg", "./icons/shortcut.png"]
+
+    def check(self, files: list[str], page: str = "") -> str | None:
+        for name in self.FILES[1:]:
+            self.write(name, "x")
+        self.write("index.html", '<link rel="manifest" href="manifest.webmanifest"><script src="js/app.js" defer></script>' + page)
+        self.write("manifest.webmanifest", '{"icons": [{"src": "icons/icon.svg"}], "shortcuts": [{"icons": [{"src": "icons/shortcut.png"}]}]}')
+        rows = "".join(f"  '{name}',\n" for name in files)
+        self.write("sw.js", f"const APP_FILES = [\n{rows}];\n")
+        return runner.check_app_files()
+
+    def test_accetta_un_elenco_completo(self) -> None:
+        self.assertIsNone(self.check(self.FILES))
+        page = '<a href="#x"></a><img src="data:image/png;base64,x"><link href="https://altro.example/x.css"><!-- <script src="js/via.js"></script> -->'
+        self.assertIsNone(self.check(self.FILES, page))  # niente file dell'app, qui
+
+    def test_ferma_un_file_che_manca_dall_elenco(self) -> None:
+        for name in ("js/app.js", "icons/icon.svg", "icons/shortcut.png"):  # la pagina, le icone e quelle delle scorciatoie
+            self.assertIn(f"{name}: manca da APP_FILES", self.check([one for one in self.FILES if one != "./" + name]) or "")
+        self.assertIn("images/a.webp: manca", self.check(self.FILES, '<img class="art" src="images/a.webp" alt="">') or "")
+
+    def test_ferma_un_file_che_non_esiste_o_ripetuto(self) -> None:
+        self.assertIn("js/nuovo.js: non esiste", self.check(self.FILES + ["./js/nuovo.js"]) or "")
+        self.assertIn("js/app.js: è ripetuto", self.check(self.FILES + ["./js/app.js"]) or "")
+        self.assertIn("./: è ripetuto", self.check(self.FILES + ["./"]) or "")
+
+    def test_ferma_un_sw_js_senza_elenco(self) -> None:
+        self.write("sw.js", "const FILES = [];")
+        self.assertEqual(runner.check_app_files(), "APP_FILES non trovato in sw.js")
+
+
 class RealApp(unittest.TestCase):
     """I file veri del repository passano i controlli."""
 
@@ -271,6 +329,12 @@ class RealApp(unittest.TestCase):
 
     def test_i_testi_sulla_privacy_nominano_le_note(self) -> None:
         self.assertIsNone(runner.check_privacy_notes())
+
+    def test_il_testo_sulla_privacy_di_siri_nomina_quello_che_si_condivide(self) -> None:
+        self.assertIsNone(runner.check_privacy_shared())
+
+    def test_i_file_per_aprirsi_senza_rete_ci_sono_tutti(self) -> None:
+        self.assertIsNone(runner.check_app_files())
 
 
 if __name__ == "__main__":

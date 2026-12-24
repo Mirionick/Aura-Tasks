@@ -181,6 +181,14 @@ L'indirizzo e il codice da copiare sono in Aura: campanella → "Comando Rapido 
 
 Di' "Ehi Siri, Aura", poi detta per esempio "domani alle 10 dentista". Quando apri Aura, il foglio è già compilato.
 
+### Un secondo comando, che compare in «Condividi»
+Manda ad Aura il link o il testo che stai guardando in un'altra app. È una copia del primo, quindi indirizzo e codice sono già a posto.
+1. In **Comandi** tieni premuto **Aura** e tocca **Duplica**. Tocca i tre puntini della copia e chiamala **Aggiungi ad Aura**.
+2. Apri i **Dettagli** (la «i» nel cerchio), accendi **Mostra in Condivisione** e tocca **Fine**. In cima compare un'azione nuova: tocca i tipi che riceve e lascia solo **URL** e **Testo**.
+3. Togli l'azione **Detta testo**. In **Ottieni contenuti dell'URL**, nel campo **text**, metti la variabile **Input comando rapido**.
+
+Prova da Safari: **Condividi**, poi **Aggiungi ad Aura**. Quando apri Aura il foglio è già compilato, con il link nella nota. Un testo oltre i 500 caratteri non entra, e la notifica lo dice.
+
 ## Problemi comuni
 - **Su iPhone non si attivano i promemoria**: le notifiche push funzionano solo con Aura aggiunta alla schermata Home e aperta dall'icona, con iOS 16.4 o successivo.
 - **"Il servizio di notifiche ha rifiutato l'invio (403 …)"**: se il motivo è `BadJwtToken`, prova a mettere un indirizzo `mailto:…` in `VAPID_SUBJECT` (in `wrangler.toml`), poi `npm run deploy`.

@@ -2,7 +2,7 @@
 
 Passi 10.1 e 10.3 di [P-010](../../docs/proposte/P-010.md): ogni attività può avere una **nota**, qualche riga di testo sotto il titolo. Il numero da chiamare, l'indirizzo, il codice della pratica, che cosa portare, un link: quello che non sta nei 120 caratteri del titolo. I link della nota si aprono con un tocco, e la prima riga si legge già sulla card. Sono regole dell'app: funzionano senza internet, senza l'assistente e senza il server.
 
-Con il passo 10.2 «Cerca» trova anche le parole delle note ([cerca.md](cerca.md)); con il 10.3 la nota è davanti mentre si lavora, nel focus a tutto schermo e nel foglio «Passi» («Mentre lavori», più sotto). Il passo dopo: i link e le frasi lunghe che finiscono da soli nella nota (10.4).
+Con il passo 10.2 «Cerca» trova anche le parole delle note ([cerca.md](cerca.md)); con il 10.3 la nota è davanti mentre si lavora, nel focus a tutto schermo e nel foglio «Passi» («Mentre lavori», più sotto). Con il 10.4 i link e le frasi lunghe ci finiscono da soli, e un'altra app può mandarci un link o un testo ([condividi.md](condividi.md)).
 
 Regole pure in `js/note.js` (`Aura.note`), con i test in `tests/note.test.js`; il campo del foglio, i link e la riga sulla card in `js/ui-note.js` (`Aura.noteUI`), con i test in `tests/ui-note.test.js`. La riga nel focus la decide `Aura.focus.headRow()` e la disegna `js/ui-focus.js`; la nota nel foglio «Passi» è in `js/ui-steps.js` (`createSheet()`). In `index.html` il pulsante `#note-open` e il campo `#note-field` nel foglio dell'attività, `.task__memo` nel modello della card, l'icona `i-note`, `#focus-step-note` nella riga del focus e `#steps-sheet-note` nel foglio «Passi».
 
@@ -12,6 +12,7 @@ Regole pure in `js/note.js` (`Aura.note`), con i test in `tests/note.test.js`; i
 - **Il campo** cresce con il testo, da 2 a 8 righe, poi scorre. Invio va a capo e non salva il foglio.
 - **Fino a 1000 caratteri.** Dagli ultimi 100 una riga dice quanti ne restano («Ti restano 100 caratteri.»); a 1000 «La nota è piena: al massimo 1000 caratteri.», e quello che si scrive o si incolla in più non entra. Il lettore dello schermo lo sente in tre momenti soli: a 100, a 20 e a nota piena.
 - **I link**: sotto il campo un pulsante per ogni indirizzo web della nota, fino a 3, con il nome del sito e una freccia («ilpost.it ↗»). Compaiono mentre si scrive. Le regole sono in «I link».
+- **Quello che arriva da solo** (passo 10.4): il link di una frase, una frase troppo lunga per il titolo, un testo condiviso da un'altra app. Il campo si apre con il testo già dentro, sotto quello che c'era; se non ci sta tutto, al posto dei caratteri che restano una riga lo dice finché la nota non si cambia a mano. Le regole sono in [condividi.md](condividi.md).
 - Si salva con il resto («Aggiungi attività» o «Salva modifiche»). L'avviso «Modifiche salvate» ha «Annulla», che rimette anche la nota di prima, se intanto non è cambiata (per esempio da un altro dispositivo).
 - **Il foglio manda la nota solo se è cambiata.** Se è ancora quella dell'apertura, l'attività tiene la sua: una nota arrivata intanto da un altro dispositivo non viene coperta salvando, per esempio, solo il titolo.
 - **Un'attività completata**: la nota si legge e i suoi link si aprono, ma non si cambia (il campo è in sola lettura, senza «facoltativa»); senza nota non c'è nemmeno il pulsante. È la regola dei passi: una nota aggiunta a una volta completata di una ripetizione passerebbe alla volta da fare con il recupero (vedi «Ripetizioni»).
@@ -63,7 +64,7 @@ Le regole sono in [sincronizzazione.md](sincronizzazione.md), sezione «Conflitt
 ## Che cosa non cambia
 - Le attività senza nota: stessi dati, stessa card, stesso focus, stesso foglio «Passi», identici pixel per pixel (salvo il titolo lungo di un passo, che sugli schermi bassi ora arriva fino al bordo: [passi.md](passi.md)). Il loro foglio di modifica ha in più il pulsante «Nota».
 - La nota non dà punti e non conta per stelle, serie e sfide. Cambiarla non tocca il registro.
-- «Cosa faccio adesso?», «Organizza», l'assistente, Siri, Claude e il link `?add=` non la vedono e non la scrivono (fino al passo 10.4).
+- «Cosa faccio adesso?», «Organizza» e l'assistente non la vedono e non la scrivono. Le frasi di Siri e di Claude, il link `?add=` e «Condividi» possono riempirla nel foglio di un'attività nuova (passo 10.4), ma non leggono né cambiano quelle che ci sono.
 
 ## Accessibilità e movimento
 - Il pulsante si chiama «Aggiungi una Nota» per il lettore dello schermo. Con Tab viene dopo il titolo, prima del campo che apre, anche se si vede sopra, a destra; la sua area di tocco è di almeno 44 × 44 px.
@@ -74,8 +75,8 @@ Le regole sono in [sincronizzazione.md](sincronizzazione.md), sezione «Conflitt
 - Nessuna animazione nuova: nel focus la nota che cambia entra come il passo che cambia (`Aura.motion.slideIn`); l'icona che compare da sola non muove il testo.
 
 ## Codice
-- `js/note.js`: `LIMITS` (`max` 1000, `near` 100, `links` 3, `preview` 160), `clean`, `of`, `hasField`, `withNote` (con `null` il campo sparisce, per «Annulla»), `firstLine` (la riga della card), `leftText` e `leftSpoken` (i caratteri che restano, a vista e per il lettore dello schermo), `links` (`[{ href, name }]`), `recover`. Niente DOM, niente localStorage.
-- `js/ui-note.js`: `fillLine(el, task)` riempie `.task__memo` della card o la toglie; `fillLinks(list, note)` i pulsanti dei link; `createField(els)` restituisce `{ load(note, { locked }), read(), fit(), check() }`; `TOO_BIG` è il testo dell'avviso. L'altezza la segue il CSS (`field-sizing: content`: Safari e iOS dalla 26.2, Chrome ed Edge dalla 123, Firefox dalla 152); dove non c'è la calcola `fit()`.
+- `js/note.js`: `LIMITS` (`max` 1000, `near` 100, `links` 3, `preview` 160), `clean`, `of`, `hasField`, `withNote` (con `null` il campo sparisce, per «Annulla»), `firstLine` (la riga della card), `leftText` e `leftSpoken` (i caratteri che restano, a vista e per il lettore dello schermo), `links` (`[{ href, name }]`), `recover`; dal 10.4 anche `cut`, `tidy`, `addresses` e `distinct`, che usa `js/phrase.js`. Niente DOM, niente localStorage.
+- `js/ui-note.js`: `fillLine(el, task)` riempie `.task__memo` della card o la toglie; `fillLinks(list, note)` i pulsanti dei link; `createField(els)` restituisce `{ load(note, { locked }), read(), write(text, left), text(), left(), fit(), check() }` (`write`, `text` e `left` sono del 10.4); `TOO_BIG` è il testo dell'avviso. L'altezza la segue il CSS (`field-sizing: content`: Safari e iOS dalla 26.2, Chrome ed Edge dalla 123, Firefox dalla 152); dove non c'è la calcola `fit()`.
 - `js/focus.js`: `headRow(task)` dice che cosa c'è nella riga del focus, `{ kind, label, text, step, note }` con `kind` `'step'`, `'done'` o `'note'`, oppure `null`; `js/ui-focus.js` la disegna (`renderStep()`).
 - `js/ui-steps.js`: `createSheet()` mostra la nota sopra i passi e apre il foglio anche per la sola nota; `fit()` misura se ci sta, all'apertura, a ogni modifica dei dati, dopo un ridimensionamento della finestra e quando cambia la grandezza del testo.
 - `js/repeat.js`: `inheritField(tasks, field, give)`, il recupero di un campo che una versione di prima non conosce, usato dai passi e dalla nota.

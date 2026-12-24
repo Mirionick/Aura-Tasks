@@ -8,7 +8,7 @@
 
 // Quando aggiungi, togli o rinomini un file dell'app: aggiorna APP_FILES e aumenta la versione.
 // La stessa versione va in VERSION di js/update.js: la pagina la confronta con le cache (lo controlla la CI).
-const CACHE_VERSION = 'aura-tasks-v51';
+const CACHE_VERSION = 'aura-tasks-v52';
 const APP_FILES = [
   './',
   './index.html',
@@ -22,6 +22,7 @@ const APP_FILES = [
   './js/note.js',
   './js/tasks.js',
   './js/nlp.js',
+  './js/phrase.js',
   './js/points.js',
   './js/focus.js',
   './js/challenges.js',
@@ -84,7 +85,10 @@ const APP_FILES = [
   './icons/icon-192.png',
   './icons/icon-512.png',
   './icons/icon-maskable-512.png',
-  './icons/apple-touch-icon.png'
+  './icons/apple-touch-icon.png',
+  './icons/shortcut-new.png',
+  './icons/shortcut-search.png',
+  './icons/shortcut-agenda.png'
 ];
 const NETWORK_TIMEOUT_MS = 3000;
 
@@ -110,13 +114,27 @@ self.addEventListener('fetch', event => {
   const { request } = event;
   if (request.method !== 'GET' || new URL(request.url).origin !== self.location.origin) return;
 
+  const asked = siteRequest(request);
   // "no-cache" chiede conferma al server: dopo un aggiornamento non arrivano file vecchi dalla cache HTTP.
-  const network = fetch(request, { cache: 'no-cache' });
+  const network = fetch(asked, { cache: 'no-cache' });
   // Prima si registra la copia in cache (così la risposta viene duplicata prima che la pagina la legga)…
-  event.waitUntil(saveCopy(request, network));
+  event.waitUntil(saveCopy(asked, network));
   // …poi si risponde: rete se arriva in tempo, altrimenti cache.
   event.respondWith(respond(request, network));
 });
+
+/**
+ * La richiesta da fare al sito, che è anche il nome della copia in cache. La pagina dell'app si chiede senza i parametri: lì
+ * ci sono i testi condivisi da un'altra app (share_target nel manifest) e le frasi dei link ?add=, che servono alla pagina,
+ * non al sito. Così non escono dal dispositivo e non restano in cache, e la copia della pagina è una sola (P-010, passo
+ * 10.4). La pagina li legge dal suo indirizzo, che non cambia. Tutte le altre richieste restano come sono.
+ */
+function siteRequest(request) {
+  if (!isAppPage(request) || !request.url.includes('?')) return request;
+  const url = new URL(request.url);
+  // «manual», come per ogni pagina che si apre: un reindirizzamento lo segue il browser
+  return new Request(url.origin + url.pathname, { headers: request.headers, redirect: 'manual' });
+}
 
 function saveCopy(request, network) {
   return network
@@ -140,8 +158,8 @@ async function respond(request, network) {
 }
 
 /**
- * true se si sta aprendo la pagina dell'app: la sua cartella o index.html, con qualunque parametro (?add=, ?task=).
- * Solo per lei index.html fa da riserva. Per un'altra pagina (per esempio una pagina di prova in prove/) comparirebbe
+ * true se si sta aprendo la pagina dell'app: la sua cartella o index.html, con qualunque parametro (?add=, ?task=, un testo
+ * condiviso). Solo per lei index.html fa da riserva. Per un'altra pagina (per esempio una pagina di prova in prove/) comparirebbe
  * l'app al suo posto.
  */
 function isAppPage(request) {

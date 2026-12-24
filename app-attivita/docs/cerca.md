@@ -7,6 +7,7 @@ Regole pure in `js/search.js` (`Aura.search`), con i test in `tests/search.test.
 ## Dove
 - **La lente** sta nell'intestazione, in tutte e tre le schede, a sinistra della campanella: 44 × 44 px, «Cerca». Accanto al nome dell'app ci sta da 320 px in su. Sotto i 345 px il nome resta di 17 px anche con il testo grande, per non andare a capo.
 - **Sul computer** c'è anche la scorciatoia `C`, nell'elenco delle scorciatoie ([computer.md](computer.md)).
+- **Dall'icona di Aura installata**, su Android e sul computer: «Cerca», tra le scorciatoie dell'icona, apre l'app con il foglio pronto (passo 10.4; [condividi.md](condividi.md)).
 
 ## Il foglio
 - In alto **il campo** («Titolo, nota o passo»), con il fuoco e la tastiera pronta, fino a 100 caratteri; sotto i risultati, che cambiano a ogni lettera. Prima di scrivere una riga dice dove cerca. La × piena in fondo al campo lo svuota.

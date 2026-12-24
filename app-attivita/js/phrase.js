@@ -1,0 +1,210 @@
+/*
+ * Aura Tasks — la frase, o il testo condiviso da un'altra app, che riempie il foglio «Nuova attività» (P-010, passo 10.4;
+ * specifica in docs/condividi.md). Giorno, ora, durata ed energia li capisce Aura.nlp; qui i link e i testi lunghi, che nel
+ * titolo non ci stanno, vanno nella nota (Aura.note).
+ * Funzioni pure: niente DOM, niente localStorage, niente rete (un link non si visita: il suo titolo lo dà chi condivide).
+ */
+(function (Aura) {
+  'use strict';
+
+  const { note: NT, tasks: T, nlp } = Aura;
+
+  const TITLE_MAX = T.LIMITS.titleMax;
+  const TEXT_MAX = 20000; // di un testo condiviso si guarda l'inizio: in una nota ci stanno mille caratteri
+  const FIRST_ROWS = 5;   // tra quante righe si cerca quella che fa da titolo
+  // Quello che il foglio dice sotto la nota, prima di salvare, quando non ci sta tutto
+  const TEXTS = {
+    cut: 'Il testo è più lungo di una nota: qui ce n\'è solo l\'inizio.',
+    link: 'Il link non ci sta nella nota.',
+    links: 'Nella nota non ci stanno tutti i link.'
+  };
+
+  const MARK = '\u0001'; // al posto di un indirizzo tolto: in un testo ripulito (Aura.note.tidy) non c'è mai
+  const SIGNS = '[-–—|•·:,;>→]';
+  const oneLine = text => text.replace(/\s+/g, ' ').trim();
+  const hasWords = text => /[\p{L}\p{N}\p{Extended_Pictographic}]/u.test(text);
+  const textsOf = found => NT.distinct(found).map(link => link.text);
+
+  /** Il testo ripulito, al massimo TEXT_MAX caratteri; '' per un valore che non è un testo. */
+  function read(value) {
+    return typeof value === 'string' ? NT.tidy(NT.cut(value, TEXT_MAX)) : '';
+  }
+
+  /**
+   * Il testo senza questi indirizzi (di Aura.note.addresses). Vanno via anche le parentesi e le virgolette rimaste vuote e i
+   * segni che legavano l'indirizzo alla frase: «Titolo - https://…» → «Titolo», «leggi (https://…), poi scrivi» → «leggi,
+   * poi scrivi», «guarda il video su https://…» → «guarda il video».
+   */
+  function without(text, found) {
+    if (!found.length) return text;
+    let out = '';
+    let from = 0;
+    found.forEach(({ start, end }) => {
+      out += text.slice(from, start) + MARK;
+      from = end;
+    });
+    out += text.slice(from);
+    return out
+      .replace(new RegExp('[(\\[<«“"\']\\s*' + MARK + '[\\s' + MARK + ']*[)\\]>»”"\']', 'g'), MARK)
+      .replace(new RegExp('(?:^|\\s)' + SIGNS + '+[^\\S\\n]*' + MARK, 'g'), ' ' + MARK) // «Titolo - https://…»
+      .replace(new RegExp('[:,;]+[^\\S\\n]*' + MARK, 'g'), MARK) // «vedi qui: https://…»
+      .replace(new RegExp('^(\\s*' + MARK + ')+\\s*' + SIGNS + '+(?=\\s)'), '') // «https://… - Titolo»
+      .replace(new RegExp('\\ssu\\s+' + MARK + '(?=\\s*$)', 'i'), '')
+      .replace(new RegExp(MARK, 'g'), ' ')
+      .replace(/[^\S\n]+(?=[,;:.!?)\]»”])/g, '')
+      .replace(/[^\S\n]{2,}/g, ' ');
+  }
+
+  /** Le parole del testo su una riga sola, senza gli indirizzi. */
+  const wordsOf = text => oneLine(without(text, NT.addresses(text)));
+
+  /** Un titolo che ci sta nei 120 caratteri: fino all'ultima parola intera, con «…». */
+  function shorten(title) {
+    if (title.length <= TITLE_MAX) return title;
+    const start = NT.cut(title, TITLE_MAX - 1);
+    const space = /\s/.test(title.charAt(start.length)) ? start.length : start.lastIndexOf(' ');
+    return (space > 0 ? start.slice(0, space) : start).replace(/[\s,;:.–—-]+$/, '') + '…';
+  }
+
+  /**
+   * Un testo che sta in `room` caratteri. Se è più lungo ne resta l'inizio, fino all'ultima parola intera, con «…», e sotto i
+   * link che stavano più avanti, uno per riga: si accorcia il testo, mai un link. Un link che da solo non ci sta resta fuori.
+   * Restituisce { text, cut }: `cut` è true se manca un pezzo del testo (i link che mancano li conta intoNote).
+   */
+  function fit(text, room) {
+    if (text.length <= room) return { text, cut: false };
+    let rest = text;
+    let found = NT.addresses(rest);
+    if (found.some(link => link.text.length > room)) {
+      rest = NT.tidy(without(rest, found.filter(link => link.text.length > room)));
+      if (rest.length <= room || !rest) return { text: rest, cut: false };
+      found = NT.addresses(rest);
+    }
+    found = NT.distinct(found);
+    const last = found.filter(link => link.end > room); // da qui in poi l'inizio non arriva mai
+    const reserved = last.reduce((sum, link) => sum + link.text.length + 1, 0);
+    for (let end = Math.max(0, room - reserved); end > 0; end--) {
+      if (!/\s/.test(rest.charAt(end))) continue; // in mezzo a una parola, o a un link
+      const start = rest.slice(0, end).trimEnd();
+      if (!start) break;
+      const onLink = found.some(link => link.end === start.length);
+      const head = onLink ? start + ' …' : start.replace(/[\s,;:.–—-]+$/, '') + '…';
+      const out = [head].concat(found.filter(link => link.end > start.length).map(link => link.text)).join('\n');
+      if (out.length <= room) return { text: out, cut: true };
+    }
+    if (!found.length) return { text: room > 1 ? NT.cut(rest, room - 1) + '…' : '', cut: true };
+    // Nemmeno i soli link ci stanno tutti: i primi che ci stanno, interi
+    const lines = [];
+    found.forEach(link => {
+      if (lines.concat(link.text).join('\n').length <= room) lines.push(link.text);
+    });
+    return { text: lines.join('\n'), cut: hasWords(wordsOf(rest)) };
+  }
+
+  /**
+   * La nota che c'era già nel foglio (`base`, che non si tocca) con sotto queste righe. `found` sono gli indirizzi del testo
+   * arrivato. Restituisce { note, added, links, left }: tutta la nota, la parte aggiunta com'è entrata, quanti di quegli
+   * indirizzi ci sono, e la frase da mostrare se non ci sta tutto ('' se ci sta).
+   */
+  function intoNote(base, lines, found) {
+    const before = NT.clean(base);
+    const fitted = fit(lines.filter(Boolean).join('\n'), NT.LIMITS.max - (before ? before.length + 1 : 0));
+    const note = [before, fitted.text].filter(Boolean).join('\n');
+    const there = new Set(NT.addresses(note).map(link => link.href));
+    const all = NT.distinct(found);
+    const links = all.filter(link => there.has(link.href)).length;
+    const missing = links === all.length ? '' : all.length === 1 ? TEXTS.link : TEXTS.links;
+    return { note, added: fitted.text, links, left: [fitted.cut && TEXTS.cut, missing].filter(Boolean).join(' ') };
+  }
+
+  /** Quelli di `found` che in questo testo non ci sono ancora. */
+  function missingFrom(text, found) {
+    const there = new Set(NT.addresses(text).map(link => link.href));
+    return found.filter(link => !there.has(link.href));
+  }
+
+  /** true se nel testo c'è un indirizzo web: una frase di Siri o di Claude così si apre nel foglio, non va all'IA. */
+  function hasLink(text) {
+    return NT.addresses(read(text)).length > 0;
+  }
+
+  /**
+   * Una frase, su una riga: quella scritta nel foglio, di Siri, di Claude, di un link «?add=» o condivisa. È capita da
+   * Aura.nlp.parseTaskText, con in più:
+   * - gli indirizzi web escono dal titolo e vanno nella nota. Se non resta altro, il titolo è «Link di ilpost.it»;
+   * - un titolo oltre i 120 caratteri si accorcia, e nella nota va la frase intera (`whole`).
+   * `note` è la nota che c'è già nel foglio. Restituisce { title, duration, energy, date, time, repeat, whole, note, added,
+   * links, left } (le ultime quattro sono quelle di intoNote).
+   */
+  function parse(text, now, { note = '' } = {}) {
+    const said = oneLine(read(text));
+    const found = NT.addresses(said);
+    const parsed = nlp.parseTaskText(oneLine(without(said, found)), now);
+    const title = found.length && !hasWords(parsed.title) ? 'Link di ' + found[0].site : parsed.title;
+    const whole = title.length > TITLE_MAX;
+    const lines = whole ? [said] : textsOf(missingFrom(note, found));
+    return { ...parsed, title: shorten(title), whole, ...intoNote(note, lines, found) };
+  }
+
+  /** Lo stesso testo, senza badare a maiuscole, segni e spazi: «Guarda: Torta!» e «guarda torta». */
+  function same(a, b) {
+    const plain = text => text.toLowerCase().replace(/[^\p{L}\p{N}]+/gu, ' ').trim();
+    return plain(a) === plain(b);
+  }
+
+  /**
+   * Quello che arriva da «Condividi» di un'altra app, o da un link «?add=»: { title, text, url }, ognuno facoltativo (su
+   * Android l'indirizzo di solito arriva in `text`).
+   * - Con un titolo, quello è il titolo, com'è scritto: niente giorno né ora, perché il titolo di una pagina («10 cose da
+   *   fare domani») non è una frase per Aura. Il testo e il link vanno nella nota.
+   * - Senza titolo, un testo di una riga (con i suoi link) è una frase: restituisce { phrase }, da mettere in «Scrivi in una
+   *   frase».
+   * - Senza titolo e di più righe, la prima si legge come una frase, insieme a quelle accanto che dicono solo il giorno,
+   *   l'ora o la durata («Cena di classe», poi «venerdì alle 20:30»). Le altre vanno nella nota, con i loro a capo.
+   * Quando non è una frase restituisce { phrase: '', title, duration, energy, date, time, repeat, note, added, links, left }.
+   */
+  function share({ title, text, url } = {}, now) {
+    const heading = oneLine(read(title));
+    const body = read(text);
+    const inHeading = NT.addresses(heading);
+    const inBody = NT.addresses(body);
+    const name = oneLine(without(heading, inHeading));
+    // Il link a parte, o quello finito nel titolo, solo se il testo non ce l'ha già
+    const others = NT.distinct(missingFrom(body, inHeading.concat(NT.addresses(oneLine(read(url))))));
+    const all = inBody.concat(others);
+
+    if (hasWords(name)) {
+      const long = name.length > TITLE_MAX;
+      // Molte app ripetono il titolo nel testo, prima del link
+      const lines = same(wordsOf(body), name) ? textsOf(inBody) : [body];
+      return {
+        phrase: '', title: shorten(name), duration: null, energy: null, date: null, time: null, repeat: null,
+        ...intoNote('', [long && name].concat(lines, textsOf(others)), all)
+      };
+    }
+
+    const rows = body.split('\n');
+    const upTo = end => rows.slice(0, end).join(' ');
+    let first = null;
+    let count = 0;
+    while (count < Math.min(rows.length, FIRST_ROWS) && !first) {
+      count++;
+      if (hasWords(nlp.parseTaskText(wordsOf(upTo(count)), now).title)) first = parse(upTo(count), now);
+    }
+    // Le righe dopo, finché dicono solo quando: «venerdì», «alle 20:30»
+    for (let i = 0; i < FIRST_ROWS && first && !first.whole; i++) {
+      const next = rows.findIndex((row, at) => at >= count && hasWords(wordsOf(row))) + 1;
+      const more = next && parse(upTo(next), now);
+      if (!more || more.title !== first.title) break;
+      first = more;
+      count = next;
+    }
+    const rest = NT.tidy(rows.slice(count).join('\n'));
+    if (!first || !hasWords(wordsOf(rest))) return { phrase: oneLine([body].concat(textsOf(others)).join(' ')) };
+    const inHead = NT.addresses(rows.slice(0, count).join('\n'));
+    const lines = first.whole ? [body] : [rest].concat(textsOf(missingFrom(rest, inHead)));
+    return { ...first, phrase: '', ...intoNote('', lines.concat(textsOf(others)), all) };
+  }
+
+  Aura.phrase = { TEXTS, hasLink, parse, share };
+})(window.Aura = window.Aura || {});

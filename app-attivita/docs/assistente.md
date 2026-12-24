@@ -184,10 +184,10 @@ Da fare 6 · Tempo 3 h · Fatte oggi 1
   - per le azioni (aggiungere, cambiare, completare, eliminare) la frase la scrive **l'app, dai dati veri**: «Aggiunta: …», «Sposto "Palestra" a domani alle 18?», «Segno "Fare la spesa" come fatta?». Vale anche per la risposta a voce;
   - la frase del modello (`say`) vale per le proposte e quando non c'è nessuna azione;
   - motivo: il modello può dire di aver fatto una cosa che l'app non ha fatto, perché l'azione era scritta male o aspetta un tocco. Se il server ha scartato delle azioni (`dropped` maggiore di 0) e non ne resta nessuna, l'app non mostra la frase del modello ma «Non ci sono riuscita: prova a dirlo in un altro modo».
-- **Differenza dal link `?add=`**: lì si conferma sempre. Qui, per scelta dell'utente, l'aggiunta è diretta: le reti di sicurezza sono «Annulla», l'elenco e l'interruttore.
+- **Differenza dal link `?add=`** e da «Condividi» ([condividi.md](condividi.md)): lì si conferma sempre. Qui, per scelta dell'utente, l'aggiunta è diretta: le reti di sicurezza sono «Annulla», l'elenco e l'interruttore.
 
 ### Frasi di Siri («Ehi Siri, Aura»)
-- **Con l'assistente acceso**: quando si apre Aura, le frasi ritirate dalla casella passano dall'assistente invece di aprire il foglio, con gli stessi permessi e gli stessi freni.
+- **Con l'assistente acceso**: quando si apre Aura, le frasi ritirate dalla casella passano dall'assistente invece di aprire il foglio, con gli stessi permessi e gli stessi freni. Fanno eccezione quelle con «ogni …», che lui non sa ancora creare ([ripetizioni.md](ripetizioni.md)), e quelle con un link (P-010, passo 10.4): si aprono in «Nuova attività», e l'indirizzo non va all'IA. Un testo **senza link** mandato con «Condividi» dell'iPhone arriva nella stessa casella, quindi passa dall'assistente come una frase detta.
   - Avviso: «Da Siri: aggiunta "Dentista" · Domani alle 10:00», con «Annulla».
   - Più frasi insieme: un avviso solo («Da Siri: aggiunte 3 attività»), e «Annulla» le toglie tutte. Nell'elenco c'è una riga per ognuna, con l'origine «Siri».
   - Ciò che aspetta un tocco apre un foglio: per un'aggiunta, «Nuova attività» già compilata come oggi; per il resto, il foglio «Aura» con la conferma («Da Siri: serve un tuo tocco.»). Lì le azioni già fatte sono righe con «Annulla», non un avviso.
@@ -367,7 +367,7 @@ Codice in `server/`, sullo stesso Worker di promemoria e Siri.
 
 ## Nota sulla privacy: che cosa deve dire
 - **Cosa parte**: quello che l'utente scrive, oppure la registrazione della sua voce; l'ora; le attività da fare (titolo, durata, energia, giorno, ora); gli ultimi scambi con l'assistente (anche i passi che ha proposto), fino a 3 e solo degli ultimi 10 minuti. Toccando «Dividi in passi» (P-009, passo 9.4) partono solo il titolo, la durata e l'energia scritti nel foglio dell'attività.
-- **Siri**: con l'assistente acceso, anche le frasi dettate a «Ehi Siri, Aura» passano dall'assistente, quando si apre Aura.
+- **Siri**: con l'assistente acceso, anche le frasi dettate a «Ehi Siri, Aura» passano dall'assistente, quando si apre Aura; e così i testi condivisi con il suo comando. Non quelle con un link ([condividi.md](condividi.md)).
 - **Cosa non parte mai**: le note e i passi delle attività (dei passi solo quelli appena proposti, negli scambi), le attività completate, punti e serie, backup. Il codice del dispositivo arriva al server solo per contare le richieste, e non va al modello.
 - **Quando**: solo con l'assistente acceso. Il microfono è aperto solo mentre si parla. All'apertura di Aura parte la richiesta per la proposta.
 - **Dove va**: al server di Aura, su Cloudflare, che lo passa ai modelli di Workers AI. Non è detto che resti in Europa.

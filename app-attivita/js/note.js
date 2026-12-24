@@ -26,11 +26,11 @@
   }
 
   /**
-   * La nota ripulita: gli a capo tutti uguali, un Tab diventa uno spazio e gli altri caratteri di controllo spariscono;
-   * via gli spazi in fondo alle righe e le righe vuote all'inizio e alla fine; due o più righe vuote di seguito diventano
-   * una; al massimo 1000 caratteri. Un valore che non è un testo vale ''.
+   * Un testo ripulito, di qualunque lunghezza: gli a capo tutti uguali, un Tab diventa uno spazio e gli altri caratteri di
+   * controllo spariscono; via gli spazi in fondo alle righe e le righe vuote all'inizio e alla fine; due o più righe vuote
+   * di seguito diventano una. Un valore che non è un testo vale ''.
    */
-  function clean(value) {
+  function tidy(value) {
     if (typeof value !== 'string') return '';
     const lines = [];
     value
@@ -42,7 +42,12 @@
         const text = line.trimEnd();
         if (text || (lines.length && lines[lines.length - 1])) lines.push(text);
       });
-    return cut(lines.join('\n'), LIMITS.max).trimEnd();
+    return lines.join('\n').trimEnd();
+  }
+
+  /** La nota ripulita (tidy): al massimo 1000 caratteri. */
+  function clean(value) {
+    return cut(tidy(value), LIMITS.max).trimEnd();
   }
 
   /** La nota di un'attività, ripulita ('' se non ne ha). */
@@ -101,6 +106,7 @@
   // al primo spazio, a un segno che in un indirizzo non c'è o a una virgola seguita da un altro indirizzo
   const ADDRESS = /(^|[^\p{L}\p{N}_@./-])((?:https?:\/\/|www\.)(?:(?![,;]https?:\/\/)[^\s<>"«»“”`])+)/giu;
   const CLOSED = { ')': '(', ']': '[', '}': '{' };
+  const TRAILING = /[.,;:!?…'’*|\\]/;
   const HOST = /^[a-z0-9_-]+(?:\.[a-z0-9_-]+)*$/i;
   const LAST_PART = /^(?:[a-z][a-z0-9-]*[a-z0-9]|\d+)$/i;
 
@@ -109,14 +115,16 @@
    * resta se è sua (https://it.wikipedia.org/wiki/Roma_(nave)).
    */
   function trimAddress(text) {
-    let address = text;
-    for (;;) {
-      const last = address.slice(-1);
+    const count = {}; // quante parentesi di ogni tipo ci sono, contate una volta sola
+    for (const sign of text) if (CLOSED[sign] || '([{'.includes(sign)) count[sign] = (count[sign] || 0) + 1;
+    let end = text.length;
+    for (; end > 0; end--) {
+      const last = text[end - 1];
       const open = CLOSED[last];
-      const extra = open ? address.split(last).length > address.split(open).length : /[.,;:!?…'’*|\\]/.test(last);
-      if (!extra) return address;
-      address = address.slice(0, -1);
+      if (open ? count[last] <= (count[open] || 0) : !TRAILING.test(last)) break;
+      if (open) count[last]--;
     }
+    return text.slice(0, end);
   }
 
   /**
@@ -133,13 +141,13 @@
   }
 
   /**
-   * I link di una nota: i primi 3 indirizzi web diversi, nell'ordine in cui sono scritti. Solo `http` e `https`; quelli
-   * scritti «www.…» si aprono in https. Restituisce [{ href, name }]: `name`, da scrivere sul pulsante, è il nome del sito
-   * («ilpost.it»), con il resto dell'indirizzo se due link sono dello stesso sito.
+   * Gli indirizzi web di un testo, nell'ordine in cui sono scritti. Solo `http` e `https`; quelli scritti «www.…» si aprono
+   * in https. Restituisce [{ start, end, text, href, site, rest }]: dove comincia e dove finisce nel testo, com'è scritto,
+   * dove porta, il nome del sito («ilpost.it») e il resto dell'indirizzo.
    */
-  function links(note) {
+  function addresses(text) {
     const found = [];
-    for (const match of clean(note).matchAll(ADDRESS)) {
+    for (const match of text.matchAll(ADDRESS)) {
       const address = trimAddress(match[2]);
       const web = /^https?:/i.test(address);
       let url;
@@ -151,10 +159,27 @@
       // Con un nome o una password prima del sito l'indirizzo non dice dove porta davvero: resta testo
       if ((url.protocol !== 'http:' && url.protocol !== 'https:') || url.username || url.password) continue;
       const site = siteOf(url, web && /^https?:\/\/[^/]+\//i.test(address));
-      if (!site || found.some(link => link.href === url.href)) continue;
-      found.push({ href: url.href, site, rest: url.pathname.replace(/\/$/, '') + url.search + url.hash });
-      if (found.length === LIMITS.links) break;
+      if (!site) continue;
+      const start = match.index + match[1].length;
+      found.push({
+        start, end: start + address.length, text: address,
+        href: url.href, site, rest: url.pathname.replace(/\/$/, '') + url.search + url.hash
+      });
     }
+    return found;
+  }
+
+  /** Gli indirizzi diversi: di due che portano nello stesso posto resta il primo. */
+  function distinct(found) {
+    return found.filter((link, i) => found.findIndex(other => other.href === link.href) === i);
+  }
+
+  /**
+   * I link di una nota: i primi 3 indirizzi web diversi. Restituisce [{ href, name }]: `name`, da scrivere sul pulsante, è
+   * il nome del sito, con il resto dell'indirizzo se due link sono dello stesso sito.
+   */
+  function links(note) {
+    const found = distinct(addresses(clean(note))).slice(0, LIMITS.links);
     return found.map(({ href, site, rest }) => {
       const twin = found.filter(link => link.site === site).length > 1;
       return { href, name: twin ? site + rest : site };
@@ -170,5 +195,5 @@
     return RP.inheritField(tasks, 'note', value => clean(value) || undefined);
   }
 
-  Aura.note = { LIMITS, clean, of, hasField, withNote, firstLine, leftText, leftSpoken, links, recover };
+  Aura.note = { LIMITS, cut, tidy, clean, of, hasField, withNote, firstLine, leftText, leftSpoken, addresses, distinct, links, recover };
 })(window.Aura = window.Aura || {});

@@ -20,7 +20,7 @@
 (function (Aura) {
   'use strict';
 
-  const { utils, repeat: RP, steps: ST, note: NT, tasks: T, nlp, points: P, focus: F, rewards: RW, shop: SH, challenges: C, storage, sync: S, theme,
+  const { utils, repeat: RP, steps: ST, note: NT, tasks: T, nlp, phrase: PH, points: P, focus: F, rewards: RW, shop: SH, challenges: C, storage, sync: S, theme,
     reminders: RM, remote: R, motion: M, settings: Settings, focusUI: FocusUI, assistantUI: AssistantUI, avatarUI: AvatarUI, settingsUI: SettingsUI,
     agendaUI: AgendaUI, motivationUI: MotivationUI, rewardsUI: RewardsUI, challengesUI: ChallengesUI, shopUI: ShopUI,
     musicUI: MusicUI, swipeUI: SwipeUI, soundUI: SoundUI, claudeUI: ClaudeUI, accountUI: AccountUI, syncUI: SyncUI,
@@ -132,6 +132,7 @@
     alertsHint: byId('alerts-hint'),
     inboxNote: byId('inbox-note'),
     inboxNoteText: byId('inbox-note-text'),
+    inboxNoteIcon: byId('inbox-note-icon'),
     footnoteText: byId('footnote-text'),
     remoteButton: byId('remote-button'),
     remoteSheet: byId('remote-sheet'),
@@ -1278,6 +1279,7 @@
     els.submitIcon.setAttribute('href', editing ? '#i-check' : '#i-plus');
     els.dateInput.min = utils.todayISO();
     phraseBase = null;
+    phraseNote = '';
     els.phraseSummary.textContent = PHRASE_HINT;
     repeatRule = null;
     repeatFollows = true;
@@ -1293,13 +1295,15 @@
   /**
    * Apre il foglio vuoto, oppure già compilato da una frase (dal link ?add= o dalla casella di Siri).
    * `note` è la riga sopra la frase, per esempio "Da Siri · 1 di 2". `preset` ({ date, time }) scrive già giorno e ora:
-   * dall'Agenda, il giorno scelto nel calendario e l'inizio di uno spazio libero.
+   * dall'Agenda, il giorno scelto nel calendario e l'inizio di uno spazio libero. `shared` è un testo condiviso da un'altra
+   * app che non è una frase sola (Aura.phrase.share): i suoi campi e la sua nota.
    */
-  function openAddSheet(phrase, note, preset) {
+  function openAddSheet(phrase, note, preset, shared) {
     resetAddSheet(false);
     editingId = null;
     els.inboxNoteText.textContent = note || '';
     els.inboxNote.hidden = !note;
+    els.inboxNoteIcon.setAttribute('href', shared ? '#i-share' : '#i-mic');
     if (preset) {
       els.dateInput.value = preset.date || '';
       els.timeInput.value = preset.time || '';
@@ -1307,14 +1311,28 @@
     syncDuration();
     syncEnergyHint();
     syncDate(); // l'ora resta solo con un giorno valido
+    if (shared && shared.title) {
+      writeFields(withSaid(readFields(), shared));
+      noteField.write(shared.note, shared.left);
+    }
     if (phrase) {
       els.phrase.value = phrase;
       applyPhrase();
     }
     // Sul computer si scrive subito; sul telefono prima si vede tutto il modulo (la tastiera ne coprirebbe metà).
     // Con una frase già capita si mostra il risultato, da controllare prima di "Aggiungi".
-    setAutofocus(els.addSheet, finePointer.matches && !phrase ? els.title : els.addHeading);
+    setAutofocus(els.addSheet, finePointer.matches && !phrase && !shared ? els.title : els.addHeading);
     openSheet(els.addSheet);
+    noteField.fit(); // l'altezza della nota si misura con il foglio aperto
+  }
+
+  /**
+   * Quello che arriva da «Condividi» di un'altra app (share_target nel manifest) o da un link «?add=»: il foglio già
+   * compilato, da confermare (P-010, passo 10.4; docs/condividi.md). Non passa mai dall'assistente.
+   */
+  function openShared(params, note) {
+    const shared = PH.share(params, new Date());
+    openAddSheet(shared.phrase, note, null, note || shared.title ? shared : null);
   }
 
   /** Apre il foglio per modificare un'attività, già compilato. Anche le completate: i loro punti non cambiano. */
@@ -1431,6 +1449,7 @@
 
   const PHRASE_HINT = 'Giorno, ora, durata ed energia: i campi sotto si compilano da soli.';
   let phraseBase = null; // valori dei campi prima della frase: la frase li sovrascrive solo dove dice qualcosa
+  let phraseNote = '';   // quello che la frase ha messo in fondo alla nota: cambiando la frase, cambia anche lui
 
   function readFields() {
     return {
@@ -1464,22 +1483,36 @@
     stepsSplit.sync(); // un titolo dalla frase o dall'attività da modificare: «Dividi in passi» può comparire
   }
 
-  function applyPhrase() {
-    if (!phraseBase) phraseBase = readFields();
-    const parsed = nlp.parseTaskText(els.phrase.value, new Date());
-    const next = { ...phraseBase };
-    if (parsed.title) next.title = parsed.title;
-    if (parsed.duration) next.duration = String(parsed.duration);
-    if (parsed.energy) next.energy = parsed.energy;
-    if (parsed.date) next.date = parsed.date;
-    if (parsed.time) next.time = parsed.time;
-    if (parsed.repeat) next.repeat = parsed.repeat;
-    writeFields(next);
-    setErrors({});
-    els.phraseSummary.textContent = phraseSummary(parsed);
+  /** I valori dei campi con sopra quello che dice una frase (Aura.phrase.parse): solo dove dice qualcosa. */
+  function withSaid(fields, said) {
+    const next = { ...fields };
+    if (said.title) next.title = said.title;
+    if (said.duration) next.duration = String(said.duration);
+    if (said.energy) next.energy = said.energy;
+    if (said.date) next.date = said.date;
+    if (said.time) next.time = said.time;
+    if (said.repeat) next.repeat = said.repeat;
+    return next;
   }
 
-  /** "Capito: Domani · alle 10:00 · 30 min · energia alta". */
+  /** La nota del foglio senza quello che ci ha messo la frase, se è ancora lì in fondo: la frase lo riscrive. */
+  function noteBase() {
+    const text = noteField.text();
+    if (!phraseNote || !text.endsWith(phraseNote)) return { text, left: noteField.left() };
+    return { text: text.slice(0, -phraseNote.length).trimEnd(), left: '' };
+  }
+
+  function applyPhrase() {
+    if (!phraseBase) phraseBase = { fields: readFields(), note: noteBase() };
+    const said = PH.parse(els.phrase.value, new Date(), { note: phraseBase.note.text });
+    writeFields(withSaid(phraseBase.fields, said));
+    noteField.write(said.note, said.left || phraseBase.note.left);
+    phraseNote = said.added;
+    setErrors({});
+    els.phraseSummary.textContent = phraseSummary(said);
+  }
+
+  /** "Capito: Domani · alle 10:00 · 30 min · energia alta · link nella nota". */
   function phraseSummary(parsed) {
     if (!els.phrase.value.trim()) return PHRASE_HINT;
     const parts = [];
@@ -1488,6 +1521,8 @@
     if (parsed.time) parts.push('alle ' + parsed.time);
     if (parsed.duration) parts.push(utils.formatDuration(parsed.duration));
     if (parsed.energy) parts.push('energia ' + T.ENERGY[parsed.energy].label.toLowerCase());
+    if (parsed.whole && !parsed.left) parts.push('tutta la frase nella nota');
+    else if (parsed.links) parts.push(parsed.links === 1 ? 'link nella nota' : parsed.links + ' link nella nota');
     return parts.length ? 'Capito: ' + parts.join(' · ') : 'Lo uso come titolo.';
   }
 
@@ -2458,8 +2493,10 @@
     if (inboxShowing || !remote.inbox.length || document.querySelector('dialog[open]')) return;
     if (assistantCtl && assistantCtl.takesSiri()) {
       // Una frase con «ogni …» si apre nel foglio, dove la ripetizione si capisce: l'assistente non sa ancora crearle (P-005).
+      // E così una con un link, che va nella nota (P-010, passo 10.4): l'indirizzo non va all'IA.
       remote.inbox.forEach(item => {
-        if (!inboxForSheet.has(item.id) && nlp.parseTaskText(item.text, new Date()).repeat) inboxForSheet.add(item.id);
+        if (inboxForSheet.has(item.id)) return;
+        if (PH.hasLink(item.text) || nlp.parseTaskText(item.text, new Date()).repeat) inboxForSheet.add(item.id);
       });
       const items = remote.inbox.filter(item => !inboxForSheet.has(item.id));
       if (items.length && document.readyState !== 'complete') {
@@ -2731,30 +2768,34 @@
     els.scrim.classList.toggle('is-visible', visible);
   }
 
-  /* ---------- Link "…/?add=testo" e "…/?task=id" (dalla notifica di un promemoria) ---------- */
+  /* ---------- Quello che arriva con l'indirizzo: link, notifiche, «Condividi», scorciatoie dell'icona ---------- */
 
   /**
-   * ?add=testo apre "Nuova attività" già compilato; ?task=id evidenzia l'attività di una notifica.
-   * I parametri spariscono dall'indirizzo.
+   * ?add=testo apre "Nuova attività" già compilato; ?task=id evidenzia l'attività di una notifica; ?title=, ?text= e ?url=
+   * arrivano da «Condividi» di un'altra app, ?open=search e ?open=agenda dalle scorciatoie dell'icona (share_target e
+   * shortcuts nel manifest; P-010, passo 10.4). I parametri spariscono dall'indirizzo.
    */
   function openFromLink() {
-    let text = null;
-    let taskId = null;
+    const given = {};
     try {
       const params = new URLSearchParams(location.search);
-      text = params.get('add');
-      taskId = params.get('task');
-      if (text === null && taskId === null) return;
-      params.delete('add');
-      params.delete('task');
+      ['add', 'task', 'open', 'title', 'text', 'url'].forEach(name => {
+        if (params.has(name)) given[name] = params.get(name);
+        params.delete(name);
+      });
+      if (!Object.keys(given).length) return;
       const query = params.toString();
       // Così ricaricando la pagina il foglio non si riapre.
       history.replaceState(history.state, '', location.pathname + (query ? '?' + query : '') + location.hash);
     } catch (err) {
       // Da file:// alcuni browser non permettono di cambiare l'indirizzo: il foglio si apre lo stesso.
     }
-    if (taskId) showReminder(taskId);
-    if (text !== null) openAddSheet(text.trim());
+    const { add, task, open, title, text, url } = given;
+    if (task) showReminder(task);
+    if (open === 'agenda') showTab('agenda');
+    if (open === 'search') searchCtl.open();
+    if (add !== undefined) openShared({ text: add });
+    else if ([title, text, url].some(value => value !== undefined)) openShared({ title, text, url }, 'Condiviso da un\'altra app');
   }
 
   /* ---------- Service worker (uso offline) ---------- */

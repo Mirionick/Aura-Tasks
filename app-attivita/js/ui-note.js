@@ -1,6 +1,7 @@
 /*
  * Aura Tasks — la nota nella pagina (P-010, passo 10.1; specifica in docs/note.md): il campo «Nota» del foglio «Nuova
- * attività» e «Modifica attività», i suoi link e la riga sulla card. I testi passano solo da textContent.
+ * attività» e «Modifica attività», i suoi link e la riga sulla card. Nel campo scrivono anche la frase e quello che arriva da
+ * un'altra app (passo 10.4; docs/condividi.md). I testi passano solo da textContent.
  */
 (function (Aura) {
   'use strict';
@@ -64,12 +65,17 @@
    * Il campo «Nota» del foglio. `els`: { button («Nota», accanto a «Cosa devi fare?»), field (il blocco sotto il titolo),
    * input (il campo di più righe), optional («· facoltativa»), left e live (quanti caratteri restano: a vista, e per il
    * lettore dello schermo), links (l'elenco dei link), big (la riga che dice che l'attività è troppo grande per l'account)
-   * e tooBig() (se lo è, con quello che c'è scritto nel foglio) }. Restituisce { load, read, fit, check }:
+   * e tooBig() (se lo è, con quello che c'è scritto nel foglio) }. Restituisce { load, read, write, text, left, fit, check }:
    * - load(note, { locked }): a ogni apertura del foglio. Senza nota il campo è chiuso, e al suo posto c'è il pulsante, che
    *   lo apre e ci porta il fuoco. `locked` (un'attività completata): la nota si legge e i link si aprono, ma non si cambia,
    *   e senza nota non c'è nemmeno il pulsante;
    * - read(): il testo scritto; undefined con `locked` e se è ancora quello di load(), così la nota resta com'è
    *   (Aura.tasks.updateTask), anche se intanto è cambiata da un altro dispositivo;
+   * - write(text, left): il testo che arriva dalla frase o da un'altra app (P-010, passo 10.4; Aura.phrase). Per il foglio è
+   *   scritto adesso, quindi read() lo dà. `left` è che cosa non ci sta («Il testo è più lungo di una nota…»): prende il
+   *   posto dei caratteri che restano finché la nota non si cambia a mano. Senza testo il campo si richiude, se non l'ha
+   *   aperto chi scrive;
+   * - text() e left(): quello che c'è adesso nel campo, e la frase di write();
    * - fit(): l'altezza del campo segue il testo, dove il browser non lo fa da solo (`field-sizing` nel CSS). Va chiamata
    *   con il foglio aperto: chiuso, il campo non ha un'altezza da misurare;
    * - check(): la riga `big`, da rileggere anche quando cambia un altro campo del foglio.
@@ -78,6 +84,8 @@
     const grows = Boolean(window.CSS && CSS.supports && CSS.supports('field-sizing', 'content'));
     let locked = false;
     let loaded = ''; // la nota com'era all'apertura del foglio
+    let byHand = false; // chi scrive ha aperto il campo con «Nota», o ci ha scritto: resta aperto anche vuoto
+    let partial = ''; // che cosa non ci sta del testo di write()
 
     function show(open) {
       els.field.hidden = !open;
@@ -97,10 +105,10 @@
 
     function sync() {
       const length = locked ? 0 : els.input.value.length;
-      const left = NT.leftText(length);
+      const left = partial || NT.leftText(length);
       els.left.textContent = left;
       els.left.hidden = !left;
-      const spoken = NT.leftSpoken(length);
+      const spoken = partial || NT.leftSpoken(length);
       // Solo se cambia: è una regione «live», e riscriverla uguale la ripeterebbe
       if (els.live.textContent !== spoken) els.live.textContent = spoken;
       fillLinks(els.links, els.input.value);
@@ -116,6 +124,8 @@
 
     function load(note, options = {}) {
       locked = options.locked === true;
+      byHand = false;
+      partial = '';
       els.input.value = NT.clean(note);
       loaded = els.input.value;
       els.input.readOnly = locked;
@@ -124,17 +134,29 @@
       sync();
     }
 
+    function write(text, left = '') {
+      partial = left;
+      if (els.input.value !== text) els.input.value = text;
+      show(byHand || Boolean(text || left));
+      sync();
+    }
+
     els.button.addEventListener('click', () => {
+      byHand = true;
       show(true);
       fit();
       els.input.focus();
     });
-    els.input.addEventListener('input', sync);
+    els.input.addEventListener('input', () => {
+      byHand = true;
+      partial = '';
+      sync();
+    });
     if (!grows) window.addEventListener('resize', fit);
 
     const read = () => (locked || els.input.value === loaded ? undefined : els.input.value);
 
-    return { load, read, fit, check };
+    return { load, read, write, text: () => els.input.value, left: () => partial, fit, check };
   }
 
   Aura.noteUI = { fillLine, fillLinks, createField, TOO_BIG };
