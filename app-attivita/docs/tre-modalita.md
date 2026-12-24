@@ -403,7 +403,7 @@ Cosa è cambiato durante il ripasso:
   - **il contenuto entra a blocchi**, uno dopo l'altro, con una dissolvenza e un leggero scorrimento (24 px) nella direzione del cambio (`Aura.motion.staggerIn`). Un blocco è un figlio della scheda (la striscia, una sezione, «Completate»…), mai una card; si animano solo quelli che si vedono, al massimo 5 gradini a 55 ms. Il contenuto dell'intestazione sfuma;
   - ogni scheda ricorda dov'era arrivato lo scorrimento; la vecchia sparisce subito. Un tocco sulla scheda già aperta riporta in cima.
 - **All'apertura** l'app parte da **Focus**. Se si ricarica entro 30 minuti dall'ultimo uso (su iPhone succede spesso tornando dallo sfondo), riparte dall'ultima scheda.
-- **Intestazione "aura"** in tutte le schede, con logo, campanella e tema. In Agenda e Motivazione è più bassa. Da P-002 (passo 1) al posto del pulsante del tema c'è la rotella delle Impostazioni, e il tema si sceglie lì (vedi [impostazioni.md](impostazioni.md)).
+- **Intestazione "aura"** in tutte le schede, con logo, campanella e tema. In Agenda e Motivazione è più bassa. Da P-002 (passo 1) al posto del pulsante del tema c'è la rotella delle Impostazioni, e il tema si sceglie lì (vedi [impostazioni.md](impostazioni.md)). Da P-010 (passo 10.2), a sinistra della campanella, c'è la lente di «Cerca» (vedi [cerca.md](cerca.md)).
 - «+ Nuova attività» e gli avvisi stanno sopra la barra.
 - **Sul computer**, con la finestra larga almeno 1200 px, la barra diventa una barra laterale a sinistra, con «Nuova attività» in cima e l'account in fondo; gli avvisi stanno al centro del contenuto (P-007, passo 7.1; vedi [computer.md](computer.md)).
 
@@ -639,9 +639,9 @@ Non realizzato: P-003 lo ha sostituito (vedi «Rapporto con il piano di prima» 
 
 ## Collegamenti e notifiche
 - `?add=`, casella di Siri, promemoria, modifica e backup restano come oggi. Il foglio "Nuova attività" si apre sopra la scheda in cui si è.
-- **Notifica toccata** (`?task=` con l'id del promemoria, o messaggio `open-task`): `showReminder(id)` ritrova l'attività (`Aura.reminders.taskOfReminder()`, vedi [promemoria-e-siri.md](promemoria-e-siri.md)) e `showTask(id)`, lo stesso di «Mostra», apre la scheda in cui si vede, la porta in vista e la evidenzia:
+- **Notifica toccata** (`?task=` con l'id del promemoria, o messaggio `open-task`): `showReminder(id)` ritrova l'attività (`Aura.reminders.taskOfReminder()`, vedi [promemoria-e-siri.md](promemoria-e-siri.md)) e `showTask(id)`, lo stesso di «Mostra» e di «Cerca» ([cerca.md](cerca.md)), apre la scheda in cui si vede, la porta in vista e la evidenzia:
   - In ritardo, Oggi o Senza data → Focus;
-  - un giorno futuro → Agenda: nel giorno scelto, se è quello, altrimenti in «Prossimi giorni»;
+  - un giorno futuro → Agenda: nel giorno scelto, se è quello, altrimenti in «Prossimi giorni»; sul computer, con «Settimana», nella settimana del suo giorno (dal passo 10.2 di P-010);
   - completata → Motivazione, nello storico.
 
 ## Dove va ogni funzione di oggi

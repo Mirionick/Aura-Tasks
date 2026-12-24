@@ -2,7 +2,7 @@
 
 Passo 10.1 di [P-010](../../docs/proposte/P-010.md): ogni attività può avere una **nota**, qualche riga di testo sotto il titolo. Il numero da chiamare, l'indirizzo, il codice della pratica, che cosa portare, un link: quello che non sta nei 120 caratteri del titolo. I link della nota si aprono con un tocco, e la prima riga si legge già sulla card. Sono regole dell'app: funzionano senza internet, senza l'assistente e senza il server.
 
-I passi dopo: «Cerca» anche nelle note (10.2), la nota nel focus a tutto schermo e nel foglio «Passi» (10.3), i link e le frasi lunghe che finiscono da soli nella nota (10.4).
+Con il passo 10.2 «Cerca» trova anche le parole delle note ([cerca.md](cerca.md)). I passi dopo: la nota nel focus a tutto schermo e nel foglio «Passi» (10.3), i link e le frasi lunghe che finiscono da soli nella nota (10.4).
 
 Regole pure in `js/note.js` (`Aura.note`), con i test in `tests/note.test.js`; il campo del foglio, i link e la riga sulla card in `js/ui-note.js` (`Aura.noteUI`), con i test in `tests/ui-note.test.js`. In `index.html` il pulsante `#note-open` e il campo `#note-field` nel foglio dell'attività, `.task__memo` nel modello della card e l'icona `i-note`.
 

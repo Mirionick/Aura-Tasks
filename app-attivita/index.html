@@ -39,6 +39,7 @@
   <script src="js/avatar.js" defer></script>
   <script src="js/agenda.js" defer></script>
   <script src="js/organize.js" defer></script>
+  <script src="js/search.js" defer></script>
   <script src="js/motivation.js" defer></script>
   <script src="js/rewards.js" defer></script>
   <script src="js/shop.js" defer></script>
@@ -76,6 +77,7 @@
   <script src="js/ui-swipe.js" defer></script>
   <script src="js/ui-steps.js" defer></script>
   <script src="js/ui-note.js" defer></script>
+  <script src="js/ui-search.js" defer></script>
   <script src="js/app.js" defer></script>
 </head>
 <body>
@@ -94,6 +96,7 @@
     <symbol id="i-sparkle" viewBox="0 0 24 24"><path d="M12 3.5l1.9 5 5 1.9-5 1.9-1.9 5-1.9-5-5-1.9 5-1.9zM19 15.5l.8 2 2 .8-2 .8-.8 2-.8-2-2-.8 2-.8z"/></symbol>
     <symbol id="i-calendar" viewBox="0 0 24 24"><rect x="3.5" y="5" width="17" height="15.5" rx="3"/><path d="M3.5 10h17M8 3v4M16 3v4"/></symbol>
     <symbol id="i-trash" viewBox="0 0 24 24"><path d="M4 7h16M10 11v6M14 11v6M6 7l1 12a2 2 0 0 0 2 2h6a2 2 0 0 0 2-2l1-12M9 7V4.5A1.5 1.5 0 0 1 10.5 3h3A1.5 1.5 0 0 1 15 4.5V7"/></symbol>
+    <symbol id="i-search" viewBox="0 0 24 24"><circle cx="10.8" cy="10.8" r="6.3"/><path d="M15.4 15.4L20 20"/></symbol>
     <symbol id="i-chevron" viewBox="0 0 24 24"><path d="M6 9l6 6 6-6"/></symbol>
     <symbol id="i-lock" viewBox="0 0 24 24"><rect x="5" y="10.5" width="14" height="10" rx="2.5"/><path d="M8 10.5V8a4 4 0 0 1 8 0v2.5"/></symbol>
     <symbol id="i-user" viewBox="0 0 24 24"><circle cx="12" cy="8.5" r="4"/><path d="M4.5 20.5a7.5 7.5 0 0 1 15 0"/></symbol>
@@ -152,6 +155,10 @@
           <h1 class="brand__name">Aura Tasks</h1>
         </div>
         <div class="hero__actions">
+          <!-- «Cerca» (P-010, passo 10.2; js/ui-search.js) -->
+          <button class="icon-btn icon-btn--glass" id="search-button" type="button" aria-haspopup="dialog" aria-label="Cerca">
+            <svg class="icon" aria-hidden="true" focusable="false"><use href="#i-search"></use></svg>
+          </button>
           <button class="icon-btn icon-btn--glass" id="remote-button" type="button" aria-haspopup="dialog" aria-label="Promemoria e Siri">
             <svg class="icon" aria-hidden="true" focusable="false"><use href="#i-bell"></use></svg>
           </button>
@@ -1555,6 +1562,45 @@
       <footer class="sheet__footer" id="steps-sheet-footer">
         <button class="btn btn--soft btn--block" id="steps-sheet-edit" type="button">Modifica passi</button>
       </footer>
+    </div>
+  </dialog>
+
+  <!-- «Cerca» (P-010, passo 10.2; js/ui-search.js): lo apre la lente nell'intestazione, o C sul computer. Il campo resta
+       fermo in alto e sotto scorrono i risultati, che scrive js/ui-search.js. La ricerca non esce dal dispositivo. -->
+  <dialog class="sheet sheet--small search-sheet" id="search-sheet" aria-labelledby="search-sheet-title">
+    <div class="sheet__panel">
+      <header class="sheet__header">
+        <h2 class="sheet__title" id="search-sheet-title" tabindex="-1">Cerca</h2>
+        <button class="icon-btn" type="button" data-close aria-label="Chiudi">
+          <svg class="icon" aria-hidden="true" focusable="false"><use href="#i-close"></use></svg>
+        </button>
+      </header>
+      <form class="search" id="search-form" role="search" novalidate>
+        <svg class="icon search__icon" aria-hidden="true" focusable="false"><use href="#i-search"></use></svg>
+        <!-- type="text" e non "search": con "search" Esc svuoterebbe il campo invece di chiudere il foglio -->
+        <input class="input search__input" id="search-input" type="text" role="searchbox" placeholder="Titolo, nota o passo" aria-label="Cerca: titolo, nota o passo" aria-describedby="search-intro" enterkeyhint="search" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false">
+        <button class="icon-btn search__clear" id="search-clear" type="button" aria-label="Cancella la ricerca" hidden>
+          <svg class="icon" aria-hidden="true" focusable="false"><use href="#i-close"></use></svg>
+        </button>
+      </form>
+      <div class="sheet__body search__body" id="search-body">
+        <p class="sr-only" id="search-status" role="status"></p>
+        <p class="sheet-intro" id="search-intro">Cerca nel titolo, nella nota e nei passi, tra le attività da fare e quelle completate.</p>
+        <div class="search__none" id="search-none" hidden>
+          <p class="search__none-title"></p>
+          <p class="search__none-hint"></p>
+        </div>
+        <section class="search__group" id="search-open" aria-labelledby="search-open-title" hidden>
+          <h3 class="section__title search__title" id="search-open-title">Da fare <span class="badge" id="search-open-count">0</span></h3>
+          <ul class="search__list" id="search-open-list"></ul>
+          <button class="btn btn--soft btn--block search__more" id="search-open-more" type="button" hidden>Mostra altre<span class="sr-only"> da fare</span></button>
+        </section>
+        <section class="search__group" id="search-done" aria-labelledby="search-done-title" hidden>
+          <h3 class="section__title search__title" id="search-done-title">Completate <span class="badge" id="search-done-count">0</span></h3>
+          <ul class="search__list" id="search-done-list"></ul>
+          <button class="btn btn--soft btn--block search__more" id="search-done-more" type="button" hidden>Mostra altre<span class="sr-only"> completate</span></button>
+        </section>
+      </div>
     </div>
   </dialog>
 

@@ -21,7 +21,7 @@ Il passo 7.3 aggiunge le scorciatoie da tastiera, con l'interruttore per spegner
   - con l'accesso, la sincronizzazione in breve (`brief()` di `js/ui-sync.js`): «Sincronizzato alle 18:58» (verde), «Sincronizzo…» (viola), «Non ancora sincronizzato» (grigio), «Senza internet: riprovo da solo», «Server occupato: riprovo da solo», «Non ancora attiva sul server», «Ferma: troppi dati sul server», «Ferma fino a domani», «Risposta strana: riprovo più tardi», «Memoria del browser piena», «Accedi di nuovo con Google», «C'è una domanda per te» (ambra). Ogni frase sta in una riga (al massimo 34 caratteri, lo controlla un test). Le parole dicono lo stato a tutti; il pallino è solo per gli occhi (`aria-hidden`);
   - senza il server (da `file://` o senza indirizzo del server), come la riga «Account» delle Impostazioni, per esempio «Solo nell'app pubblicata», e non si apre.
   - Si aggiorna a ogni cambio della sincronizzazione (`onChange` di `js/ui-sync.js`), all'accesso e all'uscita, e ogni minuto («alle 18:58» diventa «ieri alle 18:58» dopo mezzanotte).
-- **Campanella e rotella** restano in alto a destra, nell'intestazione.
+- **Lente, campanella e rotella** restano in alto a destra, nell'intestazione.
 - **«Scorciatoie»** (passo 7.3), sotto l'account e più discreta: l'icona della tastiera, «Scorciatoie» e a destra il tasto «?», che è anche la scorciatoia per aprirla; con le scorciatoie spente, «Spente» al posto del «?». Apre il foglio «Scorciatoie da tastiera», anche con le scorciatoie spente: lì si riaccendono. La proposta diceva «Scorciatoie da tastiera», ma nella barra, larga 236 px, andava a capo su due righe; l'icona dice già il resto, e il nome intero è nel titolo del foglio e nelle Impostazioni. Il testo parte allo stesso punto di «Account» (36 px dal bordo della barra). Con il testo molto grande il «?» (o «Spente») va sotto, a destra, invece di schiacciare la parola.
 
 ## Intestazione e contenuto
@@ -52,6 +52,7 @@ In cima, a cavallo del bordo dell'intestazione come il calendario, una barra (`#
 - **La card** (`weekCard()`): l'ora (rossa se è passata), il titolo, la durata e l'energia («1 h · Alta») con ↻ se si ripete; in un giorno passato «in ritardo» e il bordo rosso; le completate barrate, con solo la durata. È un pulsante che apre la modifica e dice tutto in una frase («Modifica: Palestra, alle 18:00, 1 h, energia alta, si ripete ogni lunedì e giovedì»). Le righe vanno a capo solo dopo «·» (dentro «3 h 25 min» gli spazi non si spezzano), e i titoli lunghi con il trattino solo nelle parole da 8 lettere in su, con almeno 4 lettere per parte.
 - **Le completate di oggi** non ci sono, come nel giorno dell'Agenda: stanno in Focus, in «Completate oggi».
 - **«Da pianificare»** sotto le colonne, sempre visibile anche vuota («Nessuna attività senza giorno.»), con le card piccole in righe; con il mouse c'è «Trascina un'attività su un giorno: c'è sempre «Annulla».»
+- **Arrivare a un'attività** da «Mostra», dalla notifica di un promemoria o da «Cerca»: la settimana diventa quella del suo giorno, e la card si illumina (`aimAt()`, dal passo 10.2 di P-010; prima si restava sulla settimana che si guardava, e la card non si vedeva). Una senza giorno sta in «Da pianificare», in ogni settimana, quindi la settimana resta quella; una in ritardo che non è nella settimana aperta si vede in Focus.
 - **«Nuova attività»** propone oggi, se la settimana mostrata è quella di oggi; il lunedì di una settimana che deve venire; nessun giorno in una settimana passata (`weekPreset()`).
 - **I movimenti**: cambiando settimana le colonne scivolano di lato, come il calendario; le chiavi `data-flip` della settimana cominciano con `wk:`. Quando passa l'ora di un'attività di oggi, `app.js` ridisegna tutto e la sua ora diventa rossa; negli altri minuti la settimana resta com'è (`tick()` non la tocca).
 - **A 1200 px** una colonna è larga 119 px: dentro c'è poco margine (6 px per lato), e il posto va alle card.
@@ -96,6 +97,7 @@ Passo 7.3. Valgono solo con la disposizione del computer (da 1200 px), quando il
 | Tasto | Che cosa fa |
 |---|---|
 | `N` | «Nuova attività», come il pulsante in cima alla barra (in Agenda propone il giorno scelto) |
+| `C` | «Cerca», come la lente in cima (dal passo 10.2 di P-010; vedi [cerca.md](cerca.md)) |
 | `1`, `2`, `3` | Focus, Agenda, Motivazione |
 | `/` | Scrivi ad Aura: come un tocco sul volto, il foglio «Aura»; senza il server, «Nuova attività» |
 | `?` | Il foglio «Scorciatoie da tastiera» |
@@ -237,6 +239,6 @@ Con Edge e Chrome su Windows, dall'indirizzo dell'app pubblicata:
 6. Agenda › «Settimana»: i sette giorni uno accanto all'altro. Con il mouse porta un'attività da oggi a domani: si sposta, e «Annulla» la riporta. Porta su «Da pianificare» un'attività che si ripete: torna al suo posto e l'avviso spiega perché. Lo stesso con il trackpad.
 7. Agenda › «Mese»: porta un'attività del giorno su un altro giorno del calendario; il giorno si accende mentre ci passi sopra.
 8. Ricaricando la pagina, l'Agenda è ancora su «Settimana» (o «Mese»), e sull'iPhone resta com'era.
-9. Fuori da un campo: `N` apre «Nuova attività», `1`, `2` e `3` cambiano scheda, `?` apre l'elenco delle scorciatoie. In Agenda `←` e `→` cambiano giorno (con «Settimana», settimana) e `T` torna a oggi.
+9. Fuori da un campo: `N` apre «Nuova attività», `C` apre «Cerca», `1`, `2` e `3` cambiano scheda, `?` apre l'elenco delle scorciatoie. In Agenda `←` e `→` cambiano giorno (con «Settimana», settimana) e `T` torna a oggi.
 10. Spunta un'attività e, mentre si vede l'avviso, premi `Ctrl+Z` (`⌘Z` sul Mac): torna da fare. Scrivendo il titolo di un'attività le lettere si scrivono, e `Ctrl+Z` annulla solo il testo.
 11. Impostazioni › «Scorciatoie da tastiera»: spente, i tasti non fanno più niente e in fondo alla barra c'è «Spente»; riaccese, funzionano di nuovo. Ricaricando la pagina la scelta resta.

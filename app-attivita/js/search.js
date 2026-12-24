@@ -1,0 +1,286 @@
+/*
+ * Aura Tasks — «Cerca» (P-010, passo 10.2; specifica in docs/cerca.md).
+ * Solo funzioni pure, niente DOM: quali attività hanno le parole scritte (nel titolo, nella nota o in un passo), in che
+ * ordine stanno, quando sono, che cosa mettere in evidenza e quale pezzo di nota o quale passo mostrare. Cerca nelle
+ * attività che l'app ha già in memoria: niente rete, e la ricerca non si salva.
+ */
+(function (Aura) {
+  'use strict';
+
+  const { utils, tasks: T, note: N, steps: ST } = Aura;
+
+  /**
+   * - query: caratteri che si scrivono nel campo;
+   * - page: risultati per gruppo, prima di «Mostra altre» e a ogni suo tocco;
+   * - pieces: pezzi (nota o passi) sotto il titolo di un risultato;
+   * - before, after: caratteri della nota prima e dopo la parola trovata.
+   */
+  const LIMITS = { query: 100, page: 20, pieces: 3, before: 30, after: 60 };
+
+  const TEXTS = {
+    noneOne: 'Prova con meno lettere, o con un\'altra parola.',
+    noneMany: 'Cerco le attività che hanno tutte le parole: prova con una sola.'
+  };
+
+  /* ---------- Il testo da confrontare ---------- */
+
+  // Gli apostrofi, tutti uguali: quello della tastiera, quelli delle tastiere dei telefoni, gli accenti usati al suo posto
+  const APOSTROPHES = /[‘’ʼ′´`]/g;
+  // Quello che NFD stacca da una lettera accentata, e il segno che sceglie il disegno di un'emoji
+  const ACCENTS = /[\u0300-\u036f\ufe0e\ufe0f]/g;
+
+  /** Un testo per il confronto: minuscolo, senza accenti e con un apostrofo solo. «Perché l’Aia» → «perche l'aia». */
+  function fold(text) {
+    return String(text).toLowerCase().normalize('NFD').replace(ACCENTS, '').replace(APOSTROPHES, '\'');
+  }
+
+  /** Le parole di quello che si è scritto, pronte per il confronto, ognuna una volta. */
+  function wordsOf(query) {
+    return Array.from(new Set(fold(String(query).slice(0, LIMITS.query)).split(/\s+/).filter(Boolean)));
+  }
+
+  // I testi pronti di ogni attività: si preparano una volta. Un'attività modificata è un oggetto nuovo, quindi si rifanno
+  const prepared = new WeakMap();
+
+  /** `title`: il titolo; `all`: titolo, nota e passi, uno per riga (una parola non ha a capo, quindi non ne unisce due). */
+  function textsOf(task) {
+    let texts = prepared.get(task);
+    if (!texts) {
+      const title = fold(task.title);
+      const rest = [N.of(task)].concat(ST.of(task).map(step => step.title)).filter(Boolean);
+      texts = { title, all: rest.length ? title + '\n' + fold(rest.join('\n')) : title };
+      prepared.set(task, texts);
+    }
+    return texts;
+  }
+
+  /* ---------- I risultati ---------- */
+
+  /** Per giorno e ora, come nelle liste; quelle senza giorno in fondo, nell'ordine in cui sono state aggiunte. */
+  function byDay(a, b) {
+    if (a.date && b.date) return T.compareByDate(a, b);
+    if (a.date || b.date) return a.date ? -1 : 1;
+    return T.compareByCreation(a, b);
+  }
+
+  /**
+   * Le attività che hanno tutte le parole di `query`, ognuna nel titolo, nella nota o in un passo. Restituisce
+   * { words, open, done }: `open` sono quelle da fare, prima quelle con tutte le parole nel titolo e poi le altre, per
+   * giorno e ora; `done` le completate, dalla più recente. Senza parole non trova niente.
+   */
+  function find(tasks, query) {
+    const words = wordsOf(query);
+    const inTitle = [];
+    const elsewhere = [];
+    const done = [];
+    if (words.length) {
+      tasks.forEach(task => {
+        const texts = textsOf(task);
+        if (!words.every(word => texts.all.includes(word))) return;
+        if (task.done) done.push(task);
+        else (words.every(word => texts.title.includes(word)) ? inTitle : elsewhere).push(task);
+      });
+    }
+    return {
+      words,
+      open: inTitle.sort(byDay).concat(elsewhere.sort(byDay)),
+      done: done.sort((a, b) => (b.completedAt || 0) - (a.completedAt || 0))
+    };
+  }
+
+  /* ---------- L'evidenza ---------- */
+
+  // Un carattere come si vede: una bandiera (due segni), oppure un segno con i suoi accenti, il colore della pelle e gli
+  // altri segni uniti (👩‍💻). L'evidenza lo prende intero, e un pezzo di nota non lo taglia a metà
+  const VISIBLE = /[\u{1F1E6}-\u{1F1FF}]{2}|\P{M}(?:\p{M}|[\u{1F3FB}-\u{1F3FF}]|\u200d\P{M})*|\p{M}+/gu;
+
+  // Lettere latine, anche accentate, e segni della scrittura: ognuno si vede da solo e nel confronto resta uno
+  const PLAIN = /^[\u0000-\u024f\u2010-\u2027\u20ac]*$/;
+
+  /** Dove stanno le parole in un testo: [{ start, end }], in ordine e senza sovrapposizioni. */
+  function ranges(text, words) {
+    let folded = '';
+    let startOf = at => at; // da un carattere di `folded` a dove comincia, nel testo, quello da cui viene…
+    let endOf = at => at + 1; // …e a dove finisce
+    if (PLAIN.test(text)) folded = fold(text); // quasi sempre: i posti sono gli stessi, e si fa molto prima
+    else {
+      const starts = [];
+      const ends = [];
+      for (const { 0: shown, index } of text.matchAll(VISIBLE)) {
+        const part = fold(shown);
+        for (let i = 0; i < part.length; i++) {
+          starts.push(index);
+          ends.push(index + shown.length);
+        }
+        folded += part;
+      }
+      startOf = at => starts[at];
+      endOf = at => ends[at];
+    }
+    const found = [];
+    words.forEach(word => {
+      for (let at = folded.indexOf(word); at >= 0; at = folded.indexOf(word, at + word.length)) {
+        found.push({ start: startOf(at), end: endOf(at + word.length - 1) });
+      }
+    });
+    return joined(found, 0);
+  }
+
+  /** Gli intervalli in ordine; quelli che si toccano, o distano al massimo `gap` caratteri, diventano uno. */
+  function joined(list, gap) {
+    const result = [];
+    list.slice().sort((a, b) => a.start - b.start || a.end - b.end).forEach(item => {
+      const last = result[result.length - 1];
+      if (last && item.start <= last.end + gap) last.end = Math.max(last.end, item.end);
+      else result.push({ start: item.start, end: item.end });
+    });
+    return result;
+  }
+
+  /** Il testo da `from` a `to`, diviso tra quello da mettere in evidenza e il resto: [{ text, hit }]. */
+  function parts(text, words, from = 0, to = text.length) {
+    const result = [];
+    let at = from;
+    ranges(text, words).forEach(({ start, end }) => {
+      if (start < from || end > to) return;
+      if (start > at) result.push({ text: text.slice(at, start), hit: false });
+      result.push({ text: text.slice(start, end), hit: true });
+      at = end;
+    });
+    if (at < to) result.push({ text: text.slice(at, to), hit: false });
+    return result;
+  }
+
+  /* ---------- Il pezzo di nota, o il passo ---------- */
+
+  /** La nota su una riga sola: un a capo diventa uno spazio dopo un segno di punteggiatura, altrimenti « · ». */
+  function flat(note) {
+    return note.replace(/\s*\n\s*/g, (line, at) => (/[.,;:!?…]/.test(note.charAt(at - 1)) ? ' ' : ' · '));
+  }
+
+  /** L'inizio del carattere che si vede in cui cade `index`: un taglio lì non ne divide nessuno. */
+  function wholeAt(text, index) {
+    for (const { 0: shown, index: at } of text.matchAll(VISIBLE)) {
+      if (at + shown.length > index) return at;
+    }
+    return text.length;
+  }
+
+  /** Il pezzo di testo intorno a una parola trovata, tagliato tra due parole (o dove capita, in un indirizzo lungo). */
+  function around(text, range) {
+    let start = Math.max(0, range.start - LIMITS.before);
+    if (start > 0) {
+      const word = text.slice(start - 1, range.start + 1).search(/\s\S/); // lo spazio prima della prima parola intera
+      start = word >= 0 ? start + word : wholeAt(text, start);
+    }
+    let end = Math.min(text.length, range.end + LIMITS.after);
+    if (end < text.length) {
+      const space = text.slice(range.end, end + 1).search(/\s\S*$/); // l'ultimo spazio
+      end = space >= 0 ? range.end + space : wholeAt(text, end);
+    }
+    return { start, end };
+  }
+
+  /** Il pezzo della nota (o i pezzi, con «…» in mezzo) dove stanno le parole `wanted`, con `words` in evidenza. */
+  function excerpt(note, words, wanted) {
+    const text = flat(note);
+    const windows = [];
+    wanted.forEach(word => {
+      const places = ranges(text, [word]);
+      const seen = places.some(place => windows.some(item => place.start >= item.start && place.end <= item.end));
+      if (places.length && !seen) windows.push(around(text, places[0]));
+    });
+    const spans = joined(windows, 3);
+    const result = [];
+    spans.forEach((span, index) => {
+      if (index > 0 || span.start > 0) result.push({ text: (index > 0 ? ' ' : '') + '…\u00a0', hit: false });
+      result.push(...parts(text, words, span.start, span.end));
+    });
+    // Spazi che non vanno a capo: «…» resta accanto alla sua parola, mai da solo su una riga
+    if (spans.length && spans[spans.length - 1].end < text.length) result.push({ text: '\u00a0…', hit: false });
+    return result;
+  }
+
+  /**
+   * Dove stanno le parole che nel titolo non ci sono: al massimo 3 pezzi { kind: 'note' | 'step', parts }. Prima il posto
+   * che ne ha di più; a pari parole la nota, poi i passi in ordine. Un elenco vuoto se le parole sono tutte nel titolo.
+   */
+  function pieces(task, words) {
+    const { title } = textsOf(task);
+    let missing = words.filter(word => !title.includes(word));
+    if (!missing.length) return [];
+    const note = N.of(task);
+    const places = (note ? [{ kind: 'note', text: note }] : [])
+      .concat(ST.of(task).map(step => ({ kind: 'step', text: step.title })))
+      .map(place => {
+        const folded = fold(place.text);
+        return { ...place, has: word => folded.includes(word) };
+      });
+    const count = place => missing.filter(place.has).length;
+    const result = [];
+    while (result.length < LIMITS.pieces) {
+      const best = places.reduce((top, place) => (count(place) > (top ? count(top) : 0) ? place : top), null);
+      if (!best) break; // le parole ci sono tutte
+      const wanted = missing.filter(best.has);
+      result.push({ kind: best.kind, parts: best.kind === 'note' ? excerpt(best.text, words, wanted) : parts(best.text, words) });
+      missing = missing.filter(word => !wanted.includes(word));
+    }
+    return result;
+  }
+
+  /* ---------- Le parole della pagina ---------- */
+
+  const lowerFirst = text => text.charAt(0).toLowerCase() + text.slice(1);
+
+  /**
+   * Quando è un'attività, adesso `now` (Date): { text, late }. «Oggi · 10:00», «mar 3 nov», «Senza data», «Completata
+   * ieri»; `late` se il giorno o l'ora sono già passati, come sulle card.
+   */
+  function when(task, now) {
+    const today = utils.toISODate(now);
+    if (task.done) {
+      const day = Number.isFinite(task.completedAt) ? utils.todayISO(task.completedAt) : null;
+      return { text: 'Completata' + (day ? ' ' + lowerFirst(utils.formatDateLabel(day, today)) : ''), late: false };
+    }
+    if (!task.date) return { text: 'Senza data', late: false };
+    return {
+      text: utils.formatDateLabel(task.date, today) + (task.time ? ' · ' + task.time : ''),
+      late: task.date < today || T.isTimePassed(task, now)
+    };
+  }
+
+  /**
+   * Un risultato, pronto da disegnare: { id, done, title, when, late, pieces, label }. `title` e i `parts` dei pezzi sono
+   * [{ text, hit }]; `label` è quello che dice il lettore dello schermo.
+   */
+  function describe(task, words, now) {
+    const { text, late } = when(task, now);
+    const found = pieces(task, words);
+    // «Visita, in ritardo, ieri alle 10:00. Nella nota: Portare gli esami»
+    const spoken = found.map(piece => {
+      const plain = piece.parts.map(part => part.text).join('').replace(/\s*…\s*/g, ' ').replace(/[\s.,;:]+$/, '').trim();
+      return '. ' + (piece.kind === 'note' ? 'Nella nota: ' : 'Nel passo: ') + plain;
+    });
+    const label = task.title + ', ' + (late ? 'in ritardo, ' : '') + lowerFirst(text.replace(' · ', ' alle ')) + spoken.join('');
+    return { id: task.id, done: task.done, title: parts(task.title, words), when: text, late, pieces: found, label };
+  }
+
+  /** Quanti risultati, per il lettore dello schermo: «3 da fare, 1 completata»; «Nessun risultato». */
+  function countText(open, done) {
+    if (!open && !done) return 'Nessun risultato';
+    const list = [];
+    if (open) list.push(open + ' da fare');
+    if (done) list.push(done + (done === 1 ? ' completata' : ' completate'));
+    return list.join(', ');
+  }
+
+  /** Senza risultati: { title, hint }. */
+  function noneText(query, words) {
+    return {
+      title: 'Nessuna attività con «' + String(query).replace(/\s+/g, ' ').trim() + '»',
+      hint: words.length > 1 ? TEXTS.noneMany : TEXTS.noneOne
+    };
+  }
+
+  Aura.search = { LIMITS, TEXTS, fold, wordsOf, find, ranges, parts, pieces, when, describe, countText, noneText };
+})(window.Aura = window.Aura || {});

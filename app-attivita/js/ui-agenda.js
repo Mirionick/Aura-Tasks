@@ -39,7 +39,7 @@
   let swipe = null;       // dove si è appoggiato il dito sul calendario: { x, y }
   let swipedAt = 0;       // quando è finito l'ultimo scorrimento di lato
   let dragCtl = null;     // trascinare con il mouse (js/ui-drag.js)
-  let landedId = null;    // attività appena lasciata su un altro giorno: nella settimana la sua card ha il bagliore
+  let landedId = null;    // attività appena lasciata su un altro giorno, o cercata: nella settimana la sua card ha il bagliore
   // Davanti alle chiavi data-flip della settimana: la stessa attività ha una card anche nel giorno scelto (nascosto) e in Focus
   const WEEK = 'wk:';
 
@@ -763,6 +763,26 @@
     return Array.from(els.tab.querySelectorAll('[data-drag], .task')).find(node => (node.dataset.drag || node.dataset.id) === id) || null;
   }
 
+  /** La card piccola di un'attività nella settimana sul computer (mai «Torna: …»); null con il mese, o se lì non c'è. */
+  function weekCardOf(id) {
+    if (!weekOn()) return null;
+    return Array.from(els.tab.querySelectorAll('.wk-card:not(.wk-card--return)')).find(node => node.dataset.openTask === id) || null;
+  }
+
+  /**
+   * Prima di un disegno, quando si arriva a un'attività da «Cerca», da «Mostra» o da una notifica: con la settimana sul
+   * computer, la settimana del suo giorno, e la card con il bagliore. Con il mese non serve: da domani in poi le attività
+   * stanno tutte in «Prossimi giorni», e il bagliore lo mette app.js.
+   */
+  function aimAt(task) {
+    if (!weekOn()) return;
+    if (!isVisible(task, utils.todayISO())) {
+      view.selected = task.date;
+      view.month = A.monthOf(task.date);
+    }
+    landedId = task.id;
+  }
+
   /** «Metti a…»: dà a un'attività senza giorno il giorno scelto. L'avviso ha «Annulla». */
   function planTask(id) {
     const today = utils.todayISO();
@@ -947,7 +967,8 @@
     });
 
     // step e goToday: ←, → e T della tastiera sul computer (js/ui-computer.js, passo 7.3)
-    return { render, tick, isVisible, addPreset, refreshSide, isDragging: () => dragCtl.active(), step, goToday };
+    // weekCardOf e aimAt: arrivare a un'attività (showTask in app.js) con la settimana sul computer
+    return { render, tick, isVisible, addPreset, refreshSide, isDragging: () => dragCtl.active(), step, goToday, weekCardOf, aimAt };
   }
 
   Aura.agendaUI = { init };

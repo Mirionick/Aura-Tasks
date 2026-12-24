@@ -51,6 +51,7 @@
       title: 'Ovunque',
       rows: [
         { keys: [['N']], text: 'Nuova attività' },
+        { keys: [['C']], text: 'Cerca un\'attività' },
         { keys: [['1'], ['2'], ['3']], text: 'Focus, Agenda, Motivazione' },
         { keys: [['/']], text: 'Scrivi ad Aura' },
         { keys: [['?']], text: 'Questo elenco' }
@@ -75,7 +76,7 @@
   const SPOKEN = { '←': 'freccia sinistra', '→': 'freccia destra', '/': 'barra', '?': 'punto interrogativo', '⌘': 'Comando' };
 
   // Che cosa fa ogni tasto (event.key, minuscolo per le lettere): ovunque, solo in Agenda, solo le frecce in Agenda
-  const KEYS = { n: 'add', 1: 'tab:focus', 2: 'tab:agenda', 3: 'tab:motivation', '/': 'write', '?': 'help' };
+  const KEYS = { n: 'add', c: 'search', 1: 'tab:focus', 2: 'tab:agenda', 3: 'tab:motivation', '/': 'write', '?': 'help' };
   const AGENDA_KEYS = { t: 'today' };
   const ARROWS = { ArrowLeft: 'prev', ArrowRight: 'next' };
   const own = (map, key) => Object.prototype.hasOwnProperty.call(map, key);
@@ -96,7 +97,7 @@
    * - typing: il fuoco è in un campo dove si scrive; sheet: c'è un foglio aperto; busy: si sta trascinando una card;
    * - arrows: il fuoco è su un elemento che usa già le frecce (pulsanti di opzione, cursori): lì ← e → restano sue;
    * - tab: la scheda aperta; undo: si vede un avviso con «Annulla»; mac: ⌘ al posto di Ctrl.
-   * Restituisce 'add', 'tab:focus', 'tab:agenda', 'tab:motivation', 'write', 'help', 'prev', 'next', 'today', 'undo'
+   * Restituisce 'add', 'search', 'tab:focus', 'tab:agenda', 'tab:motivation', 'write', 'help', 'prev', 'next', 'today', 'undo'
    * oppure null: allora il tasto fa quello che fa sempre (Esc chiude i fogli da sé, come oggi).
    */
   function shortcut(press, state) {

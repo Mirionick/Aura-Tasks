@@ -215,23 +215,23 @@
     const n = press('n');
     assertEqual(app.ran, ['add']);
     assert(n.defaultPrevented, 'il tasto non fa anche quello che farebbe');
-    ['1', '2', '3', '/'].forEach(key => press(key));
+    ['c', '1', '2', '3', '/'].forEach(key => press(key));
     press('/', { shiftKey: true }); // sulla tastiera italiana «/» è Maiuscolo+7
-    assertEqual(app.ran, ['add', 'tab:focus', 'tab:agenda', 'tab:motivation', 'write', 'write']);
+    assertEqual(app.ran, ['add', 'search', 'tab:focus', 'tab:agenda', 'tab:motivation', 'write', 'write']);
     const other = press('a');
     const enter = press('Enter');
     const escape = press('Escape');
     assert(!other.defaultPrevented && !enter.defaultPrevented && !escape.defaultPrevented, 'gli altri tasti fanno quello di sempre');
-    assertEqual(app.ran.length, 6);
+    assertEqual(app.ran.length, 7);
     // Frecce e T solo in Agenda
     press('ArrowRight');
     press('t');
-    assertEqual(app.ran.length, 6, 'fuori dall\'Agenda niente');
+    assertEqual(app.ran.length, 7, 'fuori dall\'Agenda niente');
     app.tab = 'agenda';
     press('ArrowRight');
     press('ArrowLeft', { repeat: true });
     press('T');
-    assertEqual(app.ran.slice(6), ['next', 'prev', 'today']);
+    assertEqual(app.ran.slice(7), ['next', 'prev', 'today']);
     assertEqual(app.opened, [], 'nessun foglio');
   }, { wide: true });
 
@@ -245,18 +245,18 @@
     const titles = Array.from(el('keys-list').querySelectorAll('.keys__title')).map(title => title.textContent);
     assertEqual(titles, ['Ovunque', 'In Agenda', 'Avvisi e fogli']);
     const rows = Array.from(el('keys-list').querySelectorAll('.keys__row'));
-    assertEqual(rows.length, 8);
+    assertEqual(rows.length, 9);
     assertEqual(rows.map(row => row.querySelector('.keys__what').textContent), C.SHORTCUTS.flatMap(group => group.rows.map(row => row.text)));
     // Ogni lista ha il nome del suo gruppo
     el('keys-list').querySelectorAll('.keys').forEach(list => assertEqual(document.getElementById(list.getAttribute('aria-labelledby')).className, 'keys__title'));
     // «1 2 3»: tre tasti; «Ctrl + Z» (o «⌘ + Z» sul Mac): due tasti con il «+» in mezzo
-    assertEqual(rows[1].querySelectorAll('kbd').length, 3);
-    const undo = rows[6];
+    assertEqual(rows[2].querySelectorAll('kbd').length, 3);
+    const undo = rows[7];
     assertEqual(undo.querySelectorAll('kbd').length, 2);
     assertEqual(undo.querySelector('.keys__plus').textContent, '+');
     assert(['Ctrl', '⌘'].includes(undo.querySelector('kbd').textContent.replace('Comando', '')), 'Ctrl, o ⌘ sul Mac');
     // Un segno si vede, e il lettore dello schermo legge la sua parola
-    const question = rows[3].querySelector('kbd');
+    const question = rows[4].querySelector('kbd');
     assertEqual(question.querySelector('[aria-hidden="true"]').textContent, '?');
     assertEqual(question.querySelector('.sr-only').textContent, 'punto interrogativo');
     assertEqual(rows[0].querySelector('kbd').textContent, 'N');

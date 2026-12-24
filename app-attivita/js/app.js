@@ -24,7 +24,7 @@
     reminders: RM, remote: R, motion: M, settings: Settings, focusUI: FocusUI, assistantUI: AssistantUI, avatarUI: AvatarUI, settingsUI: SettingsUI,
     agendaUI: AgendaUI, motivationUI: MotivationUI, rewardsUI: RewardsUI, challengesUI: ChallengesUI, shopUI: ShopUI,
     musicUI: MusicUI, swipeUI: SwipeUI, soundUI: SoundUI, claudeUI: ClaudeUI, accountUI: AccountUI, syncUI: SyncUI,
-    computerUI: ComputerUI, organizeUI: OrganizeUI, stepsUI: StepsUI, noteUI: NoteUI, update: U } = Aura;
+    computerUI: ComputerUI, organizeUI: OrganizeUI, stepsUI: StepsUI, noteUI: NoteUI, searchUI: SearchUI, update: U } = Aura;
 
   const byId = id => document.getElementById(id);
   const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
@@ -214,6 +214,7 @@
   let agendaCtl = null;   // scheda Agenda a calendario (js/ui-agenda.js), pronta all'avvio
   let organizeCtl = null; // «Organizza» e il foglio «Organizza la giornata» (js/ui-organize.js, P-008), pronti all'avvio
   let stepsCtl = null; // il foglio «Passi» (js/ui-steps.js, P-009 passo 9.2), pronto all'avvio
+  let searchCtl = null; // la lente e il foglio «Cerca» (js/ui-search.js, P-010 passo 10.2), pronti all'avvio
   let stepsToastId = null; // l'attività dell'avviso «Tutti i passi fatti», mentre si vede (vedi syncSteps)
   let motivationCtl = null; // livello, «La tua settimana» e «I tuoi numeri» (js/ui-motivation.js), pronti all'avvio
   let rewardsCtl = null;    // «I tuoi premi» e il foglio del premio (js/ui-rewards.js), pronti all'avvio
@@ -437,6 +438,7 @@
     applyLook();
     renderHistory(completed, now);
     if (organizeCtl) organizeCtl.refresh(); // il foglio «Organizza la giornata», se è aperto, rifà il piano con le attività di adesso
+    if (searchCtl) searchCtl.sync(); // e il foglio «Cerca», se è aperto, i risultati
     renderedPassed = T.passedCount(state.tasks, now);
 
     // Se l'elemento che aveva il focus è stato ridisegnato, il focus resta nella lista (utile da tastiera).
@@ -914,6 +916,13 @@
   function focusCard(id) {
     const card = id ? cardOf(id) : null;
     const target = card && (card.querySelector('[data-action="steps"]') || card.querySelector('.task__edit'));
+    if (target && target.getClientRects().length) target.focus({ preventScroll: true });
+  }
+
+  /** Il fuoco della tastiera sulla card trovata con «Cerca»: sul titolo, che apre la modifica. */
+  function focusFound(id) {
+    const card = shownCard(id);
+    const target = card && (card.querySelector('.task__edit') || card); // nella settimana la card è tutta un pulsante
     if (target && target.getClientRects().length) target.focus({ preventScroll: true });
   }
 
@@ -1780,12 +1789,17 @@
     return TABS[activeTab].section.querySelector('.task[data-id="' + CSS.escape(id) + '"]');
   }
 
+  /** La stessa card, oppure, con la settimana dell'Agenda sul computer, quella piccola nella colonna del suo giorno. */
+  function shownCard(id) {
+    return (activeTab === 'agenda' && agendaCtl ? agendaCtl.weekCardOf(id) : null) || cardOf(id);
+  }
+
   /**
-   * Porta in vista la card appena aggiunta o modificata, dopo la chiusura del foglio. Se sta in una sezione chiusa
-   * («Completate oggi» in Focus, «Completate» in Motivazione), prima la apre.
+   * Porta in vista la card appena aggiunta, modificata o cercata, dopo la chiusura del foglio. Se sta in una sezione
+   * chiusa («Completate oggi» in Focus, «Completate» in Motivazione), prima la apre.
    */
   function revealTask(id) {
-    const node = cardOf(id);
+    const node = shownCard(id);
     if (!node) return;
     const closed = node.closest('details:not([open])');
     if (closed) closed.open = true;
@@ -2638,15 +2652,16 @@
   }
 
   /**
-   * Da «Mostra» (o dalla notifica, con showReminder): apre la scheda in cui l'attività si vede, la evidenzia e la porta
-   * in vista. Se si vede già nella scheda aperta resta lì; altrimenti in ritardo, oggi e senza data → Focus;
-   * un giorno futuro → Agenda; completata → Motivazione.
+   * Da «Mostra», da «Cerca» o dalla notifica (con showReminder): apre la scheda in cui l'attività si vede, la evidenzia e
+   * la porta in vista. Se si vede già nella scheda aperta resta lì; altrimenti in ritardo, oggi e senza data → Focus;
+   * un giorno futuro → Agenda (sul computer, con «Settimana», alla sua settimana); completata → Motivazione.
    */
   function showTask(id) {
     const task = id ? state.tasks.find(item => item.id === id) : null;
     if (!task) return;
     const today = utils.todayISO();
     if (!isVisibleIn(task, activeTab, today)) showTab(T.tabOf(task, today), { animate: false });
+    if (activeTab === 'agenda' && agendaCtl) agendaCtl.aimAt(task);
     highlightId = task.id;
     render();
     revealTask(task.id);
@@ -3230,6 +3245,7 @@
    */
   function runShortcut(action) {
     if (action === 'add') els.addButton.click(); // «Nuova attività», con il giorno scelto se si è in Agenda
+    else if (action === 'search') searchCtl.open();
     else if (action.startsWith('tab:')) {
       const button = els.tabButtons.find(item => item.dataset.tab === action.slice(4));
       if (button) button.click(); // come un clic sulla scheda: sulla scheda già aperta torna in cima
@@ -3320,6 +3336,19 @@
     checkStep,
     openEdit: id => openEditSheet(id, { part: 'steps' }),
     focusCard,
+    openSheet,
+    closeSheet,
+    setupSheet,
+    setAutofocus
+  });
+
+  // «Cerca» (P-010, passo 10.2): la lente nell'intestazione, C sul computer. Cerca nello stato in memoria e porta alla
+  // card come «Mostra».
+  searchCtl = SearchUI.init({
+    getTasks: () => state.tasks,
+    showTask,
+    focusCard: focusFound,
+    hasScreenKeyboard: () => !finePointer.matches,
     openSheet,
     closeSheet,
     setupSheet,

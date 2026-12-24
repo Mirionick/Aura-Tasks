@@ -71,9 +71,9 @@
   const key = (name, extra = {}) => ({ key: name, ctrlKey: false, metaKey: false, altKey: false, shiftKey: false, repeat: false, isComposing: false, defaultPrevented: false, ...extra });
   const run = (press, state = {}) => C.shortcut(press, { ...READY, ...state });
 
-  test('computer: le scorciatoie di ogni scheda: N, 1, 2, 3, / e ?, con le lettere maiuscole o minuscole', () => {
-    assertEqual(['n', 'N', '1', '2', '3', '/', '?'].map(name => run(key(name))),
-      ['add', 'add', 'tab:focus', 'tab:agenda', 'tab:motivation', 'write', 'help']);
+  test('computer: le scorciatoie di ogni scheda: N, C, 1, 2, 3, / e ?, con le lettere maiuscole o minuscole', () => {
+    assertEqual(['n', 'N', 'c', 'C', '1', '2', '3', '/', '?'].map(name => run(key(name))),
+      ['add', 'add', 'search', 'search', 'tab:focus', 'tab:agenda', 'tab:motivation', 'write', 'help']);
     // Con Maiuscolo: «?» lo vuole sempre, «/» sulla tastiera italiana (Maiuscolo+7), N con il blocco delle maiuscole
     assertEqual([run(key('?', { shiftKey: true })), run(key('/', { shiftKey: true })), run(key('N', { shiftKey: true }))], ['help', 'write', 'add']);
     assertEqual(['motivation', 'agenda'].map(tab => run(key('n'), { tab })), ['add', 'add'], 'in ogni scheda');
@@ -110,7 +110,7 @@
     assertEqual(run(key('z', { metaKey: true }), { undo: true, mac: true }), 'undo');
     assertEqual(run(ctrl(), { undo: true, mac: true }), null);
     // Con Ctrl, ⌘ o Alt (anche AltGr, che è Ctrl+Alt) gli altri tasti restano del browser e del sistema
-    [key('n', { ctrlKey: true }), key('1', { ctrlKey: true }), key('t', { ctrlKey: true }), key('n', { metaKey: true }), key('n', { altKey: true }),
+    [key('n', { ctrlKey: true }), key('c', { ctrlKey: true }), key('c', { metaKey: true }), key('1', { ctrlKey: true }), key('t', { ctrlKey: true }), key('n', { metaKey: true }), key('n', { altKey: true }),
       key('/', { ctrlKey: true, altKey: true }), key('ArrowLeft', { altKey: true }), key('ArrowLeft', { ctrlKey: true }), key('ArrowLeft', { metaKey: true })]
       .forEach(press => {
         assertEqual(run(press, { tab: 'agenda', undo: true }), null, JSON.stringify(press));
@@ -119,7 +119,7 @@
   });
 
   test('computer: mai mentre scrivi, con un foglio aperto, trascinando, con l\'interruttore spento o con la finestra stretta', () => {
-    const presses = [[key('n'), {}], [key('2'), {}], [key('/'), {}], [key('?'), {}], [key('ArrowLeft'), { tab: 'agenda' }],
+    const presses = [[key('n'), {}], [key('c'), {}], [key('2'), {}], [key('/'), {}], [key('?'), {}], [key('ArrowLeft'), { tab: 'agenda' }],
       [key('t'), { tab: 'agenda' }], [key('z', { ctrlKey: true }), { undo: true }]];
     // Prima la prova che, senza nessuno dei cinque motivi, valgono tutte
     presses.forEach(([press, state]) => assert(run(press, state) !== null, JSON.stringify(press)));
@@ -143,7 +143,7 @@
       assert(action !== null, combo.join('+') + ' non fa niente');
       actions.push(action);
     })));
-    assertEqual(actions, ['add', 'tab:focus', 'tab:agenda', 'tab:motivation', 'write', 'help', 'prev', 'next', 'today', 'undo']);
+    assertEqual(actions, ['add', 'search', 'tab:focus', 'tab:agenda', 'tab:motivation', 'write', 'help', 'prev', 'next', 'today', 'undo']);
   });
 
   test('computer: i tasti dell\'elenco, come si vedono e come si leggono; Ctrl o ⌘; le frasi dell\'interruttore', () => {

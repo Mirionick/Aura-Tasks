@@ -544,6 +544,41 @@
     assert(!ui.isVisible(task('z', 'Oggi', { date: today }), today) || shown.includes(today), 'oggi è in un\'altra settimana');
   });
 
+  weekTest('da «Cerca», da «Mostra» o da una notifica: la settimana del giorno dell\'attività, e la sua card illuminata', async ({ ui, app, el }) => {
+    const now = todayAt(10);
+    const today = utils.toISODate(now);
+    const far = utils.addDays(A.mondayOf(today), 23); // mercoledì, tra tre settimane
+    app.tasks = [task('g', 'Palestra', { date: far, repeat: { every: 'week', days: [3] }, seriesId: 'g' }), task('e', 'Senza giorno'), task('o', 'Oggi', { date: today })];
+    const firstColumn = () => el('wk').querySelector('.wk-col').dataset.dropDay;
+    const lit = () => Array.from(el('tab-agenda').querySelectorAll('.is-landed'), node => node.dataset.openTask);
+    const go = id => {
+      ui.aimAt(app.tasks.find(item => item.id === id));
+      ui.render(now);
+    };
+    ui.render(now);
+    assertEqual(ui.weekCardOf('g'), null, 'in un\'altra settimana la card non c\'è');
+    go('g');
+    assertEqual(firstColumn(), A.mondayOf(far));
+    assertEqual(lit(), ['g']);
+    assert(ui.weekCardOf('g') === cardOf(columnOf(el, far), 'g'), 'la card nella colonna del suo giorno');
+    ui.render(now);
+    assertEqual(lit(), [], 'il bagliore una volta sola');
+    ui.step(1);
+    assert(cardOf(el('wk'), 'g') === null && el('wk').querySelector('.wk-card--return'), 'la settimana dopo ha solo «Torna: Palestra»');
+    assertEqual(ui.weekCardOf('g'), null, 'che non è la card dell\'attività');
+    // Senza giorno sta in «Da pianificare», in ogni settimana: la settimana resta quella che si guarda
+    go('e');
+    assertEqual(firstColumn(), utils.addDays(A.mondayOf(far), 7));
+    assertEqual(lit(), ['e']);
+    go('o');
+    assertEqual(firstColumn(), A.mondayOf(today));
+    // Con il mese le card sono quelle di app.js, e il giorno scelto non cambia
+    el('view-month').click();
+    go('g');
+    assertEqual(ui.weekCardOf('g'), null);
+    assertEqual(el('cal-grid').querySelector('.cal__day.is-selected').dataset.date, today);
+  });
+
   /* ---------- Trascinare con il mouse ---------- */
 
   const POINTER = { bubbles: true, cancelable: true, pointerId: 1, isPrimary: true, button: 0, buttons: 1 };

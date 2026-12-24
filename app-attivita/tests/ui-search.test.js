@@ -1,0 +1,331 @@
+/*
+ * Test di «Cerca» nella pagina (js/ui-search.js, P-010 passo 10.2; specifica in docs/cerca.md): il campo, i risultati a
+ * ogni lettera, «Mostra altre», la tastiera, il tocco su un risultato e quello che sente il lettore dello schermo. Con un
+ * foglio finto che ha gli stessi id di quello vero.
+ */
+(function () {
+  'use strict';
+
+  const { test, assert, assertEqual } = window.AuraTest;
+  const { searchUI: UI, search: S } = window.Aura;
+
+  /** Un elemento con id, classe, testo, attributi e figli. */
+  function node(tag, { id = null, cls = null, text = null, attrs = {} } = {}, children = []) {
+    const el = document.createElement(tag);
+    if (id) el.id = id;
+    if (cls) el.className = cls;
+    if (text !== null) el.textContent = text;
+    Object.keys(attrs).forEach(name => el.setAttribute(name, attrs[name]));
+    children.forEach(child => el.appendChild(child));
+    return el;
+  }
+
+  let created = 0;
+  const task = (id, fields) => ({
+    id, title: id, duration: 30, energy: 'medium', date: null, time: null, done: false, createdAt: ++created, completedAt: null, ...fields
+  });
+  const some = () => [
+    task('dentista', { title: 'Telefonare al dentista' }),
+    task('spesa', { title: 'Spesa', note: 'Dentifricio' }),
+    task('studente', { title: 'Badge da studente', done: true, completedAt: Date.now() })
+  ];
+
+  const group = key => node('section', { id: 'search-' + key, attrs: { hidden: '' } }, [
+    node('h3', {}, [node('span', { id: 'search-' + key + '-count' })]),
+    node('ul', { id: 'search-' + key + '-list' }),
+    node('button', { id: 'search-' + key + '-more', cls: 'search__more', text: 'Mostra altre', attrs: { type: 'button', hidden: '' } })
+  ]);
+
+  /**
+   * La lente e il foglio, come in index.html, e ctx finti: le attività stanno in `page.tasks`, le chiamate in `page.calls`.
+   * `phone`: si scrive con la tastiera del telefono; `viewport`: al posto di window.visualViewport.
+   */
+  function start({ tasks = some(), phone = false, viewport = null } = {}) {
+    const real = window.visualViewport;
+    if (viewport) Object.defineProperty(window, 'visualViewport', { configurable: true, writable: true, value: viewport });
+    const lens = node('button', { id: 'search-button', attrs: { type: 'button' } });
+    const input = node('input', { id: 'search-input', attrs: { type: 'text' } });
+    const body = node('div', { id: 'search-body' }, [
+      node('p', { id: 'search-status' }),
+      node('p', { id: 'search-intro', text: 'Dove cerca' }),
+      node('div', { id: 'search-none', attrs: { hidden: '' } }, [node('p'), node('p')]),
+      group('open'),
+      group('done')
+    ]);
+    const sheet = node('dialog', { id: 'search-sheet', attrs: { style: 'position:fixed;top:20px;bottom:auto;height:300px;margin:0;padding:0;border:0' } }, [
+      node('h2', { id: 'search-sheet-title', attrs: { tabindex: '-1' } }),
+      node('form', { id: 'search-form' }, [input, node('button', { id: 'search-clear', attrs: { type: 'button', hidden: '' } })]),
+      body
+    ]);
+    document.body.append(lens, sheet);
+    const page = { tasks, calls: [], sheet, input, body, lens };
+    page.ui = UI.init({
+      getTasks: () => page.tasks,
+      showTask: id => page.calls.push('showTask ' + id),
+      focusCard: id => page.calls.push('focusCard ' + id),
+      hasScreenKeyboard: () => phone,
+      openSheet: dialog => { if (!dialog.open) dialog.show(); },
+      closeSheet: dialog => dialog.close(),
+      setupSheet: dialog => page.calls.push('setupSheet ' + (dialog === sheet)),
+      setAutofocus: (dialog, target) => page.calls.push('autofocus ' + target.id)
+    });
+    page.el = id => document.getElementById('search-' + id);
+    page.type = text => {
+      input.value = text;
+      input.dispatchEvent(new Event('input', { bubbles: true }));
+    };
+    page.key = (target, key, extra) => {
+      const event = new KeyboardEvent('keydown', { key, bubbles: true, cancelable: true, ...extra });
+      target.dispatchEvent(event);
+      return event;
+    };
+    page.enter = () => page.el('form').dispatchEvent(new Event('submit', { bubbles: true, cancelable: true }));
+    page.hits = () => Array.from(body.querySelectorAll('.hit'));
+    page.ids = () => ['open', 'done'].map(key => (page.el(key).hidden ? '-' : Array.from(page.el(key).querySelectorAll('.hit'), hit => hit.dataset.hit).join(' ')));
+    // L'evento «close» che il browser manda dopo close(): con il tempo virtuale della CI non arriva (CLAUDE-GUIDE, «Test»)
+    page.closed = () => sheet.dispatchEvent(new Event('close'));
+    page.done = () => {
+      if (sheet.open) sheet.close();
+      sheet.remove();
+      lens.remove();
+      if (viewport) Object.defineProperty(window, 'visualViewport', { configurable: true, writable: true, value: real });
+    };
+    return page;
+  }
+
+  function searchTest(name, body, options) {
+    test('Cerca nella pagina: ' + name, async () => {
+      const page = start(options);
+      try {
+        await body(page);
+      } finally {
+        page.done();
+      }
+    });
+  }
+
+  const wait = ms => new Promise(resolve => setTimeout(resolve, ms));
+
+  searchTest('la lente apre il foglio con il fuoco nel campo, e prima di scrivere una riga dice dove cerca', page => {
+    assertEqual(page.calls, ['setupSheet true']);
+    page.lens.click();
+    assert(page.sheet.open, 'aperto');
+    assert(document.activeElement === page.input, 'pronto per scrivere');
+    assertEqual(page.calls[1], 'autofocus search-sheet-title', 'il lettore dello schermo parte dal titolo del foglio');
+    assert(!page.el('intro').hidden && page.el('none').hidden && page.el('clear').hidden);
+    assertEqual(page.ids(), ['-', '-']);
+    assertEqual(page.input.maxLength, S.LIMITS.query);
+  });
+
+  searchTest('i risultati cambiano a ogni lettera: da fare e completate, con il numero e le parti trovate in evidenza', page => {
+    page.ui.open();
+    page.type('den');
+    assertEqual(page.ids(), ['dentista spesa', 'studente']);
+    assertEqual([page.el('open-count').textContent, page.el('done-count').textContent], ['2', '1']);
+    assert(page.el('intro').hidden && !page.el('clear').hidden);
+    const [first, second, third] = page.hits();
+    assertEqual(first.querySelector('.hit__title').textContent, 'Telefonare al dentista');
+    assertEqual(Array.from(first.querySelectorAll('mark'), mark => mark.textContent), ['den']);
+    assertEqual(first.querySelector('.hit__when').textContent, 'Senza data');
+    assert(!first.querySelector('.hit__piece'), 'la parola è nel titolo: niente sotto');
+    assertEqual(second.querySelector('.hit__piece').textContent, 'Dentifricio', 'il pezzo di nota');
+    assertEqual(second.querySelector('.hit__piece use').getAttribute('href'), '#i-note');
+    assertEqual(second.getAttribute('aria-label'), 'Spesa, senza data. Nella nota: Dentifricio');
+    assertEqual(third.querySelector('.hit__when').textContent, 'Completata oggi');
+    page.type('dent');
+    assertEqual(page.ids(), ['dentista spesa', 'studente']);
+    page.type('denti');
+    assertEqual(page.ids(), ['dentista spesa', '-'], 'un gruppo senza risultati non c\'è');
+  });
+
+  searchTest('un passo ha la sua icona, e un\'ora passata è rossa', page => {
+    page.ui.open();
+    page.type('chiamare');
+    const hit = page.hits()[0];
+    assertEqual(hit.querySelector('.hit__piece use').getAttribute('href'), '#i-steps');
+    assert(hit.querySelector('.hit__when').classList.contains('is-late'));
+  }, { tasks: [task('festa', { title: 'Festa', date: '2020-01-02', time: '10:00', steps: [{ id: 'aaaaaaa1', title: 'Chiamare Sara', done: false }] })] });
+
+  searchTest('i testi restano testo, anche se sembrano codice della pagina', page => {
+    page.ui.open();
+    page.type('img');
+    const hit = page.hits()[0];
+    assertEqual(hit.querySelector('.hit__title').textContent, '<img src=x> da provare');
+    assert(!hit.querySelector('img'), 'nessun elemento nuovo');
+    page.type('<b>');
+    assertEqual(page.el('none').firstElementChild.textContent, 'Nessuna attività con «<b>»');
+    assert(!page.el('none').querySelector('b'));
+  }, { tasks: [task('codice', { title: '<img src=x> da provare' })] });
+
+  searchTest('senza risultati lo dice, con un consiglio; «Cancella» svuota e riporta nel campo', page => {
+    page.ui.open();
+    page.type('zzz');
+    assertEqual(page.ids(), ['-', '-']);
+    assert(!page.el('none').hidden && page.el('intro').hidden);
+    assertEqual(Array.from(page.el('none').children, p => p.textContent), ['Nessuna attività con «zzz»', S.TEXTS.noneOne]);
+    page.type('den zzz');
+    assertEqual(page.el('none').lastElementChild.textContent, S.TEXTS.noneMany);
+    page.el('clear').focus();
+    page.el('clear').click();
+    assertEqual(page.input.value, '');
+    assert(document.activeElement === page.input);
+    assert(page.el('none').hidden && !page.el('intro').hidden && page.el('clear').hidden);
+  });
+
+  searchTest('20 risultati per gruppo, poi «Mostra altre»: altri 20, con il fuoco sul primo di loro', page => {
+    page.ui.open();
+    page.type('casa');
+    assertEqual([page.hits().length, page.el('open-count').textContent], [20, '45'], 'il numero è quello di tutti');
+    assert(!page.el('open-more').hidden && page.el('done-more').hidden);
+    page.el('open-more').click();
+    assertEqual(page.hits().length, 40);
+    assert(document.activeElement === page.hits()[20], 'il primo dei nuovi, al posto del pulsante');
+    page.el('open-more').click();
+    assertEqual(page.hits().length, 45);
+    assert(page.el('open-more').hidden, 'finiti');
+    assertEqual(page.hits().map(hit => hit.dataset.hit), page.tasks.map(item => item.id), 'nell\'ordine');
+    page.type('cas');
+    assertEqual(page.hits().length, 20, 'una ricerca nuova riparte da 20');
+  }, { tasks: Array.from({ length: 45 }, (_, index) => task('t' + index, { title: 'Casa ' + index })) });
+
+  searchTest('con le frecce si va dal campo ai risultati e da uno all\'altro, e si torna nel campo', page => {
+    page.ui.open();
+    page.type('den');
+    const [first, second, third] = page.hits();
+    assert(page.key(page.input, 'ArrowDown').defaultPrevented);
+    assert(document.activeElement === first, 'il primo risultato');
+    page.key(first, 'ArrowDown');
+    page.key(second, 'ArrowDown');
+    assert(document.activeElement === third, 'anche da un gruppo all\'altro');
+    assert(!page.key(third, 'ArrowDown').defaultPrevented && document.activeElement === third, 'dopo l\'ultimo niente');
+    page.key(third, 'ArrowUp');
+    page.key(second, 'ArrowUp');
+    page.key(first, 'ArrowUp');
+    assert(document.activeElement === page.input, 'dal primo si torna nel campo');
+    assert(!page.key(page.input, 'ArrowUp').defaultPrevented, 'nel campo Freccia su sposta il cursore, come sempre');
+    ['shiftKey', 'ctrlKey', 'altKey', 'metaKey'].forEach(name => assert(!page.key(page.input, 'ArrowDown', { [name]: true }).defaultPrevented, name));
+    assert(!page.key(page.input, 'ArrowDown', { isComposing: true }).defaultPrevented, 'mentre si compone un carattere le frecce sono sue');
+    assert(document.activeElement === page.input);
+  });
+
+  searchTest('Invio nel campo va al primo risultato; senza risultati resta lì', page => {
+    page.ui.open();
+    page.type('den');
+    page.enter();
+    assert(document.activeElement === page.hits()[0]);
+    page.input.focus();
+    page.type('zzz');
+    page.enter();
+    assert(document.activeElement === page.input);
+  });
+
+  searchTest('sul telefono Invio chiude la tastiera anche senza risultati', page => {
+    page.ui.open();
+    page.type('zzz');
+    page.enter();
+    assert(document.activeElement !== page.input, 'il campo non ha più il fuoco');
+    page.input.focus();
+    page.type('den');
+    page.enter();
+    assert(document.activeElement === page.hits()[0]);
+  }, { phone: true });
+
+  searchTest('un tocco chiude il foglio e porta alla card; a foglio chiuso il fuoco va su di lei', page => {
+    page.ui.open();
+    page.type('den');
+    page.calls.length = 0;
+    page.hits()[1].querySelector('.hit__title').click();
+    assert(!page.sheet.open, 'chiuso');
+    assertEqual(page.calls, ['showTask spesa']);
+    page.closed();
+    assertEqual(page.calls.slice(0, 2), ['showTask spesa', 'focusCard spesa']);
+    page.closed();
+    assertEqual(page.calls.length, 2, 'una volta sola');
+    // Chiuso senza scegliere: il fuoco torna dove il browser lo rimette, sulla lente
+    page.ui.open();
+    page.sheet.close();
+    page.closed();
+    assertEqual(page.calls.filter(call => call.startsWith('focusCard')).length, 1);
+  });
+
+  searchTest('riaperto, ha ancora la ricerca di prima, selezionata, con i risultati di adesso', page => {
+    page.ui.open();
+    page.type('den');
+    page.sheet.close();
+    page.closed();
+    page.tasks = page.tasks.slice(1);
+    page.ui.open();
+    assertEqual([page.input.value, page.input.selectionStart, page.input.selectionEnd], ['den', 0, 3]);
+    assertEqual(page.ids(), ['spesa', 'studente']);
+  });
+
+  searchTest('se i dati cambiano a foglio aperto i risultati si aggiornano, senza perdere il fuoco', page => {
+    page.ui.open();
+    page.type('den');
+    const [first, second] = page.hits();
+    second.focus();
+    page.tasks = page.tasks.map(item => (item.id === 'spesa' ? { ...item, title: 'Spesa grande' } : item));
+    page.ui.sync();
+    assert(page.hits()[1] === second && document.activeElement === second, 'la stessa riga');
+    assertEqual(second.querySelector('.hit__title').textContent, 'Spesa grande');
+    assert(page.hits()[0] === first);
+    // Cambiata su un altro dispositivo: la riga passa davanti, poi nell'altro gruppo, e il fuoco la segue
+    const change = fields => {
+      page.tasks = page.tasks.map(item => (item.id === 'spesa' ? { ...item, ...fields } : item));
+      page.ui.sync();
+    };
+    change({ title: 'Spesa e dentifricio', date: '2020-01-02' });
+    assertEqual(page.ids(), ['spesa dentista', 'studente']);
+    assert(document.activeElement === second, 'davanti');
+    change({ done: true, completedAt: Date.now() + 1000 });
+    assertEqual(page.ids(), ['dentista', 'spesa studente']);
+    assertEqual(document.activeElement.dataset.hit, 'spesa', 'tra le completate');
+    // Eliminata: il fuoco va sul titolo del foglio, non si perde nella pagina
+    page.tasks = page.tasks.filter(item => item.id !== 'spesa');
+    page.ui.sync();
+    assertEqual(page.ids(), ['dentista', 'studente']);
+    assert(document.activeElement === page.el('sheet-title'), 'sul titolo');
+    // A foglio chiuso non fa niente
+    page.sheet.close();
+    page.tasks = [];
+    page.ui.sync();
+    assertEqual(page.ids(), ['dentista', 'studente']);
+  });
+
+  searchTest('il lettore dello schermo sente quanti risultati ci sono quando si smette di scrivere', async page => {
+    page.ui.open();
+    page.type('d');
+    page.type('de');
+    page.type('den');
+    assertEqual(page.el('status').textContent, '', 'non a ogni lettera');
+    await wait(800);
+    assertEqual(page.el('status').textContent, '2 da fare, 1 completata');
+    page.type('dent');
+    assertEqual(page.el('status').textContent, '', 'svuotato: lo stesso numero si risente');
+    page.sheet.close();
+    page.closed();
+    await wait(800);
+    assertEqual(page.el('status').textContent, '', 'a foglio chiuso non dice più niente');
+  });
+
+  test('Cerca nella pagina: l\'ultimo risultato si scorre fin sopra la tastiera del telefono', () => {
+    const viewport = Object.assign(new EventTarget(), { offsetTop: 0, height: 200 });
+    const page = start({ viewport });
+    try {
+      const covered = () => page.sheet.style.getPropertyValue('--covered');
+      page.ui.open();
+      assertEqual(covered(), '120px', 'il foglio finisce a 320 px, la parte che si vede a 200');
+      viewport.height = 150;
+      viewport.dispatchEvent(new Event('resize'));
+      assertEqual(covered(), '170px');
+      viewport.offsetTop = 50;
+      viewport.dispatchEvent(new Event('scroll'));
+      assertEqual(covered(), '120px', 'la pagina è scesa di 50 px');
+      viewport.height = 700;
+      viewport.dispatchEvent(new Event('resize'));
+      assertEqual(covered(), '0px', 'tastiera chiusa');
+    } finally {
+      page.done();
+    }
+  });
+})();
