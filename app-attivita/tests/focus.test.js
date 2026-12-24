@@ -167,4 +167,20 @@
     const s = F.extend(F.start(task, T0), T0 + 10 * MIN, 5);
     assert(F.auroraRise(F.remainingMs(s, T0 + 10 * MIN), s.durationMs) > F.auroraRise(task.duration * MIN - 10 * MIN, task.duration * MIN));
   });
+
+  test('focus.headRow: niente, la nota, il passo da fare, il passo con la nota, e tutti i passi fatti', () => {
+    const step = (n, title, done) => ({ id: 'aaaaaaa' + n, title, done });
+    const steps = [step(1, 'Scaletta', true), step(2, 'Slide', false), step(3, 'Prova', false)];
+    const note = 'Il modello è nei Condivisi\nChiedere a Sara il logo';
+    assertEqual([null, undefined, task, { ...task, note: '' }, { ...task, steps: [] }, { ...task, note: ' \n ', steps: [] }].map(F.headRow),
+      [null, null, null, null, null, null], 'niente da mostrare');
+    assertEqual(F.headRow({ ...task, note }), { kind: 'note', label: 'Nota', text: 'Il modello è nei Condivisi', step: null, note: true });
+    assertEqual(F.headRow({ ...task, note, steps: [] }).kind, 'note', 'senza più passi resta la nota');
+    assertEqual(F.headRow({ ...task, steps }), { kind: 'step', label: 'Passo 2 di 3', text: 'Slide', step: steps[1], note: false });
+    assertEqual(F.headRow({ ...task, note: '', steps }).note, false, 'una nota cancellata non ha l\'icona');
+    assertEqual(F.headRow({ ...task, note, steps }), { kind: 'step', label: 'Passo 2 di 3', text: 'Slide', step: steps[1], note: true });
+    const done = steps.map(s => ({ ...s, done: true }));
+    assertEqual(F.headRow({ ...task, steps: done }), { kind: 'done', label: '', text: 'Tutti i passi fatti', step: null, note: false });
+    assertEqual(F.headRow({ ...task, note, steps: done }), { kind: 'done', label: '', text: 'Tutti i passi fatti', step: null, note: true });
+  });
 })();

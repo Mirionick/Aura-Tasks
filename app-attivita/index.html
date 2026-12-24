@@ -75,8 +75,8 @@
   <script src="js/ui-music.js" defer></script>
   <script src="js/ui-sound.js" defer></script>
   <script src="js/ui-swipe.js" defer></script>
-  <script src="js/ui-steps.js" defer></script>
   <script src="js/ui-note.js" defer></script>
+  <script src="js/ui-steps.js" defer></script>
   <script src="js/ui-search.js" defer></script>
   <script src="js/app.js" defer></script>
 </head>
@@ -1544,9 +1544,10 @@
     </div>
   </dialog>
 
-  <!-- «Passi» (P-009, passo 9.2; js/ui-steps.js): lo apre «2/5» sulla card di un'attività da fare, o il passo nel focus.
-       Il titolo dell'attività e i passi con la spunta: ogni spunta si salva subito. «Modifica passi» apre «Modifica
-       attività» sul gruppo «Passi» (dal focus non c'è: lì si spunta e basta). -->
+  <!-- «Passi» (P-009, passo 9.2; js/ui-steps.js): lo apre «2/5» sulla card di un'attività da fare, o la riga sotto il titolo
+       nel focus. Il titolo dell'attività, la nota da leggere con i suoi link (P-010, passo 10.3) e i passi con la spunta:
+       ogni spunta si salva subito. «Modifica passi» apre «Modifica attività» sul gruppo «Passi» (dal focus non c'è: lì si
+       legge e si spunta). Dal focus si apre anche per un'attività con la sola nota. -->
   <dialog class="sheet sheet--small steps-sheet" id="steps-sheet" aria-labelledby="steps-sheet-title" aria-describedby="steps-sheet-count">
     <div class="sheet__panel">
       <header class="sheet__header">
@@ -1555,7 +1556,13 @@
           <svg class="icon" aria-hidden="true" focusable="false"><use href="#i-close"></use></svg>
         </button>
       </header>
-      <div class="sheet__body">
+      <div class="sheet__body" id="steps-sheet-body">
+        <!-- Se con i passi la nota non ci sta tutta, si ferma alla quinta riga: il pulsante è «Mostra tutta la nota» -->
+        <section class="steps-note" id="steps-sheet-note" aria-label="Nota" hidden>
+          <p class="steps-note__text" id="steps-sheet-note-text"></p>
+          <button class="link-btn steps-note__more" id="steps-sheet-note-more" type="button" aria-expanded="false" aria-controls="steps-sheet-note-text" hidden></button>
+          <ul class="note-links" id="steps-sheet-note-links" aria-label="Link della nota" hidden></ul>
+        </section>
         <p class="steps-sheet__count" id="steps-sheet-count"></p>
         <ul class="steps-check" id="steps-sheet-list" aria-label="Passi"></ul>
       </div>
@@ -2190,8 +2197,10 @@
         </p>
         <h2 class="focus__title" id="focus-title" tabindex="-1"></h2>
         <p class="focus__meta" id="focus-meta"></p>
-        <!-- Il passo da fare (P-009, passo 9.2; js/ui-focus.js), solo per le attività con dei passi: il cerchio lo segna fatto
-             e compare quello dopo; il testo apre il foglio «Passi», anche per togliere una spunta data per sbaglio. -->
+        <!-- La riga sotto il titolo (js/ui-focus.js): il passo da fare (P-009, passo 9.2), con il cerchio che lo segna fatto e
+             fa comparire quello dopo, o la nota di un'attività senza passi (P-010, passo 10.3). L'icona dice che una nota c'è,
+             anche accanto al passo. Il testo apre il foglio «Passi», con la nota intera e i passi; lì si toglie anche una
+             spunta data per sbaglio. -->
         <div class="focus__step" id="focus-step" hidden>
           <button class="focus__step-check" id="focus-step-check" type="button">
             <span class="check__box focus__step-box" aria-hidden="true">
@@ -2199,7 +2208,11 @@
             </span>
           </button>
           <button class="focus__step-open" id="focus-step-open" type="button" aria-haspopup="dialog">
+            <span class="focus__step-note" id="focus-step-note" hidden>
+              <svg class="icon" aria-hidden="true" focusable="false"><use href="#i-note"></use></svg>
+            </span>
             <span class="focus__step-text"><span class="focus__step-count" id="focus-step-count"></span><span class="focus__step-title" id="focus-step-title"></span></span>
+            <span class="sr-only" id="focus-step-noted" hidden>, con una nota</span>
           </button>
         </div>
       </header>
