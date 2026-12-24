@@ -46,6 +46,7 @@
   --accent-2: #4f46e5;
   --accent-text: #5a3ee6;
   --accent-soft: #eeeafe;
+  --mark: #dcd4ff; /* dietro le parti trovate da «Cerca» */
   --on-accent: #ffffff;
   --focus-ring: rgba(106, 76, 245, .32);
 
@@ -213,6 +214,7 @@
   --accent-2: #5b4ae8;
   --accent-text: #ab9bff;
   --accent-soft: rgba(124, 102, 255, .17);
+  --mark: rgba(139, 120, 255, .42);
   --on-accent: #ffffff;
   --focus-ring: rgba(171, 155, 255, .4);
 
@@ -551,7 +553,10 @@ button {
 .brand__halo { fill: var(--glass); stroke: var(--glass-border); stroke-width: 1; }
 .brand__core { fill: var(--hero-text); }
 .brand__check { fill: none; stroke: var(--hero-top); stroke-width: 2.6; stroke-linecap: round; stroke-linejoin: round; }
-.brand__name { font-size: calc(17 * var(--px-ui)); font-weight: 700; letter-spacing: -.01em; } /* come i titoli della barra di iOS: accanto ha i due pulsanti */
+.brand__name { font-size: calc(17 * var(--px-ui)); font-weight: 700; letter-spacing: -.01em; } /* come i titoli della barra di iOS: accanto ha i tre pulsanti */
+@media (max-width: 344px) {
+  .brand__name { font-size: 17px; } /* px fisso: sugli schermi da 320 px, più grande andrebbe a capo accanto ai tre pulsanti */
+}
 
 .hero__greeting { font-size: calc(15 * var(--px)); font-weight: 600; color: var(--hero-text-2); }
 
@@ -3091,6 +3096,72 @@ button.setting:not(:disabled):active { background: var(--hover); }
 /* Foglio «Quando te lo ricordo?»: una frase e quattro righe, ognuna con il giorno in cui l'avviso torna */
 .sheet-intro { margin: 0 2px 14px; color: var(--text-2); font-size: calc(15 * var(--px)); line-height: 1.45; text-wrap: pretty; }
 
+/* Foglio «Cerca» (P-010, passo 10.2; js/ui-search.js). Alto quanto lo schermo e sempre uguale: il campo sta fermo in alto,
+   dove la tastiera del telefono non arriva, mentre i risultati cambiano a ogni lettera. Compare sfumando e non dal basso:
+   su iPhone un campo che sta salendo, con la tastiera che si apre, farebbe spostare la pagina */
+.sheet.search-sheet { height: calc(100vh - env(safe-area-inset-top, 0px) - 16px); height: calc(100dvh - env(safe-area-inset-top, 0px) - 16px); }
+.search-sheet[open] { animation-name: dialog-in; }
+.search-sheet.is-closing { animation-name: dialog-out; }
+.search { position: relative; flex: none; margin: 6px 22px 12px; }
+.search__icon { position: absolute; inset-block: 0; left: 14px; margin-block: auto; color: var(--text-3); pointer-events: none; }
+.input.search__input { padding-inline: 44px 48px; }
+.input.search__input:placeholder-shown { padding-right: 14px; text-overflow: ellipsis; } /* vuoto: la × non c'è */
+.search__clear { position: absolute; inset-block: 0; right: 3px; margin-block: auto; }
+.search__clear .icon { width: 20px; height: 20px; padding: 5px; border-radius: 50%; background: var(--text-3); color: var(--field-bg); stroke-width: 4; } /* piena, per non confonderla con «Chiudi» */
+/* --covered: quanto la tastiera copre il foglio (js/ui-search.js); l'ultimo risultato si scorre fin sopra di lei */
+.search-sheet .search__body {
+  padding-top: 4px;
+  padding-bottom: calc(22px + max(env(safe-area-inset-bottom, 0px), var(--covered, 0px)));
+  scroll-padding-bottom: calc(12px + var(--covered, 0px));
+}
+.search__group { margin-bottom: 20px; }
+.search__title { display: flex; align-items: center; gap: 8px; margin: 0 4px 8px; }
+.search__list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--field-bg);
+  overflow: hidden;
+}
+.search__list > li + li { border-top: 1px solid var(--border); }
+.search__more { margin-top: 10px; }
+/* Un risultato: il titolo, quando è e, se serve, il pezzo della nota o il passo dove sta la parola */
+.hit {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  min-height: 60px;
+  margin: 0;
+  padding: 10px 12px 10px 14px;
+  border: 0;
+  background: transparent;
+  color: var(--text);
+  text-align: left;
+  transition: background-color var(--dur-color) var(--ease-out);
+}
+.hit:active { background: var(--hover); }
+@media (hover: hover) {
+  .hit:hover { background: var(--hover); }
+}
+/* Dentro al riquadro: il contorno sta all'interno, altrimenti overflow: hidden lo taglia */
+.hit:focus-visible { outline: 2px solid var(--accent-text); outline-offset: -2px; }
+.hit__text { display: grid; gap: 2px; flex: 1; min-width: 0; }
+.hit__title { font-size: calc(16 * var(--px)); font-weight: 650; line-height: 1.3; overflow-wrap: anywhere; }
+.hit__when { color: var(--text-2); font-size: calc(13.5 * var(--px)); font-weight: 600; font-variant-numeric: tabular-nums; }
+.hit__when.is-late { color: var(--danger); }
+.hit__piece { display: flex; gap: 6px; margin-top: 2px; color: var(--text-2); font-size: calc(13.5 * var(--px)); line-height: 1.4; }
+.hit__piece .icon { flex: none; width: 15px; height: 15px; margin-top: 2px; color: var(--text-3); }
+.hit__words { min-width: 0; overflow-wrap: anywhere; }
+/* Le parti trovate: lo sfondo tenue dell'accento, senza margini, così le lettere non si spostano mentre si scrive */
+.hit mark { border-radius: 3px; background: var(--mark); color: var(--text); }
+.hit__go { flex: none; width: 18px; height: 18px; color: var(--text-3); }
+.search__none { padding: 24px 8px; text-align: center; }
+.search__none-title { margin: 0; font-size: calc(17 * var(--px)); font-weight: 750; overflow-wrap: anywhere; text-wrap: balance; }
+.search__none-hint { margin: 6px auto 0; color: var(--text-2); font-size: calc(15 * var(--px)); text-wrap: pretty; }
+
 /* Foglio «Organizza la giornata» (P-008, passo 8.1): il giorno, «la tua giornata» con i due orari, poi il piano in
    ordine d'ora come «Con orario» (l'ora a sinistra). Le attività hanno la spunta, quadrata per non sembrare il «Fatto»
    delle card; gli impegni sono in grigio, tratteggiati come gli spazi liberi, e senza spunta. */
@@ -4255,6 +4326,7 @@ button.setting:not(:disabled):active { background: var(--hover); }
   }
   .sheet[open] { animation-name: dialog-in; }
   .sheet.is-closing { animation-name: dialog-out; }
+  .sheet.search-sheet { height: min(640px, calc(100vh - 48px)); }
   .sheet__footer { padding-bottom: 18px; }
   .sheet--small .sheet__body { padding-bottom: 22px; }
   .hero__date { font-size: calc(34 * var(--px)); }
