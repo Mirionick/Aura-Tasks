@@ -8,7 +8,7 @@
 (function (Aura) {
   'use strict';
 
-  const { utils, repeat: RP, steps: ST, tasks: T, points: P, focus: F, challenges: CH, suggest: S, assistant: A, avatar: AV, agenda: AG, organize: OR, motivation: MO, rewards: RW, shop: SH, music: MU } = Aura;
+  const { utils, repeat: RP, steps: ST, note: NT, tasks: T, points: P, focus: F, challenges: CH, suggest: S, assistant: A, avatar: AV, agenda: AG, organize: OR, motivation: MO, rewards: RW, shop: SH, music: MU } = Aura;
 
   const KEY = 'aura-tasks:data';
   const BACKUP_PREFIX = 'aura-tasks:backup-';
@@ -127,6 +127,12 @@
       if (Array.isArray(task.steps)) task.steps = ST.sanitize(task.steps);
       else delete task.steps;
     }
+    // La nota (P-010, passo 10.1): ripulita da Aura.note.clean, con le stesse regole. Vuota resta (cancellata a mano: vedi
+    // Aura.note.recover); un valore che non è un testo sparisce.
+    if (NT.hasField(task)) {
+      if (typeof task.note === 'string') task.note = NT.clean(task.note);
+      else delete task.note;
+    }
     return task;
   }
 
@@ -190,11 +196,13 @@
     }
     const state = migrate(data);
     const seen = new Set();
-    state.tasks = ST.recover(state.tasks.map(sanitizeTask).filter(Boolean).map(task => {
+    const tasks = state.tasks.map(sanitizeTask).filter(Boolean).map(task => {
       const unique = seen.has(task.id) ? { ...task, id: utils.uid() } : task;
       seen.add(unique.id);
       return unique;
-    })); // la volta dopo creata da una versione di prima riprende i suoi passi (P-009)
+    });
+    // La volta dopo creata da una versione di prima riprende i suoi passi (P-009) e la sua nota (P-010)
+    state.tasks = NT.recover(ST.recover(tasks));
     // Premi (v5): elenco ripulito, vuoto se manca (dati di prima della v5) o se è illeggibile.
     state.rewards = RW.sanitizeRewards(state.rewards);
     // Registro mancante (dati appena portati dalla v1) o illeggibile: si ricostruisce dalle attività completate.

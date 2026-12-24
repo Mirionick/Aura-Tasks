@@ -31,11 +31,11 @@ Tutto il resto resta sul telefono.
 - le frasi dettate a «Ehi Siri, Aura», quando l'utente apre Aura;
 - giorno e ora locali del telefono;
 - le attività **da fare** (in ritardo, di oggi, senza data e dei prossimi 7 giorni, al massimo 40): titolo, durata, energia, giorno e ora, con una sigla al posto dell'id;
-- gli ultimi scambi con l'assistente, fino a 3 e solo degli ultimi 10 minuti;
+- gli ultimi scambi con l'assistente (anche i passi che ha proposto), fino a 3 e solo degli ultimi 10 minuti;
 - all'apertura di Aura, una richiesta senza messaggio per la proposta «da cui cominciare» (al massimo 8 al giorno);
 - con «Dividi in passi» (P-009, nell'app dal passo 9.4), solo titolo, durata ed energia di quell'attività, senza ora, messaggio né scambi: conta come un messaggio.
 
-Non riceve mai le attività completate, punti e serie, né i backup. L'assistente si spegne dal suo interruttore nell'app; «Scollega questo dispositivo» cancella anche i conteggi. Cloudflare dichiara di non usare i contenuti per addestrare modelli e di trattarli solo per il tempo della risposta ([Data usage](https://developers.cloudflare.com/workers-ai/platform/data-usage/)).
+Non riceve mai le note e i passi delle attività (dei passi solo quelli appena proposti, negli scambi), le attività completate, punti e serie, né i backup. L'assistente si spegne dal suo interruttore nell'app; «Scollega questo dispositivo» cancella anche i conteggi. Cloudflare dichiara di non usare i contenuti per addestrare modelli e di trattarli solo per il tempo della risposta ([Data usage](https://developers.cloudflare.com/workers-ai/platform/data-usage/)).
 
 **Il repository è pubblico.** Le chiavi VAPID stanno solo nei *secrets* di Cloudflare e non vanno mai scritte nei file. Git ignora `.dev.vars` (chiavi delle prove in locale), `.wrangler/` e `node_modules/`.
 

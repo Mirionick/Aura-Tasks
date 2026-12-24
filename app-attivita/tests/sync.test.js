@@ -409,25 +409,25 @@
   });
 
   test('sync: un corpo oltre i 4 KB resta qui, gli altri partono', () => {
-    const big = task('grande', 'Grande', { note: 'x'.repeat(5000) });
+    const big = task('grande', 'Grande', { altro: 'x'.repeat(5000) });
     const { changes, skipped } = S.diff(S.toRecords(make({ tasks: [big, task('piccola', 'Piccola')] })), {});
     assertEqual(skipped, 1);
     assert(changes.some(c => c.id === 'piccola') && !changes.some(c => c.id === 'grande'));
     // in byte, come sul server: 2.100 «è» sono 4.200 byte
-    const accented = task('accenti', 'Accenti', { note: 'è'.repeat(2100) });
+    const accented = task('accenti', 'Accenti', { altro: 'è'.repeat(2100) });
     assertEqual(S.diff(S.toRecords(make({ tasks: [accented] })), {}).skipped, 1, 'in byte, non in caratteri');
   });
 
   test('sync: un\'attività troppo grande tiene qui anche il suo completamento, e il contrario', () => {
     const kinds = changes => changes.filter(c => c.kind === 'task' || c.kind === 'done')
       .map(c => c.kind + ':' + c.id + (c.deleted ? ':-' : '')).sort();
-    const big = doneTask('grande', 'Grande', NOW - HOUR, { note: 'x'.repeat(5000) });
+    const big = doneTask('grande', 'Grande', NOW - HOUR, { altro: 'x'.repeat(5000) });
     const state = make({ tasks: [big, doneTask('piccola', 'Piccola', NOW - 2 * HOUR)] });
     assert(state.stats.done.grande, 'il completamento c\'è');
     const { changes, skipped } = S.diff(S.toRecords(state), {});
     assertEqual([kinds(changes), skipped], [['done:piccola', 'task:piccola'], 1], 'né l\'attività né il completamento');
     // Annullata con l'attività ancora troppo grande: anche la cancellazione del completamento resta qui
-    const open = task('grande', 'Grande', { note: 'x'.repeat(5000) });
+    const open = task('grande', 'Grande', { altro: 'x'.repeat(5000) });
     const event = { day: TODAY, points: POINTS, at: NOW - HOUR };
     const base = { 'task:grande': { rev: 3, body: doneTask('grande', 'Grande', NOW - HOUR) }, 'done:grande': { rev: 4, body: event } };
     assertEqual(kinds(S.diff(S.toRecords(make({ tasks: [open] })), base).changes), [], 'niente parte');
@@ -760,7 +760,7 @@
     assertEqual(Array.from(server.records.keys()).filter(key => key.startsWith('task:')).length, 201);
     const other = fakeServer();
     const heavy = [];
-    for (let i = 0; i < 80; i++) heavy.push(task('h' + i, 'Pesante ' + i, { note: 'x'.repeat(3500) }));
+    for (let i = 0; i < 80; i++) heavy.push(task('h' + i, 'Pesante ' + i, { altro: 'x'.repeat(3500) }));
     const laptop = device(make({ tasks: heavy }), other);
     assertEqual((await laptop.run()).status, 'ok');
     assert(other.posts >= 2, 'più invii');
@@ -941,7 +941,7 @@
     await one.run();
     const two = device(make(), server);
     await two.run();
-    const long = { ...byId(one.state, 'g'), note: 'x'.repeat(5000) };
+    const long = { ...byId(one.state, 'g'), altro: 'x'.repeat(5000) };
     const done = P.setDone({ ...one.state, tasks: [long] }, 'g', true, NOW - HOUR);
     one.state = { ...one.state, tasks: done.tasks, stats: done.stats };
     assertEqual((await one.run()).skipped, 1);
@@ -952,7 +952,7 @@
     assertEqual([byId(two.state, 'g').done, server.posts], [false, posts], 'altrove resta da fare, e nessuno manda niente');
     assert(one.state.stats.done.g, 'qui il completamento resta');
     // La nota accorciata: attività e completamento partono insieme
-    one.state = { ...one.state, tasks: one.state.tasks.map(t => (t.id === 'g' ? { ...t, note: 'corta' } : t)) };
+    one.state = { ...one.state, tasks: one.state.tasks.map(t => (t.id === 'g' ? { ...t, altro: 'corta' } : t)) };
     assertEqual((await one.run()).skipped, 0);
     await two.run();
     assertEqual([byId(two.state, 'g').done, two.state.stats.done.g.at, two.state.stats.totalPoints], [true, NOW - HOUR, POINTS]);

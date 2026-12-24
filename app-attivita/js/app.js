@@ -20,11 +20,11 @@
 (function (Aura) {
   'use strict';
 
-  const { utils, repeat: RP, steps: ST, tasks: T, nlp, points: P, focus: F, rewards: RW, shop: SH, challenges: C, storage, theme,
+  const { utils, repeat: RP, steps: ST, note: NT, tasks: T, nlp, points: P, focus: F, rewards: RW, shop: SH, challenges: C, storage, sync: S, theme,
     reminders: RM, remote: R, motion: M, settings: Settings, focusUI: FocusUI, assistantUI: AssistantUI, avatarUI: AvatarUI, settingsUI: SettingsUI,
     agendaUI: AgendaUI, motivationUI: MotivationUI, rewardsUI: RewardsUI, challengesUI: ChallengesUI, shopUI: ShopUI,
     musicUI: MusicUI, swipeUI: SwipeUI, soundUI: SoundUI, claudeUI: ClaudeUI, accountUI: AccountUI, syncUI: SyncUI,
-    computerUI: ComputerUI, organizeUI: OrganizeUI, stepsUI: StepsUI, update: U } = Aura;
+    computerUI: ComputerUI, organizeUI: OrganizeUI, stepsUI: StepsUI, noteUI: NoteUI, update: U } = Aura;
 
   const byId = id => document.getElementById(id);
   const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
@@ -93,6 +93,14 @@
     phrase: byId('task-phrase'),
     phraseSummary: byId('phrase-summary'),
     title: byId('task-title'),
+    noteOpen: byId('note-open'),
+    noteField: byId('note-field'),
+    noteInput: byId('task-note'),
+    noteOptional: byId('note-optional'),
+    noteLeft: byId('note-left'),
+    noteLeftLive: byId('note-left-live'),
+    noteLinks: byId('note-links'),
+    noteBig: byId('note-big'),
     duration: byId('task-duration'),
     durationChips: byId('duration-chips'),
     energyHint: byId('energy-hint'),
@@ -665,6 +673,7 @@
 
     node.querySelector('.task__title').textContent = task.title;
     node.querySelector('.task__edit').setAttribute('aria-label', 'Modifica: ' + task.title);
+    NoteUI.fillLine(node.querySelector('.task__memo'), task); // la prima riga della nota (P-010), solo se c'è
     const atMeta = node.querySelector('.meta--at');
     if (task.time && showTime) {
       node.querySelector('.meta__at').textContent = task.time;
@@ -1188,11 +1197,19 @@
   let repeatFollows = true; // true se la regola prende il giorno dalla data: cambiando data, cambia anche lei
   let repeatKept = false;   // una volta completata: il campo non si vede e la regola resta quella salvata
   let alertsCount = 1;      // «Quante volte avvisarti» (P-002, passo 4): 1, 2 o 3
+  // «Nota» (P-010, passo 10.1): il campo sotto il titolo, chiuso finché non serve, con i suoi link (js/ui-note.js)
+  const noteField = NoteUI.createField({
+    button: els.noteOpen, field: els.noteField, input: els.noteInput, optional: els.noteOptional,
+    left: els.noteLeft, live: els.noteLeftLive, links: els.noteLinks, big: els.noteBig, tooBig: () => tooBigForAccount()
+  });
   // «Passi» (P-009, passo 9.1): le righe del foglio, con Invio, Backspace e il limite di 10 (js/ui-steps.js)
   let stepsSplit = null; // «Dividi in passi» (passo 9.4), qui sotto: segue le righe e il titolo
   const stepsEditor = StepsUI.createEditor({
     list: els.stepRows, add: els.stepsAdd, note: els.stepsNote, template: els.stepTemplate,
-    onChange: () => { if (stepsSplit) stepsSplit.sync(); }
+    onChange: () => {
+      if (stepsSplit) stepsSplit.sync();
+      noteField.check(); // togliendo un passo l'attività può tornare sotto i 4 KB
+    }
   });
 
   /**
@@ -1225,6 +1242,19 @@
     }
   });
 
+  /**
+   * Con l'accesso fatto: l'attività com'è scritta nel foglio passerebbe i 4 KB di un record del server, e resterebbe solo
+   * su questo dispositivo (P-010, «Peso»). Senza accesso non c'è niente da dire.
+   */
+  function tooBigForAccount() {
+    if (!accountCtl || !accountCtl.state().signedIn) return false;
+    const { value } = T.validateInput(readFields());
+    const task = editingId
+      ? T.updateTask(state.tasks, editingId, value).tasks.find(t => t.id === editingId)
+      : T.createTask(value, Date.now());
+    return Boolean(task) && !S.fits(task);
+  }
+
   /** Svuota il foglio. In modifica cambiano titolo e pulsante, e spariscono la frase libera e la riga di Siri. */
   function resetAddSheet(editing) {
     focusAfterEdit = null;
@@ -1245,6 +1275,7 @@
     repeatKept = false;
     els.repeatField.hidden = false;
     alertsCount = 1;
+    noteField.load('');
     els.stepsField.hidden = false;
     stepsEditor.load([], { checks: false });
     stepsSplit.reset(); // niente nota, e una risposta chiesta prima non tocca il foglio nuovo
@@ -1304,6 +1335,8 @@
     // che poi passerebbero alla volta da fare con Aura.steps.recover() (P-009 v3).
     els.stepsField.hidden = task.done;
     stepsEditor.load(task.done ? [] : ST.of(task), { checks: true });
+    // La nota (P-010): in una completata si legge e basta, per la stessa ragione dei passi
+    noteField.load(NT.of(task), { locked: task.done });
     if (task.done) {
       const points = task.pointsAwarded || 0;
       els.editNoteText.textContent = 'Completata · ' + (points === 1 ? 'il suo punto non cambia' : 'i suoi ' + utils.formatNumber(points) + ' punti non cambiano');
@@ -1314,6 +1347,7 @@
     const onSteps = part === 'steps' && !task.done;
     setAutofocus(els.addSheet, onSteps ? els.stepsLegend : finePointer.matches ? els.title : els.addHeading);
     openSheet(els.addSheet);
+    noteField.fit(); // l'altezza della nota si misura con il foglio aperto
     if (onSteps) showPart(els.addSheet, els.stepsField);
   }
 
@@ -1400,7 +1434,8 @@
       repeat: repeatKept && !utils.isISODate(els.dateInput.value) ? null : repeatRule,
       alerts: alertsCount, // senza un'ora non vale: validateInput lo toglie
       // Le righe vuote non si salvano (Aura.steps.fromSheet); senza il gruppo (un'attività completata) i passi restano
-      steps: els.stepsField.hidden ? undefined : stepsEditor.read()
+      steps: els.stepsField.hidden ? undefined : stepsEditor.read(),
+      note: noteField.read() // la ripulisce Aura.note.clean; undefined se non è cambiata, o per una completata: resta com'è
     };
   }
 
@@ -1714,11 +1749,16 @@
     // Un'attività che prima non aveva il campo dei passi torna senza (null), non con il campo vuoto.
     const stepsBefore = ST.hasField(result.previous) ? ST.of(result.previous) : null;
     const stepsAfter = ST.of(edited);
+    // La nota di prima, con la stessa regola (P-010).
+    const noteBefore = NT.hasField(result.previous) ? NT.of(result.previous) : null;
+    const noteAfter = NT.of(edited);
     showToast(moved ? 'Modifiche salvate · ora in ' + TABS[T.tabOf(edited, today)].name : 'Modifiche salvate', {
       action: 'Annulla',
       onAction: () => {
         const current = state.tasks.find(t => t.id === id);
-        const value = current && ST.same(ST.of(current), stepsAfter) ? { ...before, steps: stepsBefore } : before;
+        const value = { ...before };
+        if (current && ST.same(ST.of(current), stepsAfter)) value.steps = stepsBefore;
+        if (current && NT.of(current) === noteAfter) value.note = noteBefore;
         const undo = T.updateTask(state.tasks, id, value);
         if (undo.changed) commit(undo.tasks);
       }
@@ -2919,6 +2959,10 @@
   els.form.addEventListener('click', event => {
     if (event.target.closest('button')) phraseBase = null;
   });
+  // Il titolo, i passi, il giorno, l'ora, la ripetizione e gli avvisi pesano con la nota: l'avviso «troppo grande» li segue
+  ['input', 'change', 'click'].forEach(type => els.form.addEventListener(type, event => {
+    if (event.target !== els.noteInput) noteField.check();
+  }));
 
   els.remoteButton.addEventListener('click', () => openRemoteSheet());
   els.reminderOn.addEventListener('click', onEnableReminders);

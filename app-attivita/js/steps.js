@@ -7,7 +7,7 @@
 (function (Aura) {
   'use strict';
 
-  const { utils } = Aura;
+  const { utils, repeat: RP } = Aura;
 
   /**
    * - titleMax: caratteri di un passo;
@@ -250,40 +250,15 @@
   }
 
   /**
-   * La volta dopo creata da una versione dell'app di prima (P-009 v2, «Ripetizioni»): quella versione non conosce i passi,
-   * e la volta dopo di una ripetizione completata lì nasce senza il campo `steps`. Una volta da fare senza il campo riprende
-   * i passi della volta da cui è nata, tutti da fare: la volta completata della stessa serie con `completedAt` uguale al
-   * suo `createdAt` (Aura.tasks.toggleDone le dà lo stesso istante). Se anche quella è senza il campo, risale la serie;
-   * una con il campo vuoto (passi tolti a mano) ferma tutto. Restituisce lo stesso elenco se non cambia niente.
+   * La volta dopo creata da una versione dell'app di prima (P-009 v2, «Ripetizioni»), che non conosce i passi: riprende
+   * quelli della volta da cui è nata, tutti da fare (Aura.repeat.inheritField). Un campo vuoto (passi tolti a mano) ferma
+   * tutto. Restituisce lo stesso elenco se non cambia niente.
    */
   function recover(tasks) {
-    if (!Array.isArray(tasks)) return tasks;
-    const born = new Map(); // serie e istante del completamento → la volta completata
-    tasks.forEach(task => {
-      if (task && task.done === true && typeof task.seriesId === 'string' && task.seriesId && Number.isFinite(task.completedAt)) {
-        born.set(task.seriesId + '|' + task.completedAt, task);
-      }
+    return RP.inheritField(tasks, 'steps', value => {
+      const steps = reset(value);
+      return steps.length ? steps : undefined;
     });
-    if (!born.size) return tasks;
-    let changed = false;
-    const result = tasks.map(task => {
-      if (!task || task.done === true || typeof task.seriesId !== 'string' || !task.seriesId || hasField(task)) return task;
-      const seen = new Set([task]);
-      let current = task;
-      for (;;) {
-        const parent = born.get(task.seriesId + '|' + current.createdAt);
-        if (!parent || seen.has(parent)) return task;
-        if (hasField(parent)) {
-          const steps = reset(parent.steps);
-          if (!steps.length) return task;
-          changed = true;
-          return { ...task, steps };
-        }
-        seen.add(parent);
-        current = parent;
-      }
-    });
-    return changed ? result : tasks;
   }
 
   Aura.steps = {

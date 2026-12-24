@@ -17,10 +17,10 @@ import { createD1 } from './helpers/d1.mjs';
 
 const SCHEMA = fileURLToPath(new URL('../schema.sql', import.meta.url));
 const APP_JS = fileURLToPath(new URL('../../app-attivita/js/', import.meta.url));
-const MODULES = ['utils.js', 'repeat.js', 'steps.js', 'tasks.js', 'points.js', 'focus.js', 'challenges.js', 'rewards.js', 'shop.js', 'storage.js', 'sync.js'];
+const MODULES = ['utils.js', 'repeat.js', 'steps.js', 'note.js', 'tasks.js', 'points.js', 'focus.js', 'challenges.js', 'rewards.js', 'shop.js', 'storage.js', 'sync.js'];
 globalThis.window = globalThis; // i moduli dell'app si appendono a window.Aura
 MODULES.forEach(file => vm.runInThisContext(readFileSync(APP_JS + file, 'utf8'), { filename: 'app-attivita/js/' + file }));
-const { sync: S, storage, points: P, tasks: T, focus: F, rewards: RW, shop: SH, challenges: C, steps: ST, utils } = globalThis.Aura;
+const { sync: S, storage, points: P, tasks: T, focus: F, rewards: RW, shop: SH, challenges: C, steps: ST, note: NT, utils } = globalThis.Aura;
 
 const MINUTE = 60 * 1000;
 const HOUR = 60 * MINUTE;
@@ -124,8 +124,18 @@ function edit(dev, id, change) {
   dev.apply({ tasks: T.updateTask(dev.state.tasks, id, { ...T.editableFields(find(dev, id)), ...change }).tasks });
 }
 function toggle(dev, id, done) {
+  const known = new Set(dev.state.tasks.map(task => task.id));
   const result = P.setDone(dev.state, id, done, dev.now);
-  dev.apply({ tasks: result.tasks, stats: result.stats });
+  dev.apply({ tasks: dev.old ? result.tasks.map(task => (known.has(task.id) ? task : bornBefore(task))) : result.tasks, stats: result.stats });
+}
+/**
+ * La volta dopo come la crea una versione dell'app di prima, che non conosce i passi (P-009) né la nota (P-010): senza i
+ * due campi. `dev.old`: il dispositivo completa così. Il resto resta quello di oggi, recupero compreso: alla prima
+ * sincronizzazione, qui o altrove, la volta dopo riprende i campi da quella da cui è nata.
+ */
+function bornBefore(task) {
+  const { steps, note, ...rest } = task;
+  return rest;
 }
 const remove = (dev, id) => dev.apply({ tasks: T.removeTask(dev.state.tasks, id).tasks });
 
@@ -414,6 +424,68 @@ test('30 premi aggiunti senza internet su ognuno di due dispositivi: alla fine 6
   assert.equal(content(one.state), content(two.state));
 });
 
+test('la nota: va agli altri dispositivi, vince chi la cambia, e la volta dopo nata altrove senza il campo la riprende', async () => {
+  const srv = server();
+  const acc = srv.account('uno');
+  const phone = device(acc);
+  const pc = device(acc);
+  const today = utils.todayISO(NOW);
+  const run = add(phone, 'Corsa', { date: today, repeat: { every: 'day' }, note: 'Scarpe nuove\nhttps://example.com/percorso' });
+  const call = add(phone, 'Telefonata', { note: 'Chiedere di Anna' });
+  await phone.sync();
+  await pc.sync();
+  assert.deepEqual([find(pc, run).note, find(pc, call).note], ['Scarpe nuove\nhttps://example.com/percorso', 'Chiedere di Anna']);
+  // Senza internet: la nota cambiata qui e il titolo cambiato là restano tutti e due; la nota tolta qui resta tolta
+  phone.online = false;
+  edit(phone, call, { note: 'Chiedere di Anna, interno 12' });
+  edit(pc, call, { title: 'Telefonata al Comune' });
+  edit(phone, run, { note: '' });
+  await pc.sync();
+  await settleAll([phone, pc]);
+  for (const dev of [phone, pc]) {
+    assert.deepEqual([find(dev, call).title, find(dev, call).note, find(dev, run).note], ['Telefonata al Comune', 'Chiedere di Anna, interno 12', '']);
+  }
+  // Una versione di prima completa la corsa: la volta dopo nasce senza il campo, ma la nota è vuota e non torna quella vecchia
+  pc.old = true;
+  toggle(pc, run, true);
+  const second = pc.state.tasks.find(task => task.seriesId === run && !task.done);
+  assert.equal('note' in second, false, 'la versione di prima non la conosce');
+  await settleAll([pc, phone]);
+  assert.equal(NT.of(find(phone, second.id)), '');
+  // Con una nota scritta, invece, la volta ancora dopo la riprende, su tutti e due
+  edit(phone, second.id, { note: 'Portare l\'acqua' });
+  await settleAll([phone, pc]);
+  toggle(pc, second.id, true);
+  await settleAll([pc, phone]);
+  for (const dev of [phone, pc]) {
+    const third = dev.state.tasks.find(task => task.seriesId === run && !task.done);
+    assert.equal(third.note, 'Portare l\'acqua');
+  }
+  assert.equal(content(phone.state), content(pc.state));
+});
+
+test('la nota che porta l\'attività oltre i 4 KB: resta intera qui, non parte, e torna a sincronizzarsi quando si accorcia', async () => {
+  const srv = server();
+  const acc = srv.account('uno');
+  const phone = device(acc);
+  const pc = device(acc);
+  const steps = Array.from({ length: 20 }, (_, i) => ({ id: 's' + String(i).padStart(7, '0'), title: 'Passo ' + i + ' ' + 'x'.repeat(70), done: false }));
+  const id = add(phone, 'Trasloco', { note: 'Corta', steps });
+  await phone.sync();
+  await pc.sync();
+  const long = '私'.repeat(NT.LIMITS.max); // 1000 caratteri, 3000 byte
+  edit(phone, id, { note: long });
+  assert.equal(S.fits(find(phone, id)), false);
+  const result = await phone.sync();
+  assert.deepEqual([result.status, find(phone, id).note], ['ok', long], 'qui resta intera');
+  await pc.sync();
+  assert.equal(find(pc, id).note, 'Corta', 'di là resta quella di prima, non una nota tagliata');
+  edit(phone, id, { note: long.slice(0, 200) });
+  await settleAll([phone, pc]);
+  assert.equal(find(pc, id).note, long.slice(0, 200));
+  assert.equal(content(phone.state), content(pc.state));
+});
+
 /* ---------- Convergenza ---------- */
 
 /** Numeri a caso ripetibili (mulberry32). */
@@ -451,13 +523,21 @@ function randomSteps(task, random) {
   return list;
 }
 
+/** Una nota a caso (P-010), già ripulita come fa il foglio: a volte vuota (tolta a mano), a volte con un link e un a capo. */
+function randomNote(random) {
+  const roll = random();
+  if (roll < 0.2) return '';
+  const text = 'Nota ' + Math.floor(random() * 1000);
+  return NT.clean(roll < 0.5 ? text : text + '\nhttps://example.com/' + Math.floor(random() * 100));
+}
+
 /**
  * Un'azione a caso su `dev`, come la farebbe una persona. Metà delle volte tocca una delle quattro attività con l'id più
  * basso, le stesse su tutti i dispositivi: così due dispositivi cambiano spesso le stesse cose. `deleted` raccoglie gli
- * id delle attività tolte. `stepsRandom` dà i numeri dei passi cambiati (P-009), a parte: le altre azioni restano quelle
- * di prima, con gli stessi numeri.
+ * id delle attività tolte. `extra.steps` ed `extra.note` danno i numeri dei passi (P-009) e delle note (P-010) cambiati, a
+ * parte: le altre azioni restano quelle di prima, con gli stessi numeri.
  */
-function randomAction(dev, random, deleted, stepsRandom) {
+function randomAction(dev, random, deleted, extra) {
   const pick = list => list[Math.floor(random() * list.length)];
   const tasks = dev.state.tasks;
   const pickTask = () => (random() < 0.5 ? pick(tasks.slice().sort(byId).slice(0, 4)) : pick(tasks));
@@ -465,16 +545,19 @@ function randomAction(dev, random, deleted, stepsRandom) {
   const roll = random();
   if (roll < 0.2 || !tasks.length) {
     const kind = random();
-    const extra = kind < 0.3 ? { date: today, time: random() < 0.5 ? '09:00' : null, repeat: { every: 'day' } }
+    const when = kind < 0.3 ? { date: today, time: random() < 0.5 ? '09:00' : null, repeat: { every: 'day' } }
       : kind < 0.5 ? { date: today, time: '18:00' } : {};
-    add(dev, 'Attività ' + Math.floor(random() * 1000), extra);
+    if (extra.note() < 0.3) when.note = randomNote(extra.note);
+    add(dev, 'Attività ' + Math.floor(random() * 1000), when);
   } else if (roll < 0.38) {
     const task = pickTask();
     const choices = [{ title: 'Cambiata ' + Math.floor(random() * 1000) }, { duration: 15 * (1 + Math.floor(random() * 8)) }, { energy: pick(['low', 'medium', 'high']) }];
     if (task.date && task.time) choices.push({ time: pick(['08:00', '12:30', '20:15']) }, { alerts: pick([1, 2, 3]) });
     if (!task.seriesId) choices.push({ date: pick([null, today, utils.addDays(today, 1)]) });
     if (!task.done) choices.push(null); // i passi, solo nel foglio di un'attività da fare, con i loro numeri a caso
-    edit(dev, task.id, pick(choices) || { steps: randomSteps(task, stepsRandom) });
+    const change = pick(choices) || { steps: randomSteps(task, extra.steps) };
+    if (!task.done && extra.note() < 0.35) change.note = randomNote(extra.note); // anche la nota, nello stesso foglio
+    edit(dev, task.id, change);
   } else if (roll < 0.6) {
     const task = pickTask();
     toggle(dev, task.id, !task.done);
@@ -507,15 +590,17 @@ test('convergenza: 3 dispositivi, 500 azioni a caso con sincronizzazioni a caso 
   const uid = utils.uid;
   const before = { ...counts };
   let withSteps = 0; // attività con dei passi alla fine, in tutti i semi
+  let withNote = 0; // e con una nota
   try {
     for (let seed = 1; seed <= 20; seed++) {
       const random = randomFrom(seed);
-      const stepsRandom = randomFrom(1000 + seed); // a parte: le altre azioni restano quelle di prima
+      const extra = { steps: randomFrom(1000 + seed), note: randomFrom(2000 + seed) }; // a parte: le altre azioni restano quelle di prima
       let next = 0;
       utils.uid = () => 'id-' + seed + '-' + String(++next).padStart(5, '0'); // id ripetibili: lo stesso seme, la stessa prova
       const srv = server();
       const acc = srv.account('uno');
       const devices = [device(acc), device(acc), device(acc)];
+      devices[2].old = seed % 2 === 0; // metà delle prove con un dispositivo che completa come una versione di prima
       const deleted = new Set();
       const label = 'seme ' + seed;
       let clock = NOW;
@@ -534,7 +619,7 @@ test('convergenza: 3 dispositivi, 500 azioni a caso con sincronizzazioni a caso 
             dev.before = async () => {
               counts.races++;
               const actions = 1 + Math.floor(random() * 3);
-              for (let i = 0; i < actions; i++) randomAction(other, random, deleted, stepsRandom);
+              for (let i = 0; i < actions; i++) randomAction(other, random, deleted, extra);
               const result = await other.sync();
               assert.ok(['ok', 'offline'].includes(result.status), label + ', passo ' + step + ' (in mezzo): ' + result.status);
             };
@@ -547,7 +632,7 @@ test('convergenza: 3 dispositivi, 500 azioni a caso con sincronizzazioni a caso 
         } else if (roll < 0.21) {
           dev.online = !dev.online;
         } else {
-          randomAction(dev, random, deleted, stepsRandom);
+          randomAction(dev, random, deleted, extra);
         }
       }
       await settleAll(devices);
@@ -572,6 +657,7 @@ test('convergenza: 3 dispositivi, 500 azioni a caso con sincronizzazioni a caso 
       });
       assert.deepEqual(state.stats.legacy, P.emptyLegacy(), label + ': niente nei dati di prima, nessun punto contato due volte');
       withSteps += state.tasks.filter(task => ST.of(task).length).length;
+      withNote += state.tasks.filter(task => NT.of(task)).length;
       assert.equal(state.stats.totalPoints, P.deriveTotal(state.stats), label + ': totale');
       // Il server ha esattamente i record dei dati.
       const live = new Map();
@@ -586,7 +672,8 @@ test('convergenza: 3 dispositivi, 500 azioni a caso con sincronizzazioni a caso 
   }
   // La prova fa davvero le cose difficili: conflitti sul server, risposte perse, invii mai arrivati, invii incrociati.
   const made = Object.fromEntries(Object.keys(counts).map(name => [name, counts[name] - before[name]]));
-  console.log('convergenza: ' + JSON.stringify({ ...made, withSteps }));
+  console.log('convergenza: ' + JSON.stringify({ ...made, withSteps, withNote }));
   assert.ok(made.conflicts >= 100 && made.lost >= 20 && made.dropped >= 20 && made.races >= 100, JSON.stringify(made));
   assert.ok(withSteps >= 20, 'attività con dei passi alla fine: ' + withSteps);
+  assert.ok(withNote >= 100, 'attività con una nota alla fine: ' + withNote);
 });

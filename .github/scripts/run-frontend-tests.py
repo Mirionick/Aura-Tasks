@@ -18,7 +18,7 @@ TEST_PAGE = "/tests/index.html"
 TIMEOUT_SECONDS = 60
 # Minimo di test frontend atteso: alzarlo quando vengono aggiunti nuovi test.
 # Se scende, probabilmente un file di test non è stato caricato o è stato rimosso.
-MIN_EXPECTED_TESTS = 756
+MIN_EXPECTED_TESTS = 788
 
 
 class QuietHandler(SimpleHTTPRequestHandler):
@@ -111,12 +111,29 @@ def check_wide_layout() -> str | None:
     return None
 
 
+def check_privacy_notes() -> str | None:
+    """Le note delle attività (P-010, passo 10.1) sono testo libero, e con l'accesso fatto vanno al server: i quattro
+    testi sulla privacy di index.html che ne parlano devono continuare a nominarle. Tre stanno accanto alla loro funzione
+    (data-privacy="…") e il foglio «Privacy» li ripete; il quarto è «Sul telefono», nel foglio «Privacy»."""
+    page = (APP_DIR / "index.html").read_text(encoding="utf-8")
+    texts = {name: "" for name in ("account", "backup", "assistant")}
+    for name, text in re.findall(r'<p\b[^>]*\bdata-privacy="([^"]+)"[^>]*>(.*?)</p>', page, re.DOTALL):
+        if name in texts:
+            texts[name] += " " + text
+    phone = re.search(r'<section\b[^>]*\baria-labelledby="privacy-phone-title"[^>]*>(.*?)</section>', page, re.DOTALL)
+    texts["«Sul telefono»"] = phone.group(1) if phone else ""
+    missing = [name for name, text in texts.items() if not re.search(r"\bnote\b", re.sub(r"<[^>]+>", " ", text))]
+    if missing:
+        return "In index.html questi testi sulla privacy non nominano le note delle attività: " + ", ".join(missing) + " (docs/note.md)."
+    return None
+
+
 def main() -> int:
     if not (APP_DIR / "tests" / "index.html").is_file():
         print(f"Pagina di test non trovata: {APP_DIR / 'tests' / 'index.html'}", file=sys.stderr)
         return 1
 
-    for problem in (check_versions(), check_font_sizes(), check_wide_layout()):
+    for problem in (check_versions(), check_font_sizes(), check_wide_layout(), check_privacy_notes()):
         if problem:
             print(problem, file=sys.stderr)
             return 1

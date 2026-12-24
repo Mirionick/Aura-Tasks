@@ -4,6 +4,7 @@
 - Un tocco sulla card (titolo, ma anche la riga di ora, durata ed energia) apre il foglio "Nuova attività" in modalità modifica:
   - titolo "Modifica attività", pulsante "Salva modifiche" con la spunta;
   - campi già compilati; niente "Scrivi in una frase", che con le parole avanzate riscriverebbe il titolo, e niente riga di Siri;
+  - la nota sotto il titolo, se c'è, altrimenti il pulsante «Nota» ([note.md](note.md)), e il gruppo «Passi» ([passi.md](passi.md)); in un'attività completata la nota si legge e non si cambia, e i passi non ci sono;
   - per un'attività completata, la riga "Completata · i suoi 24 punti non cambiano";
   - per un'attività da fare, il pulsante **"Inizia focus"** sopra "Salva modifiche": salva le modifiche fatte, se sono valide, e apre il focus a tutto schermo con la durata appena scritta (vedi [tre-modalita.md](tre-modalita.md)).
 - Spunta e cestino funzionano come prima. Si modificano anche le attività completate.
@@ -18,7 +19,7 @@
 
 **Logica** (`js/tasks.js`):
 - `editableFields(task)`: titolo, durata, energia, giorno, ora, ripetizione (`repeat`, P-005) e quante volte avvisare (`alerts`, P-002 passo 4: c'è solo se è più di 1, con l'ora);
-- `updateTask(tasks, id, value)` → `{ tasks, previous, changed }`. Cambia **solo** quei campi, e toglie `alerts` se torna a 1 o se l'ora sparisce; `id`, `createdAt`, completamento, **`pointsAwarded`** e campi sconosciuti restano.
+- `updateTask(tasks, id, value)` → `{ tasks, previous, changed }`. Cambia **solo** quei campi, e toglie `alerts` se torna a 1 o se l'ora sparisce. I passi e la nota cambiano solo quando il foglio li manda (`value.steps`, `value.note`): così le altre modifiche (assistente, «Organizza», Agenda) li lasciano come sono. `id`, `createdAt`, completamento, **`pointsAwarded`** e campi sconosciuti restano.
 
 **Punti**: modificare un'attività **non cambia i punti già assegnati**.
 - `commit()` lascia il registro com'è, e `pointsAwarded` resta quello del completamento: togliendo la spunta si tolgono esattamente quei punti.
@@ -27,6 +28,6 @@
 **`app.js`**
 - `openEditSheet(id)` imposta `editingId` a ogni apertura; `openAddSheet()` torna alla modalità "nuova", quindi Siri, `?add=` e "+" non cambiano.
 - Il minimo del calendario comprende il giorno di un'attività in ritardo.
-- "Annulla" rimette quei campi con `updateTask`, quindi resta coerente anche se nel frattempo l'attività è stata completata.
+- "Annulla" rimette quei campi con `updateTask`, quindi resta coerente anche se nel frattempo l'attività è stata completata. I passi e la nota di prima tornano solo se nel frattempo non sono cambiati, per esempio da un altro dispositivo.
 - Una card in animazione (`busy`) non si apre.
 - Con i promemoria attivi, `commit()` rimanda già l'elenco al server con il titolo o l'ora nuovi.
