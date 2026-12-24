@@ -145,6 +145,49 @@
     f.done();
   });
 
+  test('Nota nella pagina: quello che arriva dalla frase apre il campo, e tolto lo richiude', () => {
+    const f = makeField();
+    f.api.load('');
+    f.api.write('https://ilpost.it/x');
+    assertEqual([f.field.hidden, f.button.hidden, f.input.value, f.api.text()], [false, true, 'https://ilpost.it/x', 'https://ilpost.it/x']);
+    assertEqual(f.api.read(), 'https://ilpost.it/x', 'per il foglio è scritto adesso');
+    assertEqual(anchors(f.links).map(link => link.textContent), ['ilpost.it']);
+    f.api.write('');
+    assertEqual([f.field.hidden, f.button.hidden, f.links.hidden, f.api.read()], [true, false, true, undefined], 'com\'era');
+    f.done();
+  });
+
+  test('Nota nella pagina: il campo aperto o scritto a mano resta aperto anche se la frase lo svuota', () => {
+    const f = makeField();
+    f.api.load('');
+    f.button.click();
+    f.api.write('');
+    assertEqual(f.field.hidden, false, 'aperto con «Nota»');
+    f.api.load('');
+    f.api.write('https://ilpost.it/x');
+    f.write('https://ilpost.it/x da leggere');
+    f.api.write('');
+    assertEqual([f.field.hidden, f.button.hidden], [false, true], 'ci ha scritto chi usa il foglio');
+    f.api.load('');
+    assertEqual([f.field.hidden, f.button.hidden], [true, false], 'il foglio dopo riparte chiuso');
+    f.done();
+  });
+
+  test('Nota nella pagina: che cosa non ci sta si legge sotto, e si sente, finché la nota non si cambia a mano', () => {
+    const f = makeField();
+    const cut = 'Il testo è più lungo di una nota: qui ce n\'è solo l\'inizio.';
+    f.api.load('');
+    f.api.write('x'.repeat(995), cut);
+    assertEqual([f.left.hidden, f.left.textContent, f.live.textContent, f.api.left()], [false, cut, cut, cut], 'al posto dei caratteri rimasti');
+    f.write('x'.repeat(990));
+    assertEqual([f.left.textContent, f.live.textContent, f.api.left()], ['Ti restano 10 caratteri.', 'Ti restano 20 caratteri o meno.', ''], 'cambiata: tornano i caratteri rimasti');
+    f.api.write('', 'Il link non ci sta nella nota.');
+    assertEqual([f.field.hidden, f.left.textContent], [false, 'Il link non ci sta nella nota.'], 'anche senza testo, se c\'è qualcosa da dire');
+    f.api.load('');
+    assertEqual([f.field.hidden, f.left.hidden, f.api.left()], [true, true, ''], 'il foglio dopo non lo ripete');
+    f.done();
+  });
+
   test('Nota nella pagina: i caratteri rimasti si vedono dagli ultimi 100, e si sentono solo in tre momenti', () => {
     const f = makeField();
     const heard = [];

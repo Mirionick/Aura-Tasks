@@ -136,6 +136,26 @@
     NT.links('https://a.example/<script> www.b.example/"x').forEach(link => assert(/^https?:\/\//.test(link.href) && !/[<>"]/.test(link.href), link.href));
   });
 
+  test('Nota: gli indirizzi di un testo, con il posto dove stanno, com\'è scritto e dove portano', () => {
+    const text = 'Vedi (https://www.ilpost.it/uno/), poi www.b.example e https://www.ilpost.it/uno/.';
+    const found = NT.addresses(text);
+    assertEqual(found.map(link => text.slice(link.start, link.end)), found.map(link => link.text), 'start ed end sono i suoi');
+    assertEqual(found.map(link => [link.text, link.href, link.site, link.rest]), [
+      ['https://www.ilpost.it/uno/', 'https://www.ilpost.it/uno/', 'ilpost.it', '/uno'],
+      ['www.b.example', 'https://www.b.example/', 'b.example', ''],
+      ['https://www.ilpost.it/uno/', 'https://www.ilpost.it/uno/', 'ilpost.it', '/uno']
+    ], 'tutti, anche quelli ripetuti');
+    assertEqual(NT.distinct(found).map(link => link.start), [found[0].start, found[1].start], 'di due uguali il primo');
+    assertEqual(NT.addresses('niente'), []);
+    assertEqual(NT.addresses(Array.from({ length: 9 }, (_, i) => 'https://a.example/' + i).join(' ')).length, 9, 'anche più dei 3 che hanno un pulsante');
+  });
+
+  test('Nota: tidy pulisce come clean, senza fermarsi a 1000 caratteri', () => {
+    assertEqual(NT.tidy('  uno  \r\n\r\n\r\n\r\ndue\tx\u0007\n\n'), '  uno\n\ndue x');
+    assertEqual(NT.tidy('x'.repeat(1500) + ' ').length, 1500);
+    assertEqual([NT.tidy(null), NT.tidy(42)], ['', '']);
+  });
+
   /* ---------- Attività: foglio, modifiche, ripetizioni ---------- */
 
   test('Nota: validateInput la prende solo se il foglio la manda, e createTask la salva solo se c\'è', () => {

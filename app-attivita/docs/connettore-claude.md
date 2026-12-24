@@ -156,6 +156,7 @@ Lo stato si chiede al server all'avvio (solo se il dispositivo ha il suo codice)
 Le frasi con `source: "claude"` (o con l'id che comincia con `claude:`) restano in coda con la loro origine, nel campo `source` di `remote.inbox`.
 - Con l'assistente spento si aprono in «Nuova attività» con l'intestazione «Da Claude · 1 di 2» (e «Da Siri · 2 di 2» per quelle di Siri).
 - Con l'assistente acceso passano dall'assistente come quelle di Siri (richiesta `siri`): l'avviso dice «Da Claude: aggiunta …», oppure «Da Siri e da Claude: …» quando arrivano insieme; nell'elenco «Cosa ha fatto l'assistente» l'origine è «Da Claude», come «Da Siri».
+- Una frase con un link si apre sempre nel foglio, anche con l'assistente acceso, e il link va nella nota (P-010, passo 10.4; [condividi.md](condividi.md)): «metti su Aura: leggere https://…».
 
 ### Privacy e «Scollega questo dispositivo»
 - Il foglio «Claude» ha due note sulla privacy; il foglio «Privacy» le ripete nella sezione «Claude», dopo Siri.

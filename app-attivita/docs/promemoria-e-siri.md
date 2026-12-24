@@ -34,8 +34,10 @@ Tutto è **facoltativo**. Finché l'utente non tocca "Attiva i promemoria" o "Cr
   - Se un foglio è già aperto, si aspetta che si chiuda.
   - Le frasi in coda si mostrano anche all'avvio offline.
 - **Con l'assistente acceso** (passo 1 di [assistente.md](assistente.md)) le frasi passano prima da lui, con i suoi permessi: `showNextInboxItem()` le dà a `handleSiri()` di `js/ui-assistant.js`, anche quelle di Claude, con la loro origine. Quelle che lui non gestisce (IA che non risponde, frase non capita, aggiunta che aspetta un tocco) si aprono in "Nuova attività" come qui sopra, e non si riprovano con l'IA.
+- **Una frase con un link** (P-010, passo 10.4) si apre sempre in "Nuova attività", anche con l'assistente acceso, come quelle con «ogni …»: il link va nella nota, e l'indirizzo non va all'IA (`Aura.phrase.hasLink()`; vedi [condividi.md](condividi.md)).
 - "Scollega questo dispositivo" spegne anche l'assistente e ne cancella la memoria breve; "Annulla" lo riaccende com'era.
-- Le guide al Comando Rapido stanno nel foglio, con i pulsanti "Copia", e in `server/README.md`. Il link `?add=` resta valido come alternativa senza server.
+- Le guide ai Comandi Rapidi stanno nel foglio, con i pulsanti "Copia", e in `server/README.md`: la prima fa quello di «Ehi Siri, Aura»; la seconda, dal passo 10.4 di P-010, una sua copia che compare in «Condividi» delle altre app e manda alla stessa casella un link o un testo ([condividi.md](condividi.md)). Il link `?add=` resta valido come alternativa senza server.
+- Il testo sulla privacy accanto alle guide (`data-privacy="siri"`) dice dove passa quello che si detta e quello che si condivide: la CI controlla che continui a farlo (`check_privacy_shared()`).
 
 **Promemoria**
 - `Aura.reminders.planReminders(tasks, { lead, now, focus, end })` produce l'elenco per il server (`list`) e il numero degli avvisi rimasti fuori per i limiti (`cut`); `buildReminders()` dà solo l'elenco:

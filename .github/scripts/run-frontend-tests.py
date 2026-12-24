@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import functools
 import html
+import json
 import pathlib
 import re
 import shutil
@@ -18,7 +19,7 @@ TEST_PAGE = "/tests/index.html"
 TIMEOUT_SECONDS = 60
 # Minimo di test frontend atteso: alzarlo quando vengono aggiunti nuovi test.
 # Se scende, probabilmente un file di test non è stato caricato o è stato rimosso.
-MIN_EXPECTED_TESTS = 828
+MIN_EXPECTED_TESTS = 860
 
 
 class QuietHandler(SimpleHTTPRequestHandler):
@@ -128,12 +129,46 @@ def check_privacy_notes() -> str | None:
     return None
 
 
+def check_privacy_shared() -> str | None:
+    """Dall'iPhone un link o un testo condiviso con Aura passa dalla casella di Siri, sul server (P-010, passo 10.4): i testi
+    sulla privacy di Siri (data-privacy="siri", che il foglio «Privacy» ripete) devono continuare a dirlo."""
+    page = (APP_DIR / "index.html").read_text(encoding="utf-8")
+    found = re.findall(r'<p\b[^>]*\bdata-privacy="siri"[^>]*>(.*?)</p>', page, re.DOTALL)
+    text = re.sub(r"<[^>]+>", " ", " ".join(found))
+    if not (re.search(r"\bcondividi\b", text) and re.search(r"\bserver\b", text)):
+        return "In index.html il testo sulla privacy di Siri non dice che cosa succede a quello che si condivide (docs/condividi.md)."
+    return None
+
+
+def check_app_files() -> str | None:
+    """I file che l'app tiene per aprirsi senza rete (APP_FILES di sw.js): ci sono tutti quelli che index.html e il manifest
+    caricano, esistono, e nessuno è ripetuto. Con un nome sbagliato o ripetuto la versione nuova non si installa, su nessun
+    dispositivo; con uno che manca, senza rete l'app si apre a metà."""
+    script = (APP_DIR / "sw.js").read_text(encoding="utf-8")
+    block = re.search(r"^const APP_FILES = \[(.*?)^\];", script, re.MULTILINE | re.DOTALL)
+    kept = re.findall(r"^\s*'\./([^']*)'", block.group(1), re.MULTILINE) if block else []
+    if not kept:
+        return "APP_FILES non trovato in sw.js"
+    page = (APP_DIR / "index.html").read_text(encoding="utf-8")
+    used = re.findall(r'<(?:script|link|img)\b[^>]*?\s(?:src|href)="([^"]+)"', re.sub(r"<!--.*?-->", "", page, flags=re.DOTALL))
+    manifest = json.loads((APP_DIR / "manifest.webmanifest").read_text(encoding="utf-8"))
+    for owner in [manifest, *manifest.get("shortcuts", [])]:
+        used += [icon["src"] for icon in owner.get("icons", [])]
+    local = {name.removeprefix("./") for name in used if not re.match(r"[a-z]+:|//|#", name)}
+    report = [f"  {name}: manca da APP_FILES" for name in sorted(local - set(kept))]
+    report += [f"  {name}: non esiste" for name in sorted(set(kept)) if name and not (APP_DIR / name).is_file()]
+    report += [f"  {name or './'}: è ripetuto" for name in sorted(set(kept)) if kept.count(name) > 1]
+    if report:
+        return "APP_FILES di sw.js e i file dell'app non vanno d'accordo:\n" + "\n".join(report)
+    return None
+
+
 def main() -> int:
     if not (APP_DIR / "tests" / "index.html").is_file():
         print(f"Pagina di test non trovata: {APP_DIR / 'tests' / 'index.html'}", file=sys.stderr)
         return 1
 
-    for problem in (check_versions(), check_font_sizes(), check_wide_layout(), check_privacy_notes()):
+    for problem in (check_versions(), check_font_sizes(), check_wide_layout(), check_privacy_notes(), check_privacy_shared(), check_app_files()):
         if problem:
             print(problem, file=sys.stderr)
             return 1

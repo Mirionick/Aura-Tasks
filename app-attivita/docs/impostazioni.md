@@ -57,6 +57,7 @@ In un posto solo, ciò che prima era scritto qua e là.
 - Poi un riquadro per «Promemoria», «Comando Rapido di Siri», «Claude», «Assistente: che cosa viene inviato», «Account con Google» e «Backup». Il testo di ognuno è una **copia** delle note scritte accanto alla funzione, segnate con `data-privacy="reminders"`, `"siri"`, `"claude"`, `"assistant"`, `"account"` e `"backup"`. `ui-settings.js` le copia all'avvio, con `textContent`.
   - Così una nota si cambia in un posto solo, e i due posti non possono dire cose diverse.
   - I testi dell'account, del backup e dell'assistente, e quello di «Sul telefono», nominano le note delle attività: la CI controlla che continuino a farlo (`check_privacy_notes()` in `.github/scripts/run-frontend-tests.py`).
+  - Quello di Siri dice anche che cosa succede al link o al testo che si condivide con il suo comando (P-010, passo 10.4; [condividi.md](condividi.md)): la CI controlla anche questo (`check_privacy_shared()`).
   - Per questo l'ultima nota del foglio «Assistente» dice «l'elenco «Cosa ha fatto l'assistente»» invece di «l'elenco qui sopra», che nel foglio «Privacy» non avrebbe senso.
 - In fondo: per cancellare dal server ciò che riguarda il dispositivo, «Scollega questo dispositivo» nelle Impostazioni; per l'account, «Account» e poi «Elimina l'account e i dati dal server».
 
