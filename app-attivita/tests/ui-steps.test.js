@@ -498,8 +498,15 @@
   function makeSheet(task) {
     const dialog = node('dialog', { attrs: { id: 'steps-sheet' } }, [
       node('h2', { attrs: { id: 'steps-sheet-title', tabindex: '-1' } }),
-      node('p', { attrs: { id: 'steps-sheet-count' } }),
-      node('ul', { attrs: { id: 'steps-sheet-list' } }),
+      node('div', { cls: 'sheet__body', attrs: { id: 'steps-sheet-body' } }, [
+        node('section', { attrs: { id: 'steps-sheet-note', hidden: '' } }, [
+          node('p', { attrs: { id: 'steps-sheet-note-text' } }),
+          node('button', { attrs: { id: 'steps-sheet-note-more', type: 'button', 'aria-expanded': 'false', hidden: '' } }),
+          node('ul', { attrs: { id: 'steps-sheet-note-links', hidden: '' } })
+        ]),
+        node('p', { attrs: { id: 'steps-sheet-count' } }),
+        node('ul', { attrs: { id: 'steps-sheet-list' } })
+      ]),
       node('footer', { attrs: { id: 'steps-sheet-footer' } }, [node('button', { text: 'Modifica passi', attrs: { id: 'steps-sheet-edit', type: 'button' } })])
     ]);
     const template = document.createElement('template');
@@ -630,6 +637,132 @@
       f.closed();
       f.sheet.sync(); // chiuso: non fa niente
       assert(!f.dialog.open);
+    } finally {
+      f.done();
+    }
+  });
+
+  /* ---------- La nota nel foglio «Passi» (P-010, passo 10.3) ---------- */
+
+  /** I pezzi della nota nel foglio finto. */
+  const notePart = f => {
+    const part = name => f.dialog.querySelector('#steps-sheet-' + name);
+    return { box: part('note'), text: part('note-text'), more: part('note-more'), links: part('note-links'), count: part('count'), list: part('list'), body: part('body') };
+  };
+
+  /** Misure finte per un foglio senza stile: quanto è alto il contenuto e quanto se ne vede, del foglio e della nota corta. */
+  function fakeSizes(p, sizes) {
+    const fixed = (el, name, value) => Object.defineProperty(el, name, { configurable: true, get: value });
+    fixed(p.body, 'clientHeight', () => sizes.sheet);
+    fixed(p.body, 'scrollHeight', () => (p.text.classList.contains('is-short') ? Math.min(sizes.note, sizes.short) : sizes.note) + sizes.rest);
+    fixed(p.text, 'scrollHeight', () => sizes.note);
+    fixed(p.text, 'clientHeight', () => (p.text.classList.contains('is-short') ? Math.min(sizes.note, sizes.short) : sizes.note));
+  }
+
+  test('Passi nella pagina: in cima al foglio la nota intera, sempre come testo, con i suoi link; senza nota non c\'è', () => {
+    const note = 'Il detersivo <b>nuovo</b> è sotto il lavello\n\nIstruzioni: www.example.org/pulizie';
+    const f = makeSheet(stepTask({ note }));
+    try {
+      const p = notePart(f);
+      assert(f.sheet.open('a', { from: 'card' }));
+      assert(!p.box.hidden && p.text.textContent === note && !p.text.children.length, 'tutta, con gli a capo, e mai come HTML');
+      assertEqual(Array.from(p.links.querySelectorAll('a'), a => [a.href, a.textContent, a.target, a.rel]),
+        [['https://www.example.org/pulizie', 'example.org', '_blank', 'noopener noreferrer']]);
+      assert(!p.links.hidden && p.more.hidden, 'ci sta tutta: niente «Mostra tutta la nota»');
+      assert(p.box.compareDocumentPosition(p.count) & Node.DOCUMENT_POSITION_FOLLOWING, 'prima dei passi');
+      assertEqual([p.count.hidden, p.list.hidden, p.count.textContent, f.texts().length], [false, false, '1 fatto su 3', 3]);
+      const [written] = p.text.childNodes;
+      f.rows()[1].querySelector('.check__input').click();
+      assert(p.text.firstChild === written, 'una spunta non riscrive la nota: quello che si è selezionato resta');
+      f.box.task = { ...f.box.task, note: 'Solo la cucina' };
+      f.sheet.sync();
+      assertEqual([p.text.textContent, p.links.hidden, p.links.children.length], ['Solo la cucina', true, 0], 'cambiata su un altro dispositivo');
+      f.box.task = { ...f.box.task, note: '' };
+      f.sheet.sync();
+      assert(f.dialog.open && p.box.hidden, 'cancellata: restano i passi');
+    } finally {
+      f.done();
+    }
+  });
+
+  test('Passi nella pagina: dal focus il foglio si apre anche per la sola nota, e si chiude quando non resta niente', () => {
+    const only = { id: 'a', title: 'Telefonare allo studio', done: false, note: 'Chiedere di Giulia' };
+    const f = makeSheet(only);
+    try {
+      const p = notePart(f);
+      assert(f.sheet.open('a', { from: 'focus' }), 'si apre');
+      assertEqual([p.box.hidden, p.text.textContent, p.count.hidden, p.count.textContent, p.list.hidden], [false, 'Chiedere di Giulia', true, '', true]);
+      assert(f.dialog.querySelector('#steps-sheet-footer').hidden, 'senza «Modifica passi»');
+      f.box.task = { ...only, steps: stepTask().steps };
+      f.sheet.sync();
+      assertEqual([p.count.hidden, p.list.hidden, f.texts().length], [false, false, 3], 'passi aggiunti altrove');
+      f.box.task = { ...only, steps: [] };
+      f.sheet.sync();
+      assert(f.dialog.open, 'tolti i passi, resta la nota');
+      assertEqual([p.count.hidden, p.list.hidden, f.texts().length], [true, true, 0]);
+      f.box.task = { ...only, steps: [], note: '' };
+      f.sheet.sync();
+      assert(!f.dialog.open, 'senza passi e senza nota: si chiude');
+      f.closed();
+      assert(!f.sheet.open('a', { from: 'focus' }), 'e non si riapre');
+      f.box.task = { ...only, done: true };
+      assert(!f.sheet.open('a', { from: 'focus' }), 'completata: non si apre');
+      f.box.task = only;
+      f.sheet.open('a', { from: 'focus' });
+      f.box.task = { ...only, done: true };
+      f.sheet.sync();
+      assert(!f.dialog.open, 'completata altrove: si chiude');
+    } finally {
+      f.done();
+    }
+  });
+
+  test('Passi nella pagina: una nota lunga si accorcia solo se con i passi non ci sta, e «Mostra tutta la nota» la apre', () => {
+    const f = makeSheet(stepTask({ note: 'Una nota lunga' }));
+    try {
+      const p = notePart(f);
+      const sizes = { sheet: 500, rest: 200, note: 290, short: 115 };
+      fakeSizes(p, sizes);
+      const seen = () => [p.text.classList.contains('is-short'), p.more.hidden, p.more.textContent, p.more.getAttribute('aria-expanded')];
+      f.sheet.open('a');
+      assertEqual(seen().slice(0, 2), [false, true], 'nota e passi ci stanno: intera');
+      sizes.note = 460;
+      f.sheet.sync();
+      assertEqual(seen(), [true, false, 'Mostra tutta la nota', 'false'], 'non ci stanno: si ferma alla quinta riga');
+      p.more.click();
+      assertEqual(seen(), [false, false, 'Mostra meno', 'true']);
+      p.body.scrollTop = 0;
+      f.rows()[1].querySelector('.check__input').click();
+      assertEqual(seen(), [false, false, 'Mostra meno', 'true'], 'una spunta non la richiude');
+      p.more.click();
+      assertEqual(seen(), [true, false, 'Mostra tutta la nota', 'false']);
+      p.more.click();
+      f.sheet.close();
+      f.closed();
+      f.sheet.open('a');
+      assertEqual(seen(), [true, false, 'Mostra tutta la nota', 'false'], 'riaperto: di nuovo corta');
+      Object.assign(sizes, { sheet: 300, note: 155 }); // due righe in meno di nota per un pulsante alto altrettanto: non conviene
+      f.sheet.sync();
+      assertEqual(seen().slice(0, 2), [false, true]);
+      assertEqual(p.body.getAttribute('tabindex'), null, 'con i passi si scorre già con la tastiera');
+    } finally {
+      f.done();
+    }
+  });
+
+  test('Passi nella pagina: la sola nota si vede sempre tutta; se non sta nel foglio, si scorre anche con la tastiera', () => {
+    const f = makeSheet({ id: 'a', title: 'Telefonare', done: false, note: 'Una nota lunga' });
+    try {
+      const p = notePart(f);
+      const sizes = { sheet: 500, rest: 30, note: 900, short: 115 };
+      fakeSizes(p, sizes);
+      const region = () => ['tabindex', 'role', 'aria-labelledby'].map(name => p.body.getAttribute(name));
+      f.sheet.open('a', { from: 'focus' });
+      assert(!p.text.classList.contains('is-short') && p.more.hidden, 'intera');
+      assertEqual(region(), ['0', 'region', 'steps-sheet-title']);
+      sizes.note = 200;
+      f.sheet.sync();
+      assertEqual(region(), [null, null, null], 'ci sta: Tab non si ferma sul foglio');
     } finally {
       f.done();
     }

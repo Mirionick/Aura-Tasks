@@ -334,26 +334,31 @@
   }
 
   /**
-   * Il passo da fare (P-009, passo 9.2), solo per un'attività con dei passi: «Passo 2 di 5» e il suo titolo, con il
-   * cerchio che lo segna fatto. Con tutti i passi fatti resta «Tutti i passi fatti», senza cerchio. Il testo apre sempre il
-   * foglio «Passi», dove si vedono tutti e si toglie una spunta data per sbaglio. Il passo che cambia entra con una
-   * dissolvenza (niente, con «Riduci movimento»).
+   * La riga sotto il titolo (Aura.focus.headRow). Con dei passi (P-009, passo 9.2) è quello da fare, «Passo 2 di 5» e il suo
+   * titolo, con il cerchio che lo segna fatto; con tutti i passi fatti resta «Tutti i passi fatti», senza cerchio. Senza
+   * passi è la nota (P-010, passo 10.3), «Nota» e la sua prima riga. L'icona della nota c'è ogni volta che l'attività ne ha
+   * una. Il testo apre il foglio «Passi», con la nota intera e i passi, dove si toglie una spunta data per sbaglio. Quello
+   * che cambia entra con una dissolvenza (niente, con «Riduci movimento»).
    */
   function renderStep(task) {
-    const progress = task ? ST.progress(task) : null;
-    const current = progress ? ST.next(task) : null;
-    const key = !progress ? '' : current ? [current.step.id, current.index, current.total, current.step.title].join('|') : 'tutti|' + progress.total;
-    if (shown.step === key) return;
-    const advanced = Boolean(shown.step) && Boolean(key);
+    const row = F.headRow(task);
+    const key = row ? [row.kind, row.step ? row.step.id : '', row.label, row.text].join('|') : '';
+    const noted = Boolean(row) && row.note;
+    if (shown.step === key && shown.noted === noted) return;
+    const changed = Boolean(shown.step) && Boolean(key) && shown.step !== key; // l'icona da sola compare senza muovere il testo
     shown.step = key;
-    els.focusStep.hidden = !progress;
-    els.focusSheet.classList.toggle('has-step', Boolean(progress)); // sugli schermi bassi l'anello lascia il posto (style.css)
-    if (!progress) return;
-    els.focusStepCheck.hidden = !current;
-    els.focusStepCount.textContent = current ? 'Passo ' + (current.index + 1) + ' di ' + current.total : '';
-    els.focusStepTitle.textContent = current ? current.step.title : 'Tutti i passi fatti';
-    if (current) els.focusStepCheck.setAttribute('aria-label', 'Segna fatto: ' + current.step.title);
-    if (advanced) M.slideIn(els.focusStepOpen, 8);
+    shown.noted = noted;
+    els.focusStep.hidden = !row;
+    els.focusStep.classList.toggle('focus__step--note', Boolean(row) && row.kind === 'note');
+    els.focusSheet.classList.toggle('has-step', Boolean(row)); // sugli schermi bassi l'anello lascia il posto (style.css)
+    if (!row) return;
+    els.focusStepCheck.hidden = !row.step;
+    if (row.step) els.focusStepCheck.setAttribute('aria-label', 'Segna fatto: ' + row.step.title);
+    els.focusStepCount.textContent = row.label;
+    els.focusStepTitle.textContent = row.text;
+    els.focusStepNote.hidden = !noted;
+    els.focusStepNoted.hidden = !noted || row.kind === 'note'; // «con una nota», per il lettore dello schermo
+    if (changed) M.slideIn(els.focusStepOpen, 8);
   }
 
   /** Il cerchio: il passo di adesso è fatto (si salva subito, app.js checkStep). Dopo l'ultimo il fuoco va sul testo. */
@@ -671,7 +676,8 @@
       'focusToggleText:focus-toggle-text', 'focusExtend:focus-extend', 'focusComplete:focus-complete',
       'focusCompleteText:focus-complete-text', 'focusExit:focus-exit', 'auroraRise:aurora-rise', 'auroraBloom:aurora-bloom',
       'focusStep:focus-step', 'focusStepCheck:focus-step-check', 'focusStepOpen:focus-step-open',
-      'focusStepCount:focus-step-count', 'focusStepTitle:focus-step-title'
+      'focusStepCount:focus-step-count', 'focusStepTitle:focus-step-title',
+      'focusStepNote:focus-step-note', 'focusStepNoted:focus-step-noted'
     ].forEach(pair => {
       const [key, id] = pair.split(':');
       els[key] = byId(id);

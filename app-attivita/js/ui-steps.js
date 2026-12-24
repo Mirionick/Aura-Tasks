@@ -1,12 +1,12 @@
 /*
  * Aura Tasks — i passi nella pagina (P-009, passi 9.1, 9.2 e 9.4; specifica in docs/passi.md): il gruppo «Passi» del
- * foglio «Nuova attività» e «Modifica attività», con «Dividi in passi», «2/5» sulla card e il foglio «Passi». I testi
- * passano solo da textContent.
+ * foglio «Nuova attività» e «Modifica attività», con «Dividi in passi», «2/5» sulla card e il foglio «Passi», che mostra
+ * anche la nota (P-010, passo 10.3; docs/note.md). I testi passano solo da textContent.
  */
 (function (Aura) {
   'use strict';
 
-  const { steps: ST, assistant: A } = Aura;
+  const { steps: ST, note: NT, noteUI: NoteUI, assistant: A } = Aura;
 
   const LIMIT_NOTE = 'Al massimo ' + ST.LIMITS.sheetMax + ' passi.';
   // «Dividi in passi» (passo 9.4): le note sotto il gruppo. Senza risposta: A.TEXTS.split, «Adesso non riesco…».
@@ -15,6 +15,8 @@
     same: 'Hai già scritto i passi che avrei proposto.',
     full: 'Non ci stanno altri passi.'
   };
+  // La nota nel foglio «Passi» (P-010, passo 10.3): si accorcia solo se così si guadagna più dei 44 px del suo pulsante
+  const NOTE = { more: 'Mostra tutta la nota', less: 'Mostra meno', gain: 44 };
 
   /** «2 fatti su 5» («1 fatto su 5»), da { done, total } di Aura.steps.progress. */
   function progressText(progress) {
@@ -293,20 +295,29 @@
   }
 
   /**
-   * Il foglio «Passi» (passo 9.2): il titolo dell'attività, «2 fatti su 5» e i passi con la spunta. `ctx` viene da app.js:
+   * Il foglio «Passi» (passo 9.2): il titolo dell'attività, la nota con i suoi link (P-010, passo 10.3), «2 fatti su 5» e i
+   * passi con la spunta. Quello che l'attività non ha non si vede: dal focus il foglio si apre anche per la sola nota. La
+   * nota si legge soltanto; se con i passi non ci sta tutta, si ferma alla quinta riga (style.css, .is-short) e «Mostra
+   * tutta la nota» la apre. `ctx` viene da app.js:
    * getTask(id); checkStep(id, stepId, done, host), che salva subito, senza avviso, e con l'ultimo passo fatto mostra
    * «Tutti i passi fatti» con «Completa»; openEdit(id), «Modifica attività» sul gruppo «Passi»; focusCard(id), il fuoco
    * della tastiera di nuovo sulla card; openSheet, closeSheet, setupSheet e setAutofocus. Restituisce:
    * - open(id, { from }): `from` è 'card' (con «Modifica passi», e chiudendo il fuoco torna sulla card) o 'focus' (senza
-   *   «Modifica passi»: dal focus si spunta e basta). Solo per un'attività da fare con dei passi; restituisce se si è aperto;
-   * - sync(): dopo ogni modifica dei dati, anche da un altro dispositivo. Completata, eliminata o senza passi, il foglio
-   *   si chiude;
+   *   «Modifica passi»: dal focus si legge e si spunta, e basta). Solo per un'attività da fare con dei passi o una nota;
+   *   restituisce se si è aperto;
+   * - sync(): dopo ogni modifica dei dati, anche da un altro dispositivo. Completata, eliminata o rimasta senza passi e
+   *   senza nota, il foglio si chiude;
    * - close(): chiude il foglio; restituisce se era aperto.
    */
   function createSheet(ctx) {
     const byId = id => document.getElementById(id);
     const sheet = byId('steps-sheet');
     const heading = byId('steps-sheet-title');
+    const body = byId('steps-sheet-body');
+    const note = byId('steps-sheet-note');
+    const noteText = byId('steps-sheet-note-text');
+    const noteMore = byId('steps-sheet-note-more');
+    const noteLinks = byId('steps-sheet-note-links');
     const count = byId('steps-sheet-count');
     const list = byId('steps-sheet-list');
     const footer = byId('steps-sheet-footer');
@@ -314,11 +325,21 @@
     const template = byId('steps-check-template');
     let taskId = null;
     let from = null;
+    let whole = false; // la nota lunga è tutta aperta («Mostra tutta la nota»)
+
+    const canShow = task => Boolean(task) && !task.done && Boolean(ST.progress(task) || NT.of(task));
 
     /** Le righe restano le stesse da un disegno all'altro (una per id di passo), così il fuoco della tastiera non si perde. */
     function render(task) {
       heading.textContent = task.title;
-      count.textContent = progressText(ST.progress(task));
+      const text = NT.of(task);
+      note.hidden = !text;
+      if (noteText.textContent !== text) noteText.textContent = text; // uguale resta com'è, con quello che si è selezionato
+      NoteUI.fillLinks(noteLinks, text);
+      const progress = ST.progress(task);
+      count.textContent = progress ? progressText(progress) : '';
+      count.hidden = !progress;
+      list.hidden = !progress;
       const rows = new Map(Array.from(list.children, row => [row.dataset.step, row]));
       ST.of(task).forEach((step, index) => {
         const row = rows.get(step.id) || template.content.firstElementChild.cloneNode(true);
@@ -332,24 +353,57 @@
       rows.forEach(row => row.remove());
     }
 
+    /**
+     * Quanto si vede della nota, a foglio aperto (chiuso non ha misure). Con dei passi, se nota e passi non stanno tutti
+     * nel foglio, una nota lunga si ferma alla quinta riga: i passi restano in vista. Senza passi si vede tutta: se non sta
+     * nel foglio, il foglio scorre anche con la tastiera, come «Privacy».
+     */
+    function fit() {
+      if (!sheet.open) return;
+      const top = body.scrollTop; // accorciare la nota per misurarla può spostare quello che si sta guardando
+      noteText.classList.remove('is-short');
+      const button = noteMore.hidden ? 0 : noteMore.offsetHeight;
+      const scrolls = body.scrollHeight - button > body.clientHeight + 1;
+      noteText.classList.add('is-short');
+      const long = scrolls && !note.hidden && !list.hidden && noteText.scrollHeight - noteText.clientHeight > NOTE.gain;
+      noteText.classList.toggle('is-short', long && !whole);
+      noteMore.hidden = !long;
+      noteMore.textContent = whole ? NOTE.less : NOTE.more;
+      noteMore.setAttribute('aria-expanded', String(whole));
+      if (body.scrollTop !== top) body.scrollTop = top;
+      if (scrolls && list.hidden) {
+        body.tabIndex = 0;
+        body.setAttribute('role', 'region');
+        body.setAttribute('aria-labelledby', heading.id);
+      } else {
+        ['tabindex', 'role', 'aria-labelledby'].forEach(name => body.removeAttribute(name));
+      }
+    }
+
     function open(id, options = {}) {
       const task = ctx.getTask(id);
-      if (!task || task.done || !ST.progress(task)) return false;
+      if (!canShow(task)) return false;
       taskId = id;
       from = options.from === 'focus' ? 'focus' : 'card';
+      whole = false;
       list.replaceChildren();
       render(task);
       footer.hidden = from === 'focus';
       ctx.setAutofocus(sheet, heading);
       ctx.openSheet(sheet);
+      fit();
       return true;
     }
 
     function sync() {
       if (!taskId || !sheet.open) return;
       const task = ctx.getTask(taskId);
-      if (task && !task.done && ST.progress(task)) render(task);
-      else close();
+      if (!canShow(task)) {
+        close();
+        return;
+      }
+      render(task);
+      fit();
     }
 
     function close() {
@@ -365,6 +419,21 @@
       ctx.checkStep(taskId, row.dataset.step, event.target.checked, sheet);
       sync(); // anche se il salvataggio non è avvenuto (attività in animazione), le spunte tornano come sono nei dati
     });
+    noteMore.addEventListener('click', () => {
+      whole = !whole;
+      fit();
+      noteMore.scrollIntoView({ block: 'nearest' }); // accorciando una nota lunga, il pulsante era molto più in basso
+    });
+    // Se la nota ci sta dipende dallo schermo (rotazione, finestra): a «resize» l'altezza massima del foglio (100dvh) è
+    // ancora quella di prima, e arriva qualche fotogramma dopo
+    let settle = 0;
+    window.addEventListener('resize', () => {
+      clearTimeout(settle);
+      settle = setTimeout(fit, 150);
+    });
+    // E dalla grandezza del testo, che cambia senza «resize». Nel fotogramma dopo, perché fit() cambia l'altezza della nota
+    // e dentro il ResizeObserver lo farebbe girare in tondo
+    if ('ResizeObserver' in window) new ResizeObserver(() => requestAnimationFrame(fit)).observe(noteText);
     edit.addEventListener('click', () => {
       const id = taskId;
       from = null; // il fuoco va nel foglio di modifica, non sulla card

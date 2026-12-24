@@ -2796,6 +2796,21 @@ button {
   pointer-events: none; /* un tocco sopra arriva al campo */
 }
 
+/* La nota in cima al foglio «Passi» (P-010, passo 10.3): si legge e i suoi link si aprono. Se con i passi non ci sta tutta,
+   si ferma alla quinta riga (.is-short, js/ui-steps.js): così i passi restano in vista. */
+.steps-note { margin: 0 0 16px; padding: 12px 14px; border-radius: var(--radius-sm); background: var(--field-bg); }
+.steps-note__text {
+  margin: 0;
+  font-size: calc(16 * var(--px));
+  line-height: 1.45;
+  overflow-wrap: anywhere;
+  text-wrap: pretty;
+  white-space: pre-wrap;
+}
+.steps-note__text.is-short { display: -webkit-box; overflow: hidden; -webkit-line-clamp: 5; -webkit-box-orient: vertical; }
+.steps-note__more { display: flex; margin: 0 0 -8px -2px; } /* un .link-btn, in colonna con il testo */
+.steps-note:has(+ [hidden]) { margin-bottom: 0; } /* la sola nota, senza passi sotto */
+
 /* Il foglio «Passi» (P-009, passo 9.2): tutta la riga è l'etichetta della spunta, alta almeno 44 px */
 .steps-sheet__count { margin: 0 0 6px; color: var(--text-2); font-size: calc(14 * var(--px)); font-weight: 600; }
 .steps-check { display: grid; gap: 2px; margin: 0; padding: 0; list-style: none; }
@@ -3935,6 +3950,9 @@ button.setting:not(:disabled):active { background: var(--hover); }
   cursor: pointer;
 }
 .focus__step-check[hidden] + .focus__step-open { padding-left: 16px; }
+/* L'icona della nota (P-010, passo 10.3): accanto al passo, o all'inizio della riga se l'attività ha solo la nota */
+.focus__step-note { display: grid; flex: none; margin-right: 8px; color: var(--hero-text-2); }
+.focus__step-note .icon { width: 18px; height: 18px; }
 /* «Passo 2 di 5 · Fare le slide» in un testo solo, su due righe al massimo (una sugli schermi bassi) */
 .focus__step-text {
   display: -webkit-box;
@@ -3947,6 +3965,9 @@ button.setting:not(:disabled):active { background: var(--hover); }
 }
 .focus__step-count { color: var(--hero-text-2); font-weight: 700; }
 .focus__step-count:not(:empty)::after { content: " · "; }
+/* «Nota» resta attaccata alla prima parola: se la nota comincia con un indirizzo lungo, che non ci sta in una riga, si
+   spezza l'indirizzo invece di andare a capo, dove i puntini lo nasconderebbero tutto */
+.focus__step--note .focus__step-count::after { content: "\00a0·\00a0"; }
 .focus__step-title { font-weight: 700; }
 @media (hover: hover) {
   .focus__step-check:hover .focus__step-box { border-color: var(--hero-text); }
@@ -4134,9 +4155,10 @@ button.setting:not(:disabled):active { background: var(--hover); }
   .focus__sound-btn:hover,
   .sound-option:hover { background: var(--glass-hover); }
 }
-/* Con la riga del passo (P-009, passo 9.2) e uno schermo non alto, il passo sta su una riga sola */
+/* Con la riga del passo (P-009, passo 9.2) o della nota (P-010, passo 10.3) e uno schermo non alto, il testo sta su una riga
+   sola, fino al bordo: tagliato a parole intere, con il testo grande resterebbe solo «Passo 3 di 5 ·…» */
 @media (max-height: 760px) {
-  .focus__step-text { -webkit-line-clamp: 1; }
+  .focus__step-text { -webkit-line-clamp: 1; word-break: break-all; }
 }
 /* Schermi bassi (iPhone SE, Safari con le sue barre): tutto più raccolto, così titolo, anello e comandi stanno in una schermata */
 @media (max-height: 700px) {

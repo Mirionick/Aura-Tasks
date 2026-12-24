@@ -5,12 +5,13 @@
  * I minuti di focus finiti stanno nel registro: stats.focus = { 'YYYY-MM-DD': minuti } (schema v4). Dalla versione 9 dei
  * dati ogni focus finito è un evento { id, day, minutes } in stats.focusLog, e stats.focus si ricava dagli eventi
  * (Aura.points.deriveFocus): così due dispositivi possono unire i loro minuti senza contarli due volte.
+ * Anche la riga sotto il titolo, con il passo da fare o la nota (headRow).
  * Niente DOM, niente localStorage: `now` è sempre un parametro, così i test non dipendono dall'orologio.
  */
 (function (Aura) {
   'use strict';
 
-  const { utils, points: P } = Aura;
+  const { utils, points: P, steps: ST, note: NT } = Aura;
 
   const MINUTE_MS = 60 * 1000;
 
@@ -197,6 +198,24 @@
     return Math.round(left * AURORA_RISE_PERCENT * 10) / 10;
   }
 
+  /**
+   * La riga sotto il titolo nel focus a tutto schermo: il passo da fare (P-009, passo 9.2) o la nota (P-010, passo 10.3).
+   * null per un'attività senza passi e senza nota; altrimenti { kind, label, text, step, note }:
+   * - 'step': «Passo 2 di 5» e il titolo del passo; `step` è il passo che il cerchio segna fatto;
+   * - 'done': tutti i passi sono fatti;
+   * - 'note': senza passi, «Nota» e la prima riga della nota.
+   * `note` è true quando l'attività ha una nota: la riga ne mostra l'icona, anche accanto al passo.
+   */
+  function headRow(task) {
+    if (!task) return null;
+    const line = NT.firstLine(task.note);
+    const note = Boolean(line);
+    if (!ST.progress(task)) return note ? { kind: 'note', label: 'Nota', text: line, step: null, note } : null;
+    const current = ST.next(task);
+    if (!current) return { kind: 'done', label: '', text: 'Tutti i passi fatti', step: null, note };
+    return { kind: 'step', label: 'Passo ' + (current.index + 1) + ' di ' + current.total, text: current.step.title, step: current.step, note };
+  }
+
   Aura.focus = {
     FOCUS,
     AURORA_RISE_PERCENT,
@@ -221,6 +240,7 @@
     clockLabel,
     clockHasHours,
     fitsWithoutScroll,
-    auroraRise
+    auroraRise,
+    headRow
   };
 })(window.Aura = window.Aura || {});
