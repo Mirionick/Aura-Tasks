@@ -41,6 +41,6 @@ Lo scheletro di un file:
 - [P-007 v2 — Aura sul computer](P-007.md)
 - [P-008 v4 — Aura organizza la giornata](P-008.md)
 - [P-009 v5 — I passi di un'attività e «Dividi in passi»](P-009.md)
-- [P-010 v3 — Le note di un'attività, «Cerca» e «Condividi ad Aura»](P-010.md)
+- [P-010 v4 — Le note di un'attività, «Cerca» e «Condividi ad Aura»](P-010.md)
 
 **P-001 v2**, il protocollo di lavoro tra gli agenti, è stata approvata prima che esistesse questa cartella: la sua approvazione è in [decisioni.md](../decisioni.md) e ciò che stabilisce è in [AGENTS.md](../../AGENTS.md).
