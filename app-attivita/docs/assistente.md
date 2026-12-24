@@ -366,9 +366,9 @@ Codice in `server/`, sullo stesso Worker di promemoria e Siri.
 - **Da riusare**: `Aura.suggest.suggest`, `Aura.nlp.parseTaskText`, `validateInput` / `createTask` / `updateTask`, `commit`, `showToast`, `completeTask`, `onDelete`, `openAddSheet`, `openSheet` / `closeSheet` / `setupSheet`, `ensureDevice` / `withDevice`, `checkInbox` e la coda della casella, `troubleMessage`, `availability`, lo sblocco dell'audio di `ui-focus.js`.
 
 ## Nota sulla privacy: che cosa deve dire
-- **Cosa parte**: quello che l'utente scrive, oppure la registrazione della sua voce; l'ora; le attività da fare (titolo, durata, energia, giorno, ora); gli ultimi scambi con l'assistente, fino a 3 e solo degli ultimi 10 minuti. Toccando «Dividi in passi» (P-009, passo 9.4) partono solo il titolo, la durata e l'energia scritti nel foglio dell'attività.
+- **Cosa parte**: quello che l'utente scrive, oppure la registrazione della sua voce; l'ora; le attività da fare (titolo, durata, energia, giorno, ora); gli ultimi scambi con l'assistente (anche i passi che ha proposto), fino a 3 e solo degli ultimi 10 minuti. Toccando «Dividi in passi» (P-009, passo 9.4) partono solo il titolo, la durata e l'energia scritti nel foglio dell'attività.
 - **Siri**: con l'assistente acceso, anche le frasi dettate a «Ehi Siri, Aura» passano dall'assistente, quando si apre Aura.
-- **Cosa non parte mai**: attività completate, punti e serie, backup. Il codice del dispositivo arriva al server solo per contare le richieste, e non va al modello.
+- **Cosa non parte mai**: le note e i passi delle attività (dei passi solo quelli appena proposti, negli scambi), le attività completate, punti e serie, backup. Il codice del dispositivo arriva al server solo per contare le richieste, e non va al modello.
 - **Quando**: solo con l'assistente acceso. Il microfono è aperto solo mentre si parla. All'apertura di Aura parte la richiesta per la proposta.
 - **Dove va**: al server di Aura, su Cloudflare, che lo passa ai modelli di Workers AI. Non è detto che resti in Europa.
 - **Cosa resta sul server**: nessun contenuto, solo i conteggi del giorno. Cloudflare dichiara di non usare i contenuti per addestrare modelli e di trattarli solo per il tempo della risposta.

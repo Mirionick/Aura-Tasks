@@ -9,17 +9,18 @@
 (function (Aura) {
   'use strict';
 
-  const { utils, storage, steps: ST, points: P, rewards: RW, shop: SH } = Aura;
+  const { utils, storage, steps: ST, note: NT, points: P, rewards: RW, shop: SH } = Aura;
 
   const KEY = 'aura-tasks:sync';
   const KINDS = ['task', 'reward', 'done', 'focus', 'spent', 'shop', 'challenge', 'milestone', 'look', 'legacy'];
   /**
-   * - body: byte di un corpo, come sul server; request: byte di un invio, sotto i 256 KB del server;
+   * - body: byte di un corpo, come sul server; spare: byte da lasciare liberi in un'attività (vedi fits); request: byte
+   *   di un invio, sotto i 256 KB del server;
    * - changes: modifiche in un invio, come sul server; rounds: invii con conflitti in una sincronizzazione;
    * - cycles: giri di GET e POST in una sincronizzazione; pages: pagine di un GET (500 record l'una, e un account ne ha
    *   al massimo 20.000).
    */
-  const LIMITS = { body: 4096, request: 240 * 1024, changes: 200, rounds: 3, cycles: 3, pages: 60 };
+  const LIMITS = { body: 4096, spare: 40, request: 240 * 1024, changes: 200, rounds: 3, cycles: 3, pages: 60 };
   const RECORD_ID = /^[A-Za-z0-9_.:-]{1,100}$/; // come sul server
   const OP = /^[A-Za-z0-9_-]{8,64}$/;
   // Tipi che non si cancellano mai («Che cosa si sincronizza»): un record che qui manca e che la base ha (dopo un backup
@@ -202,6 +203,16 @@
     });
   }
 
+  /**
+   * L'attività ci sta in un record del server (4 KB in byte)? Se no, diff() la lascia solo su questo dispositivo: con
+   * l'accesso fatto il foglio lo dice mentre si scrive la nota (P-010). Deve starci anche dopo, con `spare` byte liberi:
+   * completandola si aggiungono l'istante e i punti, e la volta dopo di una ripetizione ha un id più lungo e i passi di
+   * nuovo da fare. Se no una che ci sta per un pelo smetterebbe di sincronizzarsi proprio quando la si completa.
+   */
+  function fits(task) {
+    return bytes(JSON.stringify(task)) + LIMITS.spare <= LIMITS.body;
+  }
+
   /* ---------- Unione ---------- */
 
   /**
@@ -313,7 +324,7 @@
    * completata qui e da fare nell'account resta completata (completamento, istante e punti di qui): è nata da fare da
    * tutte e due le parti, quindi il completamento è una modifica di qui, e un completamento non si perde. Per lo stesso
    * motivo un passo spuntato qui e da fare nell'account resta spuntato (Aura.steps.adopt, P-009); se l'attività
-   * dell'account non ha il campo dei passi, restano quelli di qui.
+   * dell'account non ha il campo dei passi, o quello della nota (P-010), resta quello di qui.
    */
   function adopt(kind, id, local, remote) {
     if (kind === 'legacy') return maxLegacy(id, local, remote);
@@ -336,6 +347,9 @@
       // L'account non ha il campo dei passi: non li ha mai avuti, o li ha persi una versione di prima (P-009 v3). Restano
       // quelli di qui: un campo che manca non dice niente, i passi tolti a mano lasciano il campo vuoto.
       result = { ...result, steps: ST.sanitize(own(local, 'steps')) };
+    }
+    if (typeof own(remote, 'note') !== 'string' && typeof own(local, 'note') === 'string') {
+      result = { ...result, note: NT.clean(own(local, 'note')) }; // la nota: come i passi, un campo che manca non dice niente
     }
     return result;
   }
@@ -764,6 +778,7 @@
     KEY,
     KINDS,
     LIMITS,
+    fits,
     canonical,
     recordId,
     toRecords,

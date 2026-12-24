@@ -413,7 +413,7 @@ h1, h2, p { margin: 0; }
 h1, h2, h3 { text-wrap: balance; }
 p { text-wrap: pretty; }
 
-button, input { font: inherit; color: inherit; }
+button, input, textarea { font: inherit; color: inherit; }
 
 button {
   cursor: pointer;
@@ -1283,6 +1283,22 @@ button {
   text-wrap: balance; /* un titolo su due righe: righe simili, non una parola sola sotto */
   transition: color var(--dur-color) var(--ease-out);
 }
+
+/* La prima riga della nota (P-010, passo 10.1; js/ui-note.js), tra il titolo e i dati: una riga sola, con i puntini.
+   Larghezza 0 che cresce fino a tutta la card: così un testo lungo non allarga la card né l'elenco che la contiene */
+.task__memo {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  width: 0;
+  min-width: 100%;
+  margin: 3px 0 0;
+  color: var(--text-2);
+  font-size: calc(14 * var(--px));
+  line-height: 1.4;
+}
+.task__memo .icon { flex: none; width: 15px; height: 15px; color: var(--text-3); }
+.task__memo-text { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 
 .task__meta {
   display: flex;
@@ -2433,6 +2449,70 @@ button {
 .input::placeholder { color: var(--text-3); opacity: 1; }
 .input:focus { border-color: var(--accent); box-shadow: 0 0 0 4px var(--focus-ring); }
 .input[aria-invalid="true"] { border-color: var(--danger); }
+
+/* «Nota» (P-010, passo 10.1; js/ui-note.js), a destra di «Cosa devi fare?»: fuori dalla colonna, così il foglio senza nota
+   resta alto uguale. L'area del tocco è di almeno 44 × 44 px (::before) e finisce dove comincia il campo del titolo */
+.field--title { position: relative; }
+.note-open {
+  position: absolute;
+  top: 0;
+  right: 0;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  margin: 0;
+  padding: 0 2px;
+  border: 0;
+  border-radius: 6px;
+  background: none;
+  color: var(--accent-text);
+  font-size: calc(14 * var(--px));
+  font-weight: 700;
+}
+.note-open .icon { width: 16px; height: 16px; }
+.note-open::before { content: ""; position: absolute; right: -8px; bottom: -8px; width: calc(100% + 20px); min-width: 44px; height: max(44px, 100% + 16px); }
+.note-open:active { transform: scale(.97); }
+@media (hover: hover) {
+  .note-open:hover { text-decoration: underline; text-underline-offset: 3px; }
+}
+/* Il campo cresce con il testo, da 2 a 8 righe, poi scorre. Dove il browser non lo fa da solo ci pensa js/ui-note.js */
+.note-input {
+  display: block;
+  field-sizing: content;
+  min-height: calc(2 * 1.4em + 27px); /* 27 px: 12 + 12 di margine interno e 1,5 + 1,5 di bordo */
+  max-height: calc(8 * 1.4em + 27px);
+  overflow-y: auto;
+  line-height: 1.4;
+  resize: none;
+}
+.note-input:read-only { border-color: transparent; }
+/* Vuota quando non serve: resta nella pagina, senza occupare spazio, così il lettore dello schermo sente il testo che arriva */
+.note-big { color: var(--medium); font-weight: 600; }
+.note-big:empty { margin: 0; }
+/* I link della nota: un pulsante per sito, che si apre in un'altra scheda */
+.note-links { display: flex; flex-wrap: wrap; gap: 8px; margin: 10px 0 0; padding: 0; list-style: none; }
+.note-links li { min-width: 0; max-width: 100%; }
+.note-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  max-width: 100%;
+  min-height: var(--tap);
+  padding: 0 14px;
+  border-radius: 999px;
+  color: var(--accent-text);
+  background: var(--accent-soft);
+  font-size: calc(14.5 * var(--px));
+  font-weight: 700;
+  text-decoration: none;
+  transition: transform var(--dur-tap) var(--ease-out), filter var(--dur-color) var(--ease-out);
+}
+.note-link .icon { flex: none; width: 16px; height: 16px; }
+.note-link__name { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.note-link:active { transform: scale(.98); }
+@media (hover: hover) {
+  .note-link:hover { filter: brightness(.97); }
+}
 
 .chips { display: flex; flex-wrap: wrap; gap: 8px; }
 

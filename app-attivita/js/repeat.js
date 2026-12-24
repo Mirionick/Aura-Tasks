@@ -160,6 +160,44 @@
     return { repeat, seriesId };
   }
 
+  /**
+   * Un campo che una versione dell'app di prima non conosce (i passi, P-009; la nota, P-010): completando lì una volta, la
+   * volta dopo nasce senza. Una volta da fare senza il campo lo riprende dalla volta da cui è nata: la volta completata
+   * della stessa serie con `completedAt` uguale al suo `createdAt` (Aura.tasks.toggleDone le dà lo stesso istante). Se
+   * anche quella è senza il campo, risale la serie; una con il campo vuoto (tolto a mano) ferma tutto. `give(value)` dà il
+   * valore da scrivere, oppure undefined se non c'è niente da riprendere. Restituisce lo stesso elenco se non cambia niente.
+   */
+  function inheritField(tasks, field, give) {
+    if (!Array.isArray(tasks)) return tasks;
+    const has = task => Object.prototype.hasOwnProperty.call(task, field);
+    const born = new Map(); // serie e istante del completamento → la volta completata
+    tasks.forEach(task => {
+      if (task && task.done === true && typeof task.seriesId === 'string' && task.seriesId && Number.isFinite(task.completedAt)) {
+        born.set(task.seriesId + '|' + task.completedAt, task);
+      }
+    });
+    if (!born.size) return tasks;
+    let changed = false;
+    const result = tasks.map(task => {
+      if (!task || task.done === true || typeof task.seriesId !== 'string' || !task.seriesId || has(task)) return task;
+      const seen = new Set([task]);
+      let current = task;
+      for (;;) {
+        const parent = born.get(task.seriesId + '|' + current.createdAt);
+        if (!parent || seen.has(parent)) return task;
+        if (has(parent)) {
+          const value = give(parent[field]);
+          if (value === undefined) return task;
+          changed = true;
+          return { ...task, [field]: value };
+        }
+        seen.add(parent);
+        current = parent;
+      }
+    });
+    return changed ? result : tasks;
+  }
+
   Aura.repeat = {
     KINDS,
     DAY_NAMES,
@@ -176,6 +214,7 @@
     spokenLabel,
     dayLabel,
     returnLabel,
-    sanitize
+    sanitize,
+    inheritField
   };
 })(window.Aura = window.Aura || {});

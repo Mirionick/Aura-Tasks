@@ -419,7 +419,7 @@
   });
 
   syncTest('un dato troppo grande per il server resta qui, e la riga lo dice', async ({ init, server, app, el }) => {
-    app.state = make([task('t-1', 'Spesa'), { ...task('t-2', 'Grande'), note: 'x'.repeat(5000) }]);
+    app.state = make([task('t-1', 'Spesa'), { ...task('t-2', 'Grande'), altro: 'x'.repeat(5000) }]);
     const ui = init();
     await ui.run();
     assert(server.body('task:t-1'), 'gli altri partono');

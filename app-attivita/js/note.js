@@ -1,0 +1,174 @@
+/*
+ * Aura Tasks — la nota di un'attività (P-010, passo 10.1; specifica in docs/note.md).
+ * Solo funzioni pure, niente DOM. La nota è un testo con gli a capo, al massimo 1000 caratteri. Il campo `note` c'è solo
+ * nelle attività che hanno avuto una nota, quindi le altre restano come prima e i dati restano alla versione 9 dello
+ * schema. Cancellando la nota il campo resta, vuoto: così recover() non la rimette.
+ */
+(function (Aura) {
+  'use strict';
+
+  const { repeat: RP } = Aura;
+
+  /**
+   * - max: caratteri di una nota;
+   * - near: sotto quanti caratteri rimasti il foglio lo dice;
+   * - links: quanti link si aprono dal foglio;
+   * - preview: caratteri della prima riga che vanno sulla card (lì si vede una riga sola, con i puntini).
+   */
+  const LIMITS = { max: 1000, near: 100, links: 3, preview: 160 };
+  const has = (map, key) => Object.prototype.hasOwnProperty.call(map, key);
+
+  /** I primi `max` caratteri di un testo, senza lasciare a metà una coppia di caratteri (come un'emoji). */
+  function cut(text, max) {
+    if (text.length <= max) return text;
+    const short = text.slice(0, max);
+    return /[\uD800-\uDBFF]$/.test(short) ? short.slice(0, -1) : short;
+  }
+
+  /**
+   * La nota ripulita: gli a capo tutti uguali, un Tab diventa uno spazio e gli altri caratteri di controllo spariscono;
+   * via gli spazi in fondo alle righe e le righe vuote all'inizio e alla fine; due o più righe vuote di seguito diventano
+   * una; al massimo 1000 caratteri. Un valore che non è un testo vale ''.
+   */
+  function clean(value) {
+    if (typeof value !== 'string') return '';
+    const lines = [];
+    value
+      .replace(/\r\n?|[\u0085\u2028\u2029]/g, '\n')
+      .replace(/\t/g, ' ')
+      .replace(/[\u0000-\u0009\u000B-\u001F\u007F-\u009F]/g, '')
+      .split('\n')
+      .forEach(line => {
+        const text = line.trimEnd();
+        if (text || (lines.length && lines[lines.length - 1])) lines.push(text);
+      });
+    return cut(lines.join('\n'), LIMITS.max).trimEnd();
+  }
+
+  /** La nota di un'attività, ripulita ('' se non ne ha). */
+  function of(task) {
+    return task ? clean(task.note) : '';
+  }
+
+  /** true se l'attività ha il campo `note`, anche vuoto: l'ha scritto questa versione dell'app (vedi recover). */
+  function hasField(task) {
+    return Boolean(task) && typeof task === 'object' && has(task, 'note');
+  }
+
+  /**
+   * L'attività con questa nota. Senza nota: se aveva il campo, resta vuoto (una nota cancellata a mano non torna con
+   * recover()); se non l'aveva, l'attività resta com'è. Con `note` null il campo sparisce («Annulla» di una modifica che
+   * l'aveva aggiunta a un'attività senza il campo). Non cambia l'originale.
+   */
+  function withNote(task, note) {
+    if (note === null) {
+      if (!hasField(task)) return task;
+      const next = { ...task };
+      delete next.note;
+      return next;
+    }
+    const text = clean(note);
+    if (!text && !hasField(task)) return task;
+    return { ...task, note: text };
+  }
+
+  /** La prima riga della nota, per la card: al massimo 160 caratteri, con «…» se la riga è più lunga. '' senza nota. */
+  function firstLine(note) {
+    const line = clean(note).split('\n')[0].trim();
+    return line.length > LIMITS.preview ? cut(line, LIMITS.preview - 1).trimEnd() + '…' : line;
+  }
+
+  /** «Ti restano 40 caratteri.» sotto il campo, dagli ultimi 100 in poi; '' prima. `length`: i caratteri scritti. */
+  function leftText(length) {
+    const left = LIMITS.max - length;
+    if (left > LIMITS.near) return '';
+    if (left <= 0) return 'La nota è piena: al massimo ' + LIMITS.max + ' caratteri.';
+    return left === 1 ? 'Ti resta 1 carattere.' : 'Ti restano ' + left + ' caratteri.';
+  }
+
+  /**
+   * Quello che il lettore dello schermo sente mentre si scrive: solo agli ultimi 100, agli ultimi 20 e a nota piena, non a
+   * ogni lettera. '' prima.
+   */
+  function leftSpoken(length) {
+    const left = LIMITS.max - length;
+    if (left <= 0) return leftText(length);
+    const step = [20, LIMITS.near].find(value => left <= value);
+    return step ? 'Ti restano ' + step + ' caratteri o meno.' : '';
+  }
+
+  // Un indirizzo web comincia con http://, https:// o www., all'inizio o dopo un segno che non sta in una parola, e finisce
+  // al primo spazio, a un segno che in un indirizzo non c'è o a una virgola seguita da un altro indirizzo
+  const ADDRESS = /(^|[^\p{L}\p{N}_@./-])((?:https?:\/\/|www\.)(?:(?![,;]https?:\/\/)[^\s<>"«»“”`])+)/giu;
+  const CLOSED = { ')': '(', ']': '[', '}': '{' };
+  const HOST = /^[a-z0-9_-]+(?:\.[a-z0-9_-]+)*$/i;
+  const LAST_PART = /^(?:[a-z][a-z0-9-]*[a-z0-9]|\d+)$/i;
+
+  /**
+   * L'indirizzo senza la punteggiatura della frase: «(vedi https://ilpost.it).» → https://ilpost.it. Una parentesi chiusa
+   * resta se è sua (https://it.wikipedia.org/wiki/Roma_(nave)).
+   */
+  function trimAddress(text) {
+    let address = text;
+    for (;;) {
+      const last = address.slice(-1);
+      const open = CLOSED[last];
+      const extra = open ? address.split(last).length > address.split(open).length : /[.,;:!?…'’*|\\]/.test(last);
+      if (!extra) return address;
+      address = address.slice(0, -1);
+    }
+  }
+
+  /**
+   * Il nome del sito di un indirizzo, senza «www.»; null se non è un sito dove andare con un tocco. Vuole un punto e una
+   * fine vera («ilpost.it»), così mentre si scrive «https://ilp» non compare ancora niente; un nome senza punti
+   * (l'intranet di un ufficio) vale solo con `http://` e la barra dopo il nome (`whole`).
+   */
+  function siteOf(url, whole) {
+    const host = url.hostname.replace(/^www\./, '').replace(/\.$/, '');
+    if (!HOST.test(host)) return null;
+    const parts = host.split('.');
+    if (parts.length > 1) return LAST_PART.test(parts[parts.length - 1]) ? host : null;
+    return whole ? host : null;
+  }
+
+  /**
+   * I link di una nota: i primi 3 indirizzi web diversi, nell'ordine in cui sono scritti. Solo `http` e `https`; quelli
+   * scritti «www.…» si aprono in https. Restituisce [{ href, name }]: `name`, da scrivere sul pulsante, è il nome del sito
+   * («ilpost.it»), con il resto dell'indirizzo se due link sono dello stesso sito.
+   */
+  function links(note) {
+    const found = [];
+    for (const match of clean(note).matchAll(ADDRESS)) {
+      const address = trimAddress(match[2]);
+      const web = /^https?:/i.test(address);
+      let url;
+      try {
+        url = new URL(web ? address : 'https://' + address);
+      } catch (err) {
+        continue; // sembrava un indirizzo e non lo è: resta testo
+      }
+      // Con un nome o una password prima del sito l'indirizzo non dice dove porta davvero: resta testo
+      if ((url.protocol !== 'http:' && url.protocol !== 'https:') || url.username || url.password) continue;
+      const site = siteOf(url, web && /^https?:\/\/[^/]+\//i.test(address));
+      if (!site || found.some(link => link.href === url.href)) continue;
+      found.push({ href: url.href, site, rest: url.pathname.replace(/\/$/, '') + url.search + url.hash });
+      if (found.length === LIMITS.links) break;
+    }
+    return found.map(({ href, site, rest }) => {
+      const twin = found.filter(link => link.site === site).length > 1;
+      return { href, name: twin ? site + rest : site };
+    });
+  }
+
+  /**
+   * La volta dopo creata da una versione dell'app di prima, che non conosce la nota: riprende quella della volta da cui è
+   * nata, con la stessa regola dei passi (Aura.repeat.inheritField). Una nota cancellata a mano (campo vuoto) ferma tutto.
+   * Restituisce lo stesso elenco se non cambia niente.
+   */
+  function recover(tasks) {
+    return RP.inheritField(tasks, 'note', value => clean(value) || undefined);
+  }
+
+  Aura.note = { LIMITS, clean, of, hasField, withNote, firstLine, leftText, leftSpoken, links, recover };
+})(window.Aura = window.Aura || {});

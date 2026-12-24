@@ -1,7 +1,8 @@
 #!/usr/bin/env python3
 """Test dei controlli che run-frontend-tests.py fa prima dei test dell'app: la versione uguale in sw.js e in
-js/update.js, le misure del testo dei fogli di stile (css/*.css) che seguono «Dimensione testo» dell'iPhone, e la
-larghezza della disposizione per il computer uguale nel <link> di css/pc.css e in js/computer.js.
+js/update.js, le misure del testo dei fogli di stile (css/*.css) che seguono «Dimensione testo» dell'iPhone, la larghezza
+della disposizione per il computer uguale nel <link> di css/pc.css e in js/computer.js, e i testi sulla privacy che
+nominano le note delle attività.
 
 Senza dipendenze. Dalla cartella del repository:
     python3 -B -m unittest discover -s .github/scripts -p "test_*.py"
@@ -226,6 +227,36 @@ class WideLayout(FakeApp):
         self.assertEqual(self.wide(link, "const LARGA = 1200;"), "WIDE non trovato in js/computer.js")
 
 
+class PrivacyNotes(FakeApp):
+    """I quattro testi sulla privacy che devono nominare le note delle attività (P-010, passo 10.1)."""
+
+    PHONE = '<section class="panel" aria-labelledby="privacy-phone-title"><p>{}</p></section>'
+    TEXT = '<p class="panel__note" data-privacy="{}">{}</p>'
+
+    def page(self, phone: str = "Le note sono testo semplice.", **texts: str) -> str | None:
+        parts = [self.PHONE.format(phone)]
+        for name in ("account", "backup", "assistant"):
+            parts.append(self.TEXT.format(name, "Il primo dei due testi."))
+            parts.append(self.TEXT.format(name, texts.get(name, "Le attività, con le note.")))
+        self.write("index.html", "\n".join(parts))
+        return runner.check_privacy_notes()
+
+    def test_accetta_i_quattro_testi_con_le_note(self) -> None:
+        self.assertIsNone(self.page())
+
+    def test_ferma_ogni_testo_che_non_le_nomina(self) -> None:
+        self.assertIn("«Sul telefono»", self.page(phone="Attività e punti."))
+        for name in ("account", "backup", "assistant"):
+            message = self.page(**{name: "Le attività, notevoli e annotate."})  # «note» dentro un'altra parola non conta
+            self.assertIn(name, message)
+            self.assertIn("docs/note.md", message)
+
+    def test_non_si_accontenta_di_una_classe_o_di_un_testo_che_manca(self) -> None:
+        self.assertIn("account", self.page(account='<b class="note">Le attività</b>'))
+        self.write("index.html", self.TEXT.format("account", "con le note"))
+        self.assertEqual(runner.check_privacy_notes().count(","), 2)  # mancano gli altri tre
+
+
 class RealApp(unittest.TestCase):
     """I file veri del repository passano i controlli."""
 
@@ -237,6 +268,9 @@ class RealApp(unittest.TestCase):
 
     def test_la_disposizione_larga_e_uguale_nei_due_posti(self) -> None:
         self.assertIsNone(runner.check_wide_layout())
+
+    def test_i_testi_sulla_privacy_nominano_le_note(self) -> None:
+        self.assertIsNone(runner.check_privacy_notes())
 
 
 if __name__ == "__main__":
