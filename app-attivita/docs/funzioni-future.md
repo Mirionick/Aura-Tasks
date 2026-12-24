@@ -3,7 +3,7 @@
 Sono nell'ordine della visione. Per ciascuna sono indicati comportamento, dati e casi limite. Prima di implementarne una, decidi se è **gratuita o premium** e annotalo nella tabella di "Funzioni premium" in `CLAUDE-GUIDE.md`.
 
 ## 2. Web Share Target e scorciatoie (Android)
-**Obiettivo**: aggiungere un impegno senza aprire l'app, con la condivisione.
+**Obiettivo**: aggiungere un impegno senza aprire l'app, con la condivisione. È il passo 10.4 della proposta [P-010](../../docs/proposte/P-010.md), «Condividi ad Aura»: per i comportamenti vale la proposta.
 
 Su iPhone c'è già il Comando Rapido di Siri con la casella del server (vedi [promemoria-e-siri.md](promemoria-e-siri.md)). Il vecchio Comando con "Apri URL" + `?add=` aprirebbe Safari, che ha un archivio separato dall'app installata.
 
