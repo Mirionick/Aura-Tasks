@@ -190,6 +190,20 @@ test('sincronizzazione: nuovo, cambio e cancellazione con le rev del server; con
   assert.deepEqual(s.counters(a.id), { seq: 8, prunedSeq: 0, records: 4, writesDay: '2026-12-11', writes: 8 });
 });
 
+test('sincronizzazione: le liste (P-013) sono un tipo come gli altri, e l\'attività ci arriva con la sua', async () => {
+  const s = setup();
+  const a = account(s);
+  const casa = { name: 'Casa', color: 'orange', at: 5 };
+  let res = await a.post([change('list', 'l-1a2b3c', 0, casa), change('task', 't1', 0, { title: 'Bucato', list: 'l-1a2b3c' })]);
+  assert.deepEqual(res.data.results, [{ kind: 'list', id: 'l-1a2b3c', status: 'ok', rev: 1 }, { kind: 'task', id: 't1', status: 'ok', rev: 2 }]);
+  res = await a.post([change('list', 'l-1a2b3c', 1, null)]);
+  assert.equal(res.data.results[0].rev, 3);
+  assert.deepEqual((await a.get(0)).data.changes, [
+    { kind: 'task', id: 't1', rev: 2, deleted: false, body: { title: 'Bucato', list: 'l-1a2b3c' } },
+    { kind: 'list', id: 'l-1a2b3c', rev: 3, deleted: true, body: null }
+  ], 'eliminata la lista, l\'attività resta com\'era');
+});
+
 test('sincronizzazione: lo stesso op due volte non cambia niente, anche dopo altre modifiche al record', async () => {
   const s = setup();
   const a = account(s);

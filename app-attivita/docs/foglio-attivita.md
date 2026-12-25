@@ -12,12 +12,13 @@ Il giorno e l'ora stanno insieme, al posto di «Data» e «Ora»: «Senza data»
 - **La ×** accanto all'ora toglie solo l'ora. «Senza data» toglie il giorno e l'ora.
 
 ## Le righe
-«Avviso», «Si ripete» e «Passi» sono una riga l'una, con il **valore di adesso**: «10 minuti prima», «Ogni lunedì e giovedì», «2 fatti su 5». Un tocco apre le scelte lì sotto, un altro le richiude; nessuna si apre o si chiude da sola. Il valore scelto per questa attività ha il colore dell'accento.
+«Lista» ([liste.md](liste.md), P-013), «Avviso», «Si ripete» e «Passi» sono una riga l'una, con il **valore di adesso**: «10 minuti prima», «Ogni lunedì e giovedì», «2 fatti su 5». Un tocco apre le scelte lì sotto, un altro le richiude; nessuna si apre o si chiude da sola. Il valore scelto per questa attività ha il colore dell'accento.
 
 - **Quello che la frase ha capito si legge senza aprire niente**: con «ogni lunedì alle 21 calcetto, avvisami un'ora prima» le righe dicono «Un'ora prima» e «Ogni lunedì».
 - **«Avviso»** c'è solo con l'ora, e dice gli avvisi che arriveranno davvero: «Un'ora prima e all'ora», «Subito e un'ora prima», «Già passato» ([promemoria-e-siri.md](promemoria-e-siri.md)). Con i promemoria spenti dice «Promemoria spenti», preceduto da quello che si è scelto per lei, se c'è.
 - **«Salta questa volta»** è in vista, sotto «Si ripete», quando si modifica una ripetizione da fare: è una riga che fa qualcosa invece di aprirsi, e dice quando torna («torna lun 21 dic»). Chi vuole saltare un giorno la trova prima di «Elimina», che invece ferma la serie.
 - **Un'attività completata** ha solo «Avviso», se ha l'ora.
+- **«Lista»** è la prima, e il suo valore ha anche il puntino del suo colore.
 - Un errore nella ripetizione apre la sua riga.
 
 ## In fondo al foglio

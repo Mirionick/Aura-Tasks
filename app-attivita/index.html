@@ -28,6 +28,7 @@
   <script src="js/repeat.js" defer></script>
   <script src="js/steps.js" defer></script>
   <script src="js/note.js" defer></script>
+  <script src="js/lists.js" defer></script>
   <script src="js/tasks.js" defer></script>
   <script src="js/nlp.js" defer></script>
   <script src="js/phrase.js" defer></script>
@@ -85,6 +86,7 @@
   <script src="js/ui-note.js" defer></script>
   <script src="js/ui-steps.js" defer></script>
   <script src="js/ui-folds.js" defer></script>
+  <script src="js/ui-lists.js" defer></script>
   <script src="js/ui-search.js" defer></script>
   <script src="js/app.js" defer></script>
 </head>
@@ -99,6 +101,7 @@
     <symbol id="i-repeat" viewBox="0 0 24 24"><path d="M17 2.5l3.5 3.5L17 9.5"/><path d="M3.5 11.5V10a4 4 0 0 1 4-4h13"/><path d="M7 21.5L3.5 18 7 14.5"/><path d="M20.5 12.5V14a4 4 0 0 1-4 4h-13"/></symbol>
     <symbol id="i-steps" viewBox="0 0 24 24"><path d="M3.5 6.5l1.75 1.75L8.5 5M11.5 6.5h9M11.5 12h9M11.5 17.5h9"/><circle cx="6" cy="12" r="1.25"/><circle cx="6" cy="17.5" r="1.25"/></symbol>
     <symbol id="i-note" viewBox="0 0 24 24"><path d="M7 3.5h7L19 8.5V19a1.5 1.5 0 0 1-1.5 1.5H7A1.5 1.5 0 0 1 5.5 19V5A1.5 1.5 0 0 1 7 3.5z"/><path d="M9 12h6M9 15.5h4"/></symbol>
+    <symbol id="i-tag" viewBox="0 0 24 24"><path d="M12.6 3.5H5A1.5 1.5 0 0 0 3.5 5v7.6a2 2 0 0 0 .6 1.4l6.2 6.2a2 2 0 0 0 2.8 0l7.1-7.1a2 2 0 0 0 0-2.8L14 4.1a2 2 0 0 0-1.4-.6z"/><circle cx="8.2" cy="8.2" r="1.3"/></symbol>
     <symbol id="i-skip" viewBox="0 0 24 24"><path d="M4.5 16.5a7.5 7.5 0 0 1 15 0"/><path d="M16.5 14l3 3 3-3"/><circle cx="12" cy="18.5" r=".8"/></symbol>
     <symbol id="i-alarm" viewBox="0 0 24 24"><circle cx="12" cy="13" r="7.5"/><path d="M12 9.5V13l2.5 1.5M5 4.5L2.5 7M19 4.5L21.5 7"/></symbol>
     <symbol id="i-sparkle" viewBox="0 0 24 24"><path d="M12 3.5l1.9 5 5 1.9-5 1.9-1.9 5-1.9-5-5-1.9 5-1.9zM19 15.5l.8 2 2 .8-2 .8-.8 2-.8-2-2-.8 2-.8z"/></symbol>
@@ -852,6 +855,28 @@
         <!-- Le altre scelte (P-012, passo 12.3; js/ui-folds.js): una riga l'una, che dice il suo valore di adesso; un tocco la
              apre lì sotto. «Avviso» c'è solo con un'ora; «Si ripete» e «Passi» non ci sono in un'attività completata -->
         <div class="folds" id="sheet-folds">
+          <!-- «Lista» (P-013, passo 13.1; js/ui-lists.js): «Nessuna», le liste e «Nuova lista». Chi non ne ha trova quattro
+               nomi pronti: la lista nasce quando si salva l'attività -->
+          <div class="fold" id="list-fold">
+            <button class="fold__button" type="button" aria-expanded="false" aria-controls="list-fold-body">
+              <svg class="icon fold__icon" aria-hidden="true" focusable="false"><use href="#i-tag"></use></svg>
+              <span class="fold__text"><span class="fold__name">Lista</span> <span class="fold__value list-mark" id="list-value">Nessuna</span></span>
+              <svg class="icon fold__chevron" aria-hidden="true" focusable="false"><use href="#i-chevron"></use></svg>
+            </button>
+            <div class="fold__body" id="list-fold-body" hidden>
+              <fieldset class="field">
+                <legend class="sr-only">Lista</legend>
+                <div class="chips" id="list-chips">
+                  <button class="chip chip--new" id="list-new" type="button" aria-haspopup="dialog">
+                    <svg class="icon" aria-hidden="true" focusable="false"><use href="#i-plus"></use></svg>
+                    Nuova lista
+                  </button>
+                </div>
+                <p class="field__hint" id="list-full" hidden></p>
+              </fieldset>
+            </div>
+          </div>
+
           <div class="fold" id="alerts-fold" hidden>
             <button class="fold__button" type="button" aria-expanded="false" aria-controls="alerts-fold-body">
               <svg class="icon fold__icon" aria-hidden="true" focusable="false"><use href="#i-bell"></use></svg>
@@ -996,6 +1021,68 @@
     </form>
   </dialog>
 
+  <!-- «Le tue liste» (P-013, passo 13.1; js/ui-lists.js), dalle Impostazioni: ogni lista con quante attività ha da fare -->
+  <dialog class="sheet sheet--small" id="lists-sheet" aria-labelledby="lists-sheet-title">
+    <div class="sheet__panel">
+      <header class="sheet__header">
+        <h2 class="sheet__title" id="lists-sheet-title" tabindex="-1">Le tue liste</h2>
+        <button class="icon-btn" type="button" data-close aria-label="Chiudi">
+          <svg class="icon" aria-hidden="true" focusable="false"><use href="#i-close"></use></svg>
+        </button>
+      </header>
+      <div class="sheet__body">
+        <p class="panel__text lists-intro" id="lists-empty">Con le liste dividi le attività: casa, lavoro, studio. Ognuna ha il suo colore, che vedi accanto alle sue attività.</p>
+        <ul class="settings" id="lists-rows" aria-label="Le tue liste" hidden></ul>
+        <button class="btn btn--soft btn--block" id="lists-add" type="button">
+          <svg class="icon" aria-hidden="true" focusable="false"><use href="#i-plus"></use></svg>
+          Nuova lista
+        </button>
+        <p class="field__hint" id="lists-full" hidden></p>
+      </div>
+    </div>
+  </dialog>
+
+  <!-- «Nuova lista» e «Modifica lista»: il nome e uno di otto colori. Si apre da «Le tue liste» e dal foglio di un'attività -->
+  <dialog class="sheet sheet--small" id="list-sheet" aria-labelledby="list-sheet-title">
+    <form class="sheet__panel" id="list-form" novalidate autocomplete="off">
+      <header class="sheet__header">
+        <h2 class="sheet__title" id="list-sheet-title" tabindex="-1">Nuova lista</h2>
+        <button class="icon-btn" type="button" data-close aria-label="Chiudi">
+          <svg class="icon" aria-hidden="true" focusable="false"><use href="#i-close"></use></svg>
+        </button>
+      </header>
+
+      <div class="sheet__body">
+        <div class="field">
+          <label class="field__label" for="list-name">Come si chiama?</label>
+          <input class="input" id="list-name" name="name" type="text" maxlength="24"
+                 placeholder="Es. Palestra" enterkeyhint="done" autocapitalize="sentences"
+                 aria-describedby="err-list-name">
+          <div class="chips list-names" id="list-names"></div>
+          <p class="field__error" id="err-list-name" hidden></p>
+        </div>
+
+        <fieldset class="field">
+          <legend class="field__label">Colore</legend>
+          <div class="swatches" id="list-colors"></div>
+        </fieldset>
+
+        <p class="field__hint" id="list-kept" hidden>Se la elimini, le sue attività restano, senza lista.</p>
+      </div>
+
+      <footer class="sheet__footer">
+        <button class="btn btn--ghost btn--danger btn--block" id="list-delete" type="button" hidden>
+          <svg class="icon" aria-hidden="true" focusable="false"><use href="#i-trash"></use></svg>
+          Elimina lista
+        </button>
+        <button class="btn btn--primary btn--block" type="submit">
+          <svg class="icon" aria-hidden="true" focusable="false"><use id="list-submit-icon" href="#i-plus"></use></svg>
+          <span id="list-submit-text">Crea lista</span>
+        </button>
+      </footer>
+    </form>
+  </dialog>
+
   <!-- Foglio del premio (P-003, passo 3.4): nome, emoji da un elenco fisso, prezzo in punti; modificando, anche «Elimina».
        Lo gestisce js/ui-rewards.js, che scrive le emoji e i prezzi pronti da Aura.rewards.REWARDS. -->
   <dialog class="sheet sheet--small" id="prize-sheet" aria-labelledby="prize-sheet-title">
@@ -1125,6 +1212,20 @@
       </header>
       <div class="sheet__body">
         <p class="notice" id="settings-notice" hidden></p>
+
+        <ul class="settings" aria-label="Attività">
+          <li>
+            <!-- «Le tue liste» (P-013, passo 13.1; js/ui-lists.js) -->
+            <button class="setting" id="setting-lists" type="button" aria-haspopup="dialog">
+              <svg class="icon setting__icon" aria-hidden="true" focusable="false"><use href="#i-tag"></use></svg>
+              <span class="setting__text">
+                <span class="setting__name">Le tue liste</span>
+                <span class="setting__state" id="setting-lists-state"></span>
+              </span>
+              <svg class="icon setting__go" aria-hidden="true" focusable="false"><use href="#i-arrow-right"></use></svg>
+            </button>
+          </li>
+        </ul>
 
         <ul class="settings" aria-label="Assistente, promemoria, Siri e Claude">
           <li>
@@ -1351,7 +1452,7 @@
             <svg class="icon" aria-hidden="true" focusable="false"><use href="#i-lock"></use></svg>
             Sul telefono
           </h3>
-          <p class="panel__text">Attività, punti, serie, premi, acquisti del negozio, minuti di focus e impostazioni restano nella memoria di questo browser, su questo dispositivo. Con l'accesso con Google una copia di tutto, tranne le impostazioni, sta anche sul server di Aura, per averli uguali sui tuoi dispositivi: lo dice «Account con Google», qui sotto.</p>
+          <p class="panel__text">Attività, liste, punti, serie, premi, acquisti del negozio, minuti di focus e impostazioni restano nella memoria di questo browser, su questo dispositivo. Con l'accesso con Google una copia di tutto, tranne le impostazioni, sta anche sul server di Aura, per averli uguali sui tuoi dispositivi: lo dice «Account con Google», qui sotto.</p>
           <p class="panel__text">Le note delle attività sono testo semplice: non scriverci password o codici segreti. I promemoria e l'assistente non le mandano mai.</p>
           <p class="panel__text">Se i dati del browser vengono cancellati, si perdono: con un backup ne tieni una copia in un file, e con l'accesso con Google tornano quando rientri.</p>
         </section>
@@ -1535,7 +1636,7 @@
         </section>
 
         <p class="panel__note" data-privacy="account">Google dice ad Aura solo un numero che identifica il tuo account: Aura non chiede né l'email né il nome. Sul server resta un'impronta di quel numero, da cui non si risale a te, con la data in cui hai creato l'account e quella dell'ultimo uso.</p>
-        <p class="panel__note" data-privacy="account">Con l'accesso, il server conserva una copia di attività (con i passi e le note), premi, completamenti, minuti di focus, riscatti, acquisti, sfide e aspetto, legata all'account, per tenerli uguali sui tuoi dispositivi. Non conserva tema, preferenze e dati dell'assistente. La copia non è cifrata: chi gestisce il server potrebbe leggerla.</p>
+        <p class="panel__note" data-privacy="account">Con l'accesso, il server conserva una copia di attività (con i passi e le note), liste, premi, completamenti, minuti di focus, riscatti, acquisti, sfide e aspetto, legata all'account, per tenerli uguali sui tuoi dispositivi. Non conserva tema, preferenze e dati dell'assistente. La copia non è cifrata: chi gestisce il server potrebbe leggerla.</p>
         <p class="panel__note" data-privacy="account">Si cancella con «Elimina l'account e i dati dal server», oppure da sola dopo un anno senza usare l'account. L'accesso resta su questo dispositivo e non finisce nel backup.</p>
       </div>
     </div>
@@ -1878,7 +1979,7 @@
     </div>
   </dialog>
 
-  <!-- Foglio "Backup dei dati": esporta e importa attività, punti, serie e premi in un file JSON (vedi docs/backup.md) -->
+  <!-- Foglio "Backup dei dati": esporta e importa attività, liste, punti, serie e premi in un file JSON (vedi docs/backup.md) -->
   <dialog class="sheet sheet--small" id="backup-sheet" aria-labelledby="backup-sheet-title">
     <div class="sheet__panel">
       <header class="sheet__header">
@@ -1891,7 +1992,7 @@
         <p class="status" id="backup-status" data-tone="warn" role="status" hidden></p>
 
         <div id="backup-main">
-          <p class="sheet__text">Attività, punti, serie e premi restano solo su questo dispositivo. Con un backup ne tieni una copia in un file: ti serve se cambi telefono o se i dati del browser vengono cancellati.</p>
+          <p class="sheet__text">Attività, liste, punti, serie e premi restano solo su questo dispositivo. Con un backup ne tieni una copia in un file: ti serve se cambi telefono o se i dati del browser vengono cancellati.</p>
 
           <section class="panel" aria-labelledby="export-title">
             <h3 class="panel__title" id="export-title">
@@ -1903,7 +2004,7 @@
               <svg class="icon" aria-hidden="true" focusable="false"><use href="#i-download"></use></svg>
               Esporta il backup
             </button>
-            <p class="panel__note" data-privacy="backup">Il file contiene le tue attività, con le note, in chiaro: chi lo apre può leggerle. Tienilo in un posto tuo, per esempio il tuo iCloud Drive o Google Drive.</p>
+            <p class="panel__note" data-privacy="backup">Il file contiene le tue attività, con le note e le liste, in chiaro: chi lo apre può leggerle. Tienilo in un posto tuo, per esempio il tuo iCloud Drive o Google Drive.</p>
             <p class="panel__note" data-privacy="backup">Nel file non ci sono il codice segreto di Siri né le impostazioni dei promemoria.</p>
           </section>
 
@@ -1912,7 +2013,7 @@
               <svg class="icon" aria-hidden="true" focusable="false"><use href="#i-upload"></use></svg>
               Importa
             </h3>
-            <p class="panel__text">Sostituisce attività, punti, serie e premi di questo dispositivo con quelli del file. Prima ti mostro un riepilogo.</p>
+            <p class="panel__text">Sostituisce attività, liste, punti, serie e premi di questo dispositivo con quelli del file. Prima ti mostro un riepilogo.</p>
             <button class="btn btn--soft btn--block" id="backup-import" type="button">
               <svg class="icon" aria-hidden="true" focusable="false"><use href="#i-upload"></use></svg>
               Scegli un file di backup
@@ -2289,7 +2390,7 @@
             Che cosa viene inviato
           </h3>
           <p class="panel__text" data-privacy="assistant">Quello che scrivi, o la registrazione di quello che dici (il microfono è aperto solo mentre parli); l'ora; le attività da fare (titolo, durata, energia, giorno, ora); gli ultimi scambi con l'assistente (anche i passi che ti ha proposto), al massimo 3 e solo degli ultimi 10 minuti. Con l'assistente acceso anche le frasi dette a Siri e i testi condivisi con il suo comando, tranne quelli con un link, e all'apertura di Aura una richiesta per la proposta. Toccando «Dividi in passi» partono solo il titolo, la durata e l'energia scritti nel foglio dell'attività.</p>
-          <p class="panel__note" data-privacy="assistant">Non partono mai le note e i passi delle attività, le attività completate, i punti, la serie e i backup. Tutto va al server di Aura, su Cloudflare, che lo passa ai modelli di Workers AI: non è detto che resti in Europa. Sul server non resta nessun contenuto, né i testi né le registrazioni: solo i conteggi del giorno; Cloudflare dichiara di non usarli per addestrare modelli. Non scrivere e non dire cose che non vuoi far uscire dal telefono.</p>
+          <p class="panel__note" data-privacy="assistant">Non partono mai le note, i passi e le liste delle attività, le attività completate, i punti, la serie e i backup. Tutto va al server di Aura, su Cloudflare, che lo passa ai modelli di Workers AI: non è detto che resti in Europa. Sul server non resta nessun contenuto, né i testi né le registrazioni: solo i conteggi del giorno; Cloudflare dichiara di non usarli per addestrare modelli. Non scrivere e non dire cose che non vuoi far uscire dal telefono.</p>
           <p class="panel__note" data-privacy="assistant">Sul telefono restano gli ultimi scambi, per 10 minuti, e l'elenco «Cosa ha fatto l'assistente», per 30 giorni. La voce con cui Aura risponde è quella del telefono: per lei non parte niente.</p>
           <p class="status" id="assistant-left" data-tone="busy" hidden></p>
           <!-- Il microfono (P-002, passo 3; js/ui-voice.js): quando si apre, che cosa chiede iOS, e il peso dell'ultima
@@ -2398,6 +2499,17 @@
     </div>
   </dialog>
 
+  <!-- Una riga di «Le tue liste» (js/ui-lists.js): il puntino, il nome e quante attività ha da fare. -->
+  <template id="list-row-template">
+    <li>
+      <button class="setting" type="button" aria-haspopup="dialog">
+        <span class="list-dot" aria-hidden="true"></span>
+        <span class="setting__text"><span class="setting__name"></span> <span class="setting__state"></span></span>
+        <svg class="icon setting__go" aria-hidden="true" focusable="false"><use href="#i-arrow-right"></use></svg>
+      </button>
+    </li>
+  </template>
+
   <!-- Modello di una card attività: app.js lo copia e lo riempie con textContent (mai innerHTML). -->
   <template id="task-template">
     <li class="task">
@@ -2447,6 +2559,8 @@
             <svg class="icon" aria-hidden="true" focusable="false"><use href="#i-calendar"></use></svg>
             <span class="meta__date"></span>
           </span>
+          <!-- La lista (P-013): il puntino del suo colore e il nome; senza lista non c'è -->
+          <span class="meta meta--list list-mark"><span class="sr-only">Lista:</span> <span class="meta__list"></span></span>
         </div>
       </div>
       <button class="icon-btn task__delete" type="button" data-action="delete">

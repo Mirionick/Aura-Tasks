@@ -134,7 +134,7 @@
     const { box, side } = fixture(visible);
     const app = { tasks: [], wide: true, added: [], edited: [], toasts: [], commits: 0, saved: true, prefs: { agendaView: 'month', agendaWideView: 'month', ...prefs } };
     const ui = UI.init({
-      getState: () => ({ tasks: app.tasks }),
+      getState: () => ({ tasks: app.tasks, lists: app.lists || [] }),
       commit: next => {
         if (!app.saved) return false;
         app.tasks = next;

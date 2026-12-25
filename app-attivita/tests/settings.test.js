@@ -18,6 +18,7 @@
       reminders: { enabled: false, lead: 10 },
       push: null,
       connected: false,
+      listsLabel: 'Casa e Lavoro',
       dataLabel: '12 attività · 340 punti'
     }, fields);
   }
@@ -89,6 +90,10 @@
       tone: 'on'
     });
     assertEqual(rows.device, { connected: false, claude: false });
+  });
+
+  test('impostazioni: la riga «Le tue liste» (P-013) c\'è sempre, anche senza il server', () => {
+    ['ok', 'file', 'unconfigured'].forEach(availability => assertEqual(S.describe(info({ availability })).lists, { state: 'Casa e Lavoro' }, availability));
   });
 
   test('impostazioni: la riga dell\'assistente dice i permessi, solo se è acceso', () => {

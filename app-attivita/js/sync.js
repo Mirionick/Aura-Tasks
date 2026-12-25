@@ -9,10 +9,10 @@
 (function (Aura) {
   'use strict';
 
-  const { utils, storage, steps: ST, note: NT, points: P, rewards: RW, shop: SH } = Aura;
+  const { utils, storage, steps: ST, note: NT, lists: LS, points: P, rewards: RW, shop: SH } = Aura;
 
   const KEY = 'aura-tasks:sync';
-  const KINDS = ['task', 'reward', 'done', 'focus', 'spent', 'shop', 'challenge', 'milestone', 'look', 'legacy'];
+  const KINDS = ['task', 'list', 'reward', 'done', 'focus', 'spent', 'shop', 'challenge', 'milestone', 'look', 'legacy'];
   /**
    * - body: byte di un corpo, come sul server; spare: byte da lasciare liberi in un'attività (vedi fits); request: byte
    *   di un invio, sotto i 256 KB del server;
@@ -102,6 +102,7 @@
     const add = (kind, id, body) => records.set(kind + ':' + id, { kind, id, body });
     const stats = isObject(state.stats) ? state.stats : {};
     state.tasks.forEach(task => add('task', recordId(task.id), task));
+    (state.lists || []).forEach(list => add('list', recordId(list.id), list));
     (state.rewards || []).forEach(reward => add('reward', recordId(reward.id), reward));
     const done = P.doneOf(stats);
     Object.keys(done).forEach(taskId => {
@@ -142,7 +143,7 @@
    * dai numeri salvati qui, che conterebbero ancora un completamento tolto su un altro dispositivo.
    */
   function fromRecords(state, records) {
-    const lists = { task: [], reward: [], focus: [], spent: [], shop: [] };
+    const found = { task: [], list: [], reward: [], focus: [], spent: [], shop: [] };
     const done = {};
     const challenges = {};
     const milestones = [];
@@ -150,9 +151,9 @@
     let look = null;
     records.forEach(({ kind, id, body }) => {
       if (!isObject(body)) return;
-      if (has(lists, kind)) {
+      if (has(found, kind)) {
         const real = realId(id, body);
-        if (real !== null) lists[kind].push(body.id === real ? body : { ...body, id: real });
+        if (real !== null) found[kind].push(body.id === real ? body : { ...body, id: real });
         return;
       }
       if (kind === 'done') {
@@ -183,9 +184,9 @@
     const next = {
       ...stats,
       done,
-      focusLog: lists.focus.sort((a, b) => compareText(a.day, b.day) || compareText(a.id, b.id)),
-      spent: lists.spent.sort(byMoment),
-      shop: lists.shop.sort(byMoment),
+      focusLog: found.focus.sort((a, b) => compareText(a.day, b.day) || compareText(a.id, b.id)),
+      spent: found.spent.sort(byMoment),
+      shop: found.shop.sort(byMoment),
       challenges,
       milestones: milestones.sort((a, b) => a - b),
       legacy,
@@ -196,8 +197,9 @@
     };
     return storage.fromData({
       ...state,
-      tasks: lists.task.sort(inOrder(state.tasks, byCreation)),
-      rewards: lists.reward.sort(inOrder(state.rewards, byCreation)),
+      tasks: found.task.sort(inOrder(state.tasks, byCreation)),
+      lists: found.list.sort(inOrder(state.lists, byCreation)),
+      rewards: found.reward.sort(inOrder(state.rewards, byCreation)),
       stats: next,
       look: look || SH.defaultLook()
     });
@@ -305,6 +307,7 @@
     if (same(local, base)) return remote; // qui non è cambiato: vale il remoto, anche una cancellazione
     switch (kind) {
       case 'task':
+      case 'list':
       case 'reward':
       case 'look':
         if (local === null || remote === null) return null; // cancellazione contro modifica: vince la cancellazione
@@ -324,7 +327,7 @@
    * completata qui e da fare nell'account resta completata (completamento, istante e punti di qui): è nata da fare da
    * tutte e due le parti, quindi il completamento è una modifica di qui, e un completamento non si perde. Per lo stesso
    * motivo un passo spuntato qui e da fare nell'account resta spuntato (Aura.steps.adopt, P-009); se l'attività
-   * dell'account non ha il campo dei passi, o quello della nota (P-010), resta quello di qui.
+   * dell'account non ha il campo dei passi, quello della nota (P-010) o quello della lista (P-013), resta quello di qui.
    */
   function adopt(kind, id, local, remote) {
     if (kind === 'legacy') return maxLegacy(id, local, remote);
@@ -351,6 +354,9 @@
     if (typeof own(remote, 'note') !== 'string' && typeof own(local, 'note') === 'string') {
       result = { ...result, note: NT.clean(own(local, 'note')) }; // la nota: come i passi, un campo che manca non dice niente
     }
+    if (LS.cleanField(own(remote, 'list')) === undefined && LS.cleanField(own(local, 'list')) !== undefined) {
+      result = { ...result, list: local.list }; // la lista: lo stesso; null, tolta a mano, invece dice qualcosa
+    }
     return result;
   }
 
@@ -362,6 +368,7 @@
     if (!isObject(body) || realId(id, body) === null) return false;
     switch (kind) {
       case 'task': return storage.sanitizeTask(body) !== null;
+      case 'list': return LS.sanitizeList(body) !== null;
       case 'reward': return RW.sanitizeReward(body) !== null;
       case 'done': return utils.isISODate(body.day) && isCount(body.points);
       case 'spent': return RW.sanitizeSpent([body]).length === 1;

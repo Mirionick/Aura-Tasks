@@ -61,6 +61,15 @@
   --medium-soft: #fcefd6;
   --high: #b3245e;
   --high-soft: #fce6ee;
+  /* I colori delle liste (P-013): almeno 3:1 sulla card, sui campi e sulla scelta premuta (--accent-soft) */
+  --list-red: #da534f;
+  --list-orange: #cd6505;
+  --list-gold: #ab7f00;
+  --list-green: #059a46;
+  --list-teal: #009298;
+  --list-blue: #2288e8;
+  --list-violet: #8f6ce0;
+  --list-pink: #cd5394;
 
   /* Intestazione "aura". --hero-top = colore della barra di stato (BAR_COLORS in theme.js) */
   --hero-top: #4b2fd0;
@@ -228,6 +237,14 @@
   --medium-soft: rgba(246, 194, 95, .13);
   --high: #ff7eab;
   --high-soft: rgba(255, 126, 171, .13);
+  --list-red: #ff8a82;
+  --list-orange: #f89453;
+  --list-gold: #dca829;
+  --list-green: #65ca7e;
+  --list-teal: #02c9d1;
+  --list-blue: #74b5fe;
+  --list-violet: #b89eff;
+  --list-pink: #f588be;
 
   --hero-top: #15102e;
   --hero-bottom: #2b1f7a;
@@ -1230,6 +1247,7 @@ button {
   border-radius: 50%;
   transition: background-color var(--dur-color) var(--ease-out), border-color var(--dur-color) var(--ease-out), transform var(--dur-move) var(--ease-spring);
 }
+.task[data-color] .check__box { border-color: var(--list); } /* il colore della sua lista (P-013) */
 
 .check__box .icon {
   width: 16px;
@@ -1322,6 +1340,29 @@ button {
 .meta--repeat { color: var(--accent-text); } /* ↻ accanto all'ora: si ripete (P-005); la regola la legge il lettore di schermo */
 .meta--steps-done { color: var(--accent-text); font-weight: 700; } /* «5/5»: tutti i passi fatti, nel colore della spunta (P-009) */
 .meta--at.meta--overdue { color: var(--danger); } /* oggi, con l'ora già passata: rossa come «Ieri» */
+
+/* Le liste (P-013, passo 13.1): data-color sceglie il colore, e il puntino lo mostra davanti al nome (.list-mark) o da solo
+   nelle righe di «Le tue liste» (.list-dot). Da solo il colore non dice mai niente: il nome c'è sempre */
+[data-color="red"] { --list: var(--list-red); }
+[data-color="orange"] { --list: var(--list-orange); }
+[data-color="gold"] { --list: var(--list-gold); }
+[data-color="green"] { --list: var(--list-green); }
+[data-color="teal"] { --list: var(--list-teal); }
+[data-color="blue"] { --list: var(--list-blue); }
+[data-color="violet"] { --list: var(--list-violet); }
+[data-color="pink"] { --list: var(--list-pink); }
+.list-mark[data-color] { display: inline-flex; align-items: center; gap: .5em; }
+.list-mark[data-color]::before {
+  content: '';
+  flex: none;
+  width: .7em;
+  height: .7em;
+  border-radius: 50%;
+  background: var(--list);
+}
+.meta--list { max-width: 100%; }
+.meta__list { min-width: 0; overflow-wrap: anywhere; } /* un nome lungo, con il testo grande, va a capo */
+.list-dot { flex: none; width: 18px; height: 18px; margin: 0 3px; border-radius: 50%; background: var(--list); }
 
 .pill {
   display: inline-flex;
@@ -2667,6 +2708,8 @@ button {
    foglio è largo (sul telefono «Ogni settimana» in tre colonne andrebbe a capo). «Quante volte avvisarti»: sempre 3 in
    una riga. «Quanto prima avvisarti» di un'attività: «Come sempre» su una riga, poi 3 + 3; dove le quattro colonne ci
    stanno, con il testo scelto nel telefono (rem), «Come sempre» ne prende due, e le righe sono due da quattro. */
+.chip--new { display: inline-flex; align-items: center; gap: 6px; padding-left: 11px; color: var(--accent-text); }
+.chip--new .icon { width: 18px; height: 18px; }
 .chips--grid { display: grid; grid-template-columns: repeat(var(--chip-cols), minmax(0, 1fr)); }
 .chips--grid .chip { min-width: 0; padding: 0 4px; font-size: calc(15 * var(--px-ui)); } /* colonne fisse: crescono meno */
 .chips--durations { --chip-cols: 6; }
@@ -2818,6 +2861,32 @@ button {
 .input.prize-cost { margin-bottom: 12px; font-variant-numeric: tabular-nums; }
 /* I sei prezzi pronti in due righe ordinate, tre per riga */
 .chips.prize-costs { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); }
+
+/* Foglio di una lista (P-013): i nomi pronti sotto il campo e gli otto colori, quattro per riga, come pulsanti di opzione */
+.list-names { margin-top: 12px; }
+.lists-intro { margin: 0 0 16px; }
+.swatches { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; }
+.swatch { position: relative; display: grid; place-items: center; min-height: 52px; cursor: pointer; }
+.swatch input {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  opacity: 0;
+  cursor: pointer;
+}
+.swatch__face {
+  width: 36px;
+  height: 36px;
+  border-radius: 50%;
+  background: var(--list);
+  transition: transform var(--dur-tap) var(--ease-out), box-shadow var(--dur-color) var(--ease-out);
+}
+.swatch:active .swatch__face { transform: scale(.92); }
+.swatch input:checked + .swatch__face { box-shadow: 0 0 0 3px var(--surface-raised), 0 0 0 6px var(--list); }
+.swatch input:focus-visible + .swatch__face { outline: 2px solid var(--accent-text); outline-offset: 8px; }
 
 /* Data: un'etichetta leggibile con sopra il calendario nativo, invisibile ma toccabile */
 .date-picker {

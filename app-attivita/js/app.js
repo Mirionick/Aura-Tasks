@@ -20,9 +20,9 @@
 (function (Aura) {
   'use strict';
 
-  const { utils, repeat: RP, steps: ST, note: NT, tasks: T, nlp, phrase: PH, points: P, focus: F, motivation: Mo, rewards: RW, shop: SH, challenges: C, storage, sync: S, theme,
+  const { utils, repeat: RP, steps: ST, note: NT, lists: LS, tasks: T, nlp, phrase: PH, points: P, focus: F, motivation: Mo, rewards: RW, shop: SH, challenges: C, storage, sync: S, theme,
     reminders: RM, morning: MO, remote: R, motion: M, settings: Settings, focusUI: FocusUI, assistantUI: AssistantUI, avatarUI: AvatarUI, settingsUI: SettingsUI,
-    agendaUI: AgendaUI, motivationUI: MotivationUI, habitsUI: HabitsUI, historyUI: HistoryUI, rewardsUI: RewardsUI, challengesUI: ChallengesUI, shopUI: ShopUI,
+    agendaUI: AgendaUI, motivationUI: MotivationUI, habitsUI: HabitsUI, historyUI: HistoryUI, listsUI: ListsUI, rewardsUI: RewardsUI, challengesUI: ChallengesUI, shopUI: ShopUI,
     musicUI: MusicUI, swipeUI: SwipeUI, soundUI: SoundUI, claudeUI: ClaudeUI, accountUI: AccountUI, syncUI: SyncUI,
     computerUI: ComputerUI, organizeUI: OrganizeUI, stepsUI: StepsUI, foldsUI: FoldsUI, noteUI: NoteUI, searchUI: SearchUI, update: U } = Aura;
 
@@ -113,6 +113,7 @@
     timeClear: byId('time-clear'),
     whenHint: byId('when-hint'),
     folds: byId('sheet-folds'),
+    listFold: byId('list-fold'),
     alertsFold: byId('alerts-fold'),
     repeatFold: byId('repeat-fold'),
     stepsFold: byId('steps-fold'),
@@ -229,6 +230,7 @@
   let motivationCtl = null; // livello, «La tua settimana» e «I tuoi numeri» (js/ui-motivation.js), pronti all'avvio
   let habitsCtl = null;     // «Le tue abitudini», la card in Motivazione (js/ui-habits.js, P-011 passo 11.5), pronta all'avvio
   let historyCtl = null;    // «Completate», in fondo a Motivazione (js/ui-history.js, P-012 passo 12.1), pronta all'avvio
+  let listsCtl = null;      // le liste: la riga «Lista», «Le tue liste» e il foglio di una lista (js/ui-lists.js), pronte all'avvio
   let rewardsCtl = null;    // «I tuoi premi» e il foglio del premio (js/ui-rewards.js), pronti all'avvio
   let challengesCtl = null; // «Sfide di oggi», la card in Motivazione (js/ui-challenges.js), pronta all'avvio
   let shopCtl = null;       // «Negozio»: la card e il foglio (js/ui-shop.js), pronti all'avvio
@@ -455,6 +457,7 @@
     if (historyCtl) historyCtl.render(completed, now);
     if (organizeCtl) organizeCtl.refresh(); // il foglio «Organizza la giornata», se è aperto, rifà il piano con le attività di adesso
     if (searchCtl) searchCtl.sync(); // e il foglio «Cerca», se è aperto, i risultati
+    if (listsCtl) listsCtl.render(); // e così le liste nel foglio di un'attività e in «Le tue liste»
     if (focusCtl) focusCtl.tickSuggestion(); // e «Cosa faccio adesso?», se è aperto, il motivo: «Comincia tra 9 minuti»
     renderedPassed = T.passedCount(state.tasks, now);
 
@@ -745,6 +748,8 @@
     } else {
       dateMeta.remove();
     }
+
+    listsCtl.fillCard(node, task); // il colore e il nome della lista (P-013), solo se c'è
 
     node.querySelector('.task__delete').setAttribute('aria-label', 'Elimina: ' + task.title);
     return node;
@@ -1245,7 +1250,9 @@
   let alertsLead = null;    // «Quanto prima avvisarti» (P-011, passo 11.3): minuti, null è «Come sempre»
   let otherLead = null;     // un anticipo che non è tra le chip («la sera prima»): ne ha una sua, finché il foglio è aperto
   let dayFromTime = false;  // il giorno l'ha messo l'ora, scritta senza un giorno (onTimeInput): se cambia lei, cambia anche lui
-  // «Avviso», «Si ripete» e «Passi» (P-012, passo 12.3): righe che dicono il loro valore e si aprono con un tocco
+  // «Lista» (P-013), «Avviso», «Si ripete» e «Passi» (P-012, passo 12.3): righe che dicono il loro valore e si aprono con
+  // un tocco
+  const listFold = FoldsUI.createFold(els.listFold);
   const alertsFold = FoldsUI.createFold(els.alertsFold);
   const repeatFold = FoldsUI.createFold(els.repeatFold);
   const stepsFold = FoldsUI.createFold(els.stepsFold);
@@ -1337,7 +1344,9 @@
     noteField.load('');
     els.stepsFold.hidden = false;
     stepsEditor.load([], { checks: false });
-    [alertsFold, repeatFold, stepsFold].forEach(fold => fold.close()); // quello che è scelto lo dicono le righe, anche chiuse
+    els.listFold.hidden = false;
+    listsCtl.picker.load(null);
+    [listFold, alertsFold, repeatFold, stepsFold].forEach(fold => fold.close()); // quello che è scelto lo dicono le righe, anche chiuse
     stepsSplit.reset(); // niente nota, e una risposta chiesta prima non tocca il foglio nuovo
   }
 
@@ -1418,6 +1427,9 @@
     // che poi passerebbero alla volta da fare con Aura.steps.recover() (P-009 v3).
     els.stepsFold.hidden = task.done;
     stepsEditor.load(task.done ? [] : ST.of(task), { checks: true });
+    // La lista (P-013), per la stessa ragione: una completata tiene la sua, e la card la mostra
+    els.listFold.hidden = task.done;
+    listsCtl.picker.load(task);
     // La nota (P-010): in una completata si legge e basta, per la stessa ragione dei passi
     noteField.load(NT.of(task), { locked: task.done });
     if (task.done) {
@@ -1448,7 +1460,7 @@
     const result = T.updateTask(state.tasks, id, value);
     if (result.changed) {
       editedId = id;
-      if (!commit(result.tasks, undefined, { delay: M.ms('exit') })) return;
+      if (!commitFromSheet(result.tasks, result.tasks.find(t => t.id === id))) return;
     }
     closeSheet(els.addSheet);
     focusCtl.startFocus(id); // dentro il tocco: sblocca anche il suono di fine
@@ -1471,7 +1483,7 @@
       return;
     }
     editedId = id;
-    const saved = commit(skipped.tasks, undefined, { delay: M.ms('exit') });
+    const saved = commitFromSheet(skipped.tasks, skipped.previous);
     focusAfterEdit = saved ? id : null;
     closeSheet(els.addSheet);
     if (!saved) return;
@@ -1526,7 +1538,8 @@
       lead: alertsLead, // e così l'anticipo
       // Le righe vuote non si salvano (Aura.steps.fromSheet); senza «Passi» (un'attività completata) i passi restano
       steps: els.stepsFold.hidden ? undefined : stepsEditor.read(),
-      note: noteField.read() // la ripulisce Aura.note.clean; undefined se non è cambiata, o per una completata: resta com'è
+      note: noteField.read(), // la ripulisce Aura.note.clean; undefined se non è cambiata, o per una completata: resta com'è
+      list: listsCtl.picker.read() // l'id, null per «Nessuna», undefined se non è cambiata (js/ui-lists.js)
     };
   }
 
@@ -1812,7 +1825,7 @@
 
   /** Il riquadro delle righe che si aprono: senza righe (un'attività completata senza ora) non c'è. */
   function syncFolds() {
-    els.folds.hidden = els.alertsFold.hidden && els.repeatFold.hidden && els.stepsFold.hidden;
+    els.folds.hidden = els.listFold.hidden && els.alertsFold.hidden && els.repeatFold.hidden && els.stepsFold.hidden;
   }
 
   function pickAlerts(count) {
@@ -1867,6 +1880,14 @@
     return true;
   }
 
+  /**
+   * Salva quello che esce dal foglio: le attività e, se `task` sta in una lista pronta appena scelta («Casa»), anche la
+   * lista, che nasce adesso (P-013, passo 13.1). Le card si muovono mentre il foglio si chiude.
+   */
+  function commitFromSheet(tasks, task) {
+    return commitState({ tasks, lists: listsCtl.picker.withNew(state.lists, LS.idOf(task)) }, { delay: M.ms('exit') });
+  }
+
   function onSubmit(event) {
     event.preventDefault();
     const { value, errors } = T.validateInput(readFields());
@@ -1879,8 +1900,7 @@
     const task = T.createTask(value, Date.now());
     const isFirst = state.tasks.length === 0;
     highlightId = task.id;
-    // Le card si muovono mentre il foglio si chiude, così la nuova si vede entrare.
-    const saved = commit(state.tasks.concat(task), undefined, { delay: M.ms('exit') });
+    const saved = commitFromSheet(state.tasks.concat(task), task);
     closeSheet(els.addSheet);
     if (!saved) return;
     if (isFirst) storage.requestPersistence();
@@ -1965,7 +1985,8 @@
       return;
     }
     editedId = id;
-    const saved = commit(result.tasks, undefined, { delay: M.ms('exit') }); // il registro dei punti resta quello di prima
+    const listsBefore = state.lists;
+    const saved = commitFromSheet(result.tasks, result.tasks.find(t => t.id === id));
     // Il pulsante che aveva aperto il foglio è stato ridisegnato: chiuso il foglio, il focus va sulla card nuova.
     focusAfterEdit = saved ? id : null;
     closeSheet(els.addSheet);
@@ -1979,6 +2000,10 @@
     // La nota di prima, con la stessa regola (P-010).
     const noteBefore = NT.hasField(result.previous) ? NT.of(result.previous) : null;
     const noteAfter = NT.of(edited);
+    // E la lista di prima (P-013), anche quella che non c'è più; se la modifica ne ha creata una («Casa»), se ne va.
+    const listBefore = result.previous.list;
+    const listAfter = LS.idOf(edited);
+    const created = state.lists === listsBefore ? null : LS.find(state.lists, listAfter);
     showToast('Modifiche salvate' + nowIn(result.previous, edited, utils.todayISO()), {
       action: 'Annulla',
       onAction: () => {
@@ -1986,8 +2011,9 @@
         const value = { ...before };
         if (current && ST.same(ST.of(current), stepsAfter)) value.steps = stepsBefore;
         if (current && NT.of(current) === noteAfter) value.note = noteBefore;
+        if (current && LS.idOf(current) === listAfter) value.list = listBefore;
         const undo = T.updateTask(state.tasks, id, value);
-        if (undo.changed) commit(undo.tasks);
+        if (undo.changed) commitState({ tasks: undo.tasks, lists: LS.dropUnused(state.lists, created, undo.tasks) });
       }
     });
     revealTask(id);
@@ -2052,7 +2078,7 @@
       title: 'Importare questo backup?',
       source: 'Nel file',
       when: 'Esportato: ',
-      text: 'Attività, punti, serie, premi e acquisti del negozio di adesso verranno sostituiti. Prima ne salvo una copia su questo dispositivo.',
+      text: 'Attività, liste, punti, serie, premi e acquisti del negozio di adesso verranno sostituiti. Prima ne salvo una copia su questo dispositivo.',
       synced: 'Con l\'accesso fatto, l\'importazione cambia i dati anche sugli altri dispositivi.',
       ok: 'Sostituisci'
     },
@@ -2060,7 +2086,7 @@
       title: 'Ripristinare i dati di prima dell\'importazione?',
       source: 'Nella copia',
       when: 'Salvata: ',
-      text: 'Attività, punti, serie, premi e acquisti del negozio di adesso verranno sostituiti da quelli della copia.',
+      text: 'Attività, liste, punti, serie, premi e acquisti del negozio di adesso verranno sostituiti da quelli della copia.',
       synced: 'Con l\'accesso fatto, il ripristino cambia i dati anche sugli altri dispositivi.',
       ok: 'Ripristina'
     }
@@ -2073,8 +2099,10 @@
   const pointsLabel = points => (points === 1 ? '1 punto' : utils.formatNumber(points) + ' punti');
   const prizesLabel = count => (count === 1 ? '1 premio' : count + ' premi');
   const purchasesLabel = count => (count === 1 ? '1 acquisto' : count + ' acquisti');
-  // «12 attività · 1240 punti», più « · 3 premi» e « · 2 acquisti» (nel negozio) se ce ne sono
+  const listsLabel = count => (count === 1 ? '1 lista' : count + ' liste');
+  // «12 attività · 1240 punti», più « · 2 liste», « · 3 premi» e « · 2 acquisti» (nel negozio) se ce ne sono
   const dataLabel = data => tasksLabel(data.tasks.length) + ' · ' + pointsLabel(data.stats.totalPoints) +
+    (data.lists && data.lists.length ? ' · ' + listsLabel(data.lists.length) : '') +
     (data.rewards && data.rewards.length ? ' · ' + prizesLabel(data.rewards.length) : '') +
     (data.stats.shop && data.stats.shop.length ? ' · ' + purchasesLabel(data.stats.shop.length) : '');
   const momentLabel = ms => (ms ? utils.formatMoment(ms, utils.todayISO()) : 'data sconosciuta');
@@ -3433,10 +3461,24 @@
       claude: claudeCtl ? claudeCtl.state() : { links: null, checking: false },
       account: accountCtl ? accountCtl.state() : { signedIn: false },
       computer: computerCtl ? computerCtl.installInfo() : {},
+      listsLabel: LS.summary(state.lists),
       dataLabel: dataLabel(state)
     };
   }
 
+  // Le liste (P-013): prime di tutto, perché ogni card mostra la sua. La riga «Lista» del foglio di un'attività, «Le tue
+  // liste» dalle Impostazioni e il foglio di una lista. Passano da commitState().
+  listsCtl = ListsUI.init({
+    getState: () => state,
+    commitState,
+    showToast,
+    openSheet,
+    closeSheet,
+    setupSheet,
+    setAutofocus,
+    showPart,
+    fold: listFold
+  });
   // I fogli «Cosa faccio adesso?»/«Aura», Focus e «Assistente» si preparano prima del primo disegno: la striscia la
   // scrive js/ui-assistant.js. Nessuna richiesta di rete qui: la proposta dell'IA parte dopo il caricamento.
   focusCtl = FocusUI.init({
@@ -3612,6 +3654,7 @@
     openAccount: () => accountCtl.open(),
     openComputer: () => computerCtl.open(),
     openBackup: openBackupSheet,
+    openLists: () => listsCtl.open(),
     disconnect: disconnectDevice
   });
   // La musica nel focus, senza account: l'avviso o il carosello in Focus, il foglio «Quando te lo ricordo?», la riga
