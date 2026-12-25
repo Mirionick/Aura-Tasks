@@ -3,7 +3,10 @@
  * Solo funzioni pure: le regole, il giorno della prossima volta, i testi della regola e la pulizia dei dati letti.
  * Le regole lavorano su date 'AAAA-MM-GG', non su ore: il cambio dell'ora non sposta niente.
  * Una regola è { every: 'day' }, { every: 'week', days: [1, 4] } (1 = lunedì … 7 = domenica, in ordine e senza doppi)
- * oppure { every: 'month', day: 31 } (nei mesi più corti vale l'ultimo giorno). Niente DOM, niente localStorage.
+ * oppure { every: 'month', day: 31 } (nei mesi più corti vale l'ultimo giorno). Dal passo 11.2 di P-011 può avere `step`:
+ * ogni quanti giorni, settimane o mesi (da 2 a STEP_MAX; senza, ogni uno). «Ogni anno il 12 marzo» è
+ * { every: 'month', day: 12, step: 12, month: 3 }: una versione dell'app di prima, che non conosce `step` e `month`, la
+ * tiene (un `every` sconosciuto invece lo toglierebbe). Niente DOM, niente localStorage.
  */
 (function (Aura) {
   'use strict';
@@ -16,7 +19,18 @@
   const DAY_LETTERS = ['L', 'M', 'M', 'G', 'V', 'S', 'D'];
   const WORKDAYS = '1,2,3,4,5';
   const SERIES_ID_MAX = 100;
+  const STEP_MAX = 120; // dieci anni, in mesi: il passaporto, la carta d'identità
+  /** Ogni quanti, al più, nel foglio e in una frase. */
+  const COUNT_MAX = { day: 99, week: 99, month: 99, year: STEP_MAX / 12 };
+  /** Come si dice ogni unità: una, tante, e con l'articolo per i pulsanti − e +. */
+  const UNITS = {
+    day: ['giorno', 'giorni', 'un giorno'],
+    week: ['settimana', 'settimane', 'una settimana'],
+    month: ['mese', 'mesi', 'un mese'],
+    year: ['anno', 'anni', 'un anno']
+  };
 
+  const monthName = new Intl.DateTimeFormat('it-IT', { month: 'long' });
   const dayMonth = new Intl.DateTimeFormat('it-IT', { day: 'numeric', month: 'long' });
   const dayMonthYear = new Intl.DateTimeFormat('it-IT', { day: 'numeric', month: 'long', year: 'numeric' });
 
@@ -33,59 +47,136 @@
 
   /**
    * Una regola letta (dall'archivio, da un backup o dal foglio) → regola valida, oppure null se non è valida.
-   * I giorni della settimana si mettono in ordine e senza doppi. I campi sconosciuti restano, come nelle attività.
+   * I giorni della settimana si mettono in ordine e senza doppi. I campi sconosciuti restano, come nelle attività. Uno
+   * `step` non valido si toglie, e la regola vale come senza; un `month` vale solo con un numero intero di anni.
    */
   function clean(raw) {
     if (!raw || typeof raw !== 'object' || Array.isArray(raw) || !KINDS.includes(raw.every)) return null;
+    const rule = { ...raw };
+    if (!(Number.isInteger(raw.step) && raw.step >= 2 && raw.step <= STEP_MAX)) delete rule.step;
+    if (!(raw.every === 'month' && rule.step % 12 === 0 && Number.isInteger(raw.month) && raw.month >= 1 && raw.month <= 12)) delete rule.month;
     if (raw.every === 'week') {
       const days = Array.isArray(raw.days) ? raw.days.filter(day => Number.isInteger(day) && day >= 1 && day <= 7) : [];
       if (!days.length) return null;
-      return { ...raw, days: Array.from(new Set(days)).sort((a, b) => a - b) };
+      rule.days = Array.from(new Set(days)).sort((a, b) => a - b);
     }
     if (raw.every === 'month') {
-      return Number.isInteger(raw.day) && raw.day >= 1 && raw.day <= 31 ? { ...raw } : null;
+      if (!(Number.isInteger(raw.day) && raw.day >= 1 && raw.day <= 31)) return null;
+      if (rule.month) rule.day = Math.min(raw.day, daysInMonth(2028, rule.month)); // «30 febbraio»: un anno bisestile lascia il 29
     }
-    return { ...raw };
+    return rule;
   }
 
-  /** Due regole uguali (anche null)? Contano solo tipo, giorni della settimana e giorno del mese. */
+  /** Due regole uguali (anche null)? Contano solo tipo, giorni della settimana, giorno del mese, mese e ogni quanti. */
   function same(a, b) {
     if (!a || !b) return !a && !b;
-    if (a.every !== b.every) return false;
+    if (a.every !== b.every || (a.step || 1) !== (b.step || 1)) return false;
     if (a.every === 'week') return a.days.join() === b.days.join();
-    if (a.every === 'month') return a.day === b.day;
+    if (a.every === 'month') return a.day === b.day && (a.month || 0) === (b.month || 0);
     return true;
   }
 
-  /** La regola che le chip del foglio accendono per prima: il giorno della settimana o del mese viene dalla data. */
-  function fromKind(kind, date) {
-    if (kind === 'day') return { every: 'day' };
-    if (kind === 'week') return { every: 'week', days: [weekdayOf(date)] };
-    if (kind === 'month') return { every: 'month', day: Number(date.slice(8, 10)) };
-    return null;
+  /** La scelta del foglio che corrisponde a una regola: 'none', 'day', 'workdays', 'week', 'month' o 'year'. */
+  function kindOf(rule) {
+    if (!rule) return 'none';
+    if (rule.month) return 'year';
+    return rule.every === 'week' && !rule.step && rule.days.join() === WORKDAYS ? 'workdays' : rule.every;
   }
 
-  /** Il primo giorno della regola DOPO `iso` (escluso). */
-  function nextAfter(rule, iso) {
-    if (rule.every === 'day') return utils.addDays(iso, 1);
+  /** Ogni quanti giorni, settimane, mesi o anni. */
+  const countOf = rule => (rule.step || 1) / (rule.month ? 12 : 1);
+  const unitOf = rule => (rule.month ? 'year' : rule.every);
+  const countMax = rule => COUNT_MAX[unitOf(rule)];
+
+  /** La stessa regola, ogni `count` volte la sua unità: da 1 a countMax(). */
+  function withCount(rule, count) {
+    const step = Math.min(countMax(rule), Math.max(1, count)) * (rule.month ? 12 : 1);
+    const next = { ...rule, step };
+    if (step === 1) delete next.step;
+    return next;
+  }
+
+  /**
+   * La regola che le chip del foglio accendono per prima: il giorno della settimana, del mese o dell'anno viene dalla data.
+   * `count`: ogni quanti, per spostare su un'altra data una regola che la segue.
+   */
+  function fromKind(kind, date, count = 1) {
+    const day = Number(date.slice(8, 10));
+    const rule = {
+      day: { every: 'day' },
+      workdays: { every: 'week', days: [1, 2, 3, 4, 5] },
+      week: { every: 'week', days: [weekdayOf(date)] },
+      month: { every: 'month', day },
+      year: { every: 'month', day, step: 12, month: Number(date.slice(5, 7)) }
+    }[kind];
+    return rule ? withCount(rule, count) : null;
+  }
+
+  /** Il giorno di una regola «ogni mese» in un mese: nei mesi più corti è l'ultimo. `month` può uscire da 1–12 (13 è gennaio). */
+  function dayInMonth(rule, year, month) {
+    const first = new Date(year, month - 1, 1);
+    const [y, m] = [first.getFullYear(), first.getMonth() + 1];
+    return isoOf(y, m, Math.min(rule.day, daysInMonth(y, m)));
+  }
+
+  /** Il giorno della regola più vicino a `iso` da una parte: `side` 1 da `iso` in poi, −1 fino a `iso`; `iso` compreso. */
+  function nearest(rule, iso, side) {
+    if (rule.every === 'day') return iso;
     if (rule.every === 'week') {
-      for (let ahead = 1; ahead <= 7; ahead++) {
-        const day = utils.addDays(iso, ahead);
-        if (rule.days.includes(weekdayOf(day))) return day;
-      }
-      return null; // non succede con una regola pulita da clean()
+      let day = iso;
+      while (!rule.days.includes(weekdayOf(day))) day = utils.addDays(day, side);
+      return day;
     }
-    const [year, month, day] = iso.split('-').map(Number);
-    const thisMonth = Math.min(rule.day, daysInMonth(year, month));
-    if (thisMonth > day) return isoOf(year, month, thisMonth);
-    const nextYear = month === 12 ? year + 1 : year;
-    const nextMonth = month === 12 ? 1 : month + 1;
-    return isoOf(nextYear, nextMonth, Math.min(rule.day, daysInMonth(nextYear, nextMonth)));
+    const [year, month] = iso.split('-').map(Number);
+    const here = dayInMonth(rule, year, rule.month || month);
+    return (here < iso ? -1 : 1) === side || here === iso ? here : dayInMonth(rule, year, (rule.month || month) + side * (rule.month ? 12 : 1));
   }
 
-  /** Il primo giorno della regola da `iso` in poi (`iso` compreso). */
+  /** Il primo giorno della regola da `iso` in poi (`iso` compreso), senza contare ogni quanti: da lì può cominciare. */
   function onOrAfter(rule, iso) {
-    return nextAfter(rule, utils.addDays(iso, -1));
+    return nearest(rule, iso, 1);
+  }
+
+  /**
+   * Il giorno della regola a cui appartiene una volta da fare. Una volta spostata a mano («domenica» rimandata al lunedì) è
+   * ancora quella del giorno più vicino, così i giri restano quelli; un giorno che deve venire conta il doppio, perché
+   * un'attività si rimanda più spesso di quanto si anticipi.
+   */
+  function ownDay(rule, date) {
+    const before = nearest(rule, date, -1);
+    const after = nearest(rule, date, 1);
+    return utils.daysBetween(before, date) <= 2 * utils.daysBetween(date, after) ? before : after;
+  }
+
+  /**
+   * Il primo giorno della regola DOPO `after` (escluso), per una volta da fare il giorno `date`. Con «ogni 2», «ogni 3»… i
+   * giri si contano da quella volta: «ogni 3 giorni» dal 1° è il 4, il 7, il 10. Le settimane vanno da lunedì a domenica.
+   */
+  function following(rule, date, after) {
+    const { step } = rule;
+    if (!step) return onOrAfter(rule, utils.addDays(after, 1));
+    const own = ownDay(rule, date);
+    const limit = own > after ? own : after;
+    if (rule.every === 'day') return utils.addDays(own, (Math.floor(utils.daysBetween(own, limit) / step) + 1) * step);
+    if (rule.every === 'week') {
+      const monday = utils.addDays(own, 1 - weekdayOf(own));
+      let week = Math.floor(utils.daysBetween(monday, limit) / 7 / step) * step;
+      for (;; week += step) {
+        const start = utils.addDays(monday, week * 7);
+        const day = rule.days.map(n => utils.addDays(start, n - 1)).find(iso => iso > limit);
+        if (day) return day;
+      }
+    }
+    const [year, month] = own.split('-').map(Number);
+    const [limitYear, limitMonth] = limit.split('-').map(Number);
+    const months = Math.floor(((limitYear - year) * 12 + limitMonth - month) / step) * step;
+    const day = dayInMonth(rule, year, month + months);
+    return day > limit ? day : dayInMonth(rule, year, month + months + step);
+  }
+
+  /** La volta dopo quella del giorno `iso`. */
+  function nextAfter(rule, iso) {
+    return following(rule, iso, iso);
   }
 
   /**
@@ -93,7 +184,7 @@
    * In anticipo (quella di lunedì, il sabato prima) non cade lo stesso lunedì; in ritardo non va nel passato.
    */
   function afterDone(rule, date, today) {
-    return nextAfter(rule, date && date > today ? date : today);
+    return following(rule, date || today, date && date > today ? date : today);
   }
 
   /**
@@ -102,8 +193,8 @@
    */
   function afterSkip(rule, date, today) {
     if (!date) return onOrAfter(rule, today);
-    const next = nextAfter(rule, date);
-    return next >= today ? next : onOrAfter(rule, today);
+    const yesterday = utils.addDays(today, -1);
+    return following(rule, date, date > yesterday ? date : yesterday);
   }
 
   /** [a] → "a"; [a, b] → "a e b"; [a, b, c] → "a, b e c". */
@@ -111,18 +202,42 @@
     return items.length < 2 ? items.join('') : items.slice(0, -1).join(', ') + ' e ' + items[items.length - 1];
   }
 
+  /** Ogni quanto, senza i giorni: "Ogni settimana", "Ogni 2 settimane", "Ogni anno". */
+  function paceLabel(rule) {
+    const count = countOf(rule);
+    const [one, many] = UNITS[unitOf(rule)];
+    return 'Ogni ' + (count === 1 ? one : count + ' ' + many);
+  }
+
+  /** Per i pulsanti − e + del foglio: "un giorno", "una settimana", "un mese", "un anno". */
+  const unitLabel = rule => UNITS[unitOf(rule)][2];
+
+  /** Un giorno dell'anno con l'articolo: "il 12 marzo", "l'8 marzo", "il 1° maggio", "il 29 febbraio (o il 28)". */
+  function yearDay({ day, month }) {
+    const name = monthName.format(new Date(2028, month - 1, 1));
+    return (day === 8 || day === 11 ? 'l\'' : 'il ') + (day === 1 ? '1°' : day) + ' ' + name + (day === 29 && month === 2 ? ' (o il 28)' : '');
+  }
+
   /**
    * Il testo della regola: "Ogni giorno", "Ogni lunedì e giovedì", "Dal lunedì al venerdì", "Ogni mese, il giorno 15",
-   * "Ogni mese, il giorno 30 (a febbraio l'ultimo)" e "Ogni mese, l'ultimo giorno" (il 31).
+   * "Ogni mese, il giorno 30 (a febbraio l'ultimo)" e "Ogni mese, l'ultimo giorno" (il 31). Con `step`: "Ogni 3 giorni",
+   * "Ogni 2 settimane, il lunedì e il giovedì", "Ogni 3 mesi, il giorno 15"; e "Ogni anno, il 12 marzo".
    */
   function label(rule) {
-    if (rule.every === 'day' || (rule.every === 'week' && rule.days.length === 7)) return 'Ogni giorno';
+    const pace = paceLabel(rule);
+    if (rule.every === 'day') return pace;
     if (rule.every === 'week') {
-      if (rule.days.join() === WORKDAYS) return 'Dal lunedì al venerdì';
-      return 'Ogni ' + joinList(rule.days.map(day => DAY_NAMES[day - 1]));
+      const every = rule.days.length === 7;
+      const workdays = rule.days.join() === WORKDAYS;
+      if (rule.step) {
+        const days = rule.days.map(day => (day === 7 ? 'la ' : 'il ') + DAY_NAMES[day - 1]);
+        return pace + ', ' + (every ? 'tutti i giorni' : workdays ? 'dal lunedì al venerdì' : joinList(days));
+      }
+      if (every) return 'Ogni giorno';
+      return workdays ? 'Dal lunedì al venerdì' : 'Ogni ' + joinList(rule.days.map(day => DAY_NAMES[day - 1]));
     }
-    if (rule.day === 31) return 'Ogni mese, l\'ultimo giorno';
-    return 'Ogni mese, il giorno ' + rule.day + (rule.day > 28 ? ' (a febbraio l\'ultimo)' : '');
+    if (rule.month) return pace + ', ' + yearDay(rule);
+    return pace + ', ' + (rule.day === 31 ? 'l\'ultimo giorno' : 'il giorno ' + rule.day + (rule.day > 28 ? ' (a febbraio l\'ultimo)' : ''));
   }
 
   /** Per il lettore di schermo, sull'icona della card: "Si ripete ogni lunedì e giovedì". */
@@ -200,16 +315,23 @@
 
   Aura.repeat = {
     KINDS,
+    COUNT_MAX,
     DAY_NAMES,
     DAY_LETTERS,
     weekdayOf,
     clean,
     same,
+    kindOf,
+    countOf,
+    countMax,
+    withCount,
     fromKind,
     nextAfter,
     onOrAfter,
     afterDone,
     afterSkip,
+    paceLabel,
+    unitLabel,
     label,
     spokenLabel,
     dayLabel,

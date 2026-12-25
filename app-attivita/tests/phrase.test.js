@@ -89,6 +89,14 @@
     assertEqual(heard('ogni venerdì calcetto'), ['Calcetto', '2026-12-18', null, { every: 'week', days: [5] }]);
   });
 
+  test('Frase: il giorno già scelto nel foglio resta, se la frase non ne dice un altro', () => {
+    const on = text => { const r = PH.parse(text, NOW, { today: '2026-12-17', chosen: '2026-12-24' }); return [r.title, r.date, r.time, r.note]; };
+    assertEqual(on('cena alle 20'), ['Cena', '2026-12-24', '20:00', '']);
+    assertEqual(on('domani alle 20 cena'), ['Cena', '2026-12-18', '20:00', '']);
+    assertEqual(on('cena'), ['Cena', null, null, ''], 'niente da scrivere: il foglio tiene il suo giorno');
+    assertEqual(on('prenotare alle 11 https://ilpost.it/a'), ['Prenotare', '2026-12-24', '11:00', 'https://ilpost.it/a']);
+  });
+
   test('Frase: gli esempi nel campo vuoto sono tutti diversi e si capiscono tutti', () => {
     const seen = Array.from({ length: 12 }, (_, n) => PH.example(n));
     assertEqual([seen[0], new Set(seen).size, seen.slice(6)], ['domani alle 10 dentista', 6, seen.slice(0, 6)], 'finiti, ricominciano');

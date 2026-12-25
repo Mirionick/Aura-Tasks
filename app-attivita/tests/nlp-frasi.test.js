@@ -1,6 +1,7 @@
 /*
- * Test di js/nlp.js, le frasi come si dicono (P-011, passo 11.1; specifica in docs/linguaggio-naturale.md): ogni riga è una frase
- * con quello che Aura ne capisce. "Adesso" è fisso: giovedì 29/10/2026 alle 9:00 (ora locale). Le frasi nuove si aggiungono qui.
+ * Test di js/nlp.js, le frasi come si dicono (P-011, passi 11.1 e 11.2; specifica in docs/linguaggio-naturale.md): ogni riga
+ * è una frase con quello che Aura ne capisce. "Adesso" è fisso: giovedì 29/10/2026 alle 9:00 (ora locale). Le frasi nuove
+ * si aggiungono qui.
  */
 (function () {
   'use strict';
@@ -311,6 +312,113 @@
     ['ogni venerdì dalle 18 alle 20 corso', 'Corso', '30/10 18:00', 120, 'Ogni venerdì'],
   ]);
 
+  /* ---------- Ogni quanti (passo 11.2) ---------- */
+
+  table('ogni quanti, gli esempi di P-011 per il passo 11.2', [
+    ['ogni due settimane pulire il filtro', 'Pulire il filtro', '29/10', 'Ogni 2 settimane, il giovedì'],
+    ['ogni 3 giorni innaffiare le piante', 'Innaffiare le piante', '29/10', 'Ogni 3 giorni'],
+    ['un giorno sì e uno no vitamina', 'Vitamina', '29/10', 'Ogni 2 giorni'],
+    ['a settimane alterne spazzatura', 'Spazzatura', '29/10', 'Ogni 2 settimane, il giovedì'],
+    ['un lunedì sì e uno no riunione', 'Riunione', '02/11', 'Ogni 2 settimane, il lunedì'],
+    ['ogni sei mesi dentista', 'Dentista', '29/10', 'Ogni 6 mesi, il giorno 29 (a febbraio l\'ultimo)'],
+    ['ogni anno controllo caldaia', 'Controllo caldaia', '29/10', 'Ogni anno, il 29 ottobre'],
+    ['ogni anno il 12 marzo compleanno di Luca', 'Compleanno di Luca', '12/03/2027', 'Ogni anno, il 12 marzo'],
+    ['ogni 15 giorni cambiare le lenzuola', 'Cambiare le lenzuola', '29/10', 'Ogni 2 settimane, il giovedì'],
+  ]);
+
+  table('ogni quanti, negli altri modi in cui si dice', [
+    ['una volta ogni due settimane bagno al cane', 'Bagno al cane', '29/10', 'Ogni 2 settimane, il giovedì'],
+    ['tagliare l\'erba una volta ogni 10 giorni', 'Tagliare l\'erba', '29/10', 'Ogni 10 giorni'],
+    ['ogni 14 giorni cambiare le lenzuola', 'Cambiare le lenzuola', '29/10', 'Ogni 14 giorni'],
+    ['ogni 45 giorni taglio capelli', 'Taglio capelli', '29/10', 'Ogni 45 giorni'],
+    ['ogni 1 giorno vitamina', 'Vitamina', '29/10', 'Ogni giorno'],
+    ['ogni due mesi bolletta', 'Bolletta', '29/10', 'Ogni 2 mesi, il giorno 29 (a febbraio l\'ultimo)'],
+    ['ogni trimestre report', 'Report', '29/10', 'Ogni 3 mesi, il giorno 29 (a febbraio l\'ultimo)'],
+    ['ogni semestre bilancio', 'Bilancio', '29/10', 'Ogni 6 mesi, il giorno 29 (a febbraio l\'ultimo)'],
+    ['ogni 18 mesi controllo', 'Controllo', '29/10', 'Ogni 18 mesi, il giorno 29 (a febbraio l\'ultimo)'],
+    ['ogni 6 mesi dentista', 'Dentista', '29/10', 'Ogni 6 mesi, il giorno 29 (a febbraio l\'ultimo)'],
+    ['ogni 12 mesi revisione', 'Revisione', '29/10', 'Ogni anno, il 29 ottobre'],
+    ['ogni 24 mesi revisione', 'Revisione', '29/10', 'Ogni 2 anni, il 29 ottobre'],
+    ['rinnovare la patente ogni 10 anni', 'Rinnovare la patente', '29/10', 'Ogni 10 anni, il 29 ottobre'],
+    ['un giorno sì e un giorno no innaffiare', 'Innaffiare', '29/10', 'Ogni 2 giorni'],
+    ['un giorno sì, uno no innaffiare', 'Innaffiare', '29/10', 'Ogni 2 giorni'],
+    ['una settimana sì e l\'altra no spazzatura', 'Spazzatura', '29/10', 'Ogni 2 settimane, il giovedì'],
+    ['innaffiare a giorni alterni', 'Innaffiare', '29/10', 'Ogni 2 giorni'],
+    ['ogni altro giorno correre', 'Correre', '29/10', 'Ogni 2 giorni'],
+    ['ogni altra settimana riunione', 'Riunione', '29/10', 'Ogni 2 settimane, il giovedì'],
+    ['un mese sì e uno no bolletta', 'Bolletta', '29/10', 'Ogni 2 mesi, il giorno 29 (a febbraio l\'ultimo)'],
+    ['una sera sì e una no camminare', 'Camminare', '29/10 20:00', 'Ogni 2 giorni'],
+    ['ogni due giorni la sera innaffiare', 'Innaffiare', '29/10 20:00', 'Ogni 2 giorni'],
+    ['un\'ora di inglese ogni due giorni', 'Inglese', '29/10', 60, 'Ogni 2 giorni'],
+    ['ogni 3 giorni alle 21 lavatrice', 'Lavatrice', '29/10 21:00', 'Ogni 3 giorni'],
+    ['ogni tre giorni da domani antibiotico', 'Antibiotico', '30/10', 'Ogni 3 giorni'],
+    ['prendere 2 pastiglie ogni 3 giorni', 'Prendere 2 pastiglie', '29/10', 'Ogni 3 giorni'],
+    ['fare benzina ogni 2 settimane circa', 'Fare benzina', '29/10', 'Ogni 2 settimane, il giovedì'],
+    ['ogni giorno per 7 giorni antibiotico', 'Per 7 giorni antibiotico', '29/10', 'Ogni giorno'],
+    ['da lunedì per due settimane ferie', 'Per due settimane ferie', '02/11'],
+  ]);
+
+  table('ogni quanti, con i giorni della settimana', [
+    ['ogni due lunedì riunione', 'Riunione', '02/11', 'Ogni 2 settimane, il lunedì'],
+    ['ogni 2 sabati spesa grande', 'Spesa grande', '31/10', 'Ogni 2 settimane, il sabato'],
+    ['una domenica sì e una no pranzo dai miei', 'Pranzo dai miei', '01/11', 'Ogni 2 settimane, la domenica'],
+    ['a domeniche alterne pranzo', 'Pranzo', '01/11', 'Ogni 2 settimane, la domenica'],
+    ['a sabati e domeniche alterni montagna', 'Montagna', '31/10', 'Ogni 2 settimane, il sabato e la domenica'],
+    ['ogni due weekend dai nonni', 'Dai nonni', '31/10', 'Ogni 2 settimane, il sabato e la domenica'],
+    ['un weekend sì e uno no dai nonni', 'Dai nonni', '31/10', 'Ogni 2 settimane, il sabato e la domenica'],
+    ['ogni due settimane il lunedì riunione', 'Riunione', '02/11', 'Ogni 2 settimane, il lunedì'],
+    ['ogni due settimane, lunedì riunione', 'Riunione', '02/11', 'Ogni 2 settimane, il lunedì'],
+    ['ogni due settimane di lunedì alle 10 riunione', 'Riunione', '02/11 10:00', 'Ogni 2 settimane, il lunedì'],
+    ['riunione il lunedì ogni due settimane', 'Riunione', '02/11', 'Ogni 2 settimane, il lunedì'],
+    ['riunione lunedì ogni due settimane alle 15', 'Riunione', '02/11 15:00', 'Ogni 2 settimane, il lunedì'],
+    ['ogni due settimane il lunedì e il giovedì palestra', 'Palestra', '29/10', 'Ogni 2 settimane, il lunedì e il giovedì'],
+    ['palestra lunedì e giovedì ogni due settimane', 'Palestra', '29/10', 'Ogni 2 settimane, il lunedì e il giovedì'],
+    ['ogni due settimane dal lunedì al venerdì turno di notte', 'Turno di notte', '29/10', 'Ogni 2 settimane, dal lunedì al venerdì'],
+    ['ogni lunedì a settimane alterne riunione', 'Riunione', '02/11', 'Ogni 2 settimane, il lunedì'],
+    ['ogni venerdì ogni due settimane riunione', 'Riunione', '30/10', 'Ogni 2 settimane, il venerdì'],
+    ['riunione un martedì sì e uno no dalle 14 alle 15', 'Riunione', '03/11 14:00', 60, 'Ogni 2 settimane, il martedì'],
+    ['report ogni due venerdì pomeriggio', 'Report', '30/10 15:00', 'Ogni 2 settimane, il venerdì'],
+    ['riunione ogni due settimane da martedì prossimo', 'Riunione', '03/11', 'Ogni 2 settimane, il martedì'],
+    ['ogni due lunedì a mezzanotte backup', 'Backup', '03/11 00:00', 'Ogni 2 settimane, il martedì'],
+    ['ogni settimana il lunedì e il giovedì palestra', 'Palestra', '29/10', 'Ogni lunedì e giovedì'],
+    ['ogni settimana lunedì e giovedì palestra', 'Palestra', '29/10', 'Ogni lunedì e giovedì'],
+    ['ogni settimana palestra il lunedì e il giovedì', 'Palestra', '29/10', 'Ogni lunedì e giovedì'],
+    ['ogni lunedì report di ogni settimana', 'Report di ogni settimana', '02/11', 'Ogni lunedì'],
+  ]);
+
+  table('ogni quanti, con il giorno del mese', [
+    ['ogni tre mesi il 15 bolletta', 'Bolletta', '15/11', 'Ogni 3 mesi, il giorno 15'],
+    ['il 15 ogni tre mesi bolletta', 'Bolletta', '15/11', 'Ogni 3 mesi, il giorno 15'],
+    ['ogni tre mesi il giorno 15 bolletta', 'Bolletta', '15/11', 'Ogni 3 mesi, il giorno 15'],
+    ['ogni mese il giorno 5 bonifico', 'Bonifico', '05/11', 'Ogni mese, il giorno 5'],
+    ['ogni due mesi a fine mese affitto', 'Affitto', '31/10', 'Ogni 2 mesi, l\'ultimo giorno'],
+    ['ogni due mesi l\'ultimo giorno affitto', 'Affitto', '31/10', 'Ogni 2 mesi, l\'ultimo giorno'],
+    ['ogni mese l\'ultimo giorno del mese affitto', 'Affitto', '31/10', 'Ogni mese, l\'ultimo giorno'],
+    ['visita di controllo ogni sei mesi da gennaio', 'Visita di controllo', '01/01/2027', 'Ogni 6 mesi, il giorno 1'],
+  ]);
+
+  table('ogni anno', [
+    ['compleanno di Luca ogni 12 marzo', 'Compleanno di Luca', '12/03/2027', 'Ogni anno, il 12 marzo'],
+    ['compleanno di Luca il 12 marzo di ogni anno', 'Compleanno di Luca', '12/03/2027', 'Ogni anno, il 12 marzo'],
+    ['compleanno di Anna 3 aprile tutti gli anni', 'Compleanno di Anna', '03/04/2027', 'Ogni anno, il 3 aprile'],
+    ['compleanno della mamma il 5 luglio, ogni anno', 'Compleanno della mamma', '05/07/2027', 'Ogni anno, il 5 luglio'],
+    ['una volta all\'anno controllo caldaia', 'Controllo caldaia', '29/10', 'Ogni anno, il 29 ottobre'],
+    ['una volta l\'anno controllo caldaia', 'Controllo caldaia', '29/10', 'Ogni anno, il 29 ottobre'],
+    ['ogni 8 marzo mimose', 'Mimose', '08/03/2027', 'Ogni anno, l\'8 marzo'],
+    ['ogni primo gennaio buoni propositi', 'Buoni propositi', '01/01/2027', 'Ogni anno, il 1° gennaio'],
+    ['ogni 1° maggio gita', 'Gita', '01/05/2027', 'Ogni anno, il 1° maggio'],
+    ['ogni 29 febbraio festa', 'Festa', '29/02/2028', 'Ogni anno, il 29 febbraio (o il 28)'],
+    ['ogni due anni il 3 maggio revisione', 'Revisione', '03/05/2027', 'Ogni 2 anni, il 3 maggio'],
+    ['ogni anno a marzo dichiarazione', 'Dichiarazione', '01/03/2027', 'Ogni anno, il 1° marzo'],
+    ['bollo auto ogni anno a fine gennaio', 'Bollo auto', '31/01/2027', 'Ogni anno, il 31 gennaio'],
+    ['ogni Natale pranzo dai nonni', 'Pranzo dai nonni', '25/12', 'Ogni anno, il 25 dicembre'],
+    ['ogni anno a Natale regali', 'Regali', '25/12', 'Ogni anno, il 25 dicembre'],
+    ['ogni Santo Stefano tombola', 'Tombola', '26/12', 'Ogni anno, il 26 dicembre'],
+    ['ogni Capodanno a mezzanotte brindisi', 'Brindisi', '01/01/2027 00:00', 'Ogni anno, il 1° gennaio'],
+    ['brindisi a mezzanotte a Capodanno', 'Brindisi', '01/01/2027 00:00'],
+    ['anniversario ogni 20 giugno alle 20', 'Anniversario', '20/06/2027 20:00', 'Ogni anno, il 20 giugno'],
+  ]);
+
   table('le durate, con le loro preposizioni', [
     ['corsa per 30 minuti al parco', 'Corsa al parco', '', 30],
     ['riunione di un\'ora con Paolo', 'Riunione con Paolo', '', 60],
@@ -387,7 +495,6 @@
     ['dalle 8 alle 20 mercatino', 'Dalle 8 alle 20 mercatino', '30/10 08:00'],
     ['pastiglia alle 8 e alle 20', 'Pastiglia alle 8 e alle 20', '30/10 08:00'],
     ['avvisami un\'ora prima dentista domani alle 10', 'Avvisami un\'ora prima dentista', '30/10 10:00'],
-    ['ogni anno il 12 marzo compleanno', 'Ogni anno compleanno', '12/03/2027'],
     ['prendere il treno delle 8 e mezza', 'Prendere il treno delle 8 e mezza', '30/10 08:30'],
     ['chiamare Anna prima delle 10', 'Chiamare Anna prima delle 10', '29/10 10:00'],
     ['cena con Gio venerdì', 'Cena con Gio venerdì', '30/10'],
@@ -400,13 +507,30 @@
     'bere acqua ogni 2 ore',
     'bere acqua ogni ora',
     'ogni mezz\'ora bere',
-    'ogni due settimane pulire il filtro',
-    'ogni due lunedì riunione',
-    'un lunedì sì e uno no riunione',
-    'un giorno sì e uno no vitamina',
-    'ogni 6 mesi dentista',
     'ogni tanto chiamare la nonna',
     'ogni primo lunedì del mese riunione',
+    'ogni 100 giorni controllo',
+    'ogni 11 anni passaporto',
+    'ogni 0 giorni prova',
+    'ogni 2 giorni e mezzo',
+    'ogni 48 ore antibiotico',
+    'due volte a settimana palestra',
+    'due volte l\'anno dentista',
+    'ogni due mesi il primo lunedì riunione',
+    'ogni mese, l\'ultimo venerdì aperitivo',
+    'il secondo sabato di ogni mese mercatino',
+    'ogni Pasqua pranzo',
+    'ogni anno a Pasqua uova',
+    'a Pasquetta di ogni anno gita',
+    'ogni compleanno di Luca',
+    'ogni estate mare',
+    'ogni volta che piove',
+    'ogni due per tre',
+    'ogni 3 pagine una pausa',
+    'riunione quindicinale',
+    'abbonamento annuale palestra',
+    'un giorno sì',
+    'per 3 giorni niente dolci',
     'dare le medicine al gatto ogni 12 ore',
     '2 volte alla settimana corsa',
     'mezz\'ora prima di cena pastiglia',
@@ -588,6 +712,33 @@
     assertEqual(read('a fine mese affitto', lateEvening), ['Affitto', '31/12']);
     assertEqual(read('tra un mese visita', lateEvening), ['Visita', '31/01/2027']);
     assertEqual(read('tra due mesi visita', lateEvening), ['Visita', '28/02/2027'], 'in un mese più corto è l\'ultimo giorno');
+  });
+
+  test('Frasi: con un giorno già scelto nel foglio, l\'ora e le ripetizioni sono di quel giorno; un giorno detto vince', () => {
+    const on = (text, chosen) => {
+      const said = nlp.parseTaskText(text, NOW, { chosen });
+      return [said.title, [said.date && dayText(said.date), said.time].filter(Boolean).join(' ')].concat(said.repeat ? repeat.label(said.repeat) : []);
+    };
+    const saturday = text => on(text, '2026-11-07');
+    assertEqual(saturday('cena alle 20'), ['Cena', '07/11 20:00']);
+    assertEqual(saturday('alle 8 colazione'), ['Colazione', '07/11 08:00'], 'oggi le 8 sono passate, quel giorno no');
+    assertEqual(saturday('riunione dalle 15 alle 16'), ['Riunione', '07/11 15:00']);
+    assertEqual(saturday('la mattina presto correre'), ['Correre', '07/11 07:00']);
+    assertEqual(saturday('festa a mezzanotte'), ['Festa', '08/11 00:00'], 'la mezzanotte che chiude quel giorno');
+    assertEqual(saturday('ogni giorno alle 8 pastiglia'), ['Pastiglia', '07/11 08:00', 'Ogni giorno']);
+    assertEqual(saturday('ogni lunedì palestra'), ['Palestra', '09/11', 'Ogni lunedì'], 'il primo lunedì da quel giorno');
+    assertEqual(saturday('ogni due settimane pulire il filtro'), ['Pulire il filtro', '07/11', 'Ogni 2 settimane, il sabato']);
+    assertEqual(saturday('ogni mese affitto'), ['Affitto', '07/11', 'Ogni mese, il giorno 7']);
+    assertEqual(saturday('ogni anno controllo caldaia'), ['Controllo caldaia', '07/11', 'Ogni anno, il 7 novembre']);
+    assertEqual(saturday('domani alle 10 dentista'), ['Dentista', '30/10 10:00'], 'un giorno detto vince');
+    assertEqual(saturday('tra un\'ora chiamare Luca'), ['Chiamare Luca', '29/10 10:00']);
+    assertEqual(saturday('stasera cinema'), ['Cinema', '29/10 20:00']);
+    assertEqual(saturday('comprare il pane'), ['Comprare il pane', ''], 'senza ora né ripetizione non dice niente del giorno');
+    phrases.forEach(text => {
+      const plain = nlp.parseDetails(text, NOW);
+      [TODAY, '2026-10-01', '', null].forEach(chosen => assertEqual(nlp.parseDetails(text, NOW, { chosen }), plain, '«' + text + '», con oggi, un giorno passato o niente'));
+      if (plain.dateSaid) assertEqual(nlp.parseDetails(text, NOW, { chosen: '2026-11-07' }), plain, '«' + text + '» dice già il giorno');
+    });
   });
 
   test('Frasi: nel weekend, il weekend e i giorni della settimana si contano da quello che è', () => {

@@ -1,6 +1,6 @@
-# Attività che si ripetono (passi 5.1 e 5.3 realizzati, gratuiti; da provare sull'iPhone)
+# Attività che si ripetono (passi 5.1, 5.3 e 11.2 realizzati, gratuiti; da provare sull'iPhone)
 
-Passo 5.1 di [P-005](../../docs/proposte/P-005.md): un'attività può ripetersi ogni giorno, ogni settimana nei giorni scelti oppure ogni mese. Ce n'è sempre **una sola da fare per volta**: quando la completi, Aura prepara la prossima. Tutto resta sul telefono, dentro Aura, senza calendari esterni.
+Un'attività può ripetersi ogni giorno, dal lunedì al venerdì, ogni settimana nei giorni scelti, ogni mese oppure ogni anno (passo 5.1 di [P-005](../../docs/proposte/P-005.md)), anche ogni 2, ogni 3 e così via: ogni due settimane, ogni sei mesi (passo 11.2 di [P-011](../../docs/proposte/P-011.md)). Ce n'è sempre **una sola da fare per volta**: quando la completi, Aura prepara la prossima. Tutto resta sul telefono, dentro Aura, senza calendari esterni.
 
 Logica pura in `js/repeat.js` (`Aura.repeat`): le regole, il giorno della prossima volta, i testi e la pulizia dei dati letti. Le attività in `js/tasks.js` (`toggleDone()`, `skipOccurrence()`, `openInSeries()`); i punti in `js/points.js` (`setDone()` restituisce anche `next`, la prossima); il foglio, la card e gli avvisi in `js/app.js`. Test in `tests/repeat.test.js`.
 
@@ -9,17 +9,33 @@ Logica pura in `js/repeat.js` (`Aura.repeat`): le regole, il giorno della prossi
 |---|---|---|
 | Mai | `null` | — |
 | Ogni giorno | `{ every: 'day' }` | «Ogni giorno» |
-| Ogni settimana | `{ every: 'week', days: [1, 4] }` (1 = lunedì … 7 = domenica, in ordine e senza doppi) | «Ogni lunedì e giovedì»; «Dal lunedì al venerdì»; con tutti e sette i giorni, «Ogni giorno» |
+| Lun–ven | `{ every: 'week', days: [1, 2, 3, 4, 5] }` | «Dal lunedì al venerdì» |
+| Ogni settimana | `{ every: 'week', days: [1, 4] }` (1 = lunedì … 7 = domenica, in ordine e senza doppi) | «Ogni lunedì e giovedì»; con tutti e sette i giorni, «Ogni giorno» |
 | Ogni mese | `{ every: 'month', day: 15 }` (da 1 a 31) | «Ogni mese, il giorno 15»; dal 29 al 30 «… (a febbraio l'ultimo)»; il 31 «Ogni mese, l'ultimo giorno» |
+| Ogni anno | `{ every: 'month', day: 12, step: 12, month: 3 }` | «Ogni anno, il 12 marzo»; il 29 febbraio «… (o il 28)» |
+
+**Ogni quanti** (passo 11.2) è un campo in più della regola, `step`; una regola senza vale come prima.
+
+| Testo | Regola salvata |
+|---|---|
+| «Ogni 3 giorni» | `{ every: 'day', step: 3 }` |
+| «Ogni 2 settimane, il lunedì e il giovedì» | `{ every: 'week', days: [1, 4], step: 2 }` |
+| «Ogni 3 mesi, il giorno 15» | `{ every: 'month', day: 15, step: 3 }` |
+| «Ogni 2 anni, il 1° maggio» | `{ every: 'month', day: 1, step: 24, month: 5 }` |
+
+- **I giri si contano dalla volta da fare**: «ogni 3 giorni» dal 1° è il 4, il 7, il 10. Le settimane vanno da lunedì a domenica: «ogni 2 settimane, il lunedì e il giovedì» è una settimana con tutti e due i giorni, e una senza.
+- Si arriva a 99 giorni, settimane o mesi, e a 10 anni (`COUNT_MAX`).
 
 - Nei mesi più corti vale l'ultimo giorno: «ogni mese il 31» è il 30 aprile e il 28 febbraio (29 negli anni bisestili), poi torna al 31.
 - Le regole lavorano sui giorni (`AAAA-MM-GG`), non sulle ore: il cambio dell'ora legale non sposta niente.
 - Si ripete solo un'attività **con un giorno**. Toccando una scelta senza giorno, il giorno diventa il primo giusto da oggi in poi, oggi compreso. Togliendo il giorno, «Si ripete» torna «Mai».
 
 ## Nel foglio «Nuova attività» e «Modifica attività»
-- Dopo «Ora», il campo **«Si ripete»**: quattro chip, due per riga, alte 44 px come le altre (in colonne uguali, come nelle rifiniture della PR 14).
+- Dopo «Ora», il campo **«Si ripete»**: sei chip in colonne uguali, alte 44 px come le altre: due per riga, tre quando la finestra è larga almeno 480 px.
+- **Ogni quanti**: sotto le chip, quando l'attività si ripete, la riga − «Ogni 2 settimane» +. Comincia da uno, e da uno riparte cambiando scelta. Tenendo premuto − o + il numero corre (`js/hold.js`), così a «Ogni 45 giorni» si arriva in pochi secondi; scorrendo il foglio con il dito sul pulsante resta fermo. Il lettore di schermo legge «Aggiungi una settimana» e «Togli una settimana»; al limite il pulsante è spento ma si raggiunge ancora (`aria-disabled`), così il focus non si perde.
+- **«Lun–ven»** mostra le stesse righe di «Ogni settimana»: togliendo un giorno si accende «Ogni settimana», rimettendolo torna «Lun–ven», e niente si sposta sotto il dito. Con un sabato o una domenica il giorno diventa il lunedì dopo.
 - **Ogni settimana** mostra sotto i sette giorni, L M M G V S D, cerchi da 44 px allineati ai bordi del campo (sotto i 375 px di larghezza si stringono: 37 px a 320). Il lettore di schermo legge il nome intero («Lunedì»). All'inizio è acceso il giorno della data; almeno uno resta acceso.
-- **I giorni seguono la data** finché ce n'è uno solo acceso: cambiando la data da mercoledì a giovedì, il giorno acceso diventa giovedì. Con due o più giorni scelti a mano, cambiare la data non li cambia. «Ogni mese» segue il giorno del mese della data, allo stesso modo.
+- **I giorni seguono la data** finché ce n'è uno solo acceso: cambiando la data da mercoledì a giovedì, il giorno acceso diventa giovedì. Con due o più giorni scelti a mano, cambiare la data non li cambia. «Ogni mese» segue il giorno del mese della data e «Ogni anno» quello dell'anno, allo stesso modo. Il numero di «ogni quanti» resta.
 - Sotto, una riga dice la regola e il giorno dopo questa: «Ogni lunedì e giovedì · dopo questa, giovedì 26 novembre». È una regione «live» (`aria-live="polite"`), sempre nella pagina e vuota con «Mai», così il lettore di schermo la annuncia quando cambia; si riscrive solo se il testo cambia.
 - **«Salta questa volta»** c'è solo nel foglio di modifica di una ripetizione da fare.
 - Per un'attività completata il campo non si vede: salvandola, anche con un altro giorno, la sua regola resta quella di prima (le serve se torna da fare). Senza giorno, invece, non si ripete più, perché una regola vuole un giorno.
@@ -27,6 +43,8 @@ Logica pura in `js/repeat.js` (`Aura.repeat`): le regole, il giorno della prossi
 ## Completare
 - Punti, serie, festa e «Annulla» sono quelli di sempre: ogni volta completata è un'attività completata e resta in «Completate» con i suoi punti.
 - La prossima arriva da sola: stesso titolo, durata, energia e ora, la stessa serie (`seriesId`), nel **primo giorno della regola dopo il più tardi tra il suo giorno e oggi**. Completata in anticipo (quella di lunedì, il sabato prima) non cade lo stesso lunedì; completata in ritardo, la prossima non va nel passato.
+- **Con «ogni 2», «ogni 3»…** si va avanti di quanti giri servono, sempre dello stesso passo: «ogni 3 giorni» dal 4, completata il 5, torna il 7; completata l'8, torna il 10.
+- **Una volta rimandata o anticipata a mano resta quella del suo giorno** (`ownDay()`): «ogni 2 settimane, il lunedì», anticipata alla domenica prima, torna il lunedì di due settimane dopo il suo; un compleanno festeggiato una settimana prima torna l'anno dopo, non dopo sette giorni. Conta il giorno della regola più vicino; uno che deve venire conta il doppio, perché si rimanda più spesso di quanto si anticipi. Con «ogni 3 giorni», dove ogni giorno va bene, si riparte dal giorno scelto.
 - L'avviso dice quando torna: «Completata · +24 punti · torna domani», «… · torna giovedì» (entro una settimana), «… · torna lunedì 7 dicembre» (più in là; con l'anno, se è un altro).
 - **Una sola da fare per serie**: un doppio tocco, o un'altra volta della stessa serie già da fare, non crea una seconda prossima.
 - **L'id della prossima si ricava** (dalla versione 9 dei dati, P-002 passo 5b; vedi [sincronizzazione.md](sincronizzazione.md), «Ripetizioni»): la serie, «_» e il giorno senza trattini (`3f2c…_20261211`; `Aura.tasks.nextId()`). Così due dispositivi che completano la stessa volta senza internet creano la stessa prossima, e la sincronizzazione la unisce invece di farne due. Se così non è un id che il server dei promemoria accetta (lettere e cifre, «_» e «-», al massimo 64 caratteri), è «r-» e l'impronta di quel testo (`Aura.utils.fingerprint()`, 16 cifre esadecimali). Se l'id c'è già nell'elenco (per esempio un'attività spostata a mano su quel giorno con quell'id), è «r-» e l'impronta del testo con l'id della volta completata; se c'è anche questo, un id nuovo.
@@ -46,12 +64,12 @@ Logica pura in `js/repeat.js` (`Aura.repeat`): le regole, il giorno della prossi
 ## In Agenda (passo 5.3)
 - Nel calendario, dopo i puntini, un **cerchietto vuoto** nei giorni in cui tornerà un'attività che si ripete: uno solo per giorno, anche se ne tornano di più. È diverso dai puntini pieni delle attività vere e non entra nei numeri del giorno. Il lettore di schermo lo dice: «Sabato 12 dicembre, libero, torna un'attività che si ripete» («tornano 2 attività che si ripetono»).
 - Nel giorno scelto, sotto le attività, una riga per ogni serie che torna: **«Torna: Palestra · 18:00»** (senza ora, «Torna: Palestra»), con la regola sotto («Ogni lunedì e giovedì»). Ha il bordo tratteggiato degli spazi liberi perché è un'anteprima, non un'attività: non si completa e non manda promemoria. Un tocco apre la modifica di quella da fare; il lettore di schermo dice «Torna: Palestra alle 18:00, ogni lunedì e giovedì. Apri quella da fare».
-- **Quali giorni**: quelli della regola dopo la volta da fare, come se la si completasse adesso. Il primo è quello che direbbe l'avviso del completamento (il primo giorno della regola dopo il più tardi tra il suo giorno e oggi), poi uno dopo l'altro, **fino a 8 settimane** da oggi (`AGENDA.returnWeeks`; «Organizza» di P-008 le calcola fino al giorno del suo piano, anche più avanti: vedi [organizza-giornata.md](organizza-giornata.md)). Mai oggi né un giorno passato: una volta in ritardo torna dal primo giorno della regola dopo oggi. Completandola, la prossima diventa vera e le anteprime ripartono da lì.
+- **Quali giorni**: quelli della regola dopo la volta da fare, come se la si completasse adesso. Il primo è quello che direbbe l'avviso del completamento (il primo giorno della regola dopo il più tardi tra il suo giorno e oggi), poi uno dopo l'altro, **fino a 8 settimane** da oggi (`AGENDA.returnWeeks`; «Organizza» di P-008 le calcola fino al giorno del suo piano, anche più avanti: vedi [organizza-giornata.md](organizza-giornata.md)). Mai oggi né un giorno passato: una volta in ritardo torna dal primo giorno della regola dopo oggi. Completandola, la prossima diventa vera e le anteprime ripartono da lì. «Ogni 2 settimane» ha un cerchietto una settimana sì e una no; «ogni anno» ne ha uno solo quando manca poco.
 - Con due volte da fare nella stessa serie (può succedere dopo una sincronizzazione) si parte dalla più avanti, e nessuna anteprima cade nel giorno di un'attività da fare della stessa serie.
 - Niente dati nuovi: tutto si calcola dalla regola della volta da fare (`Aura.agenda.returnsByDay()`, in `js/agenda.js`; la pagina in `js/ui-agenda.js`).
 
 ## Nella frase e con Siri
-- In «Scrivi in una frase» e nelle frasi di Siri: «ogni giorno» e «tutti i giorni», «ogni lunedì» (anche «ogni lunedì e giovedì», «ogni lun, mer e ven»), «ogni settimana» (nel giorno della data, o di oggi), «ogni mese» (nel giorno della data, o di oggi). Dal passo 11.1 di [P-011](../../docs/proposte/P-011.md) anche negli altri modi in cui si dicono: «ogni lunedì mercoledì e venerdì», «il martedì e il giovedì», «dal lunedì al venerdì», «nei giorni feriali», «tutti i giorni tranne la domenica», «ogni weekend», «ogni mattina», «il 15 di ogni mese», «ogni fine mese», «una volta alla settimana». Quelle che Aura non sa ancora tenere («ogni due settimane») restano nel titolo. Esempio: «palestra ogni lunedì e giovedì alle 18» compila il primo lunedì o giovedì da oggi in poi (oggi compreso, se non sono ancora le 18), le 18:00 e la regola. Vedi [linguaggio-naturale.md](linguaggio-naturale.md).
+- In «Scrivi in una frase» e nelle frasi di Siri: «ogni giorno» e «tutti i giorni», «ogni lunedì» (anche «ogni lunedì e giovedì», «ogni lun, mer e ven»), «ogni settimana» (nel giorno della data, o di oggi), «ogni mese» (nel giorno della data, o di oggi). Dal passo 11.1 di [P-011](../../docs/proposte/P-011.md) anche negli altri modi in cui si dicono: «ogni lunedì mercoledì e venerdì», «il martedì e il giovedì», «dal lunedì al venerdì», «nei giorni feriali», «tutti i giorni tranne la domenica», «ogni weekend», «ogni mattina», «il 15 di ogni mese», «ogni fine mese», «una volta alla settimana». Dal passo 11.2 anche «ogni due settimane», «ogni 3 giorni», «un giorno sì e uno no», «a settimane alterne», «un lunedì sì e uno no», «ogni sei mesi», «ogni anno il 12 marzo», «ogni Natale». Quelle che Aura non sa tenere («ogni primo lunedì del mese», «ogni 2 ore») restano nel titolo. Esempio: «palestra ogni lunedì e giovedì alle 18» compila il primo lunedì o giovedì da oggi in poi (oggi compreso, se non sono ancora le 18), le 18:00 e la regola. Vedi [linguaggio-naturale.md](linguaggio-naturale.md).
 - Il riepilogo della frase lo dice: «Capito: Domani · ogni lunedì e giovedì · alle 18:00».
 - **L'assistente** non sa ancora creare ripetizioni: con l'assistente acceso, una frase di Siri con «ogni …» si apre in «Nuova attività», dove la frase si capisce, invece di passare da lui.
 
@@ -61,6 +79,7 @@ Il promemoria push riguarda solo la volta da fare, come ogni attività con giorn
 ## Dati
 - **Schema v7**: nelle attività `repeat` (la regola, oppure `null`) e `seriesId` (lo stesso in tutte le volte di una serie: l'id della prima; `null` per un'attività che non si è mai ripetuta). `migrate()` cambia solo il numero di versione: le attività che c'erano non si ripetono.
 - Le pulisce `Aura.repeat.sanitize()`, chiamata da `sanitizeTask()` in `js/storage.js`: una regola vale solo con un giorno; una regola non valida diventa `null`; un `seriesId` non valido (non una stringa, vuota o più lunga di 100 caratteri) diventa l'id dell'attività. I campi sconosciuti della regola restano.
+- **`step` e `month`** (passo 11.2; la versione dei dati resta la 9): `step` è un numero intero da 2 a 120 (dieci anni, in mesi), e quello che non va si toglie, lasciando la regola di ogni volta. `month`, da 1 a 12, c'è solo con un numero intero di anni; il giorno al più è l'ultimo di quel mese. «Ogni anno» non è una regola `every: 'year'` perché una versione dell'app di prima, su un altro dispositivo, non la riconoscerebbe e la toglierebbe. Così invece la tiene, e al massimo prepara la volta dopo troppo presto: le regole le rimette in riga la versione nuova, alla prima volta completata lì.
 - Il backup contiene `repeat` e `seriesId`; i backup di tutte le versioni di prima si importano ancora.
 - Al server non va niente di nuovo.
 
@@ -68,7 +87,7 @@ Il promemoria push riguarda solo la volta da fare, come ogni attività con giorn
 La prossima entra come ogni card nuova, con la tecnica FLIP di `js/motion.js`. I giorni e le chip usano gli stessi passaggi di colore e di scala delle altre chip; con «Riduci movimento» non si muove niente.
 
 ## Test
-`tests/repeat.test.js`: le regole e la loro pulizia; il giorno dopo con i mesi corti, gli anni bisestili e il cambio dell'ora; completare e saltare con gli esempi di P-005 e, per tutte le 162 combinazioni di regola, giorno e oggi, mai nel passato; i testi; la validazione, la creazione e la modifica; una sola prossima per serie; togliere la spunta; punti e «Annulla»; la migrazione dalla v6; il backup. Per il passo 5.3, `tests/agenda.test.js`: i giorni in cui torna una serie fino a 8 settimane (o fino al limite passato), una volta in ritardo e una futura, le completate e le serie ferme, due volte da fare nella stessa serie, le caselle del calendario e le frasi.
+`tests/repeat.test.js`: le regole e la loro pulizia; il giorno dopo con i mesi corti, gli anni bisestili e il cambio dell'ora; completare e saltare con gli esempi di P-005 e, per tutte le 162 combinazioni di regola, giorno e oggi, mai nel passato; i testi; la validazione, la creazione e la modifica; una sola prossima per serie; togliere la spunta; punti e «Annulla»; la migrazione dalla v6; il backup. Per il passo 11.2: la pulizia di `step` e `month`; per 16 regole, da tre giorni diversi, la catena delle volte confrontata con i giorni contati uno per uno sul calendario, e così completando e saltando in 21 momenti, in anticipo e in ritardo (2016 controlli); le volte rimandate e anticipate; i testi; `tests/hold.test.js` per il pulsante tenuto premuto; in `tests/agenda.test.js` le anteprime di una regola ogni 2 settimane, ogni 10 giorni e ogni anno. Per il passo 5.3, `tests/agenda.test.js`: i giorni in cui torna una serie fino a 8 settimane (o fino al limite passato), una volta in ritardo e una futura, le completate e le serie ferme, due volte da fare nella stessa serie, le caselle del calendario e le frasi.
 
 ## Risultati del passo 5.1
 - **Prove**: 324 test dell'app in Chromium headless con il fuso di Roma, New York, Auckland, San Paolo e UTC; 70 del server.
@@ -97,7 +116,15 @@ La prossima entra come ogni card nuova, con la tecnica FLIP di `js/motion.js`. I
 | La riga sotto «Giornata libera» | attaccata alla frase: i due bordi tratteggiati si toccavano | 12 px tra i due |
 | Un titolo lungo | a capo dove capita, con l'ora in cifre proporzionali | a capo senza parole sole (`text-wrap: pretty`), ora in cifre tabellari |
 
+## Risultati del passo 11.2
+- **Le regole di prima danno gli stessi giorni di prima**: 199.680 confronti con la versione 54, nei fusi di Roma, Kiritimati e New York, tutti uguali.
+- **Nel browser** (Chromium 158 con Playwright 1.63, orologio finto, giovedì 17 dicembre 2026): 77 controlli al telefono e al computer (le sei scelte, − e +, i limiti, i giorni, la data che la regola segue, la frase, il salvataggio, la riapertura, «Salta questa volta», il completamento, l'Agenda) e 8 con il dito vero del browser (un tocco, tre tocchi veloci, il tocco lungo, lo scorrimento del foglio, il foglio che si chiude con il dito giù).
+- **Le forme**: 30, cioè dieci larghezze da 320 a 1920 px con il testo a 17, 23 e 28 px, metà nel tema chiaro e metà nello scuro, con ognuna delle sei scelte: niente tagliato né fuori posto, pulsanti e chip di 44 px, axe-core con WCAG 2.2 A e AA senza problemi (1140 controlli).
+- **Fuori dal campo «Si ripete»** l'app è identica alla versione 54, pixel per pixel: 64 schermate su 64, a 320, 390, 768 e 1280 px nei due temi.
+
 ## Da verificare sull'iPhone
+- «Ogni settimana», poi + fino a «Ogni 2 settimane», e + tenuto premuto: il numero corre e si ferma alzando il dito, senza selezionare testo.
+- «Ogni due settimane il lunedì alle 21 calcetto» scritta nella frase e detta a Siri; completandola, «torna lunedì …» dopo due settimane.
 - «palestra ogni lunedì e giovedì alle 18» scritta nella frase e detta a Siri: i campi compilati e il riepilogo.
 - Completare una ripetizione: l'avviso «torna …», la prossima nel giorno giusto (in Agenda, se è un altro giorno), «Annulla»; con i promemoria attivi, il promemoria della prossima.
 - «Salta questa volta» nel foglio di modifica, e «Annulla».
