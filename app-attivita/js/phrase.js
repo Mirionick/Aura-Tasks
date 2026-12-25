@@ -62,12 +62,7 @@
   const wordsOf = text => oneLine(without(text, NT.addresses(text)));
 
   /** Un titolo che ci sta nei 120 caratteri: fino all'ultima parola intera, con «…». */
-  function shorten(title) {
-    if (title.length <= TITLE_MAX) return title;
-    const start = NT.cut(title, TITLE_MAX - 1);
-    const space = /\s/.test(title.charAt(start.length)) ? start.length : start.lastIndexOf(' ');
-    return (space > 0 ? start.slice(0, space) : start).replace(/[\s,;:.–—-]+$/, '') + '…';
-  }
+  const shorten = title => NT.shorten(title, TITLE_MAX);
 
   /**
    * Un testo che sta in `room` caratteri. Se è più lungo ne resta l'inizio, fino all'ultima parola intera, con «…», e sotto i

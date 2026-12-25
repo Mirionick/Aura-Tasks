@@ -153,8 +153,8 @@ body { padding-left: var(--side-w); }
 .content :is(a[href], button, input, select, textarea, summary, [tabindex="0"]) { scroll-margin: 12px 0 24px; }
 
 /* Gli avvisi al centro dello spazio del contenuto, in basso; dentro un foglio, al centro della finestra come il foglio */
-.toast { left: calc(var(--side-w) + (100% - var(--side-w)) / 2); bottom: 28px; }
-dialog .toast { left: 50%; }
+.toast { left: calc(var(--side-w) + (100% - var(--side-w)) / 2); bottom: 28px; max-width: calc(100vw - var(--side-w) - 32px); }
+dialog .toast { left: 50%; max-width: calc(100vw - 32px); }
 
 /* ---------- Focus: la lista e «La tua giornata» ---------- */
 

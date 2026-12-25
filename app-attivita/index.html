@@ -49,6 +49,7 @@
   <script src="js/swipe.js" defer></script>
   <script src="js/storage.js" defer></script>
   <script src="js/reminders.js" defer></script>
+  <script src="js/morning.js" defer></script>
   <script src="js/remote.js" defer></script>
   <script src="js/account.js" defer></script>
   <script src="js/sync.js" defer></script>
@@ -1702,6 +1703,22 @@
             </span>
             <input class="switch-row__input" id="reminder-end" type="checkbox" role="switch"><span class="switch" aria-hidden="true"></span>
           </label>
+          <!-- Il buongiorno di Aura (P-011, passo 11.4), spento all'inizio -->
+          <label class="switch-row panel__switch">
+            <span class="switch-row__text">
+              Buongiorno di Aura
+              <span class="switch-row__hint">Al mattino, le cose di oggi in una notifica</span>
+            </span>
+            <input class="switch-row__input" id="reminder-morning" type="checkbox" role="switch"><span class="switch" aria-hidden="true"></span>
+          </label>
+          <div id="morning-options" hidden>
+            <div class="date-picker">
+              <svg class="icon" aria-hidden="true" focusable="false"><use href="#i-clock"></use></svg>
+              <span class="date-picker__label" id="morning-time-label" aria-hidden="true">Alle 08:00</span>
+              <input class="date-picker__input" id="morning-time" type="time" step="300" required aria-label="A che ora arriva il buongiorno" aria-describedby="morning-hint">
+            </div>
+            <p class="field__hint" id="morning-hint"></p>
+          </div>
           <!-- Più avvisi di quanti il server ne tiene: lo si dice, sempre (condizione 4 del passo 4 di P-002) -->
           <p class="panel__note" id="reminder-cut" hidden></p>
           <div class="panel__actions">
@@ -1712,7 +1729,7 @@
             <button class="btn btn--soft" id="reminder-test" type="button" hidden>Prova una notifica</button>
             <button class="btn btn--ghost" id="reminder-off" type="button" hidden>Disattiva</button>
           </div>
-          <p class="panel__note" data-privacy="reminders">Al server di Aura arrivano solo il titolo e l'ora delle attività con promemoria, l'ora dei loro avvisi (anche di quello alla fine, se lo scegli) e, durante un focus, il titolo dell'attività con l'ora in cui finisce il tempo. Si cancellano quando l'ora è passata.</p>
+          <p class="panel__note" data-privacy="reminders">Al server di Aura arrivano solo il titolo e l'ora delle attività con promemoria, l'ora dei loro avvisi (anche di quello alla fine, se lo scegli) e, durante un focus, il titolo dell'attività con l'ora in cui finisce il tempo. Del buongiorno arriva solo l'ora: le cose del giorno le scrive Aura sul tuo dispositivo. Si cancellano quando l'ora è passata.</p>
         </section>
 
         <section class="panel" aria-labelledby="siri-title">

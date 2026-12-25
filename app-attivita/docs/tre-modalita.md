@@ -643,6 +643,7 @@ Non realizzato: P-003 lo ha sostituito (vedi «Rapporto con il piano di prima» 
   - In ritardo, Oggi o Senza data → Focus;
   - un giorno futuro → Agenda: nel giorno scelto, se è quello, altrimenti in «Prossimi giorni»; sul computer, con «Settimana», nella settimana del suo giorno (dal passo 10.2 di P-010);
   - completata → Motivazione, nello storico.
+- **Buongiorno toccato** (`?open=today`, o messaggio `open-day`; P-011, passo 11.4): `showDay()` apre Focus dall'inizio.
 
 ## Dove va ogni funzione di oggi
 

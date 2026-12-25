@@ -3,8 +3,8 @@
  * e il server vero (handle(), con SQLite in memoria al posto di D1). Il server rifiuta tutto l'elenco se una voce sola non
  * va bene (PUT /api/reminders), quindi quello che l'app scrive deve passare sempre: con una voce sbagliata non arriverebbe
  * più nessun promemoria, neppure quelli giusti.
- * L'ultima prova segue un'attività fino in fondo: l'elenco dell'app, il Cron del server, il messaggio cifrato e la riga che
- * il service worker (sw.js) scrive sotto il titolo.
+ * Le ultime prove seguono un'attività e il buongiorno fino in fondo: l'elenco dell'app, il Cron del server, il messaggio
+ * cifrato e la riga che il service worker (sw.js) scrive sotto il titolo.
  */
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
@@ -18,10 +18,10 @@ import { createSubscription, createVapidKeys, decryptPayload } from './helpers/p
 const SCHEMA = fileURLToPath(new URL('../schema.sql', import.meta.url));
 const APP_JS = fileURLToPath(new URL('../../app-attivita/js/', import.meta.url));
 const APP_WORKER = fileURLToPath(new URL('../../app-attivita/sw.js', import.meta.url));
-const MODULES = ['utils.js', 'repeat.js', 'steps.js', 'note.js', 'tasks.js', 'points.js', 'focus.js', 'reminders.js'];
+const MODULES = ['utils.js', 'repeat.js', 'steps.js', 'note.js', 'tasks.js', 'points.js', 'focus.js', 'agenda.js', 'reminders.js', 'morning.js'];
 globalThis.window = globalThis; // i moduli dell'app si appendono a window.Aura
 MODULES.forEach(file => vm.runInThisContext(readFileSync(APP_JS + file, 'utf8'), { filename: 'app-attivita/js/' + file }));
-const { reminders: RM, focus: F, utils } = globalThis.Aura;
+const { reminders: RM, morning: MO, focus: F, utils } = globalThis.Aura;
 
 const MINUTE = 60 * 1000;
 const DAY = 24 * 60 * MINUTE;
@@ -77,7 +77,7 @@ test('qualunque attività ci sia, il server accetta l\'elenco dell\'app: 60 elen
   const int = max => Math.floor(random() * max);
   const pad = n => String(n).padStart(2, '0');
   const TITLES = ['Dentista', '🧪'.repeat(60), 'x🧪'.repeat(40), '\u0001\u0002', '\u007f', 'Caffe\u0300 con «Gio» \\ "Bar"', '\ud83d', 'a'.repeat(120), '日本語'.repeat(40)];
-  const IDS = [n => 'id-' + n, n => 'à ' + n, n => 'focus-' + n, n => 'x-' + n, n => 'a--' + n, n => 'l'.repeat(70) + n, n => '3f2c8d1e-0b5a-4c77-9a41-5d6e7f80' + pad(n)];
+  const IDS = [n => 'id-' + n, n => 'à ' + n, n => 'focus-' + n, n => 'giorno-' + (20261029 + n), n => 'x-' + n, n => 'a--' + n, n => 'l'.repeat(70) + n, n => '3f2c8d1e-0b5a-4c77-9a41-5d6e7f80' + pad(n)];
   // L'anticipo scelto in un'attività (P-011, passo 11.3): fino a un giorno, e quando è nata decide gli avvisi ancora possibili
   const own = () => ({
     ...(random() < .5 ? { lead: random() < .5 ? pick([0, 10, 30, 60, 120, 1440]) : int(1441) } : {}),
@@ -85,23 +85,32 @@ test('qualunque attività ci sia, il server accetta l\'elenco dell\'app: 60 elen
   });
   let far = 0;
   let dayBefore = 0;
+  let mornings = 0;
   for (let round = 0; round < 60; round++) {
     const s = await server();
     const tasks = Array.from({ length: 1 + int(260) }, (_, n) => task(pick(IDS)(n), random() < .02 ? '9999-12-31' : utils.addDays(today, int(900) - 5),
       pad(int(24)) + ':' + pad(int(60)), { title: pick(TITLES), duration: 1 + int(600), alerts: 1 + int(3), done: random() < .1, ...own() }));
     const focus = random() < .5 ? F.start(pick(tasks), NOW - MINUTE) : null;
-    const { list, cut } = RM.planReminders(tasks, { lead: pick(RM.LEADS), now: NOW, end: random() < .5, focus });
+    // Con un'attività di ogni giorno i buongiorno sono quindici, il massimo
+    if (random() < .5) tasks.push(task('ogni-giorno', today, null, { repeat: { every: 'day' }, seriesId: 'ogni-giorno' }));
+    const good = random() < .5 ? MO.notices(tasks, { now: NOW, time: pad(int(24)) + ':' + pad(int(60)) }) : [];
+    const { list, cut } = RM.planReminders(tasks, { lead: pick(RM.LEADS), now: NOW, end: random() < .5, focus, mornings: good });
     assert.equal(await s.put(list), 200, 'elenco ' + round);
     assert.equal(s.ids().length, list.length, 'tutte le voci, una volta sola');
     far += cut;
     dayBefore += list.filter(item => item.at - item.fireAt === DAY).length;
+    mornings += list.filter(item => item.title === 'Buongiorno' && item.id.startsWith('giorno-')).length;
   }
   assert.ok(far > 0, 'nelle prove ci sono anche attività troppo lontane');
   assert.ok(dayBefore > 0, 'e avvisi di un giorno prima, il massimo che il server accetta');
+  assert.ok(mornings > 100, 'e i buongiorno: ' + mornings);
 });
 
-/** Il service worker dell'app con una registrazione finta: da un messaggio e dall'ora in cui arriva, la notifica che si vede. */
-function worker() {
+/**
+ * Il service worker dell'app con una registrazione finta: da un messaggio e dall'ora in cui arriva, la notifica che si vede.
+ * `files` sono i file che l'app gli lascia sul dispositivo, per nome.
+ */
+function worker(files = {}) {
   const handlers = {};
   let clock = 0;
   let shown = null;
@@ -112,7 +121,12 @@ function worker() {
     addEventListener: (type, handler) => { handlers[type] = handler; },
     registration: { scope: 'https://mirionick.github.io/Aura-Tasks/', showNotification: async (title, options) => { shown = { title, ...options }; } }
   };
-  vm.runInNewContext(readFileSync(APP_WORKER, 'utf8'), { self, URL, Date: Clock }, { filename: 'app-attivita/sw.js' });
+  const match = async address => {
+    const saved = files[address.split('/').pop()];
+    return saved && { json: async () => JSON.parse(JSON.stringify(saved)) };
+  };
+  const caches = { open: async () => ({ match }) };
+  vm.runInNewContext(readFileSync(APP_WORKER, 'utf8'), { self, URL, Date: Clock, caches, setTimeout, clearTimeout }, { filename: 'app-attivita/sw.js' });
   return async (message, now) => {
     clock = now;
     const waits = [];
@@ -122,17 +136,34 @@ function worker() {
   };
 }
 
-test('dall\'attività alla notifica: un giorno prima, la sera prima, due ore prima, e il tocco ritrova l\'attività', async () => {
-  const at = (day, hour, minute = 0) => new Date(2026, 9, day, hour, minute).getTime();
+const at = (day, hour, minute = 0) => new Date(2026, 9, day, hour, minute).getTime();
+
+/**
+ * Un server con un telefono che riceve le notifiche. `arrived(now)` fa il giro del Cron di quell'ora e dà i messaggi arrivati
+ * al telefono, decifrati.
+ */
+async function phone(now) {
   const keys = await createVapidKeys();
   const subscription = await createSubscription('https://web.push.apple.com/QGuQyavXutnMHp-prova');
   const sent = [];
   const s = await server({
-    now: at(29, 9),
+    now,
     secrets: { VAPID_SUBJECT: 'https://example.test/app/', VAPID_PUBLIC_KEY: keys.publicKey, VAPID_PRIVATE_KEY: keys.privateKey },
     fetch: async (url, init) => { sent.push(init); return new Response('', { status: 201 }); }
   });
   assert.equal((await s.call('PUT', '/api/push/subscription', { endpoint: subscription.endpoint, keys: subscription.keys })).status, 200);
+  const arrived = async now => {
+    await s.tick(now);
+    return Promise.all(sent.splice(0).map(async init => JSON.parse(await decryptPayload(init.body, subscription))));
+  };
+  return { ...s, arrived };
+}
+
+/** Il giorno, l'ora, il titolo e il testo di una notifica: «29 10:00 Volo: Domani alle 10:00». */
+const seenAt = (now, notice) => [utils.toISODate(new Date(now)).slice(8), utils.formatTime(new Date(now)), notice.title + ': ' + notice.body].join(' ');
+
+test('dall\'attività alla notifica: un giorno prima, la sera prima, due ore prima, e il tocco ritrova l\'attività', async () => {
+  const s = await phone(at(29, 9));
   const born = { createdAt: at(29, 9) };
   const tasks = [
     task('spesa', '2026-10-29', '18:00', { title: 'Spesa' }),
@@ -148,14 +179,12 @@ test('dall\'attività alla notifica: un giorno prima, la sera prima, due ore pri
   const show = worker();
   const seen = [];
   for (let now = at(29, 9); now <= at(30, 16); now += MINUTE) {
-    await s.tick(now);
-    for (const init of sent.splice(0)) {
-      const message = JSON.parse(await decryptPayload(init.body, subscription));
+    for (const message of await s.arrived(now)) {
       const notice = await show(message, now);
       const target = new URL(notice.data.url, 'https://aura.test/').searchParams.get('task');
       const owner = RM.taskOfReminder(tasks, target);
       assert.equal(owner && owner.title, notice.title, 'il tocco apre la sua attività: ' + target);
-      seen.push([utils.toISODate(new Date(now)).slice(8), utils.formatTime(new Date(now)), notice.title + ': ' + notice.body].join(' '));
+      seen.push(seenAt(now, notice));
     }
   }
   assert.deepEqual(seen, [
@@ -169,4 +198,40 @@ test('dall\'attività alla notifica: un giorno prima, la sera prima, due ore pri
     '30 10:00 Volo: Adesso, alle 10:00',
     '30 11:00 Medico: Oggi alle 12:30'
   ]);
+});
+
+test('il buongiorno: al server va solo l\'ora, sul telefono arriva la giornata, e dopo 14 giorni senza Aura smette', async () => {
+  const evening = at(29, 21); // giovedì sera; poi Aura non si apre più
+  const s = await phone(evening);
+  const tasks = [
+    task('bolletta', '2026-10-27', null, { title: 'Bolletta' }),
+    task('medico', '2026-10-30', '12:30', { title: 'Medico' }),
+    task('spesa', '2026-10-30', null, { title: 'Spesa' }),
+    task('palestra', '2026-11-02', '18:00', { title: 'Palestra', repeat: { every: 'week', days: [1] }, seriesId: 'palestra' }),
+    task('cena', '2026-11-20', '20:00', { title: 'Cena lontana' })
+  ];
+  const mornings = MO.notices(tasks, { now: evening, time: '07:30' });
+  const { list } = RM.planReminders(tasks, { lead: 10, now: evening, mornings });
+  assert.equal(await s.put(list), 200);
+  const show = worker({ 'morning.json': { texts: MO.texts(tasks, { now: evening, time: '07:30' }) } });
+  const seen = [];
+  const messages = [];
+  // I giri del Cron all'ora di ogni avviso, e quello dopo: nessuno arriva due volte
+  const moments = [...new Set(list.map(item => item.fireAt))].filter(moment => moment <= at(29 + 16, 0)).flatMap(moment => [moment, moment + MINUTE]);
+  for (const now of moments) {
+    for (const message of await s.arrived(now)) {
+      if (message.title !== 'Buongiorno') continue;
+      messages.push(message);
+      const notice = await show(message, now + 3 * 60 * MINUTE); // il telefono si accende tre ore dopo
+      assert.equal(notice.data.url, './?open=today');
+      seen.push(seenAt(now, notice));
+    }
+  }
+  assert.deepEqual(seen, [
+    '30 07:30 Buongiorno: Oggi hai 2 cose: Medico alle 12:30 e Spesa. In ritardo: Bolletta.',
+    '02 07:30 Buongiorno: Oggi hai una cosa: Palestra alle 18:00.',
+    '09 07:30 Buongiorno: Oggi hai una cosa: Palestra alle 18:00.'
+  ]);
+  tasks.forEach(({ title }) => assert.ok(!JSON.stringify(mornings).includes(title) && !JSON.stringify(messages).includes(title), title + ' non esce dal telefono'));
+  assert.deepEqual(messages[0], { title: 'Buongiorno', body: 'Alle 07:30', tag: 'aura-giorno-20261030', url: './?task=giorno-20261030' });
 });

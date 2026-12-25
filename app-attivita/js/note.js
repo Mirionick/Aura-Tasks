@@ -25,6 +25,14 @@
     return /[\uD800-\uDBFF]$/.test(short) ? short.slice(0, -1) : short;
   }
 
+  /** Una riga di al massimo `max` caratteri: fino all'ultima parola intera, con «…». */
+  function shorten(line, max) {
+    if (line.length <= max) return line;
+    const start = cut(line, max - 1);
+    const space = /\s/.test(line.charAt(start.length)) ? start.length : start.lastIndexOf(' ');
+    return (space > 0 ? start.slice(0, space) : start).replace(/[\s,;:.–—-]+$/, '') + '…';
+  }
+
   /**
    * Un testo ripulito, di qualunque lunghezza: gli a capo tutti uguali, un Tab diventa uno spazio e gli altri caratteri di
    * controllo spariscono; via gli spazi in fondo alle righe e le righe vuote all'inizio e alla fine; due o più righe vuote
@@ -195,5 +203,5 @@
     return RP.inheritField(tasks, 'note', value => clean(value) || undefined);
   }
 
-  Aura.note = { LIMITS, cut, tidy, clean, of, hasField, withNote, firstLine, leftText, leftSpoken, addresses, distinct, links, recover };
+  Aura.note = { LIMITS, cut, shorten, tidy, clean, of, hasField, withNote, firstLine, leftText, leftSpoken, addresses, distinct, links, recover };
 })(window.Aura = window.Aura || {});

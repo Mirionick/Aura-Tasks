@@ -60,7 +60,7 @@
   function defaults() {
     return {
       code: null,                                           // codice segreto del dispositivo
-      reminders: { enabled: false, lead: RM.DEFAULT_LEAD }, // promemoria push; `end`, `asked` e `stopped` solo se servono
+      reminders: { enabled: false, lead: RM.DEFAULT_LEAD }, // promemoria push; gli altri campi solo se servono (normalizeSettings)
       vapidKey: null,                                       // chiave del server usata per la sottoscrizione
       sent: emptySent(),
       inbox: [],                                            // frasi di Siri e di Claude ritirate dal server, da mostrare
@@ -141,6 +141,10 @@
     // Anche loro ci sono solo quando servono.
     if (utils.isISODate(reminders.asked)) result.reminders.asked = reminders.asked;
     if (reminders.stopped === true) result.reminders.stopped = true;
+    // Il buongiorno (P-011, passo 11.4), spento all'inizio: `morning` è la sua ora e c'è solo da acceso; `morningAsked` dice
+    // che la domanda è già stata fatta, o che l'interruttore è già stato toccato.
+    if (utils.isTime(reminders.morning)) result.reminders.morning = reminders.morning;
+    if (reminders.morningAsked === true) result.reminders.morningAsked = true;
     result.vapidKey = typeof raw.vapidKey === 'string' && raw.vapidKey.length <= 200 ? raw.vapidKey : null;
     result.sent = {
       endpoint: typeof sent.endpoint === 'string' ? sent.endpoint : null,
