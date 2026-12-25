@@ -2,6 +2,8 @@
  * Aura Tasks — modalità focus: logica pura.
  * Sessione: { taskId, startedAt, durationMs, pausedAt, pausedTotalMs }. Il tempo si calcola sempre dagli istanti
  * (millisecondi), mai contando i "tick" di un timer: su iPhone i timer si fermano in background e a schermo bloccato.
+ * Campi facoltativi (P-013, passo 13.4): `breakAt` e `breakMs`, la pausa scelta (quando comincia e quanto dura), e
+ * `resumedAt`, l'ultimo «Riprendi», da cui si conta il focus di fila.
  * I minuti di focus finiti stanno nel registro: stats.focus = { 'YYYY-MM-DD': minuti } (schema v4). Dalla versione 9 dei
  * dati ogni focus finito è un evento { id, day, minutes } in stats.focusLog, e stats.focus si ricava dagli eventi
  * (Aura.points.deriveFocus): così due dispositivi possono unire i loro minuti senza contarli due volte.
@@ -20,6 +22,14 @@
     minRecordMs: MINUTE_MS,       // sotto un minuto di focus non si registra nulla
     maxDayMinutes: 24 * 60,       // minuti di focus al massimo in un giorno
     maxDurationMinutes: 24 * 60   // durata massima di una sessione, "+5 min" compresi
+  };
+
+  /** La pausa che finisce (P-013, passo 13.4), e la riga che la propone a chi lavora da un pezzo. */
+  const BREAK = {
+    minutes: [5, 10, 15],         // le durate da scegliere in pausa
+    everyMinutes: 25,             // «Una pausa?» ogni 25 minuti di focus di fila…
+    offerMinutes: 5,              // …per 5 minuti: poi la riga se ne va da sola
+    leftMinutes: 15               // solo se in quel momento mancano ancora almeno 15 minuti
   };
 
   /** Sessione nuova per un'attività: dura quanto la sua durata stimata. */
@@ -55,10 +65,13 @@
     return { ...session, pausedAt: now };
   }
 
-  /** Riprende dopo una pausa: il tempo passato in pausa non conta. */
+  /** Riprende dopo una pausa: il tempo passato in pausa non conta, e la pausa scelta è finita. */
   function resume(session, now) {
     if (!isPaused(session)) return session;
-    return { ...session, pausedAt: null, pausedTotalMs: session.pausedTotalMs + Math.max(0, now - session.pausedAt) };
+    const next = { ...session, pausedAt: null, pausedTotalMs: session.pausedTotalMs + Math.max(0, now - session.pausedAt), resumedAt: now };
+    delete next.breakAt;
+    delete next.breakMs;
+    return next;
   }
 
   /**
@@ -68,7 +81,79 @@
   function extend(session, now, minutes = FOCUS.extendMinutes) {
     const overtime = isPaused(session) ? 0 : Math.max(0, elapsedMs(session, now) - session.durationMs);
     const durationMs = Math.min(session.durationMs + minutes * MINUTE_MS, FOCUS.maxDurationMinutes * MINUTE_MS);
-    return { ...session, durationMs, pausedTotalMs: session.pausedTotalMs + overtime };
+    const next = { ...session, durationMs, pausedTotalMs: session.pausedTotalMs + overtime };
+    if (overtime) next.resumedAt = now;
+    return next;
+  }
+
+  /* ---------- La pausa che finisce (P-013, passo 13.4) ---------- */
+
+  /** In pausa, la durata scelta: comincia a contare adesso. Quando finisce il focus resta fermo: riparte solo con resume(). */
+  function startBreak(session, now, minutes) {
+    if (!isPaused(session)) return session;
+    return { ...session, breakAt: now, breakMs: minutes * MINUTE_MS };
+  }
+
+  /** Istante in cui finisce la pausa scelta; null senza pausa, o in una pausa senza durata. */
+  function breakEndsAt(session) {
+    return isPaused(session) && session.breakMs ? session.breakAt + session.breakMs : null;
+  }
+
+  /** Quanto manca alla fine della pausa scelta: 0 se è finita, o se non c'è. */
+  function breakLeftMs(session, now) {
+    const end = breakEndsAt(session);
+    return end === null ? 0 : Math.min(Math.max(0, end - now), session.breakMs);
+  }
+
+  function isBreakOver(session, now) {
+    return breakEndsAt(session) !== null && breakLeftMs(session, now) === 0;
+  }
+
+  /** "+5 min" nella pausa scelta: la allunga. A pausa finita sono altri 5 minuti, da adesso. */
+  function extendBreak(session, now, minutes = FOCUS.extendMinutes) {
+    if (breakEndsAt(session) === null) return session;
+    if (isBreakOver(session, now)) return startBreak(session, now, minutes);
+    return { ...session, breakMs: Math.min(session.breakMs + minutes * MINUTE_MS, FOCUS.maxDurationMinutes * MINUTE_MS) };
+  }
+
+  /**
+   * A che punto è il focus: 'run' (il tempo conta), 'pause' (fermo, senza una durata), 'break' (la pausa scelta conta),
+   * 'back' (la pausa scelta è finita: si aspetta «Riprendi») o 'done' (tempo finito).
+   */
+  function phase(session, now) {
+    if (isFinished(session, now)) return 'done';
+    if (!isPaused(session)) return 'run';
+    if (breakEndsAt(session) === null) return 'pause';
+    return isBreakOver(session, now) ? 'back' : 'break';
+  }
+
+  /** Quando il focus può finire: adesso, più la pausa scelta che manca, più il tempo che resta. */
+  function expectedEnd(session, now) {
+    return now + breakLeftMs(session, now) + remainingMs(session, now);
+  }
+
+  /**
+   * Da quanto il focus conta di fila: dall'inizio o dall'ultimo «Riprendi». 0 in pausa, e per una sessione salvata prima
+   * della v68 che ha già avuto una pausa: quando è ripresa non si sa.
+   */
+  function stretchMs(session, now) {
+    if (isPaused(session)) return 0;
+    const from = session.resumedAt || (session.pausedTotalMs ? now : session.startedAt);
+    return Math.min(Math.max(0, now - from), elapsedMs(session, now));
+  }
+
+  /**
+   * La riga che propone una pausa: i minuti di fila da scrivere (25, 50, 75…), oppure 0, niente riga. Compare ogni
+   * BREAK.everyMinutes e resta BREAK.offerMinutes, se quando compare mancano almeno BREAK.leftMinutes alla fine: chi ha
+   * quasi finito finisce.
+   */
+  function offerBreak(session, now) {
+    const stretch = stretchMs(session, now);
+    const every = BREAK.everyMinutes * MINUTE_MS;
+    const since = stretch % every;
+    if (stretch < every || since >= BREAK.offerMinutes * MINUTE_MS) return 0;
+    if (remainingMs(session, now) + since < BREAK.leftMinutes * MINUTE_MS) return 0;
+    return (stretch - since) / MINUTE_MS;
   }
 
   /**
@@ -147,15 +232,23 @@
     return focus;
   }
 
-  /** La sessione letta dall'archivio, ripulita; null se è illeggibile. */
+  /** Una durata in millisecondi che vale per un focus o per una pausa: da un minuto a un giorno. */
+  const isLength = ms => Number.isInteger(ms) && ms >= MINUTE_MS && ms <= FOCUS.maxDurationMinutes * MINUTE_MS;
+
+  /** La sessione letta dall'archivio, ripulita; null se è illeggibile. I campi facoltativi restano solo se valgono. */
   function sanitizeSession(raw) {
     if (!raw || typeof raw !== 'object') return null;
     const { taskId, startedAt, durationMs } = raw;
-    if (typeof taskId !== 'string' || !taskId || !Number.isFinite(startedAt)) return null;
-    if (!Number.isInteger(durationMs) || durationMs < MINUTE_MS || durationMs > FOCUS.maxDurationMinutes * MINUTE_MS) return null;
+    if (typeof taskId !== 'string' || !taskId || !Number.isFinite(startedAt) || !isLength(durationMs)) return null;
     const pausedTotalMs = Number.isFinite(raw.pausedTotalMs) && raw.pausedTotalMs >= 0 ? raw.pausedTotalMs : 0;
     const pausedAt = Number.isFinite(raw.pausedAt) && raw.pausedAt >= startedAt ? raw.pausedAt : null;
-    return { taskId, startedAt, durationMs, pausedAt, pausedTotalMs };
+    const session = { taskId, startedAt, durationMs, pausedAt, pausedTotalMs };
+    if (Number.isFinite(raw.resumedAt) && raw.resumedAt >= startedAt) session.resumedAt = raw.resumedAt;
+    if (pausedAt !== null && Number.isFinite(raw.breakAt) && raw.breakAt >= pausedAt && isLength(raw.breakMs)) {
+      session.breakAt = raw.breakAt;
+      session.breakMs = raw.breakMs;
+    }
+    return session;
   }
 
   /** Tempo da mostrare: "24:59", "1:05:00". Arrotonda per eccesso, così "00:00" compare solo alla fine. */
@@ -218,6 +311,7 @@
 
   Aura.focus = {
     FOCUS,
+    BREAK,
     AURORA_RISE_PERCENT,
     MINUTE_MS,
     start,
@@ -229,6 +323,15 @@
     pause,
     resume,
     extend,
+    startBreak,
+    breakEndsAt,
+    breakLeftMs,
+    isBreakOver,
+    extendBreak,
+    phase,
+    expectedEnd,
+    stretchMs,
+    offerBreak,
     sessionResult,
     minutesOn,
     totalMinutes,

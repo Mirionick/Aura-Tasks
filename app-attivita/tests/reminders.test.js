@@ -116,6 +116,20 @@
     assertEqual(RM.focusReminder(again, [relazione], END + 2 * 60000).at, END + 7 * 60000);
   });
 
+  test('fine della pausa (P-013, passo 13.4): con una durata scelta l\'avviso è «Pausa finita:», con lo stesso id', () => {
+    const paused = F.pause(running, NOW_MS + 10 * 60000); // pausa alle 9:10
+    const rest = F.startBreak(paused, NOW_MS + 11 * 60000, 5); // cinque minuti dalle 9:11
+    const OVER = NOW_MS + 16 * 60000;
+    assertEqual(RM.focusReminder(rest, [relazione], NOW_MS + 11 * 60000), { id: 'focus-t1', at: OVER, fireAt: OVER, title: 'Pausa finita: Relazione', time: '09:16' });
+    assertEqual(RM.focusReminder(F.extendBreak(rest, NOW_MS + 12 * 60000), [relazione], NOW_MS + 12 * 60000).time, '09:21', '«+5 min»');
+    assertEqual(RM.focusReminder(rest, [relazione], OVER), null, 'a pausa finita niente: il tempo è fermo');
+    assertEqual(RM.focusReminder(rest, [{ ...relazione, done: true }], NOW_MS + 12 * 60000), null);
+    const resumed = RM.focusReminder(F.resume(rest, NOW_MS + 14 * 60000), [relazione], NOW_MS + 14 * 60000);
+    assertEqual([resumed.title, resumed.time], ['Tempo finito: Relazione', '09:29'], '«Riprendi» prima della fine: torna quello del focus');
+    const big = task('t1', { title: 'P'.repeat(120) });
+    assertEqual(RM.focusReminder(rest, [big], NOW_MS + 12 * 60000).title.length, 120);
+  });
+
   test('fine del focus: niente a tempo finito, senza focus, per un\'attività completata o che non c\'è più', () => {
     assertEqual(RM.focusReminder(running, [relazione], END), null, 'alla fine esatta');
     assertEqual(RM.focusReminder(running, [relazione], END + 1000), null, 'dopo la fine');
@@ -401,6 +415,9 @@
     assertEqual(list.map(r => r.id), ['t1', 'focus-t1', 't2', 't2--fine'], 'niente «t1--fine», doppione della fine del focus');
     const paused = F.pause(F.start(scheduled, NOW_MS), NOW_MS);
     assert(RM.buildReminders([scheduled, other], { lead: 10, now: NOW, focus: paused, end: true }).some(r => r.id === 't1--fine'), 'in pausa torna');
+    const rest = F.startBreak(paused, NOW_MS, 5);
+    assertEqual(RM.buildReminders([scheduled, other], { lead: 10, now: NOW, focus: rest, end: true }).filter(r => r.id.endsWith('t1') || r.id === 't1--fine').map(r => r.title),
+      ['Pausa finita: ' + scheduled.title, scheduled.title, 'Tempo finito: ' + scheduled.title], 'e con la pausa scelta c\'è anche la sua fine');
   });
 
   test('limiti (condizione 4): al massimo 199 avvisi più la fine del focus, i più vicini, e sempre il conto di quelli fuori', () => {

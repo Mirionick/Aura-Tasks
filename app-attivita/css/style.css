@@ -109,6 +109,8 @@
   --badge-bg: rgba(20, 8, 50, .3);
   --progress-track: rgba(255, 255, 255, .16);
   --progress-fill: #ffd78a;
+  --break-fill: #8ff0d8; /* l'anello che conta la pausa del focus, uguale nei due temi: verde acqua, come la prima aurora */
+  --dial-glass: rgba(22, 10, 70, .34); /* il fondo dell'anello del focus: con ogni aurora le scritte restano oltre 4,5:1 */
   --points-chip-bg: #ffd23f;
   --points-chip-text: #3a2700;
   --shadow-points-chip: 0 6px 18px rgba(150, 90, 0, .35);
@@ -275,6 +277,7 @@
   --badge-bg: rgba(0, 0, 0, .3);
   --progress-track: rgba(255, 255, 255, .12);
   --progress-fill: #ffcf7a;
+  --dial-glass: rgba(10, 6, 32, .44);
   --points-chip-bg: #ffcf3d;
   --points-chip-text: #2e1f00;
   --shadow-points-chip: 0 6px 18px rgba(0, 0, 0, .5);
@@ -4306,6 +4309,24 @@ button.setting:not(:disabled):active { background: var(--hover); }
   -webkit-box-orient: vertical;
 }
 .focus__meta { font-size: calc(15 * var(--px)); font-weight: 600; color: var(--hero-text-2); }
+/* «25 min di fila: pausa?» (P-013, passo 13.4), per cinque minuti al posto dei dati qui sopra: il vetro sporge di 3 px sopra
+   e sotto (margini negativi), così niente si sposta. L'area del tocco arriva a 44 px con ::after, verso il titolo, che non si tocca */
+.focus__offer {
+  position: relative;
+  max-width: 100%;
+  margin: -3px 0;
+  padding: 2px 14px;
+  border: 1px solid var(--glass-border);
+  border-radius: calc(16 * var(--px));
+  background: var(--glass);
+  color: var(--hero-text);
+  font-size: calc(15 * var(--px));
+  font-weight: 700;
+  line-height: inherit;
+  cursor: pointer;
+  transition: background-color var(--dur-color) var(--ease-out);
+}
+.focus__offer::after { content: ""; position: absolute; inset: -14px 0 -4px; }
 
 /* Il passo da fare (P-009, passo 9.2): una riga di vetro sotto il titolo; il cerchio da 44 × 44 px lo segna fatto, il testo
    apre il foglio «Passi». Con tutti i passi fatti resta il testo. */
@@ -4377,10 +4398,14 @@ button.setting:not(:disabled):active { background: var(--hover); }
 }
 
 /* L'anello si adatta all'altezza dello schermo (38vh): su un iPhone SE titolo, anello e comandi stanno in una schermata */
-/* --dial: il lato dell'anello, che segue lo schermo (le regole per gli schermi bassi cambiano lei, non width) */
-.focus__dial { --dial: min(74vw, 38vh, 320px); position: relative; display: grid; place-items: center; flex: none; width: var(--dial); aspect-ratio: 1; }
+/* --dial: il lato dell'anello, che segue lo schermo (le regole per gli schermi bassi cambiano --dial-fit, non width). In pausa,
+   con le tre durate dentro (P-013, passo 13.4), mai sotto i 160 px: conta solo in orizzontale, dove si scorre già */
+.focus__dial { --dial-fit: min(74vw, 38vh, 320px); --dial: max(var(--dial-fit), var(--dial-least, 0px)); position: relative; display: grid; place-items: center; flex: none; width: var(--dial); aspect-ratio: 1; }
+.sheet--focus.is-choosing .focus__dial { --dial-least: 160px; }
+/* Un vetro scuro dentro l'anello: verso la fine l'aurora è salita dietro il cerchio, e senza di lui le scritte scendevano a 3:1 */
+.focus__dial::before { content: ""; position: absolute; inset: 7.4%; border-radius: 50%; background: var(--dial-glass); }
 /* Con la riga del passo un filo più piccolo: con il testo grande tutto resta nello schermo, senza scorrere di pochi pixel */
-.sheet--focus.has-step .focus__dial { --dial: min(74vw, 37vh, 320px); }
+.sheet--focus.has-step .focus__dial { --dial-fit: min(74vw, 37vh, 320px); }
 .focus__ring { position: absolute; inset: 0; width: 100%; height: 100%; transform: rotate(-90deg); }
 .focus__track,
 .focus__arc { fill: none; stroke-width: 6; }
@@ -4402,6 +4427,34 @@ button.setting:not(:disabled):active { background: var(--hover); }
 /* La riga sotto il tempo («Fino alle 20:00») cresce con il testo dell'iPhone fino a poco meno di un decimo del lato
    dell'anello: oltre, sugli schermi piccoli, toccava il cerchio. Con il testo normale non cambia niente */
 .focus__state { min-height: 1.45em; font-size: min(calc(15 * var(--px)), calc(var(--dial) * .095)); font-weight: 700; color: var(--hero-text-2); font-variant-numeric: tabular-nums; }
+/* «In pausa», sopra il tempo: vuota non occupa niente, nemmeno lo spazio tra le righe */
+.focus__state--top:empty { min-height: 0; margin-bottom: -4px; }
+/* «Mancano 1:04:20», sotto le durate, è la riga più lunga: sugli anelli piccoli è più piccola, e resta dentro il cerchio */
+.sheet--focus.is-choosing .focus__state { font-size: min(calc(15 * var(--px)), calc(var(--dial) * .075)); }
+
+/* In pausa, al posto del tempo, le tre durate (P-013, passo 13.4): cerchi nel cerchio, grandi quanto permette l'anello e mai
+   sotto i 44 px. Il testo cresce con quello dell'iPhone finché ci sta */
+.focus__breaks { display: flex; justify-content: center; gap: max(0px, min(calc(var(--dial) * .035), calc((var(--dial) * .82 - 3 * var(--tap)) / 2))); }
+.focus__break {
+  display: grid;
+  align-content: center;
+  justify-items: center;
+  width: max(var(--tap), calc(var(--dial) * .225));
+  aspect-ratio: 1;
+  padding: 0;
+  border: 1px solid var(--glass-border);
+  border-radius: 50%;
+  background: var(--glass);
+  color: var(--hero-text);
+  font-size: min(calc(20 * var(--px)), calc(var(--dial) * .088));
+  font-weight: 800;
+  line-height: 1.05;
+  font-variant-numeric: tabular-nums;
+  cursor: pointer;
+  transition: background-color var(--dur-color) var(--ease-out), transform var(--dur-tap) var(--ease-out);
+}
+.focus__break:active { transform: scale(.94); }
+.focus__break-unit { font-size: max(11px, min(calc(12 * var(--px)), calc(var(--dial) * .05))); font-weight: 700; color: var(--hero-text-2); }
 
 .focus__controls { display: grid; justify-items: center; gap: 14px; width: min(100%, calc(352 * var(--px))); }
 .focus__toggle {
@@ -4555,6 +4608,8 @@ button.setting:not(:disabled):active { background: var(--hover); }
 }
 @media (hover: hover) {
   .focus__btn:hover,
+  .focus__break:hover,
+  .focus__offer:hover,
   .focus__exit:hover,
   .focus__music:hover,
   .focus__sound-btn:hover,
@@ -4573,7 +4628,9 @@ button.setting:not(:disabled):active { background: var(--hover); }
     padding-bottom: calc(env(safe-area-inset-bottom, 0px) + 14px);
   }
   .focus__title { font-size: calc(20 * var(--px)); -webkit-line-clamp: 2; }
-  .focus__dial { --dial: min(64vw, 34vh, 320px); }
+  .focus__sound,
+  .focus__music { top: calc(env(safe-area-inset-top, 0px) + 4px); } /* alla stessa altezza di «Focus»: più in basso coprivano l'inizio di un titolo largo */
+  .focus__dial { --dial-fit: min(64vw, 34vh, 320px); }
   .focus__controls { gap: 10px; }
   .focus__toggle { min-height: 52px; }
   .focus__btn { min-height: 48px; }
@@ -4581,12 +4638,15 @@ button.setting:not(:disabled):active { background: var(--hover); }
      Il tempo rimpicciolisce con l'anello (un quarto del suo lato, come senza passi); con le ore, di un quarto in più */
   .sheet--focus.has-step .focus__head { gap: 2px; }
   .sheet--focus.has-step .focus__step { margin-top: 0; }
-  .sheet--focus.has-step .focus__dial { --dial: min(64vw, 29.5vh, 320px); }
+  .sheet--focus.has-step .focus__offer { margin: -1px 0; padding-block: 0; border-color: transparent; background: none; text-decoration: underline; text-decoration-thickness: 1px; text-underline-offset: 3px; } /* qui una pillola toccherebbe quella del passo */
+  .sheet--focus.has-step .focus__dial { --dial-fit: min(64vw, 29.5vh, 320px); }
   .sheet--focus.has-step .focus__clock { font-size: calc(var(--clock-scale) * clamp(35px, min(16vw, 7.5vh), 76px)); } /* px fisso: il timer segue già lo schermo */
 }
 
-/* In pausa il tempo si attenua; a tempo finito «Completata» diventa il pulsante principale e l'anello sparisce */
-.sheet--focus.is-paused .focus__clock { opacity: .6; }
+/* In pausa il tempo si attenua, e nella pausa scelta l'anello la conta di un altro colore; a tempo finito «Completata» diventa
+   il pulsante principale e l'anello sparisce */
+.sheet--focus.is-paused:not(.is-break) .focus__clock { opacity: .6; }
+.sheet--focus.is-break .focus__arc { stroke: var(--break-fill); }
 .sheet--focus.is-finished .focus__arc { opacity: 0; }
 .sheet--focus.is-finished .focus__btn--done { border-color: transparent; background: var(--hero-text); color: var(--hero-top); }
 

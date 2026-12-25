@@ -454,7 +454,8 @@ Cosa è cambiato durante il ripasso:
 
 ### Focus a tutto schermo con timer
 - **Avvio**: "Inizia focus" dal foglio «Modifica attività» (solo per le attività da fare; prima salva le modifiche) oppure dalla proposta.
-- **Interfaccia**: foglio a tutto schermo con il titolo dell'attività, un anello SVG che fa il conto alla rovescia partendo dalla durata stimata e il tempo grande (mm:ss; da un'ora in su h:mm:ss, scritto più piccolo di un quarto perché resti lontano dall'anello come «25:00», `Aura.focus.clockHasHours()`). Sotto il tempo la riga «Fino alle 20:00» (o «In pausa», «Tempo finito ✨») cresce con il testo dell'iPhone fino a poco meno di un decimo del lato dell'anello (`--dial`), così con il testo grande resta dentro il cerchio anche sugli schermi piccoli. Comandi: Pausa/Riprendi, +5 min, Completa, Esci.
+- **Interfaccia**: foglio a tutto schermo con il titolo dell'attività, un anello SVG che fa il conto alla rovescia partendo dalla durata stimata e il tempo grande (mm:ss; da un'ora in su h:mm:ss, scritto più piccolo di un quarto perché resti lontano dall'anello come «25:00», `Aura.focus.clockHasHours()`). Sotto il tempo la riga «Fino alle 20:00» (o «Tempo finito ✨») cresce con il testo dell'iPhone fino a poco meno di un decimo del lato dell'anello (`--dial`), così con il testo grande resta dentro il cerchio anche sugli schermi piccoli. Comandi: Pausa/Riprendi, +5 min, Completa, Esci.
+- **La pausa** (P-013, passo 13.4): si può dire quanto dura, 5, 10 o 15 minuti; il cerchio la conta e alla fine avvisa. Dopo 25 minuti di fila Aura la propone. Tutto è in [pausa.md](pausa.md), con il vetro scuro dentro l'anello che fa leggere le scritte quando l'aurora è salita.
 - **Una sessione per volta**. Se l'attività del focus viene completata o eliminata, la sessione si chiude e i suoi minuti restano.
 - **«🎧»** (P-004, passo 4.2): con un servizio scelto, in alto a destra, apre la playlist dell'ultimo umore (vedi [musica.md](musica.md)). Il tempo continua a contare nell'altra app.
 - **«Suono»** (P-004, passo 4.4): in alto a sinistra, di fronte a «🎧» e uguale a lui. Il menu sceglie tra i suoni che hai (Silenzio, Rumore marrone, e Pioggia e Onde se comprate): il suono in uso suona mentre il tempo conta e si ferma in pausa, a tempo finito, all'uscita e con Aura in secondo piano. Con il menu aperto Esc chiude il menu, non il focus. Vedi [suoni.md](suoni.md).
@@ -477,12 +478,12 @@ Cosa è cambiato durante il ripasso:
   - **Perché non bastava il blocco dei fogli**: `html.is-locked` (`overflow: hidden`) ferma la pagina in Chromium, e lì la ferma anche `overscroll-behavior: contain` del foglio. Sull'iPhone, a giudicare dalla prova, la pagina scorreva lo stesso. `touch-action` agisce prima, sul gesto, qualunque cosa stia per scorrere.
   - **Prove nel browser** (Chromium 153 «iPhone 13», tocchi veri): tolte a mano le due protezioni, prima della correzione la pagina dietro si muove (da 150 px a 0, poi a 555), dopo resta a 150 px, a 390×844, 390×664 e 320×568. I pulsanti rispondono, in orizzontale il foglio scorre, ruotando la classe segue lo schermo. In WebKit non è stato provato.
 - **Tempo affidabile**
-  - Lo stato sta in `aura-tasks:focus`: `{ taskId, startedAt, durationMs, pausedAt, pausedTotalMs }`.
+  - Lo stato sta in `aura-tasks:focus`: `{ taskId, startedAt, durationMs, pausedAt, pausedTotalMs }`, con i tre campi facoltativi della pausa ([pausa.md](pausa.md), «Dati»).
   - Tempo rimanente = `durationMs − (adesso − startedAt − pausedTotalMs)`.
   - **Non contare mai i "tick"** di `setInterval`: su iOS i timer si fermano in background e col blocco schermo. Al ritorno (`visibilitychange`) si ricalcola, e ricaricando la pagina il focus riprende.
   - La logica pura sta in `js/focus.js` ed è testabile passando `now`.
 - **Aggiornamento**: un intervallo di 250 ms, solo mentre la pagina è visibile. L'anello cambia `stroke-dashoffset` a scatti, senza transizioni.
-- **Schermo acceso**: `navigator.wakeLock.request('screen')` dove supportato. Va richiesto di nuovo dopo `visibilitychange`, ed è facoltativo: senza, si continua lo stesso.
+- **Schermo acceso**, mentre il tempo conta o conta una pausa scelta: `navigator.wakeLock.request('screen')` dove supportato. Va richiesto di nuovo dopo `visibilitychange`, ed è facoltativo: senza, si continua lo stesso.
 - **Fine del tempo**
   - Suono breve con Web Audio, generato (nessun file). L'`AudioContext` va sbloccato al tocco su "Inizia focus", altrimenti iOS lo blocca. Si crea un attimo prima, quando il dito tocca il pulsante (`pointerdown`), perché crearlo costa tempo.
   - Riaprendo Aura con un focus in corso l'audio non è sbloccato: lo sblocca il primo tocco nel foglio.
@@ -493,8 +494,8 @@ Cosa è cambiato durante il ripasso:
 - **Notifiche**: senza promemoria attivi non ci sono avvisi ad app chiusa, perché le notifiche programmate offline non esistono.
 - **Notifica push alla fine del focus (fase 2b)**: con i promemoria attivi, arriva anche a telefono bloccato. L'utente l'ha approvata il 10 novembre 2026, come **passo a parte** dopo la sua prova della 2a sull'iPhone. **Fatta con la v29** (27 novembre 2026; i risultati in "Fase 2b"). Con P-002 v3 il Product Owner ha confermato, il 7 dicembre 2026, che si unisce da sola, prima del resto del passo 4 di [P-002](../../docs/proposte/P-002.md).
   - **Come**: con un focus in corso, l'elenco dei promemoria ha un elemento in più per la fine (`Aura.reminders.focusReminder`): `id: focus-<id dell'attività>`, `at` e `fireAt` uguali alla fine prevista, il titolo «Tempo finito: …» e l'ora della fine.
-  - L'app manda l'elenco **subito a ogni cambio del focus** (`ctx.onFocusChange` di `js/ui-focus.js`), senza i 2 secondi delle altre modifiche, perché chi inizia un focus spesso blocca il telefono un attimo dopo, e da lì i timer sono fermi. All'inizio c'è la fine; in pausa si toglie; con Riprendi e +5 min c'è la fine nuova; con Completa ed Esci si toglie; «Annulla» di Esci la rimette.
-  - Niente elemento in pausa, a tempo finito, per un'attività completata o che non c'è più, o con un id che il server non accetterebbe: con un id sbagliato rifiuterebbe tutto l'elenco. Sta oltre i 100 promemoria: il server ne accetta 200.
+  - L'app manda l'elenco **subito a ogni cambio del focus** (`ctx.onFocusChange` di `js/ui-focus.js`), senza i 2 secondi delle altre modifiche, perché chi inizia un focus spesso blocca il telefono un attimo dopo, e da lì i timer sono fermi. All'inizio c'è la fine; in pausa si toglie, e scegliendo quanto dura c'è la fine della pausa; con Riprendi e +5 min c'è la fine nuova; con Completa ed Esci si toglie; «Annulla» di Esci la rimette.
+  - Niente elemento in una pausa senza durata, a tempo finito, per un'attività completata o che non c'è più, o con un id che il server non accetterebbe: con un id sbagliato rifiuterebbe tutto l'elenco. Sta oltre i 100 promemoria: il server ne accetta 200.
   - Il tag `aura-focus-` è solo della fine: il promemoria di un'attività ha l'id `Aura.reminders.reminderId()`, che non comincia mai con `focus-`, nemmeno per un'attività importata con un id così (nota di Codex; vedi [promemoria-e-siri.md](promemoria-e-siri.md)).
   - **Con Aura davanti alla fine** l'elenco parte subito senza la fine: se il Cron non l'ha ancora mandata, la notifica non arriva. A ogni cambio del focus l'app toglie anche le notifiche della fine già arrivate (`getNotifications()` del service worker), perché ora il focus si vede nell'app.
   - **Server**: nessun cambio. `cleanReminder()` lo accetta già com'è: l'id rispetta `ITEM_ID`, `fireAt` è uguale ad `at`, l'orario è nel formato HH:MM. Lo fissa un test del server.
@@ -514,7 +515,7 @@ Cosa è cambiato durante il ripasso:
   - sotto un minuto non si registra nulla;
   - non danno punti e non toccano la serie;
   - si vedono nell'avviso ("Completata · +24 punti · 25 min di focus") e in una riga di Motivazione ("Focus: 25 min oggi · 5 h 40 min in tutto").
-- **Idee per dopo**: modalità Pomodoro (25/5); bonus punti per il focus.
+- **Idee per dopo**: bonus punti per il focus. La modalità Pomodoro (25/5) è diventata la pausa che finisce, con la proposta ogni 25 minuti ([pausa.md](pausa.md)).
 
 ## Agenda: per pianificare
 Da [P-003](../../docs/proposte/P-003.md), passo 3.2 (v16): un calendario, con il giorno scelto sotto. Immagini della proposta: [mese](../../docs/proposte/P-003/anteprima-agenda.jpg) e [settimana](../../docs/proposte/P-003/anteprima-agenda-settimana.jpg).

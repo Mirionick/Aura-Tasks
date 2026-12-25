@@ -176,6 +176,9 @@
     const paused = { ...session, pausedAt: at(9, 35) };
     assertEqual(rows(O.plan(list, { day: DAY, now: at(9, 40), focus: paused })), [['dopo', '10:05', '10:35', false]],
       'in pausa mancano ancora 20 minuti: finisce alle 10:00');
+    const rest = { ...paused, breakAt: at(9, 38), breakMs: 15 * 60000 };
+    assertEqual(rows(O.plan(list, { day: DAY, now: at(9, 40), focus: rest })), [['dopo', '10:15', '10:45', false]],
+      'con 15 minuti di pausa dalle 9:38: riprende alle 9:53 e finisce alle 10:13');
     const night = { taskId: 'studio', startedAt: at(23, 30), durationMs: 60 * 60000, pausedAt: null, pausedTotalMs: 0 };
     const late = O.plan(list, { day: DAY, now: at(23, 40), focus: night, range: { from: '00:00', to: '23:59' } });
     assert(late.begin >= late.end, 'un focus che finisce domani chiude la giornata di oggi');

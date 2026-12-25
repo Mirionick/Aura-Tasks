@@ -8,7 +8,7 @@
 
 // Quando aggiungi, togli o rinomini un file dell'app: aggiorna APP_FILES e aumenta la versione.
 // La stessa versione va in VERSION di js/update.js: la pagina la confronta con le cache (lo controlla la CI).
-const CACHE_VERSION = 'aura-tasks-v67';
+const CACHE_VERSION = 'aura-tasks-v68';
 const APP_FILES = [
   './',
   './index.html',
@@ -196,8 +196,12 @@ function withTimeout(promise, ms) {
 // «Adesso, alle 10:25»: qui diventa questa. Il tocco apre Aura senza ?task=, perché il focus si riapre da solo.
 // Il tag è solo della fine del focus: il promemoria di un'attività non ha mai un id che comincia con «focus-»
 // (reminderId in js/reminders.js), nemmeno se l'attività viene da un backup con un id così.
+// Una pausa del focus con la durata scelta (P-013, passo 13.4) manda la sua fine con lo stesso id, perché un focus ha un
+// avviso solo: la riconosce il titolo, che comincia sempre con BREAK_TITLE (js/reminders.js).
 const FOCUS_TAG = 'aura-focus-';
 const FOCUS_BODY = 'Tocca per completarla o per aggiungere 5 minuti.';
+const BREAK_TITLE = 'Pausa finita: ';
+const BREAK_BODY = 'Tocca per riprendere.';
 
 // Avvisi in più di un'attività (P-002, passo 4): l'id del promemoria, «--» e il nome dell'avviso (noticeId in
 // js/reminders.js), quindi il tag della notifica è «aura-<id>--2», «aura-<id>--dopo5», «aura-<id>--fine»…
@@ -242,7 +246,7 @@ self.addEventListener('push', event => {
   const morning = typeof tag === 'string' ? MORNING_TAG.exec(tag) : null;
   let body = message.body || '';
   if (focusEnd) {
-    body = FOCUS_BODY;
+    body = String(message.title).startsWith(BREAK_TITLE) ? BREAK_BODY : FOCUS_BODY;
   } else if (typeof tag === 'string' && AFTER_NAME.test(tag)) {
     const time = /(\d{2}:\d{2})$/.exec(body);
     if (time) body = AFTER_BODY + time[1];
