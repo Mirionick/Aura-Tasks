@@ -10,7 +10,7 @@
 - Spunta e cestino funzionano come prima. Si modificano anche le attività completate.
 - Dopo il salvataggio:
   - la card si aggiorna, cambia sezione se è cambiato il giorno, si illumina (`.task--edited`: solo il bagliore) e torna in vista;
-  - avviso "Modifiche salvate" con "Annulla". Se l'attività è finita in un'altra scheda, l'avviso lo dice: "Modifiche salvate · ora in Agenda";
+  - avviso "Modifiche salvate" con "Annulla". Se con la modifica l'attività è finita in un'altra scheda, l'avviso lo dice: "Modifiche salvate · ora in Agenda". Una rimasta nella sua scheda, modificata da un'altra parte («Le tue abitudini», «Torna: …» in Agenda), non è finita da nessuna parte: "Modifiche salvate" e basta;
   - il focus torna sulla card, in `onSheetClosed()`, perché il pulsante che aveva aperto il foglio è stato ridisegnato;
   - senza modifiche il foglio si chiude e basta.
 - La prima attività aggiunta mostra "Attività aggiunta: toccala per modificarla".

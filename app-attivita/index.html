@@ -42,6 +42,7 @@
   <script src="js/organize.js" defer></script>
   <script src="js/search.js" defer></script>
   <script src="js/motivation.js" defer></script>
+  <script src="js/habits.js" defer></script>
   <script src="js/rewards.js" defer></script>
   <script src="js/shop.js" defer></script>
   <script src="js/music.js" defer></script>
@@ -72,6 +73,7 @@
   <script src="js/ui-organize.js" defer></script>
   <script src="js/ui-agenda.js" defer></script>
   <script src="js/ui-motivation.js" defer></script>
+  <script src="js/ui-habits.js" defer></script>
   <script src="js/ui-rewards.js" defer></script>
   <script src="js/ui-challenges.js" defer></script>
   <script src="js/ui-shop.js" defer></script>
@@ -454,11 +456,11 @@
       </section>
     </section>
 
-    <!-- Scheda Motivazione, per i progressi (P-003, passi da 3.3 a 3.5): «La tua settimana», «I tuoi premi», «Sfide di oggi»,
-         «Negozio», «I tuoi numeri», «Completate» chiusa e, in fondo, privacy e backup. Livello, serie e punti stanno
-         nell'intestazione. Settimana e numeri li scrive js/ui-motivation.js, con la logica di js/motivation.js; i premi
-         js/ui-rewards.js, con js/rewards.js; le sfide js/ui-challenges.js, con js/challenges.js; «Completate» la scrive
-         app.js (vedi docs/tre-modalita.md). -->
+    <!-- Scheda Motivazione, per i progressi (P-003, passi da 3.3 a 3.5): «La tua settimana», «Le tue abitudini» (P-011, passo
+         11.5), «I tuoi premi», «Sfide di oggi», «Negozio», «I tuoi numeri», «Completate» chiusa e, in fondo, privacy e backup.
+         Livello, serie e punti stanno nell'intestazione. Settimana e numeri li scrive js/ui-motivation.js, con la logica di
+         js/motivation.js; le abitudini js/ui-habits.js, con js/habits.js; i premi js/ui-rewards.js, con js/rewards.js; le
+         sfide js/ui-challenges.js, con js/challenges.js; «Completate» la scrive app.js (vedi docs/tre-modalita.md). -->
     <section class="tab" id="tab-motivation" aria-label="Motivazione" hidden>
       <section class="card-block sky" id="sky" aria-labelledby="sky-title" data-flip="sky">
         <div class="block__head">
@@ -483,6 +485,17 @@
         <p class="block__note" id="sky-note"></p>
         <p class="sky__recap" id="sky-recap" hidden><span class="sky__tag">Settimana scorsa</span> <span id="sky-recap-text"></span></p>
         <p class="sr-only" id="goal-live" aria-live="polite"></p>
+      </section>
+
+      <!-- «Le tue abitudini» (P-011, passo 11.5): una riga per ogni attività che si ripete, con le ultime volte in pallini.
+           La scrive js/ui-habits.js, con la logica di js/habits.js. Resta nascosta finché non c'è un'abitudine. -->
+      <section class="card-block habits" id="habits" aria-labelledby="habits-title" data-flip="habits" hidden>
+        <div class="block__head">
+          <h2 class="block__title" id="habits-title">Le tue abitudini</h2>
+        </div>
+        <ul class="habits__list" id="habits-list"></ul>
+        <button class="habits__more" id="habits-more" type="button" aria-controls="habits-list" aria-expanded="false" hidden></button>
+        <p class="block__note">Ogni pallino è una volta: pieno se l'hai fatta, vuoto se è mancata, tratteggiato se è da fare.</p>
       </section>
 
       <!-- «I tuoi premi» (P-003, passo 3.4): il saldo da spendere, i premi dal più vicino con «Riscatta», «Aggiungi un premio»
