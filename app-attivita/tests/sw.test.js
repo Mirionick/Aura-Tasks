@@ -5,7 +5,9 @@
  *   condiviso da un'altra app non arriva al sito e non resta nella cache. Da file:// un service worker non c'è, e queste
  *   prove non dicono niente: valgono da http.
  * - La riga sotto il titolo delle notifiche (docs/promemoria-e-siri.md): il giorno di un avviso di più di un'ora prima
- *   (P-011, passo 11.3), gli avvisi dopo l'inizio e la fine del focus.
+ *   (P-011, passo 11.3), gli avvisi dopo l'inizio, la fine del focus e il testo del buongiorno (passo 11.4), che sta sul
+ *   dispositivo. Una notifica si mostra sempre: su iPhone un push senza notifica fa perdere la sottoscrizione.
+ * - Il tocco su una notifica, con Aura chiusa e già aperta.
  */
 (function () {
   'use strict';
@@ -121,18 +123,23 @@
 
   /**
    * Una notifica dal server ({ title, body, tag, url }), arrivata a quest'ora: quella che si vede, più `closed`, i tag di
-   * quelle già sullo schermo (`before`) che si tolgono.
+   * quelle già sullo schermo (`before`) che si tolgono, e `shown`, quante se ne sono viste. `read` dà il testo di un file che
+   * l'app ha lasciato in cache per il service worker, dal suo nome; senza, la cache è vuota.
    */
-  async function push(message, now, before = []) {
+  async function push(message, now, before = [], read = () => undefined) {
     const RealDate = window.Date;
     const closed = [];
     let seen = null;
+    let shown = 0;
     const waits = [];
-    // Il numero sull'icona guarda nella cache: qui è vuota
-    Object.defineProperty(window, 'caches', { configurable: true, value: { open: () => Promise.resolve({ match: () => Promise.resolve(undefined) }) } });
+    const match = async address => {
+      const text = await read(short(address));
+      return text === undefined ? undefined : new Response(text);
+    };
+    Object.defineProperty(window, 'caches', { configurable: true, value: { open: () => Promise.resolve({ match }) } });
     window.registration = {
       scope: SCOPE,
-      showNotification: (title, options) => { seen = { title, ...options }; return Promise.resolve(); },
+      showNotification: (title, options) => { seen = { title, ...options }; shown++; return Promise.resolve(); },
       getNotifications: () => Promise.resolve(before.map(tag => ({ tag, close: () => closed.push(tag) })))
     };
     window.Date = class extends RealDate {
@@ -149,7 +156,27 @@
       delete window.caches;
       delete window.registration;
     }
-    return { ...seen, closed };
+    return { ...seen, closed, shown };
+  }
+
+  /** Il tocco su una notifica con questo indirizzo: che cosa si apre, o che cosa si dice alla finestra già aperta. */
+  async function tap(url, isOpen) {
+    const result = { opened: [], told: [], closed: 0, focused: 0 };
+    const waits = [];
+    const page = { url: SCOPE + 'index.html', postMessage: message => result.told.push(message), focus: () => { result.focused++; return Promise.resolve(page); } };
+    window.registration = { scope: SCOPE };
+    window.clients = {
+      matchAll: () => Promise.resolve(isOpen ? [page] : []),
+      openWindow: address => { result.opened.push(short(address)); return Promise.resolve(null); }
+    };
+    try {
+      window.AuraWorker.notificationclick({ notification: { data: { url }, close: () => { result.closed++; } }, waitUntil: promise => waits.push(promise) });
+      await Promise.all(waits);
+    } finally {
+      delete window.clients;
+      delete window.registration;
+    }
+    return result;
   }
 
   const on = (day, hour, minute = 0) => new Date(2026, 11, day, hour, minute);
@@ -186,5 +213,56 @@
       ['aura-volo--g20261225'], 'spostata: quella di prima se ne va');
     const odd = await push({}, on(30, 9));
     assertEqual([odd.title, odd.body, odd.tag, odd.data.url], ['Aura', '', 'aura', './'], 'un messaggio vuoto si mostra lo stesso');
+  });
+
+  // Il buongiorno come arriva dal server (server/src/index.js): un titolo uguale per tutti, l'ora, il giorno nel tag
+  const GOOD = { title: 'Buongiorno', body: 'Alle 08:00', tag: 'aura-giorno-20261230', url: './?task=giorno-20261230' };
+  const TEXTS = { texts: { '2026-12-30': 'Oggi hai una cosa: Volo alle 10:00.', '2026-12-31': 'Oggi hai 2 cose: Spesa e Cenone.' } };
+  const files = given => name => given[name];
+
+  test('Service worker: il buongiorno prende il testo del suo giorno da quelli lasciati sul dispositivo', async () => {
+    const read = files({ 'morning.json': JSON.stringify(TEXTS) });
+    const today = await push(GOOD, on(30, 8), [], read);
+    assertEqual([today.title, today.body, today.tag, today.data.url, today.shown],
+      ['Buongiorno', 'Oggi hai una cosa: Volo alle 10:00.', 'aura-giorno-20261230', './?open=today', 1]);
+    const next = await push({ ...GOOD, tag: 'aura-giorno-20261231' }, on(31, 8), ['aura-giorno-20261230', 'aura-giorno-20261231', 'aura-volo', 'aura-giorno-x', 'aura-focus-volo'], read);
+    assertEqual([next.body, next.closed], ['Oggi hai 2 cose: Spesa e Cenone.', ['aura-giorno-20261230']], 'e quello di ieri si toglie');
+    assertEqual((await push(GOOD, on(30, 11, 40), [], read)).body, 'Oggi hai una cosa: Volo alle 10:00.', 'arrivato in ritardo, con il telefono spento');
+    // Il promemoria di un'attività non prende mai il testo del buongiorno
+    const plain = await push({ title: 'Volo', body: 'Alle 10:00', tag: 'aura-x-0123456789abcdef', url: './?task=volo' }, on(30, 8), ['aura-giorno-20261230'], read);
+    assertEqual([plain.body, plain.data.url, plain.closed], ['Alle 10:00', './?task=volo', []]);
+  });
+
+  test('Service worker: senza il testo del giorno il buongiorno si mostra lo stesso, una volta sola', async () => {
+    const UNKNOWN = 'Apri Aura per vedere la tua giornata.';
+    const EMPTY = 'Oggi niente in programma.';
+    const line = async read => {
+      const seen = await push(GOOD, on(30, 8), [], read);
+      assertEqual([seen.shown, seen.title, seen.data.url], [1, 'Buongiorno', './?open=today']);
+      return seen.body;
+    };
+    assertEqual(await line(files({})), UNKNOWN, 'il file non c\'è');
+    assertEqual(await line(files({ 'morning.json': '{"texts":' })), UNKNOWN, 'il file è rovinato');
+    assertEqual(await line(files({ 'morning.json': 'null' })), UNKNOWN);
+    assertEqual(await line(files({ 'morning.json': '{"texts":3}' })), UNKNOWN);
+    assertEqual(await line(() => { throw new Error('cache rotta'); }), UNKNOWN, 'la cache non si legge');
+    const real = window.setTimeout;
+    window.setTimeout = (run, ms) => real(run, ms / 100); // due secondi in venti millesimi
+    try {
+      assertEqual(await line(() => new Promise(() => {})), UNKNOWN, 'la cache non risponde: dopo due secondi si mostra senza');
+    } finally {
+      window.setTimeout = real;
+    }
+    // Il file c'è ma quel giorno no: l'attività è stata tolta senza internet, e il server non l'ha saputo
+    assertEqual(await line(files({ 'morning.json': '{"texts":{"2026-12-29":"Ieri"}}' })), EMPTY);
+    assertEqual(await line(files({ 'morning.json': '{"texts":{"2026-12-30":7}}' })), EMPTY);
+  });
+
+  test('Service worker: il tocco apre l\'attività, o la giornata per il buongiorno', async () => {
+    assertEqual(await tap('./?open=today', false), { opened: ['?open=today'], told: [], closed: 1, focused: 0 });
+    assertEqual(await tap('./?open=today', true), { opened: [], told: [{ type: 'open-day' }], closed: 1, focused: 1 });
+    assertEqual(await tap('./?task=volo', false), { opened: ['?task=volo'], told: [], closed: 1, focused: 0 });
+    assertEqual(await tap('./?task=volo', true), { opened: [], told: [{ type: 'open-task', id: 'volo' }], closed: 1, focused: 1 });
+    assertEqual(await tap('./', true), { opened: [], told: [], closed: 1, focused: 1 }, 'la fine del focus: si vede già');
   });
 })();

@@ -75,7 +75,7 @@ Le card su due colonne (`columns: 2`), nello stesso ordine di lettura del telefo
 
 ## Fogli e avvisi
 - I fogli sono come oggi: una finestra al centro.
-- Gli avvisi con «Annulla» stanno in basso, al centro dello spazio del contenuto (a destra della barra laterale); dentro un foglio, al centro della finestra come il foglio.
+- Gli avvisi con «Annulla» stanno in basso, al centro dello spazio del contenuto (a destra della barra laterale), e mai più larghi di quello; dentro un foglio, al centro della finestra come il foglio.
 
 ## «Aura sul computer» nelle Impostazioni
 - **La riga**, nel gruppo «Aiuto» dopo «Rivedi il tour», c'è solo con la finestra larga. Dice com'è l'installazione (`Aura.computer.install()`):

@@ -21,7 +21,7 @@
   'use strict';
 
   const { utils, repeat: RP, steps: ST, note: NT, tasks: T, nlp, phrase: PH, points: P, focus: F, rewards: RW, shop: SH, challenges: C, storage, sync: S, theme,
-    reminders: RM, remote: R, motion: M, settings: Settings, focusUI: FocusUI, assistantUI: AssistantUI, avatarUI: AvatarUI, settingsUI: SettingsUI,
+    reminders: RM, morning: MO, remote: R, motion: M, settings: Settings, focusUI: FocusUI, assistantUI: AssistantUI, avatarUI: AvatarUI, settingsUI: SettingsUI,
     agendaUI: AgendaUI, motivationUI: MotivationUI, rewardsUI: RewardsUI, challengesUI: ChallengesUI, shopUI: ShopUI,
     musicUI: MusicUI, swipeUI: SwipeUI, soundUI: SoundUI, claudeUI: ClaudeUI, accountUI: AccountUI, syncUI: SyncUI,
     computerUI: ComputerUI, organizeUI: OrganizeUI, stepsUI: StepsUI, noteUI: NoteUI, searchUI: SearchUI, update: U } = Aura;
@@ -146,6 +146,11 @@
     reminderStatus: byId('reminder-status'),
     reminderLeads: byId('reminder-leads'),
     reminderEnd: byId('reminder-end'),
+    reminderMorning: byId('reminder-morning'),
+    morningOptions: byId('morning-options'),
+    morningTime: byId('morning-time'),
+    morningTimeLabel: byId('morning-time-label'),
+    morningHint: byId('morning-hint'),
     reminderCut: byId('reminder-cut'),
     reminderBadgeNote: byId('reminder-badge-note'),
     reminderOn: byId('reminder-on'),
@@ -235,9 +240,11 @@
   const busy = new Set(); // attività in animazione: i doppi tocchi vengono ignorati
   const pendingDone = new Set(); // spuntate, in attesa di essere completate alla fine dell'animazione della spunta
   let remote = R.load(); // collegamento al server: codice del dispositivo, promemoria, frasi di Siri in coda
-  const BADGE_CACHE = 'aura-badge';     // numero sull'icona: i giorni per il service worker (vedi syncBadge)
-  const BADGE_FILE = 'badge-days.json';
+  const SAVED_CACHE = 'aura-badge';     // quello che il service worker legge ad app chiusa (vedi keepForWorker)
+  const BADGE_FILE = 'badge-days.json'; // il numero sull'icona di oggi e dei giorni dopo
+  const MORNING_FILE = 'morning.json';  // il testo del buongiorno di ogni giorno
   let badgeKey = null;                  // ultimo numero sull'icona dato, con i suoi giorni: se non cambia non si rifà
+  let morningKey = null;                // e gli ultimi testi del buongiorno
 
   /* ---------- Stato ---------- */
 
@@ -453,9 +460,39 @@
     highlightId = null;
     editedId = null;
     syncBadge();
+    syncMorning();
   }
 
-  /* ---------- Numero sull'icona (passo 4 di P-002, seconda parte) ---------- */
+  /* ---------- Numero sull'icona (passo 4 di P-002, seconda parte) e testi del buongiorno (P-011, passo 11.4) ---------- */
+
+  /** I promemoria sono accesi e qui le notifiche possono arrivare. */
+  const remindersWork = () => remote.reminders.enabled && R.availability() === 'ok' && R.pushSupport().ok;
+
+  /**
+   * Lascia un file al service worker, che lo legge ad app chiusa quando arriva una notifica (readSaved in sw.js); con `data`
+   * null lo toglie. Sta in Cache Storage, «aura-badge»: non esce dal dispositivo.
+   */
+  function keepForWorker(file, data) {
+    if (R.availability() !== 'ok' || typeof caches === 'undefined') return;
+    const url = new URL(file, location.href).href;
+    const body = JSON.stringify(data);
+    caches.open(SAVED_CACHE)
+      .then(cache => (data ? cache.put(url, new Response(body, { headers: { 'Content-Type': 'application/json' } })) : cache.delete(url)))
+      .catch(() => {});
+  }
+
+  /**
+   * I testi del buongiorno, uno per giorno, per il service worker: al server va solo l'ora. Si rifanno a ogni disegno, quando
+   * cambiano i promemoria e uscendo dall'app, come il numero sull'icona.
+   */
+  function syncMorning() {
+    const on = MO.isOn(remote.reminders) && remindersWork();
+    const saved = on ? { texts: MO.texts(state.tasks, { now: Date.now(), time: remote.reminders.morning }) } : null;
+    const key = JSON.stringify(saved);
+    if (key === morningKey) return;
+    morningKey = key;
+    keepForWorker(MORNING_FILE, saved);
+  }
 
   // Con i promemoria attivi, sull'icona di Aura c'è il numero delle attività di oggi ancora da fare (decisione 5: non
   // quelle in ritardo). Si rifà a ogni disegno, quando cambiano i promemoria e uscendo dall'app. Per il service worker
@@ -463,7 +500,7 @@
   // così dopo mezzanotte, ad app chiusa, si rimette al passo. Dove il numero sull'icona non c'è (navigator.setAppBadge),
   // non succede niente; su iPhone serve il permesso delle notifiche, che i promemoria hanno già.
   function syncBadge() {
-    const on = remote.reminders.enabled && R.availability() === 'ok' && R.pushSupport().ok;
+    const on = remindersWork();
     const today = utils.todayISO();
     const days = on ? RM.badgeDays(state.tasks, today) : null;
     const key = on ? today + ' ' + JSON.stringify(days) : 'off';
@@ -475,12 +512,7 @@
         Promise.resolve(count > 0 ? navigator.setAppBadge(count) : navigator.clearAppBadge()).catch(() => {});
       } catch (err) { /* non supportato qui */ }
     }
-    if (R.availability() !== 'ok' || typeof caches === 'undefined') return;
-    const url = new URL(BADGE_FILE, location.href).href;
-    const body = JSON.stringify({ days: days || {} });
-    caches.open(BADGE_CACHE)
-      .then(cache => (days ? cache.put(url, new Response(body, { headers: { 'Content-Type': 'application/json' } })) : cache.delete(url)))
-      .catch(() => {});
+    keepForWorker(BADGE_FILE, days && { days });
   }
 
   function renderHeader(now, today) {
@@ -1186,13 +1218,14 @@
   }
 
   /**
-   * Appena aperto, un foglio riparte dall'inizio; con `heading` (il titolo di un riquadro) parte da quel riquadro.
-   * Serve alle righe di «Impostazioni», che aprono un foglio su una sua parte («Comando Rapido di Siri»).
+   * Appena aperto, un foglio riparte dall'inizio; con `heading` (il titolo di un riquadro, o un interruttore) parte da quel
+   * riquadro, o dalla riga dell'interruttore. Serve alle righe di «Impostazioni», che aprono un foglio su una sua parte
+   * («Comando Rapido di Siri»), e a «Cambia» del buongiorno.
    */
   function showPart(dialog, heading) {
     const body = dialog.querySelector('.sheet__body');
     if (!body) return;
-    const panel = heading ? heading.closest('.panel') || heading : null;
+    const panel = heading ? heading.closest('.switch-row, .panel') || heading : null;
     body.scrollTop = panel ? Math.max(0, panel.offsetTop - body.offsetTop) : 0;
   }
 
@@ -1807,6 +1840,10 @@
       if (visible) revealTask(task.id);
       return;
     }
+    if (!isFirst && offerMorning(added)) { // una volta sola, con i promemoria già accesi
+      if (visible) revealTask(task.id);
+      return;
+    }
     if (!visible) {
       showToast(added, { action: 'Mostra', onAction: () => showTask(task.id) });
       return;
@@ -1833,6 +1870,29 @@
       onAction: () => {
         openRemoteSheet();
         onEnableReminders();
+      }
+    });
+    return true;
+  }
+
+  /**
+   * «Vuoi un buongiorno alle 8, con le cose del giorno?» dopo aver aggiunto un'attività (P-011, passo 11.4): una volta sola,
+   * con i promemoria attivi e qualcosa da fare domani (Aura.morning.shouldAsk). «Attiva» lo accende subito. Restituisce true
+   * se l'avviso con la domanda è partito.
+   */
+  function offerMorning(added) {
+    if (!remindersWork() || !MO.shouldAsk(state.tasks, { reminders: remote.reminders, now: Date.now() })) return false;
+    remote.reminders.morningAsked = true;
+    saveRemote();
+    showToast(added + '. ' + MO.QUESTION, {
+      action: 'Attiva',
+      duration: 7000,
+      onAction: () => {
+        setMorning(MO.MORNING.time);
+        showToast('Buongiorno attivo alle ' + MO.MORNING.time + ', nei giorni con qualcosa da fare', {
+          action: 'Cambia',
+          onAction: () => openRemoteSheet('morning')
+        });
       }
     });
     return true;
@@ -2195,6 +2255,14 @@
       chip.setAttribute('aria-pressed', String(Number(chip.dataset.lead) === remote.reminders.lead));
     });
     els.reminderEnd.checked = remote.reminders.end === true;
+    const { morning } = remote.reminders; // il buongiorno: l'ora, solo se è acceso
+    els.reminderMorning.checked = Boolean(morning);
+    els.morningOptions.hidden = !morning;
+    if (morning) {
+      els.morningTimeLabel.textContent = 'Alle ' + morning;
+      if (document.activeElement !== els.morningTime) els.morningTime.value = morning;
+      els.morningHint.textContent = MO.hint(state.tasks, { now: Date.now(), time: morning, enabled });
+    }
     // Il numero sull'icona si dice solo dove c'è (passo 4 di P-002)
     els.reminderBadgeNote.hidden = typeof navigator.setAppBadge !== 'function';
     // Avvisi rimasti fuori per i limiti del server: non si tolgono mai in silenzio
@@ -2248,7 +2316,8 @@
     els.siriAssistantNote.hidden = !assistantOn;
     if (settingsCtl) settingsCtl.sync(); // le righe di «Impostazioni» dicono lo stato di adesso
     if (computerCtl) computerCtl.renderFooter(); // sul computer, l'account in fondo alla barra laterale
-    syncBadge(); // il numero sull'icona c'è solo con i promemoria attivi
+    syncBadge(); // il numero sull'icona e i testi del buongiorno ci sono solo con i promemoria attivi
+    syncMorning();
   }
 
   function setMessage(area, text, tone) {
@@ -2256,9 +2325,12 @@
     syncRemoteUI();
   }
 
-  /** Con `part` = 'siri' (dalla riga di «Impostazioni») il foglio parte dal riquadro del Comando Rapido. */
+  /**
+   * Con `part` = 'siri' (dalla riga di «Impostazioni») il foglio parte dal riquadro del Comando Rapido, con 'morning' (da
+   * «Cambia», nell'avviso) dall'interruttore del buongiorno.
+   */
   function openRemoteSheet(part) {
-    const heading = part === 'siri' ? els.siriTitle : null;
+    const heading = part === 'siri' ? els.siriTitle : part === 'morning' ? els.reminderMorning : null;
     messages.reminders = null;
     messages.siri = null;
     codeVisible = false;
@@ -2482,8 +2554,9 @@
     }
     remote = Object.assign(R.defaults(), { inbox: previous.inbox, done: previous.done });
     remote.reminders.lead = previous.reminders.lead;
-    if (previous.reminders.end === true) remote.reminders.end = true; // come l'anticipo, la scelta resta
-    if (previous.reminders.asked) remote.reminders.asked = previous.reminders.asked;
+    ['end', 'asked', 'morning', 'morningAsked'].forEach(name => { // come l'anticipo, queste scelte restano
+      if (previous.reminders[name]) remote.reminders[name] = previous.reminders[name];
+    });
     // Scollegare con i promemoria accesi li spegne come «Disattiva»: «Vuoi un avviso?» non torna. «Annulla» rimette tutto.
     if (previous.reminders.enabled || previous.reminders.stopped === true) remote.reminders.stopped = true;
     saveRemote();
@@ -2663,11 +2736,28 @@
 
   /**
    * L'elenco dei promemoria di adesso, e quanti avvisi restano fuori per i limiti del server (Aura.reminders.planReminders).
-   * Con il focus in corso c'è anche la sua fine (fase 2b delle tre modalità).
+   * Con il focus in corso c'è anche la sua fine (fase 2b delle tre modalità), e con il buongiorno acceso l'ora di ogni
+   * mattina con qualcosa da fare (P-011, passo 11.4).
    */
   function reminderPlan() {
+    const now = Date.now();
+    const { lead, end, morning } = remote.reminders;
     const focus = focusCtl ? focusCtl.getSession() : null;
-    return RM.planReminders(state.tasks, { lead: remote.reminders.lead, now: Date.now(), focus, end: remote.reminders.end === true });
+    const mornings = morning ? MO.notices(state.tasks, { now, time: morning }) : [];
+    return RM.planReminders(state.tasks, { lead, now, focus, end: end === true, mornings });
+  }
+
+  /**
+   * Accende il buongiorno a quest'ora ('HH:MM'), o lo spegne (null). Toccato una volta, Aura non chiede più se lo si vuole.
+   * Con i promemoria attivi il server riceve subito le nuove ore.
+   */
+  function setMorning(time) {
+    if (time) remote.reminders.morning = time;
+    else delete remote.reminders.morning;
+    remote.reminders.morningAsked = true;
+    saveRemote();
+    syncRemoteUI();
+    syncReminders(false);
   }
 
   async function sendReminders(force) {
@@ -2788,6 +2878,12 @@
     if (task) showTask(task.id);
   }
 
+  /** Dalla notifica del buongiorno (`?open=today` o messaggio `open-day`): la giornata, cioè la scheda Focus dall'inizio. */
+  function showDay() {
+    showTab('focus');
+    window.scrollTo(0, 0);
+  }
+
   /* ---------- Fascia sotto la barra di stato (iPhone, app installata) ---------- */
 
   let scrimThreshold = 0;
@@ -2868,6 +2964,7 @@
     const { add, task, open, title, text, url } = given;
     if (task) showReminder(task);
     if (open === 'agenda') showTab('agenda');
+    if (open === 'today') showDay();
     if (open === 'search') searchCtl.open();
     if (add !== undefined) openShared({ text: add });
     else if ([title, text, url].some(value => value !== undefined)) openShared({ title, text, url }, 'Condiviso da un\'altra app');
@@ -3119,6 +3216,23 @@
     syncRemoteUI();
     syncReminders(false); // con i promemoria attivi il server riceve subito gli avvisi alla fine, o li toglie
   });
+  let lastMorning = MO.MORNING.time; // spento e riacceso, il buongiorno torna alla stessa ora
+  els.reminderMorning.addEventListener('change', () => {
+    if (remote.reminders.morning) lastMorning = remote.reminders.morning;
+    setMorning(els.reminderMorning.checked ? lastMorning : null);
+  });
+  els.morningTime.addEventListener('input', () => {
+    const { value } = els.morningTime;
+    if (!utils.isTime(value) || value === remote.reminders.morning) return; // vuoto, o a metà scrittura: resta quella di prima
+    remote.reminders.morning = value;
+    saveRemote();
+    syncRemoteUI();
+    scheduleReminderSync(); // la rotella dell'iPhone passa da più orari: al server va l'ultimo
+  });
+  els.morningTime.addEventListener('blur', () => {
+    syncRemoteUI();
+    syncReminders(false);
+  });
   els.siriSetup.addEventListener('click', onSiriSetup);
   els.siriShow.addEventListener('click', () => {
     codeVisible = !codeVisible;
@@ -3145,6 +3259,7 @@
     navigator.serviceWorker.addEventListener('message', event => {
       const data = event.data || {};
       if (data.type === 'open-task') showReminder(data.id);
+      if (data.type === 'open-day') showDay();
     });
   }
   // Tornata la connessione: frasi di Siri e promemoria rimasti in sospeso.
@@ -3171,7 +3286,8 @@
   document.addEventListener('visibilitychange', () => {
     if (document.visibilityState !== 'visible') {
       rememberTab();
-      syncBadge(); // il numero sull'icona giusto anche per il giorno di adesso
+      syncBadge(); // il numero sull'icona giusto anche per il giorno di adesso, e i testi del buongiorno
+      syncMorning();
       return;
     }
     keepChallenges();

@@ -43,6 +43,8 @@
   const FOCUS_PREFIX = 'focus-';
   /** Comincia così anche il titolo dell'avviso alla fine del tempo previsto di un'attività (passo 4 di P-002). */
   const FOCUS_TITLE = 'Tempo finito: ';
+  /** Il buongiorno di Aura (P-011, passo 11.4): l'id dell'elemento è «giorno-20261226» (Aura.morning.notices). */
+  const MORNING_PREFIX = 'giorno-';
   /** Gli id che il server accetta (ITEM_ID in server/src/index.js): con uno solo diverso rifiuta tutto l'elenco. */
   const SERVER_ID = /^[A-Za-z0-9_-]{1,64}$/;
   /** Promemoria di un'attività con un id che non si può mandare così com'è: «x-» e l'impronta dell'id (reminderId). */
@@ -75,15 +77,16 @@
    * Id del promemoria di un'attività. Di solito è l'id dell'attività. Diventa la sua impronta (hashId) quando l'id (per
    * esempio di un backup scritto a mano):
    * - il server non lo accetterebbe, e rifiuterebbe tutto l'elenco;
-   * - comincia con «focus-», che è della fine del focus (tag «aura-focus-» nel service worker);
+   * - comincia con «focus-», che è della fine del focus, o con «giorno-», che è del buongiorno (nel service worker, i tag
+   *   «aura-focus-» e «aura-giorno-»);
    * - comincia con «x-», così un id passato com'è non è mai uguale all'impronta di un altro;
    * - contiene «--», che negli avvisi in più separa l'id del promemoria dal nome dell'avviso (noticeId).
    * Il tocco sulla notifica ritrova l'attività dall'id del promemoria con taskOfReminder.
    */
   function reminderId(taskId) {
     const id = String(taskId);
-    if (SERVER_ID.test(id) && !id.startsWith(FOCUS_PREFIX) && !id.startsWith(HASH_PREFIX) && !id.includes(NOTICE_SEP)) return id;
-    return hashId(id);
+    const taken = [FOCUS_PREFIX, MORNING_PREFIX, HASH_PREFIX].some(prefix => id.startsWith(prefix));
+    return SERVER_ID.test(id) && !taken && !id.includes(NOTICE_SEP) ? id : hashId(id);
   }
 
   /**
@@ -309,9 +312,11 @@
    *   e l'app lo scrive.
    * - `focus`: il focus in corso, se c'è. La sua fine è un elemento in più (focusReminder), oltre i limiti: il server ne
    *   accetta 200. Durante il suo focus un'attività non ha l'avviso della fine prevista, che sarebbe un doppione.
+   * - `mornings`: i buongiorno che devono arrivare (Aura.morning.notices), al massimo quindici. Il loro posto lo lasciano gli
+   *   avvisi più lontani.
    * `now` (Date o ms) è un parametro, così i test non dipendono dall'orologio.
    */
-  function planReminders(tasks, { lead, now, focus = null, end = false }) {
+  function planReminders(tasks, { lead, now, focus = null, end = false, mornings = [] }) {
     const nowMs = typeof now === 'number' ? now : now.getTime();
     const before = LEADS.includes(lead) ? lead : DEFAULT_LEAD;
     const focusEnd = focusReminder(focus, tasks, nowMs);
@@ -329,17 +334,19 @@
       });
     });
     notices.sort((a, b) => byFireAt(a.notice, b.notice));
+    const room = MAX_NOTICES - mornings.length;
     const chosen = new Set();
     const list = [];
     let cut = 0;
     notices.forEach(({ notice, taskId }) => {
-      if (notice.at > nowMs + MAX_AHEAD || list.length >= MAX_NOTICES || (!chosen.has(taskId) && chosen.size >= MAX_REMINDERS)) {
+      if (notice.at > nowMs + MAX_AHEAD || list.length >= room || (!chosen.has(taskId) && chosen.size >= MAX_REMINDERS)) {
         cut++;
         return;
       }
       chosen.add(taskId);
       list.push(notice);
     });
+    list.push(...mornings);
     if (focusEnd) list.push(focusEnd);
     list.sort(byFireAt);
     cut += fitBody(list, focusEnd);
@@ -379,9 +386,12 @@
     return lead === 0 ? 'all\'ora esatta' : amountLabel(lead) + ' prima';
   }
 
-  /** Le impostazioni dei promemoria a parole: «10 minuti prima», con l'avviso alla fine «10 minuti prima e alla fine». */
-  function noticesLabel({ lead, end }) {
-    return leadLabel(lead) + (end === true ? ' e alla fine' : '');
+  /**
+   * Le impostazioni dei promemoria a parole: «10 minuti prima», con l'avviso alla fine «10 minuti prima e alla fine», con il
+   * buongiorno «10 minuti prima · buongiorno alle 08:00».
+   */
+  function noticesLabel({ lead, end, morning }) {
+    return leadLabel(lead) + (end === true ? ' e alla fine' : '') + (utils.isTime(morning) ? ' · buongiorno alle ' + morning : '');
   }
 
   /* ---------- «Vuoi un avviso?» e numero sull'icona (passo 4 di P-002, seconda parte) ---------- */
@@ -434,8 +444,8 @@
   }
 
   Aura.reminders = {
-    LEADS, DEFAULT_LEAD, MAX_REMINDERS, MAX_NOTICES, MAX_BODY, MAX_AHEAD, FOCUS_PREFIX, taskMoment, reminderId, noticeId, taskOfReminder,
-    alertPlan, planLabel, alertText, alertsHint, planReminders, buildReminders, focusReminder, listKey, leadLabel, noticesLabel,
+    LEADS, DEFAULT_LEAD, MAX_REMINDERS, MAX_NOTICES, MAX_BODY, MAX_AHEAD, FOCUS_PREFIX, MORNING_PREFIX, taskMoment, reminderId, noticeId, taskOfReminder,
+    alertPlan, joined, planLabel, alertText, alertsHint, planReminders, buildReminders, focusReminder, listKey, leadLabel, noticesLabel,
     OFF_HINT, shouldOffer, offerQuestion, badgeDays
   };
 })(window.Aura = window.Aura || {});

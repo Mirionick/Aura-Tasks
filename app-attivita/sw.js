@@ -8,7 +8,7 @@
 
 // Quando aggiungi, togli o rinomini un file dell'app: aggiorna APP_FILES e aumenta la versione.
 // La stessa versione va in VERSION di js/update.js: la pagina la confronta con le cache (lo controlla la CI).
-const CACHE_VERSION = 'aura-tasks-v57';
+const CACHE_VERSION = 'aura-tasks-v58';
 const APP_FILES = [
   './',
   './index.html',
@@ -42,6 +42,7 @@ const APP_FILES = [
   './js/swipe.js',
   './js/storage.js',
   './js/reminders.js',
+  './js/morning.js',
   './js/remote.js',
   './js/account.js',
   './js/sync.js',
@@ -204,12 +205,21 @@ const AFTER_BODY = 'In programma dalle ';
 const FAR_NAME = /--[23]?g(\d{4})(\d{2})(\d{2})$/;
 const FAR_BODY = /^Alle (\d{2}):(\d{2})$/;
 
+// Il buongiorno di Aura (P-011, passo 11.4): al server va solo l'ora, con il giorno nell'id («giorno-20261226»), e dal server
+// la riga arriva come «Alle 08:00». Il testo di ogni giorno l'app lo lascia sul dispositivo (syncMorning in js/app.js),
+// nella cache del numero sull'icona: qui va sotto il titolo quello del giorno scritto nel tag. Il tocco apre la giornata.
+const MORNING_TAG = /^aura-giorno-(\d{4})(\d{2})(\d{2})$/;
+const MORNING_FILE = 'morning.json';
+const MORNING_EMPTY = 'Oggi niente in programma.'; // nel frattempo tolta o completata, e il server non l'ha saputo
+const MORNING_UNKNOWN = 'Apri Aura per vedere la tua giornata.'; // i testi non ci sono
+
 // Numero sull'icona (P-002, passo 4): l'app salva in Cache Storage le attività da fare di oggi e dei giorni dopo
 // (syncBadge in js/app.js), solo con i promemoria attivi. Quando arriva un avviso si rimette il numero del giorno di
 // adesso: dopo mezzanotte, ad app chiusa, il numero di ieri non resta. La cache non comincia con «aura-tasks-», quindi
 // un aggiornamento non la cancella.
-const BADGE_CACHE = 'aura-badge';
+const SAVED_CACHE = 'aura-badge';
 const BADGE_FILE = 'badge-days.json';
+const SAVED_WAIT_MS = 2000;
 
 // Ogni push va mostrato: su iPhone un push senza notifica fa perdere la sottoscrizione.
 self.addEventListener('push', event => {
@@ -221,6 +231,7 @@ self.addEventListener('push', event => {
   }
   const tag = message.tag || 'aura';
   const focusEnd = typeof tag === 'string' && tag.startsWith(FOCUS_TAG);
+  const morning = typeof tag === 'string' ? MORNING_TAG.exec(tag) : null;
   let body = message.body || '';
   if (focusEnd) {
     body = FOCUS_BODY;
@@ -230,13 +241,25 @@ self.addEventListener('push', event => {
   } else {
     body = farBody(tag, body, new Date());
   }
-  event.waitUntil(self.registration.showNotification(message.title || 'Aura', {
-    body,
+  const url = focusEnd ? './' : morning ? './?open=today' : (message.url || './');
+  const show = text => self.registration.showNotification(message.title || 'Aura', {
+    body: text,
     tag,
     icon: new URL('icons/icon-192.png', self.registration.scope).href,
-    data: { url: focusEnd ? './' : (message.url || './') }
-  }).then(() => Promise.all([focusEnd ? null : closeEarlier(tag), refreshBadge()])));
+    data: { url }
+  });
+  event.waitUntil((morning ? morningBody(morning.slice(1).join('-')).then(show) : show(body))
+    .then(() => Promise.all([focusEnd ? null : closeEarlier(tag), refreshBadge()])));
 });
+
+/** Il testo del buongiorno di un giorno. Non fallisce mai: la notifica va mostrata comunque. */
+function morningBody(day) {
+  return readSaved(MORNING_FILE).then(saved => {
+    if (!saved || !saved.texts || typeof saved.texts !== 'object') return MORNING_UNKNOWN;
+    const text = saved.texts[day];
+    return typeof text === 'string' && text ? text : MORNING_EMPTY;
+  }).catch(() => MORNING_UNKNOWN);
+}
 
 /** La riga di un avviso di più di un'ora prima, da «Alle 10:00» e dal giorno nel tag; le altre restano come sono. */
 function farBody(tag, body, now) {
@@ -259,14 +282,23 @@ function localDay(date) {
   return date.getFullYear() + '-' + pad(date.getMonth() + 1) + '-' + pad(date.getDate());
 }
 
+/**
+ * Un file che l'app lascia per il service worker (keepForWorker in js/app.js); null se non c'è. Non si fa aspettare più di
+ * SAVED_WAIT_MS: dopo, la promessa fallisce.
+ */
+function readSaved(file) {
+  if (typeof caches === 'undefined') return Promise.resolve(null);
+  return withTimeout(caches.open(SAVED_CACHE)
+    .then(cache => cache.match(new URL(file, self.registration.scope).href))
+    .then(response => (response ? response.json() : null)), SAVED_WAIT_MS);
+}
+
 // Il numero sull'icona per il giorno di adesso, dai giorni salvati dall'app. Senza giorni salvati (promemoria spenti) o
 // dove il numero sull'icona non c'è, non cambia niente.
 function refreshBadge() {
   const nav = self.navigator;
-  if (!nav || typeof nav.setAppBadge !== 'function' || typeof nav.clearAppBadge !== 'function' || typeof caches === 'undefined') return null;
-  return caches.open(BADGE_CACHE)
-    .then(cache => cache.match(new URL(BADGE_FILE, self.registration.scope).href))
-    .then(response => (response ? response.json() : null))
+  if (!nav || typeof nav.setAppBadge !== 'function' || typeof nav.clearAppBadge !== 'function') return null;
+  return readSaved(BADGE_FILE)
     .then(saved => {
       if (!saved || !saved.days || typeof saved.days !== 'object') return null;
       const count = saved.days[localDay(new Date())];
@@ -275,28 +307,33 @@ function refreshBadge() {
     .catch(() => {});
 }
 
-// Le notifiche arrivate prima per la stessa attività si tolgono: resta l'ultima, che dice l'ora giusta. Dove il browser
-// non lo permette restano, e si tolgono a mano come le altre.
+// Le notifiche arrivate prima per la stessa attività si tolgono: resta l'ultima, che dice l'ora giusta. Così i buongiorno
+// dei giorni prima. Dove il browser non lo permette restano, e si tolgono a mano come le altre.
 function closeEarlier(tag) {
   if (typeof tag !== 'string' || !tag.startsWith('aura-') || typeof self.registration.getNotifications !== 'function') return null;
   const base = tag.replace(NOTICE_NAME, '');
+  const isEarlier = MORNING_TAG.test(tag)
+    ? other => MORNING_TAG.test(other)
+    : other => other === base || other.startsWith(base + '--');
   return self.registration.getNotifications().then(list => list.forEach(notice => {
-    if (notice.tag !== tag && (notice.tag === base || notice.tag.startsWith(base + '--'))) notice.close();
+    if (notice.tag !== tag && isEarlier(notice.tag)) notice.close();
   })).catch(() => {});
 }
 
-// Tocco sulla notifica: porta in primo piano Aura (o la apre) e mostra l'attività. Per la fine del focus basta portarla in
-// primo piano: il focus si vede già (o si riapre all'avvio).
+// Tocco sulla notifica: porta in primo piano Aura (o la apre) e mostra l'attività, o la giornata per il buongiorno. Per la
+// fine del focus basta portarla in primo piano: il focus si vede già (o si riapre all'avvio).
 self.addEventListener('notificationclick', event => {
   event.notification.close();
   const target = new URL((event.notification.data && event.notification.data.url) || './', self.registration.scope);
   const taskId = target.searchParams.get('task');
+  const isDay = target.searchParams.get('open') === 'today';
   event.waitUntil(
     self.clients.matchAll({ type: 'window', includeUncontrolled: true }).then(windows => {
       const open = windows.find(client => client.url.startsWith(self.registration.scope));
       if (!open) return self.clients.openWindow(target.href);
       return open.focus().catch(() => open).then(client => {
         if (taskId) client.postMessage({ type: 'open-task', id: taskId });
+        else if (isDay) client.postMessage({ type: 'open-day' });
       });
     })
   );
