@@ -424,8 +424,7 @@
       fit();
       noteMore.scrollIntoView({ block: 'nearest' }); // accorciando una nota lunga, il pulsante era molto più in basso
     });
-    // Se la nota ci sta dipende dallo schermo (rotazione, finestra): a «resize» l'altezza massima del foglio (100dvh) è
-    // ancora quella di prima, e arriva qualche fotogramma dopo
+    // Se la nota ci sta dipende dallo schermo (rotazione, finestra): si rimisura quando ha smesso di cambiare
     let settle = 0;
     window.addEventListener('resize', () => {
       clearTimeout(settle);

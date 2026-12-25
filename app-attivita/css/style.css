@@ -1934,7 +1934,7 @@ button {
 }
 
 /* «Completate» in Motivazione: dentro la sezione aperta, «Svuota» in alto a destra */
-.history__tools { display: flex; justify-content: flex-end; margin: -4px 0 6px; }
+.history__tools { display: flex; justify-content: flex-end; margin-bottom: 2px; }
 .btn.history__clear { min-height: var(--tap); } /* «Svuota»: area di tocco piena (più specifico di .btn--small, che viene dopo) */
 
 /* In fondo a Motivazione: dove stanno i dati, e il link al foglio "Backup dei dati" */
@@ -4441,11 +4441,15 @@ button.setting:not(:disabled):active { background: var(--hover); }
 .theme-instant *::before,
 .theme-instant *::after { transition: none !important; }
 
+/* «Riduci movimento». Le transizioni si spengono con `none`, non con una durata minima: su `*` una durata, anche di un
+   centesimo di millisecondo, le accende su ogni proprietà di ogni elemento (transition-property parte da `all`), e con la
+   finestra ingrandita o il telefono girato le misure nuove arrivavano un livello per fotogramma: chi misura da JavaScript
+   vedeva quelle di prima. Le animazioni tengono una durata minima, così `animationend` arriva lo stesso. */
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after {
     animation-duration: .01ms !important;
     animation-iteration-count: 1 !important;
-    transition-duration: .01ms !important;
+    transition: none !important;
     scroll-behavior: auto !important;
   }
 }

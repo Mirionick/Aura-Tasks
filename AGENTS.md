@@ -56,7 +56,7 @@ Deciso dal Product Owner il 16 novembre 2026: una sola approvazione, la sua, all
 
 1. L'esecutore del passo (scritto nella proposta) lavora su un branch e apre la PR.
 2. Partono la CI e la revisione dell'altro agente: Codex rivede in automatico le PR scritte da Claude; Claude Project rivede quelle scritte da ChatGPT o Codex.
-3. L'esecutore corregge finché la CI è verde e la revisione non ha obiezioni aperte.
+3. L'esecutore corregge finché la CI è verde e la revisione non ha obiezioni aperte. Una revisione che non arriva non ferma il merge (scelta del Product Owner del 24 dicembre 2026, in `docs/decisioni.md`, sezione 1).
 4. Il Product Owner riceve un riassunto breve: che cosa cambia, esito di test e revisione, che cosa provare sull'iPhone.
 5. Il Product Owner approva con il merge (o chiede a Claude Project di farlo); altrimenti dice che cosa non va.
 6. Dopo il merge si passa al passo successivo del piano.
