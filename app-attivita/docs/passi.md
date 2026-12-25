@@ -19,7 +19,7 @@ Regole pure in `js/steps.js` (`Aura.steps`), con i test in `tests/steps.test.js`
 
 ## Sulla card
 - Nella riga sotto il titolo, dopo durata ed energia, un'icona a lista e «2/5», solo per le attività con dei passi. Con tutti i passi fatti il numero prende il colore della spunta (`.meta--steps-done`), e il bordo anche.
-- **Un'attività da fare**: «2/5» è un pulsante (passo 9.2) dal bordo sottile e tondo, con l'area di tocco di 44 × 44 px. Un tocco apre il foglio «Passi», non «Modifica attività»: il pulsante sta sopra il tocco della card, come «Metti a…» nell'Agenda. Uno scorrimento della card (scorrere per completare o eliminare) o, sul computer, un trascinamento la muovono come prima. Per il lettore dello schermo: «Passi, 2 fatti su 5: Preparare la presentazione», e apre un foglio (`aria-haspopup="dialog"`).
+- **Un'attività da fare**: «2/5» è un pulsante (passo 9.2) dal bordo sottile e tondo, con l'area di tocco di 44 × 44 px. Un tocco apre il foglio «Passi», non «Modifica attività»: il pulsante sta sopra il tocco della card, come «Metti a…» nell'Agenda. Uno scorrimento della card (scorrere per completare, rimandare o eliminare) o, sul computer, un trascinamento la muovono come prima. Per il lettore dello schermo: «Passi, 2 fatti su 5: Preparare la presentazione», e apre un foglio (`aria-haspopup="dialog"`).
 - **Un'attività completata**: «2/5» dice solo come sono finiti i passi, senza pulsante. Per il lettore dello schermo: «Passi: 2 fatti su 5» («1 fatto su 5»).
 - È la stessa card in Focus, nell'Agenda e sul computer.
 
@@ -120,7 +120,7 @@ Le regole sono in [sincronizzazione.md](sincronizzazione.md), sezione «Conflitt
 - La card con «2/5» in Focus e in Agenda; con tutti i passi spuntati, il numero colorato.
 - Un'attività che si ripete, con dei passi: completata, la volta dopo ha gli stessi passi, da fare.
 - Con l'account: i passi aggiunti sull'iPhone arrivano sul computer, e il contrario.
-- (9.2) Un tocco su «2/5» apre il foglio «Passi», mentre uno scorrimento della card la completa o la elimina come prima. Nel foglio le spunte si salvano subito; dopo l'ultimo passo «Completa» completa l'attività, con i punti e «Annulla».
+- (9.2) Un tocco su «2/5» apre il foglio «Passi», mentre uno scorrimento della card la completa, la rimanda o la elimina come prima. Nel foglio le spunte si salvano subito; dopo l'ultimo passo «Completa» completa l'attività, con i punti e «Annulla».
 - (9.2) Nel focus, il cerchio fa comparire il passo dopo; dopo l'ultimo, «Completa» nell'avviso. Il testo del passo apre il foglio per togliere una spunta. Su uno schermo basso (Safari con le sue barre) la schermata resta ferma.
 - (9.2) Con l'account: un passo spuntato sull'iPhone si vede spuntato sul computer, anche con il foglio «Passi» aperto.
 - (9.4, dopo la pubblicazione del server) In «Nuova attività», scritto il titolo, «Dividi in passi» propone dei passi segnati «Proposto»: si cambiano o si tolgono, e si salvano solo con «Aggiungi attività»; chiudendo il foglio senza salvare non resta niente. In «Modifica attività» di un'attività con dei passi, quelli proposti vengono dopo, fino a 10.

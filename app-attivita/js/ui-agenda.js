@@ -912,7 +912,7 @@
     ctx.setEdited(id); // nel mese la card arriva con il bagliore della modifica
     landedId = id;     // nella settimana anche
     if (!ctx.commit(result.tasks)) return false;
-    ctx.showToast(A.moveText(result.previous.date, date, today), {
+    ctx.showToast(A.moveText(result.previous.date, date, today, result.previous.repeat), {
       action: 'Annulla',
       onAction: () => {
         const undo = T.updateTask(ctx.getState().tasks, id, T.editableFields(result.previous));

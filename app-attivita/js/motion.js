@@ -228,6 +228,8 @@
    * - enterFrom: 'above' per entrare dall'alto;
    * - slide: chiave dell'elemento che esce scivolando a destra (eliminazione); slideX: px dello scivolamento, per esempio
    *   negativi per continuare uno scorrimento verso sinistra (vedi makeGhost); exit: 'up' per le altre uscite;
+   * - fly: { key, rect }, l'elemento che esce volando verso `rect`, fuori dalla lista (un'attività rimandata, verso la scheda
+   *   «Agenda»), come una card verso il titolo di «Completate»;
    * - toCollapsed: false per non far volare verso il titolo gli elementi finiti in un <details> chiuso.
    * Si anima il blocco più grande che si muove insieme (vedi planFlip): meno elementi animati, meno lavoro a ogni fotogramma.
    * Restituisce il piano (vedi planFlip), oppure null se non anima nulla.
@@ -262,11 +264,15 @@
       ], { duration: ms('move'), easing: ease('out'), delay, fill: 'backwards' }));
     });
     // Un elemento che sta dentro un altro che esce non ha un fantasma suo: è già nel fantasma del contenitore.
-    // (Il contenitore ridisegnato non contiene più i nodi vecchi dei figli: quelli escono da soli.)
+    // (Il contenitore ridisegnato non contiene più i nodi vecchi dei figli: quelli escono da soli.) Quello che scivola o vola
+    // ce l'ha sempre: l'ultima card di una sezione se ne va come le altre, e l'intestazione sfuma dov'era.
+    const flown = options.fly ? options.fly.key : null;
     const sources = plan.exits.map(({ key }) => before.nodes[key]).filter(Boolean);
     const ghosts = plan.exits
-      .filter(({ key }) => before.nodes[key] && !sources.some(other => other !== before.nodes[key] && other.contains(before.nodes[key])))
-      .map(({ key, to }) => makeGhost(before.nodes[key], before.rects[key], base, to ? after.rects[to] : null, options.slide === key ? 'slide' : options.exit, options.slideX));
+      .filter(({ key }) => before.nodes[key] && (key === flown || key === options.slide ||
+        !sources.some(other => other !== before.nodes[key] && other.contains(before.nodes[key]))))
+      .map(({ key, to }) => makeGhost(before.nodes[key], before.rects[key], base,
+        to ? after.rects[to] : key === flown ? options.fly.rect : null, options.slide === key ? 'slide' : options.exit, options.slideX));
     if (ghosts.length) {
       const fragment = document.createDocumentFragment();
       ghosts.forEach(item => fragment.appendChild(item.el));

@@ -290,6 +290,14 @@ dialog .toast { left: 50%; max-width: calc(100vw - 32px); }
 }
 .agenda-left > .cal { margin: 0; padding-bottom: 8px; /* al posto della maniglia */ }
 .agenda-left > #agenda-unplanned { margin-top: 20px; }
+/* Dove le card sono strette, del pulsante «Domani» resta l'icona (P-014; style.css): in «La tua giornata» sempre, nel giorno
+   dell'Agenda fino a 1359 px */
+#day-side .task__later-pill { padding: 0 8px; }
+#day-side .task__later-day { display: none; }
+@media (max-width: 1359px) {
+  #tab-agenda .task__later-pill { padding: 0 8px; }
+  #tab-agenda .task__later-day { display: none; }
+}
 /* Con una finestra non troppo bassa il calendario resta fermo e scorre solo l'elenco: da ogni card si arriva a ogni giorno */
 @media (min-height: 40em) {
   #tab-agenda > .agenda-left { display: flex; flex-direction: column; overflow: visible; }
