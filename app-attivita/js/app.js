@@ -2019,7 +2019,7 @@
   /** L'id dell'attività nella card dopo questa, nella scheda attiva, o in quella prima; null se non c'è. */
   function neighborOf(id) {
     const ids = Array.from(TABS[activeTab].section.querySelectorAll('.task[data-id]'))
-      .filter(card => card.getClientRects().length) // non quelle di una sezione chiusa
+      .filter(card => card.getClientRects().length && !card.closest('#day-side')) // non quelle di una sezione chiusa, né le copie di «La tua giornata»
       .map(card => card.dataset.id);
     const index = ids.indexOf(id);
     if (index < 0) return null;
@@ -3670,7 +3670,7 @@
 
   agendaCtl = AgendaUI.init({
     getState: () => state,
-    organizeButton: (day, now) => organizeCtl.button(day, now), // «Organizza» accanto a «In giornata» (P-008, passo 8.1)
+    organizeButton: (day, now, options) => organizeCtl.button(day, now, options), // «Organizza» accanto a «In giornata» (P-008, passo 8.1)
     commit,
     buildTask,
     showToast,

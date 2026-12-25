@@ -1,7 +1,8 @@
 /*
- * Test dell'Agenda sul computer nella pagina (js/ui-agenda.js e js/ui-drag.js, P-007 passi 7.1 e 7.2; specifica in
- * docs/computer.md): «La tua giornata» accanto alla lista di Focus, il giorno di oggi disegnato come il giorno dell'Agenda;
- * «Mese | Settimana» e la settimana su sette colonne; trascinare una card con il mouse. Con una scheda Agenda finta che ha
+ * Test dell'Agenda nella pagina (js/ui-agenda.js e js/ui-drag.js, P-007 passi 7.1 e 7.2, P-012 passo 12.4; specifica in
+ * docs/tre-modalita.md e docs/computer.md): gli spazi liberi, «Prossimi giorni» diviso per giorno e «Da pianificare»; sul
+ * computer «La tua giornata» accanto alla lista di Focus, con le ore di oggi disegnate come nell'Agenda, «Mese | Settimana»
+ * e la settimana su sette colonne; trascinare una card con il mouse. Con una scheda Agenda finta che ha
  * gli stessi id di quella vera e con le card finte al posto di quelle di app.js. La finestra larga è finta anche lei
  * (`isWide`, `wideLayout`): la pagina dei test non è larga 1200 px. Per trascinare la scheda finta sta sullo schermo, con
  * qualche regola di stile sua al posto di css/pc.css, perché il mouse finto trovi le card e i giorni (elementFromPoint).
@@ -65,8 +66,11 @@
     side.hidden = true;
     const tab = document.createElement('section');
     tab.id = 'tab-agenda';
+    const left = document.createElement('div');
+    left.id = 'agenda-left';
     const cal = document.createElement('div');
     cal.id = 'cal';
+    left.appendChild(cal);
     const day = document.createElement('section');
     day.id = 'agenda-day';
     const upcoming = document.createElement('section');
@@ -84,7 +88,7 @@
     week.className = 'wk';
     week.hidden = true;
     IDS.forEach(id => {
-      const el = document.createElement(id.endsWith('-list') ? 'ul' : id === 'cal-grid' || id.endsWith('-body') ? 'div' : BUTTONS.includes(id) ? 'button' : 'span');
+      const el = document.createElement(id === 'agenda-unplanned-list' ? 'ul' : id === 'cal-grid' || id.endsWith('-list') || id.endsWith('-body') ? 'div' : BUTTONS.includes(id) ? 'button' : 'span');
       el.id = id;
       if (id === 'cal-grid') el.className = 'cal__grid';
       if (BUTTONS.includes(id)) el.type = 'button';
@@ -97,7 +101,7 @@
     bar.appendChild(nav);
     focus.appendChild(side);
     if (visible) focus.style.display = 'none'; // per trascinare basta l'Agenda, tutta sullo schermo
-    tab.append(bar, week, cal, day, upcoming, unplanned);
+    tab.append(bar, week, left, day, upcoming, unplanned);
     main.append(focus, tab);
     box.appendChild(main);
     document.body.appendChild(box);
@@ -148,7 +152,7 @@
       isActive: () => false, // niente movimenti
       isWide: () => app.wide,
       wideLayout: () => app.wide,
-      organizeButton: (day, now) => (app.organize ? app.organize(day, now) : null) // «Organizza» (P-008): di solito nessuno
+      organizeButton: (day, now, options) => (app.organize ? app.organize(day, now, options) : null) // «Organizza» (P-008): di solito nessuno
     });
     return { ui, app, box, side, el: id => document.getElementById(id) };
   }
@@ -203,16 +207,15 @@
     assert(el('agenda-day-body').children.length > 0, 'l\'Agenda c\'è come sempre');
   });
 
-  sideTest('con la finestra larga è il giorno di oggi dell\'Agenda, uguale, con le chiavi data-flip sue', async ({ ui, app, side, el }) => {
+  sideTest('con la finestra larga ha le ore di oggi, uguali a quelle dell\'Agenda, con le chiavi data-flip sue', async ({ ui, app, side, el }) => {
     const now = todayAt(10);
     app.tasks = dayTasks(utils.toISODate(now));
     ui.render(now);
     assert(!side.hidden, 'si vede');
-    const day = shape(el('agenda-day-body'));
-    assert(day.length > 10, 'il giorno dell\'Agenda ha In giornata e Con orario');
-    assertEqual(shape(el('day-side-body'), 'side:'), day, 'stessi blocchi, righe, card e testi');
-    assertEqual(el('day-side-info').textContent, el('agenda-day-info').textContent);
-    assertEqual(el('day-side-info').textContent, '4 attività · 3 h');
+    const hours = shape(el('agenda-day-body').querySelector('.sched'));
+    assert(hours.length > 10, 'il giorno dell\'Agenda ha «Con orario»');
+    assertEqual(shape(el('day-side-body').querySelector('.sched'), 'side:'), hours, 'stesse righe, card e testi');
+    assertEqual([el('agenda-day-info').textContent, el('day-side-info').textContent], ['4 attività · 3 h', '3 con l\'ora · 2 h 15 min']);
     // Ogni chiave di «La tua giornata» comincia con «side:»: la stessa attività è anche nella lista di Focus
     const keys = Array.from(el('day-side-body').querySelectorAll('[data-flip]'), node => node.dataset.flip);
     assert(keys.length > 5 && keys.every(key => key.startsWith('side:')), keys.join(', '));
@@ -221,12 +224,38 @@
     assert(keys.every(key => !agendaKeys.has(key)), 'nessuna chiave in comune con il giorno dell\'Agenda');
   });
 
+  sideTest('le attività senza ora, che stanno già nella lista accanto, sono una riga sola prima delle ore (P-012)', async ({ ui, app, el }) => {
+    const now = todayAt(10);
+    const today = utils.toISODate(now);
+    const words = () => Array.from(el('day-side-body').children, node => [node.dataset.flip, node.querySelector('.day__loose-words') ? node.querySelector('.day__loose-words').textContent : node.tagName]);
+    app.tasks = dayTasks(today).concat(task('g', 'Email', { date: today, duration: 20 }));
+    ui.render(now);
+    assertEqual(words(), [['side:day:loose', '2 attività senza ora 1 h 5 min · qui accanto'], ['side:day:timed', 'OL']]);
+    const cards = () => Array.from(el('day-side-body').querySelectorAll('.task'), card => card.dataset.id);
+    assertEqual(cards(), ['a', 'b', 'd'], 'solo le card con l\'ora, in ordine d\'ora');
+    assertEqual(Array.from(el('agenda-day-body').querySelectorAll('.task'), card => card.dataset.id), ['c', 'g', 'a', 'b', 'd'], 'nell\'Agenda ci sono tutte');
+    // Tutte con l'ora: la riga non c'è
+    app.tasks = app.tasks.filter(item => item.time || item.date !== today);
+    ui.render(now);
+    assertEqual(words(), [['side:day:timed', 'OL']]);
+    // Niente con l'ora: al posto delle ore una frase, che nomina «Organizza» solo se c'è
+    app.tasks = [task('c', 'Spesa', { date: today, duration: 45 })];
+    ui.render(now);
+    assertEqual([words(), el('day-side-info').textContent], [[['side:day:loose', '1 attività senza ora 45 min · qui accanto'], ['side:day:empty', 'P']], '']);
+    assertEqual(el('day-side-body').querySelector('.day__empty').textContent, A.noHoursText(true, false, today));
+    app.organize = day => Object.assign(document.createElement('button'), { className: 'organize-btn', type: 'button', value: day });
+    ui.render(now);
+    assertEqual(el('day-side-body').querySelector('.day__empty').textContent, A.noHoursText(true, true, today));
+  });
+
   sideTest('«Organizza» (P-008) sta accanto a «In giornata», oggi e nei giorni che vengono, mai in un giorno passato', async ({ ui, app, el }) => {
     const now = todayAt(10);
     const today = utils.toISODate(now);
     const asked = [];
-    app.organize = day => {
+    const inHeader = [];
+    app.organize = (day, at, options) => {
       asked.push(day);
+      inHeader.push(!options || options.inHeader !== false);
       const button = document.createElement('button');
       button.type = 'button';
       button.className = 'organize-btn';
@@ -242,8 +271,9 @@
     assert(head, 'titolo e pulsante insieme');
     assertEqual(Array.from(head.children, child => [child.tagName, child.className]), [['H3', 'day__group'], ['BUTTON', 'organize-btn']]);
     assertEqual([head.firstElementChild.textContent, head.lastElementChild.dataset.organizeDay], ['In giornata', today]);
-    assert(el('day-side-body').querySelector('.day__head > .organize-btn'), 'anche in «La tua giornata», sul computer');
+    assert(el('day-side-body').querySelector('.day__loose > .organize-btn'), 'anche in «La tua giornata», sul computer, nella riga di quelle senza ora');
     assert(asked.length && asked.every(day => day === today), asked.join(', '));
+    assertEqual(inHeader, [true, false], 'accanto al titolo si misura (fit()), nella riga di «La tua giornata» no');
     asked.length = 0;
     ui.step(-1);
     assert(el('agenda-day-body').textContent.includes('Ieri senza ora'), 'ieri, con la sua attività in giornata');
@@ -272,12 +302,14 @@
     app.tasks = [task('r', 'Ieri senza ora', { date: utils.addDays(today, -1) }), task('m', 'Medico', { date: today, time: '15:00' })];
     ui.render(now);
     assertEqual(heads('agenda-day-body'), [['Con orario', 'organize-btn']], 'senza «In giornata», accanto a «Con orario»');
-    assertEqual(heads('day-side-body'), [['Con orario', 'organize-btn']], 'anche in «La tua giornata», sul computer');
+    const late = () => Array.from(el('day-side-body').querySelectorAll('.day__loose'), row => [row.firstElementChild.textContent, row.lastElementChild.className]);
+    assertEqual(late(), [['Qualcosa è in ritardo Con «Organizza» trova posto oggi', 'organize-btn']], 'in «La tua giornata» una riga che lo dice');
     app.tasks = [task('r', 'Ieri senza ora', { date: utils.addDays(today, -1) })];
     ui.render(now);
     assertEqual(heads('agenda-day-body'), [['In giornata', 'organize-btn']], 'nel giorno libero, con il titolo «In giornata»');
     const block = el('agenda-day-body').querySelector('.day__head').parentElement;
     assert(block.querySelector('.day__empty'), 'e sotto la frase del giorno libero');
+    assertEqual([late().length, el('day-side-body').querySelector('.day__empty').textContent], [1, A.emptyText(today, today)], 'e in «La tua giornata» tutte e due');
     ui.step(1);
     assertEqual(heads('agenda-day-body'), [], 'domani niente da mettere in fila: la frase da sola, come prima');
     assert(el('agenda-day-body').firstElementChild.classList.contains('day__empty'));
@@ -346,7 +378,7 @@
     app.wide = true;
     ui.refreshSide();
     assert(!side.hidden && el('day-side-body').children.length > 0, 'disegnata');
-    assertEqual(el('day-side-info').textContent, '4 attività · 3 h', 'oggi');
+    assertEqual(el('day-side-info').textContent, '3 con l\'ora · 2 h 15 min', 'oggi');
     assert(el('agenda-day-body').firstElementChild === day, 'il giorno dell\'Agenda non si rifà');
     app.wide = false;
     ui.refreshSide();
@@ -360,6 +392,96 @@
     assertEqual(el('day-side-body').textContent, 'Giornata libera. Con «Nuova attività» aggiungi qualcosa per oggi.');
     assertEqual(el('day-side-info').textContent, '');
     assertEqual(el('day-side-body').firstElementChild.dataset.flip, 'side:day:empty');
+  });
+
+  /* ---------- Sotto il giorno scelto (P-012, passo 12.4) ---------- */
+
+  /** Un test dell'Agenda con il mese: sul telefono, o sul computer con `wide`. */
+  function monthTest(name, wide, body) {
+    test('Agenda' + (wide ? ' sul computer' : '') + ': ' + name, async () => {
+      const page = start();
+      page.app.wide = wide;
+      try {
+        await body(page);
+      } finally {
+        page.box.remove();
+      }
+    });
+  }
+
+  monthTest('uno spazio libero si vede in due pezzi corti, e il lettore di schermo legge la frase intera', false, async ({ ui, app, el }) => {
+    const now = todayAt(10);
+    app.tasks = dayTasks(utils.toISODate(now));
+    ui.render(now);
+    const free = Array.from(el('agenda-day-body').querySelectorAll('.sched__free'));
+    assertEqual(free.map(box => box.querySelector('.sr-only').textContent), ['Libero dalle 10:00 alle 11:30 · 1 h 30 min', 'Libero dalle 11:45 alle 18:00 · 6 h 15 min']);
+    const seen = free.map(box => box.querySelector('.sched__free-text'));
+    assertEqual(seen.map(text => Array.from(text.children, part => part.textContent)), [['Libero 10:00–11:30', '1 h 30 min'], ['Libero 11:45–18:00', '6 h 15 min']]);
+    assert(seen.every(text => text.getAttribute('aria-hidden') === 'true'), 'non si sente due volte');
+    assertEqual(free.map(box => box.querySelector('.sched__add').getAttribute('aria-label')), ['Aggiungi un\'attività alle 10:00', 'Aggiungi un\'attività alle 11:45']);
+  });
+
+  monthTest('«Prossimi giorni»: un blocco per giorno, con il giorno a sinistra e il mese dove ne comincia un altro', false, async ({ ui, app, el }) => {
+    const now = todayAt(10);
+    const today = utils.toISODate(now);
+    const plus = days => utils.addDays(today, days);
+    app.tasks = [
+      task('b', 'Pacco', { date: plus(1) }),
+      task('a', 'Consegna', { date: plus(1), time: '09:00' }),
+      task('c', 'Dentista', { date: plus(3), time: '10:00', duration: 45 }),
+      task('d', 'Compleanno', { date: plus(400) })
+    ];
+    ui.render(now);
+    const blocks = Array.from(el('agenda-upcoming-list').children);
+    assertEqual(blocks.map(block => block.dataset.flip), ['next:' + plus(1), 'next:' + plus(3), 'next:' + plus(400)]);
+    assertEqual(blocks.map(block => Array.from(block.querySelectorAll('.task'), card => card.dataset.id)), [['a', 'b'], ['c'], ['d']], 'nel giorno, in ordine d\'ora');
+    assertEqual(blocks.map(block => block.querySelector('.sr-only').textContent), [plus(1), plus(3), plus(400)].map(day => A.dayTitle(day, today)), 'il titolo per il lettore di schermo');
+    assertEqual(blocks.map(block => [block.querySelector('.next__name').textContent, block.querySelector('.next__num').textContent]),
+      [['Domani', String(Number(plus(1).slice(8)))], [A.weekdayName(plus(3)), String(Number(plus(3).slice(8)))], [A.weekdayName(plus(400)), String(Number(plus(400).slice(8)))]]);
+    assert(blocks.every(block => block.querySelector('h3 .next__name').getAttribute('aria-hidden') === 'true' && block.querySelector('h3 .next__num').getAttribute('aria-hidden') === 'true'));
+    const month = blocks[2].querySelector('.next__month');
+    assertEqual([month.textContent, month.getAttribute('aria-hidden')], [A.monthTitle(A.monthOf(plus(400))), 'true']);
+    assertEqual(blocks.slice(0, 2).map(block => Boolean(block.querySelector('.next__month'))), A.upcomingDays(A.upcoming(app.tasks, today, today), today).slice(0, 2).map(day => Boolean(day.month)));
+    assertEqual(el('agenda-upcoming-info').textContent, '4 attività · 2 h 15 min');
+    // Il giorno scelto nel calendario sta già sopra, e qui non c'è; senza più niente la sezione sparisce
+    ui.step(1);
+    assertEqual(Array.from(el('agenda-upcoming-list').children, block => block.dataset.flip), ['next:' + plus(3), 'next:' + plus(400)]);
+    app.tasks = [task('b', 'Pacco', { date: plus(1) })];
+    ui.render(now);
+    assert(el('agenda-upcoming').hidden && !el('agenda-upcoming-list').children.length);
+  });
+
+  monthTest('«Da pianificare» resta in fondo sul telefono, nascosta se vuota, con «Metti a…» nella riga della card', false, async ({ ui, app, el }) => {
+    const now = todayAt(10);
+    app.tasks = [task('e', 'Senza giorno')];
+    ui.render(now);
+    assert(el('agenda-unplanned').parentElement === el('tab-agenda') && el('tab-agenda').lastElementChild === el('agenda-unplanned'));
+    const meta = el('agenda-unplanned-list').querySelector('.task__meta');
+    assert(meta.classList.contains('task__meta--plan') && meta.lastElementChild.classList.contains('plan-btn'));
+    assertEqual([meta.lastElementChild.textContent, el('agenda-unplanned-info').textContent], ['Metti a oggi', '1 attività · 30 min']);
+    app.tasks = [];
+    ui.render(now);
+    assert(el('agenda-unplanned').hidden && !el('agenda-unplanned-list').children.length);
+  });
+
+  monthTest('con il mese «Da pianificare» sta sotto il calendario, anche vuota; con la settimana e con la finestra stretta torna in fondo', true, async ({ ui, app, el }) => {
+    const now = todayAt(10);
+    app.tasks = [task('e', 'Senza giorno')];
+    const place = () => [el('agenda-unplanned').parentElement.id, el('agenda-unplanned') === el('agenda-unplanned').parentElement.lastElementChild, el('agenda-unplanned').hidden];
+    ui.render(now);
+    assertEqual(place(), ['agenda-left', true, false]);
+    assert(el('agenda-left').firstElementChild === el('cal'), 'sotto il calendario, anche per Tab e per il lettore di schermo');
+    app.tasks = [];
+    ui.render(now);
+    assertEqual([place(), el('agenda-unplanned-list').textContent, el('agenda-unplanned-info').textContent],
+      [['agenda-left', true, false], 'Nessuna attività senza giorno. Trascinane una qui per toglierle il giorno.', '']);
+    el('view-week').click();
+    assertEqual([place(), el('agenda-unplanned').classList.contains('is-week')], [['tab-agenda', true, false], true]);
+    el('view-month').click();
+    assertEqual([place(), el('agenda-unplanned').classList.contains('is-week')], [['agenda-left', true, false], false]);
+    app.wide = false;
+    ui.render(now);
+    assertEqual(place(), ['tab-agenda', true, true], 'sul telefono, vuota, nascosta');
   });
 
   /* ---------- La settimana sul computer (P-007, passo 7.2) ---------- */

@@ -32,9 +32,10 @@
 
   /**
    * Il pulsante «Organizza» del giorno `date`, oppure null se quel giorno non c'è niente da mettere in fila (o è passato).
-   * Al lettore di schermo dice anche il giorno: «Organizza la giornata di oggi».
+   * Al lettore di schermo dice anche il giorno: «Organizza la giornata di oggi». `inHeader: false`: non sta nella riga di
+   * un titolo ma in una riga sua, che va a capo da sola («La tua giornata»), e fit() non serve.
    */
-  function button(date, now = new Date(clock())) {
+  function button(date, now = new Date(clock()), { inHeader = true } = {}) {
     const today = utils.toISODate(now);
     const session = ctx.focusSession();
     if (!O.candidates(ctx.getState().tasks, date, today, session ? session.taskId : null).length) return null;
@@ -55,7 +56,7 @@
     text.className = 'organize-btn__text';
     text.textContent = 'Organizza';
     btn.append(svg, text);
-    watch(btn);
+    if (inHeader) watch(btn);
     return btn;
   }
 

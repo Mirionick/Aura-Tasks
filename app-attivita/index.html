@@ -412,24 +412,28 @@
       </div>
       <div class="wk" id="wk" role="group" aria-labelledby="wk-title" hidden></div>
 
-      <div class="cal" id="cal" data-flip="agenda-cal">
-        <div class="cal__head">
-          <h2 class="cal__month" id="cal-month" aria-live="polite"></h2>
-          <button class="cal__today" id="cal-today" type="button" hidden><span>Oggi</span></button>
-          <button class="icon-btn cal__nav" id="cal-prev" type="button" aria-label="Mese prima">
-            <svg class="icon cal__back" aria-hidden="true" focusable="false"><use href="#i-arrow-right"></use></svg>
-          </button>
-          <button class="icon-btn cal__nav" id="cal-next" type="button" aria-label="Mese dopo">
-            <svg class="icon" aria-hidden="true" focusable="false"><use href="#i-arrow-right"></use></svg>
+      <!-- Sul computer con «Mese» la colonna di sinistra: il calendario e, sotto, «Da pianificare», che js/ui-agenda.js porta
+           qui (P-012, passo 12.4). Sotto i 1200 px questo contenitore non conta (display: contents) -->
+      <div class="agenda-left" id="agenda-left">
+        <div class="cal" id="cal" data-flip="agenda-cal">
+          <div class="cal__head">
+            <h2 class="cal__month" id="cal-month" aria-live="polite"></h2>
+            <button class="cal__today" id="cal-today" type="button" hidden><span>Oggi</span></button>
+            <button class="icon-btn cal__nav" id="cal-prev" type="button" aria-label="Mese prima">
+              <svg class="icon cal__back" aria-hidden="true" focusable="false"><use href="#i-arrow-right"></use></svg>
+            </button>
+            <button class="icon-btn cal__nav" id="cal-next" type="button" aria-label="Mese dopo">
+              <svg class="icon" aria-hidden="true" focusable="false"><use href="#i-arrow-right"></use></svg>
+            </button>
+          </div>
+          <div class="cal__week" aria-hidden="true"><span>L</span><span>M</span><span>M</span><span>G</span><span>V</span><span>S</span><span>D</span></div>
+          <!-- I giorni sono pulsanti (con data e numero di attività per il lettore di schermo); si scorre anche di lato -->
+          <div class="cal__grid" id="cal-grid" role="group" aria-labelledby="cal-month"></div>
+          <button class="cal__handle" id="cal-handle" type="button" aria-expanded="true" aria-controls="cal-grid">
+            <span class="cal__grip" aria-hidden="true"></span>
+            <span id="cal-handle-text">Solo la settimana</span>
           </button>
         </div>
-        <div class="cal__week" aria-hidden="true"><span>L</span><span>M</span><span>M</span><span>G</span><span>V</span><span>S</span><span>D</span></div>
-        <!-- I giorni sono pulsanti (con data e numero di attività per il lettore di schermo); si scorre anche di lato -->
-        <div class="cal__grid" id="cal-grid" role="group" aria-labelledby="cal-month"></div>
-        <button class="cal__handle" id="cal-handle" type="button" aria-expanded="true" aria-controls="cal-grid">
-          <span class="cal__grip" aria-hidden="true"></span>
-          <span id="cal-handle-text">Solo la settimana</span>
-        </button>
       </div>
 
       <section class="section day" id="agenda-day" aria-labelledby="agenda-day-title" data-flip="agenda-day">
@@ -445,7 +449,7 @@
           <h2 class="section__title" id="agenda-upcoming-title">Prossimi giorni</h2>
           <span class="section__info" id="agenda-upcoming-info"></span>
         </div>
-        <ul class="task-list" id="agenda-upcoming-list"></ul>
+        <div class="next-days" id="agenda-upcoming-list"></div>
       </section>
 
       <section class="section" id="agenda-unplanned" aria-labelledby="agenda-unplanned-title" data-flip="agenda-unplanned" data-drop-unplanned hidden>

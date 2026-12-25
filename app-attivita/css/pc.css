@@ -178,14 +178,30 @@ dialog .toast { left: 50%; max-width: calc(100vw - 32px); }
   padding: 2px 8px 12px;
   overflow-y: auto;
 }
-/* Nella colonna stretta «Libero dalle 12:40 alle 18:00 · 5 h 20 min» va a capo: due righe pari, senza «h» da sola */
-#day-side .sched__free-text { text-wrap: balance; }
+/* Le attività di oggi senza ora, in una riga sola con «Organizza» (P-012, passo 12.4): le card stanno già nella lista */
+.day__loose {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 10px;
+  padding: 10px 12px 10px 14px;
+  border: 1px solid var(--card-border);
+  border-radius: var(--radius);
+  background: var(--surface);
+  box-shadow: var(--shadow-card);
+}
+.day__loose-words { display: grid; flex: 1 1 calc(150 * var(--px)); gap: 1px; min-width: 0; margin: 0; }
+.day__loose-title { font-size: calc(14.5 * var(--px)); font-weight: 700; }
+.day__loose-text { color: var(--text-2); font-size: calc(13 * var(--px)); text-wrap: balance; }
+.day__loose .organize-btn { min-height: 34px; margin: 0; }
+/* «Organizza» sta lì, accanto alle ore: nell'intestazione della lista sarebbe lo stesso pulsante due volte */
+#sections .organize-btn { display: none; }
 /* Le cinque card della musica nella lista, un po' più strette che sotto la colonna del telefono: qualche px in più per il
    nome, così «Ambient» resta intero a 1200 px anche con la spaziatura del testo di WCAG 1.4.12 */
 .music__list { gap: 6px; }
 .mood { padding-inline: 8px; }
 
-/* ---------- Agenda: il calendario fermo a sinistra, la barra, il giorno scelto e il resto a destra ---------- */
+/* ---------- Agenda: a sinistra, fermi, il calendario e «Da pianificare»; a destra la barra, il giorno scelto e il resto ---------- */
 
 #tab-agenda {
   display: grid;
@@ -195,12 +211,29 @@ dialog .toast { left: 50%; max-width: calc(100vw - 32px); }
   align-items: start;
 }
 #tab-agenda > * { grid-column: 2; }
-#tab-agenda > .cal {
+#tab-agenda > .agenda-left {
+  display: block;
   position: sticky;
-  top: 20px;
+  top: 18px;
   grid-column: 1;
   grid-row: 1 / -1;
-  padding-bottom: 8px; /* al posto della maniglia */
+  max-height: calc(100vh - 38px);
+  margin: calc(-16px - var(--cta-h) / 2) -8px 0; /* come il calendario sul telefono; 2 e 8 px in più per le ombre */
+  padding: 2px 8px 12px;
+  overflow-y: auto;
+}
+.agenda-left > .cal { margin: 0; padding-bottom: 8px; /* al posto della maniglia */ }
+.agenda-left > #agenda-unplanned { margin-top: 20px; }
+/* Con una finestra non troppo bassa il calendario resta fermo e scorre solo l'elenco: da ogni card si arriva a ogni giorno */
+@media (min-height: 40em) {
+  #tab-agenda > .agenda-left { display: flex; flex-direction: column; overflow: visible; }
+  .agenda-left > .cal { flex: none; }
+  .agenda-left > #agenda-unplanned { display: flex; flex: 0 1 auto; flex-direction: column; min-height: 0; }
+  .agenda-left #agenda-unplanned-list { min-height: 0; margin: 0 -8px; padding: 2px 8px 12px; overflow-y: auto; }
+}
+.unplanned-empty__tip { display: none; }
+@media (any-pointer: fine) {
+  .unplanned-empty__tip { display: inline; } /* con il dito non si trascina */
 }
 /* «Solo la settimana» lascia il posto a «Mese | Settimana»: sul computer il calendario ha sempre tutto il mese */
 .cal__handle { display: none; }

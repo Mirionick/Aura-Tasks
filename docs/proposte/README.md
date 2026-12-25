@@ -43,6 +43,6 @@ Lo scheletro di un file:
 - [P-009 v5 — I passi di un'attività e «Dividi in passi»](P-009.md)
 - [P-010 v8 — Le note di un'attività, «Cerca» e «Condividi ad Aura»](P-010.md)
 - [P-011 v6 — Aura capisce come parli](P-011.md)
-- [P-012 v4 — Aura perfetta: il giro completo](P-012.md)
+- [P-012 v5 — Aura perfetta: il giro completo](P-012.md)
 
 **P-001 v2**, il protocollo di lavoro tra gli agenti, è stata approvata prima che esistesse questa cartella: la sua approvazione è in [decisioni.md](../decisioni.md) e ciò che stabilisce è in [AGENTS.md](../../AGENTS.md).
