@@ -205,8 +205,8 @@
     if (/^mezz/.test(said)) return 30;
     if (/^un paio/.test(said)) return 120;
     if (/^\d+[.,]/.test(said)) return Math.round(parseFloat(said.replace(',', '.')) * 60);
-    const hours = /^(un'|\d+|[a-z]+?) ?(?:orett[ae]|or[ae]|h) ?(?:e (.+)|(\d{1,2}).*)?$/.exec(said);
-    if (hours) return toNumber(hours[1].replace('\'', '')) * 60 + (hours[2] ? minutesSaid(hours[2]) : Number(hours[3] || 0));
+    const hours = /^(\d+|[a-z]+?)'? ?(?:orett[ae]|or[ae]|h) ?(?:e (.+)|(\d{1,2}).*)?$/.exec(said); // «un'ora», «2 ore e 15», «1h30»
+    if (hours) return toNumber(hours[1]) * 60 + (hours[2] ? minutesSaid(hours[2]) : Number(hours[3] || 0));
     return toNumber(/^(\d+|[a-z]+?) ?(?:minuti|minuto|min|m|')$/.exec(said)[1]);
   }
 
