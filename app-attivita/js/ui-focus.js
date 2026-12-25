@@ -9,9 +9,10 @@
 (function (Aura) {
   'use strict';
 
-  const { utils, tasks: T, steps: ST, suggest: SG, focus: F, challenges: C, storage, motion: M } = Aura;
+  const { utils, lists: L, tasks: T, steps: ST, suggest: SG, focus: F, challenges: C, storage, motion: M } = Aura;
 
   const byId = id => document.getElementById(id);
+  const PAUSE = 'Una pausa ☕?'; // niente da proporre
   const TICK_MS = 250;           // aggiornamento del tempo, solo a pagina visibile (il tempo vero viene da Date.now())
   const RING = 2 * Math.PI * 54; // lunghezza dell'anello: r = 54 nel viewBox (vedi .focus__arc in style.css)
   const LATE_CHIME_MS = 5000;    // se la fine è passata da più di così (pagina nascosta), niente suono al ritorno
@@ -33,12 +34,15 @@
   let forced = null; // la più breve, proposta a mano quando non c'è niente di adatto
   let saidChoice = null; // tempo ed energia detti all'assistente ({ minutes, energy }): valgono finché il foglio è aperto
   let asked = false; // tempo o energia scelti adesso, in questo foglio: allora valgono anche per un'attività al suo momento
+  let everywhere = false; // con una lista scelta (P-013, passo 13.2), le proposte da tutte le liste finché il foglio è aperto
   let shownProposal = null; // attività della proposta principale mostrata adesso
   let ruleReason = false;   // il motivo mostrato è quello delle regole, e non quello della striscia o dell'IA
   let noneAction = null;    // cosa fa il pulsante del messaggio «niente da proporre»
 
   /** La scelta che vale adesso: quella detta all'assistente in questo foglio, altrimenti l'ultima salvata. */
   const currentChoice = () => saidChoice || ctx.getPrefs().suggest;
+  /** La lista da cui vengono le proposte: quella scelta in Focus e nell'Agenda; null, tutte. */
+  const proposalList = () => (everywhere ? null : ctx.shownList());
 
   /**
    * Apre il foglio. Opzioni (dalla striscia): taskId e reason fissano la proposta su quella già scritta nella striscia,
@@ -51,6 +55,7 @@
     forced = null;
     saidChoice = null;
     asked = false;
+    everywhere = false;
     syncChoice();
     updateSuggestion();
     if (ctx.onSuggestOpening) ctx.onSuggestOpening(); // l'assistente azzera la sua parte del foglio (js/ui-assistant.js)
@@ -83,13 +88,34 @@
     updateSuggestion();
   }
 
+  /** «Solo «Lavoro»», quando in Focus e nell'Agenda è scelta una lista: premuta, le proposte vengono da lei. */
+  function syncOnly() {
+    const list = ctx.shownList();
+    els.suggestOnly.hidden = !list;
+    if (!list) return;
+    els.suggestOnlyButton.textContent = 'Solo «' + list.name + '»';
+    els.suggestOnlyButton.dataset.color = L.colorOf(list);
+    els.suggestOnlyButton.setAttribute('aria-pressed', String(!everywhere));
+  }
+
+  /** Le proposte da tutte le liste (`all`), o di nuovo solo da quella scelta: si ricomincia da capo. */
+  function lookEverywhere(all) {
+    everywhere = all;
+    excluded = [];
+    first = null;
+    firstReason = null;
+    forced = null;
+    updateSuggestion();
+  }
+
   /** Ricalcola la proposta (logica in js/suggest.js) e la mostra; senza proposte, un messaggio gentile. */
   function updateSuggestion() {
     const state = ctx.getState();
     const now = Date.now();
     const today = utils.todayISO(now);
     const { minutes, energy } = currentChoice();
-    let result = SG.suggest(state.tasks, { minutes, energy, today, now, strict: asked, exclude: excluded, first });
+    const list = proposalList();
+    let result = SG.suggest(state.tasks, { minutes, energy, today, now, strict: asked, exclude: excluded, first, list });
 
     const forcedTask = forced && state.tasks.find(task => task.id === forced && !task.done);
     ruleReason = false;
@@ -103,8 +129,9 @@
     els.suggestNone.hidden = Boolean(result.best);
     shownProposal = result.best ? result.best.task : null;
     showAhead(now, today);
-    if (result.best) showProposal(result.best, result.alternatives, today);
-    else showNoProposal(result.fallback);
+    syncOnly();
+    if (result.best) showProposal(result.best, result.alternatives, today, list);
+    else showNoProposal(result.fallback, list, SG.countNow(state.tasks, today, now) > 0);
   }
 
   /** «Alle 11:00 hai «Riunione con Luca»», sotto il tempo: la prossima attività con un orario, se comincia entro 2 ore. */
@@ -130,7 +157,8 @@
     if (reason !== els.suggestReason.textContent) els.suggestReason.textContent = reason;
   }
 
-  function showProposal(best, alternatives, today) {
+  /** La proposta, con due alternative. La lista dell'attività si dice se ne ha una, e se non è già quella scelta (`list`). */
+  function showProposal(best, alternatives, today, list) {
     const { task } = best;
     els.suggestReason.textContent = best.reason;
     els.suggestTitle.textContent = task.title;
@@ -144,6 +172,12 @@
     els.suggestWhen.classList.toggle('meta--overdue', Boolean(late) || T.isTimePassed(task, Date.now())); // rossa anche l'ora già passata
     const label = late ? utils.formatDateLabel(task.date, today) : '';
     els.suggestWhenText.textContent = late ? 'In ritardo · ' + label.charAt(0).toLowerCase() + label.slice(1) : 'Oggi alle ' + task.time;
+    const its = L.ofTask(ctx.getState().lists, task);
+    els.suggestList.hidden = !its || its === list;
+    if (!els.suggestList.hidden) {
+      els.suggestList.dataset.color = L.colorOf(its);
+      els.suggestListText.textContent = its.name;
+    }
 
     els.suggestAltsBox.hidden = alternatives.length === 0;
     els.suggestAlts.replaceChildren(...alternatives.map(item => {
@@ -165,15 +199,19 @@
     }));
   }
 
-  /** Niente da proporre: perché, e che cosa fare al posto della proposta (vedi fallback in js/suggest.js). */
-  function showNoProposal(fallback) {
+  /**
+   * Niente da proporre: { title, text, action }, cioè perché, e che cosa fare al posto della proposta (vedi fallback in
+   * js/suggest.js). `list` è la lista da cui vengono le proposte, o null; `others` dice se da fare adesso, in tutte le
+   * liste, c'è qualcosa.
+   */
+  function noneWords(fallback, list, others) {
     const kind = fallback ? fallback.kind : 'rest';
-    let title = 'Una pausa ☕?';
+    let title = PAUSE;
     let text = 'Per adesso non c\'è niente da fare: goditi una pausa.';
     let action = null;
     if (kind === 'exhausted') {
       title = 'Le hai viste tutte';
-      text = 'Non ci sono altre proposte con questo tempo e questa energia.';
+      text = 'Non ci sono altre proposte ' + (list ? 'in «' + list.name + '» ' : '') + 'con questo tempo e questa energia.';
       action = { label: 'Ricomincia', run: () => { excluded = []; updateSuggestion(); } };
     } else if (kind === 'more-time') {
       const minutes = fallback.minutes;
@@ -186,7 +224,16 @@
         utils.formatDuration(fallback.task.duration) + ', energia ' + T.ENERGY[fallback.task.energy].label.toLowerCase() + ').';
       const id = fallback.task.id;
       action = { label: 'Proponimela lo stesso', run: () => { forced = id; updateSuggestion(); } };
+    } else if (list && others) {
+      title = 'In «' + list.name + '» niente, per adesso';
+      text = 'Nelle altre liste c\'è qualcosa da fare.';
+      action = { label: 'Guarda in tutte le liste', run: () => lookEverywhere(true) };
     }
+    return { title, text, action };
+  }
+
+  function showNoProposal(fallback, list, others) {
+    const { title, text, action } = noneWords(fallback, list, others);
     els.suggestNoneTitle.textContent = title;
     els.suggestNoneText.textContent = text;
     els.suggestNoneAction.hidden = !action;
@@ -220,8 +267,13 @@
 
   /* ---------- Per l'assistente (js/ui-assistant.js) ---------- */
 
-  /** La proposta dell'IA (già controllata: è tra le candidate) diventa quella del foglio, con il suo motivo. */
+  /**
+   * La proposta dell'IA (già controllata: è tra le candidate) diventa quella del foglio, con il suo motivo. L'IA guarda
+   * tutte le liste: se la sua è fuori da quella scelta, da lì in poi lo fa anche il foglio.
+   */
   function showSuggested({ taskId, reason = null }) {
+    const task = ctx.getState().tasks.find(item => item.id === taskId);
+    if (task && !L.isShown(task, ctx.shownList())) everywhere = true;
     first = taskId;
     firstReason = reason;
     forced = null;
@@ -240,12 +292,20 @@
     updateSuggestion();
   }
 
-  /** La proposta delle regole per la striscia: con l'ultima scelta salvata e senza caso, così è sempre la stessa. */
+  /**
+   * La proposta delle regole per la striscia: { title, task, reason }, con l'ultima scelta salvata, dalla lista scelta e senza
+   * caso, così è sempre la stessa. Se non ce n'è una `task` è null e il titolo è una pausa; con una lista scelta è quello
+   * che poi dice il foglio, perché una lista ha poche attività e le altre possono averne.
+   */
   function ruleProposal() {
+    const { tasks } = ctx.getState();
     const now = Date.now();
+    const today = utils.todayISO(now);
+    const list = ctx.shownList();
     const { minutes, energy } = ctx.getPrefs().suggest;
-    const best = SG.suggest(ctx.getState().tasks, { minutes, energy, today: utils.todayISO(now), now, random: () => 0.5 }).best;
-    return best ? { task: best.task, reason: best.reason } : null;
+    const { best, fallback } = SG.suggest(tasks, { minutes, energy, today, now, list, random: () => 0.5 });
+    if (best) return { title: best.task.title, task: best.task, reason: best.reason };
+    return { title: list ? noneWords(fallback, list, SG.countNow(tasks, today, now) > 0).title : PAUSE, task: null, reason: null };
   }
 
   /** Dopo una modifica fatta dall'assistente con il foglio aperto: la proposta si ricalcola. */
@@ -696,6 +756,7 @@
     [
       'suggestSheet:suggest-sheet', 'suggestHeading:suggest-sheet-title', 'suggestMinutes:suggest-minutes', 'suggestSaid:suggest-said',
       'suggestAhead:suggest-ahead', 'suggestAheadText:suggest-ahead-text',
+      'suggestOnly:suggest-only', 'suggestOnlyButton:suggest-only-button', 'suggestList:suggest-list', 'suggestListText:suggest-list-text',
       'suggestResult:suggest-result', 'suggestReason:suggest-reason', 'suggestTitle:suggest-title',
       'suggestWhen:suggest-when', 'suggestWhenText:suggest-when-text', 'suggestDuration:suggest-duration',
       'suggestEnergy:suggest-energy', 'suggestEnergyText:suggest-energy-text', 'suggestStart:suggest-start',
@@ -733,6 +794,7 @@
     els.suggestSheet.addEventListener('change', event => {
       if (event.target.name === 'suggest-energy') saveChoice({ energy: event.target.value });
     });
+    els.suggestOnlyButton.addEventListener('click', () => lookEverywhere(!everywhere));
     els.suggestStart.addEventListener('pointerdown', prepareAudio);
     els.suggestStart.addEventListener('click', onStartFromSuggestion);
     els.suggestDone.addEventListener('click', onDoneFromSuggestion);

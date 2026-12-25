@@ -16,7 +16,7 @@
 (function (Aura) {
   'use strict';
 
-  const { utils, assistant: A, suggest: SG, storage, remote: R, reminders: RM, motion: M, nlp } = Aura;
+  const { utils, lists: L, assistant: A, suggest: SG, storage, remote: R, reminders: RM, motion: M, nlp } = Aura;
 
   const byId = id => document.getElementById(id);
   const els = {};
@@ -27,7 +27,6 @@
 
   const TEXTS = {
     kicker: 'Cosa faccio adesso?',
-    pause: 'Una pausa ☕?',
     emptyKicker: 'Aura',
     emptyTitle: 'Dimmi cosa devi fare',
     openKicker: 'Per cominciare ti propongo:',
@@ -67,7 +66,8 @@
   let fadeTimer = null;
 
   /**
-   * Scrive la striscia. `focusCount` è il numero di sezioni di Focus (0 = lista vuota).
+   * Scrive la striscia. `focusCount` è il numero di sezioni di Focus (0 = lista vuota), con tutte le liste: così scegliendone
+   * una (P-013, passo 13.2) la striscia non sparisce; la proposta invece viene da quella.
    * Spenta o senza consenso: la proposta delle regole, e solo se c'è qualcosa in Focus.
    * Accesa: sempre visibile; a lista vuota invita a scrivere; con una proposta dell'IA ancora valida mostra quella.
    * Mentre Aura si presenta, e la sera, la striscia dice la frase di Aura (js/ui-avatar.js) e si vede sempre.
@@ -79,7 +79,7 @@
     const override = ctx.stripOverride ? ctx.stripOverride() : null;
     els.row.hidden = !override && !active && focusCount === 0;
     let kicker = TEXTS.kicker;
-    let title = TEXTS.pause;
+    let title = '';
     let shown = null;
     if (override) {
       kicker = override.kicker;
@@ -95,10 +95,8 @@
         shown = { taskId: ai.task.id, reason: ai.reason };
       } else {
         const rule = focusCtl.ruleProposal();
-        if (rule) {
-          title = rule.task.title;
-          shown = { taskId: rule.task.id, reason: null };
-        }
+        title = rule.title;
+        if (rule.task) shown = { taskId: rule.task.id, reason: null };
       }
     }
     stripShown = shown;
@@ -127,7 +125,7 @@
     if (!aiStrip) return null;
     const now = Date.now();
     const { minutes, energy } = ctx.getPrefs().suggest;
-    const task = SG.stillGood(ctx.getState().tasks, aiStrip.taskId, { minutes, energy, today: utils.todayISO(now), now });
+    const task = SG.stillGood(ctx.getState().tasks, aiStrip.taskId, { minutes, energy, today: utils.todayISO(now), now, list: ctx.shownList() });
     return task ? { task, say: aiStrip.say, reason: aiStrip.reason } : null;
   }
 
@@ -176,12 +174,13 @@
    */
   async function openProposal() {
     if (openRunning || !isActive() || !online() || document.visibilityState !== 'visible') return;
-    const state = ctx.getState();
     const now = Date.now();
     const choice = ctx.getPrefs().suggest;
     const today = utils.todayISO(now);
-    if (!SG.candidates(state.tasks, { minutes: choice.minutes, energy: choice.energy, today, now }).length) return; // niente da proporre
-    const { payload, refs } = A.buildRequest(state.tasks, { kind: 'open', now, context: choice });
+    // Con una lista scelta (P-013, passo 13.2) l'IA riceve solo le sue attività, e quelle al loro momento di qualunque lista
+    const tasks = ctx.getState().tasks.filter(task => SG.inList(task, ctx.shownList(), today, now));
+    if (!SG.candidates(tasks, { minutes: choice.minutes, energy: choice.energy, today, now }).length) return; // niente da proporre
+    const { payload, refs } = A.buildRequest(tasks, { kind: 'open', now, context: choice });
     const key = A.openKey(payload, now);
     if (A.canReuseOpen(store.open, key, now)) {
       aiStrip = { taskId: store.open.taskId, say: store.open.say, reason: store.open.reason };
@@ -501,7 +500,7 @@
     if (plan.context) focusCtl.setSessionChoice(plan.context.use, plan.context.save);
     if (plan.auto.length) {
       const applied = applyAuto(plan.auto, { now, origin, said: text });
-      applied.log.forEach(entry => rows.push(doneRow(A.describeDone(entry, today), () => undo([entry], { quiet: true }))));
+      applied.log.forEach(entry => rows.push(doneRow(A.describeDone(entry, today) + outsideNote([entry]), () => undo([entry], { quiet: true }))));
       done.push(...applied.log);
       did.push(...applied.did);
     }
@@ -528,6 +527,18 @@
     save();
     renderStrip();
     if (voiceCtl) voiceCtl.reply(reply, { spoken: origin === 'voice' });
+  }
+
+  /**
+   * «, fuori da «Lavoro»», in fondo a un'aggiunta fatta da Aura quando in Focus e nell'Agenda è scelta quella lista
+   * (P-013, passo 13.2): lì l'attività non si vede. `entries` sono righe dell'elenco; '' se si vede.
+   */
+  function outsideNote(entries) {
+    const list = ctx.shownList();
+    const added = entries.filter(entry => entry.type === 'add').map(entry => entry.taskId);
+    if (!list || !added.length) return '';
+    const { tasks } = ctx.getState();
+    return tasks.some(task => added.includes(task.id) && L.isShown(task, list)) ? '' : ', fuori da «' + list.name + '»';
   }
 
   /** Applica le azioni automatiche: un commit solo, le righe nell'elenco. */
@@ -642,7 +653,7 @@
       focusCtl.refreshSuggestion();
       const after = T.editableFields(task);
       return {
-        message: 'Aggiunta.',
+        message: 'Aggiunta' + outsideNote([{ type: 'add', taskId: task.id }]) + '.',
         undo: () => {
           const now = ctx.getState().tasks.find(item => item.id === task.id);
           if (!now || now.done || JSON.stringify(T.editableFields(now)) !== JSON.stringify(after)) return false;
@@ -773,7 +784,7 @@
       // (un avviso in basso starebbe sotto il foglio).
       focusCtl.openSuggest(); // l'apertura azzera frase e righe (sheetOpening), poi arrivano quelle della casella
       els.asks.replaceChildren(
-        ...autoLog.map(entry => doneRow(A.summarizeDone([entry], today, entry.origin), () => undo([entry], { quiet: true }))),
+        ...autoLog.map(entry => doneRow(A.summarizeDone([entry], today, entry.origin) + outsideNote([entry]), () => undo([entry], { quiet: true }))),
         ...asks.map(entry => askRow(entry, today))
       );
       const from = A.fromPrefix(A.inboxOrigin(autoLog.map(entry => entry.origin).concat(askedFrom)));
@@ -781,7 +792,7 @@
     } else if (autoLog.length) {
       const from = A.inboxOrigin(autoLog.map(entry => entry.origin));
       const silent = silentAlert(autoLog);
-      const summary = [A.summarizeDone(autoLog, today, from), silent].filter(Boolean).join('. ');
+      const summary = [A.summarizeDone(autoLog, today, from) + outsideNote(autoLog), silent].filter(Boolean).join('. ');
       ctx.showToast(summary, { action: 'Annulla', duration: silent ? 7000 : 0, onAction: () => undo(autoLog) });
     }
     renderStrip();

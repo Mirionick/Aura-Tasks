@@ -47,13 +47,14 @@ Per oggi 6 · Tempo 3 h · Fatte oggi 1
   - Le alternative si calcolano senza di lei. Il pizzico di caso torna solo con «Un'altra proposta».
   - Se nel frattempo l'attività è stata completata o eliminata, il foglio ricalcola.
 - **Con l'assistente acceso** la striscia c'è sempre, anche a lista vuota. Allora dice «Dimmi cosa devi fare», e un tocco apre il foglio «Aura» con il campo pronto per scrivere (scelta dell'utente, 12 novembre 2026).
-- **Con l'assistente spento, o prima del consenso** (scelta dell'utente, 12 novembre 2026): la riga piccola dice «Cosa faccio adesso?» e la riga grande il titolo della proposta delle regole; senza proposta, «Una pausa ☕?». Nessun microfono e nessuna richiesta di rete. A lista vuota la striscia è nascosta, come il pulsante di prima.
+- **Con l'assistente spento, o prima del consenso** (scelta dell'utente, 12 novembre 2026): la riga piccola dice «Cosa faccio adesso?» e la riga grande il titolo della proposta delle regole; senza proposta, «Una pausa ☕?» (con una lista scelta, quello che poi dice il foglio: [liste.md](liste.md)). Nessun microfono e nessuna richiesta di rete. A lista vuota la striscia è nascosta, come il pulsante di prima.
 - **Dal passo 2 di P-002** la striscia sta in una riga con il volto di Aura, a sinistra, che prende il posto della bussola (◎ nel disegno qui sopra): la striscia resta di 48 px. Toccando il volto si apre il foglio «Aura» con «Cosa devo ricordarti?» e il campo pronto. Mentre Aura si presenta e la sera, la striscia dice le frasi del volto e il tocco fa ciò che dicono (vedi [aura-volto.md](aura-volto.md)).
 
 ### Apertura veloce
 - **Primo disegno**: nessuna richiesta di rete. La proposta delle regole (`Aura.suggest.suggest()`, con l'ultima scelta di tempo ed energia e senza il pizzico di caso) compare subito.
 - **Richiesta all'IA**: parte dopo il caricamento, a pagina visibile. Se la risposta arriva entro 4 secondi e l'utente non ha toccato la striscia, il testo cambia con una dissolvenza (solo `opacity`). La striscia ha altezza fissa: nessuna card si sposta.
 - **Che cosa conta come apertura** (scelta dell'utente, 12 novembre 2026): il caricamento della pagina e il ritorno in Aura dopo almeno 30 minuti, la stessa soglia dell'ultima scheda (`LAST_TAB_MS`).
+- **Con una lista scelta** (P-013, passo 13.2; [liste.md](liste.md)) all'IA vanno solo le sue attività, e quella al suo momento di qualunque lista; mai il nome della lista.
 - **Se arriva tardi**, o la striscia è già stata toccata: sotto il dito non cambia niente. La risposta resta come copia per la prossima apertura.
 - **Risparmio**: con la stessa lista e la stessa parte della giornata si riusa la risposta salvata, per 3 ore. Al massimo 8 richieste automatiche al giorno per dispositivo.
   - «Stessa parte della giornata» sono le fasce del saluto: mattina (5–12), pomeriggio (12–18), sera.
@@ -361,7 +362,7 @@ Codice in `server/`, sullo stesso Worker di promemoria e Siri.
 - **`js/ui-voice.js`** (passo 2): il microfono del foglio, il volto tenuto premuto, la registrazione (MediaRecorder, limite, chiusura del microfono), la voce del telefono e «Ascolta». Riceve da `ui-assistant.js` ciò che serve con `Aura.voiceUI.init()`.
 - **`js/ui-assistant.js`** (passo 1): striscia, campo nel foglio (dal passo 2 con il microfono di `ui-voice.js`, a cui passa la frase capita, «Hai detto» e la risposta da dire), primo uso, foglio «Assistente», conferme, elenco, proposta all'apertura, frasi di Siri. Riceve da `app.js` ciò che serve con `Aura.assistantUI.init()`, come `Aura.focusUI.init()`. Dal passo 2 di P-002 dà al volto di Aura (`js/avatar.js` e `js/ui-avatar.js`, vedi [aura-volto.md](aura-volto.md)) `openWith({ say })`, `answer()` e `consent()`, e gli chiede che cosa scrivere nella striscia mentre Aura si presenta e la sera. Dal passo 2 gli dà anche `voiceTookTap()` (il volto è stato tenuto premuto: il clic che segue è già gestito) e `voiceCanRecord()` (il tour dice del volto tenuto premuto solo dove si può registrare).
 - **«Dividi in passi»** (P-009, passo 9.4; vedi [passi.md](passi.md)): in `js/assistant.js` `buildStepsRequest` (solo titolo, durata ed energia, con la sigla `t1`), `stepsFrom` (i passi di `t1` nella risposta, ripuliti, da 2 a 8), le voci `steps` di `planReply` (sempre domande; con `none` quando non ne resta nessuno da aggiungere, e allora la frase è dell'app), `applySteps` e `undoSteps`, `TEXTS.split`; in `js/ui-assistant.js` `splitSteps(fields)` per il pulsante del foglio dell'attività (`createSplit` in `js/ui-steps.js`), la riga con l'elenco e «Aggiungi i passi» (`confirmSteps`), e le frasi della casella, che lasciano fuori i passi.
-- **`js/ui-focus.js`**: il foglio resta suo. `openSuggest({ taskId, reason })` lo apre sull'attività della striscia; `showSuggested()` mostra una proposta dell'IA e i minuti detti («· hai detto 40 minuti»); `ruleProposal()` dà alla striscia la proposta delle regole, senza caso.
+- **`js/ui-focus.js`**: il foglio resta suo. `openSuggest({ taskId, reason })` lo apre sull'attività della striscia; `showSuggested()` mostra una proposta dell'IA e i minuti detti («· hai detto 40 minuti»); `ruleProposal()` dà alla striscia la proposta delle regole, senza caso, e il titolo quando non ce n'è una. Con una lista scelta (P-013, passo 13.2) la proposta viene da lei; se quella dell'IA è di un'altra lista, il foglio guarda in tutte.
 - **`js/suggest.js`**: `candidates()` e l'opzione `first` di `suggest()` (vedi [tre-modalita.md](tre-modalita.md)).
 - **`js/nlp.js`**: `parseDetails()`, cioè `parseTaskText()` più `dateSaid` (la frase nomina un giorno?), per la regola dell'ora senza giorno.
 - **`js/remote.js`**: le due richieste nuove.
@@ -704,7 +705,7 @@ Sull'iPhone, nell'elenco finale:
 
 | Scelta | Decisione |
 |---|---|
-| Striscia con l'assistente spento o prima del consenso | riga piccola «Cosa faccio adesso?», riga grande il titolo della proposta delle regole; senza proposta «Una pausa ☕?» |
+| Striscia con l'assistente spento o prima del consenso | riga piccola «Cosa faccio adesso?», riga grande il titolo della proposta delle regole; senza proposta «Una pausa ☕?»; con una lista scelta che non ha niente per adesso «In «Studio» niente, per adesso» |
 | Lista vuota con l'assistente acceso | la striscia c'è e dice «Dimmi cosa devi fare»; un tocco apre il foglio «Aura» con il campo pronto |
 | Che cosa conta come apertura | il caricamento e il ritorno in Aura dopo almeno 30 minuti, sempre con la copia di 3 ore e il tetto di 8 al giorno |
 | Dalla striscia al foglio | il foglio si apre con la stessa attività e lo stesso motivo della striscia; il caso torna solo con «Un'altra proposta» |

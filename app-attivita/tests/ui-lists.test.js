@@ -47,12 +47,12 @@
       node('button', { id: 'list-submit', attrs: { type: 'submit' } }, [node('span', { id: 'list-submit-icon' }), node('span', { id: 'list-submit-text' })])
     ])]);
     const all = node('dialog', { id: 'lists-sheet' }, [
-      node('h2', { id: 'lists-sheet-title', attrs: { tabindex: '-1' } }), node('p', { id: 'lists-empty' }), node('ul', { id: 'lists-rows' }),
+      node('h2', { id: 'lists-sheet-title', attrs: { tabindex: '-1' } }), node('p', { id: 'lists-empty' }), node('ul', { id: 'lists-rows' }), node('p', { id: 'lists-drag', attrs: hidden }),
       button('lists-add', 'Nuova lista'), node('p', { id: 'lists-full', attrs: hidden })
     ]);
     const box = node('div', {}, [fold, all, sheet, template()]);
     document.body.appendChild(box);
-    const page = { state: { lists, tasks }, toasts: [], saves: 0, box, el: id => document.getElementById(id) };
+    const page = { state: { lists, tasks }, toasts: [], saves: 0, made: [], box, el: id => document.getElementById(id) };
     const row = F.createFold(fold);
     row.open(); // chiusa, le scelte non prendono il fuoco
     page.ui = UI.init({
@@ -73,7 +73,8 @@
       setupSheet: () => {},
       setAutofocus: () => {},
       showPart: () => {},
-      fold: row
+      fold: row,
+      onMade: id => page.made.push(id)
     });
     page.chips = () => Array.from(page.el('list-chips').children, chip => chip.textContent + (chip.getAttribute('aria-pressed') === 'true' ? '*' : ''));
     page.pick = text => Array.from(page.el('list-chips').children).find(chip => chip.textContent === text).click();
@@ -210,7 +211,7 @@
   pageTest('Le tue liste: quante attività, modificare con «Annulla»', { lists: [CASA, LAVORO], tasks: [task('a', 'casa'), task('b', 'casa'), task('c')] }, page => {
     page.ui.open();
     assertEqual(page.rows(), ['Casa: 2 da fare', 'Lavoro: Niente da fare']);
-    assertEqual([page.el('lists-empty').hidden, page.el('lists-rows').hidden], [true, false]);
+    assertEqual([page.el('lists-empty').hidden, page.el('lists-rows').hidden, page.el('lists-drag').hidden], [true, false, false]);
     page.el('lists-rows').querySelector('[data-list="casa"]').click();
     assertEqual([page.el('list-sheet-title').textContent, page.el('list-name').value, page.color(), page.el('list-delete').hidden, page.el('list-kept').hidden, page.el('list-names').hidden],
       ['Modifica lista', 'Casa', 'orange', false, false, true]);
@@ -244,10 +245,40 @@
     page.el('lists-rows').querySelector('[data-list="casa"]').click();
     page.state = { ...page.state, lists: [] }; // eliminata in un'altra scheda
     page.ui.render();
-    assertEqual([page.el('lists-empty').hidden, page.el('lists-rows').hidden], [false, true]);
+    assertEqual([page.el('lists-empty').hidden, page.el('lists-rows').hidden, page.el('lists-drag').hidden], [false, true, true]);
     page.write('Nido');
     page.submit();
     assertEqual([page.saves, page.toasts.map(toast => toast.message)], [0, ['Questa lista non c\'è più']]);
+  });
+
+  /* ---------- Con una lista scelta (passo 13.2) ---------- */
+
+  pageTest('Lista: con una lista scelta in Focus un\'attività nuova la propone, e si può togliere', { lists: [CASA, LAVORO] }, page => {
+    const { picker } = page.ui;
+    picker.load(null, LAVORO);
+    assertEqual([page.chips(), page.el('list-value').textContent, picker.read()], [['Nessuna', 'Casa', 'Lavoro*', 'Nuova lista'], 'Lavoro', 'lavoro'], 'si salva anche senza toccarla');
+    page.pick('Nessuna');
+    assertEqual(picker.read(), null);
+    picker.load(null);
+    assertEqual([page.el('list-value').textContent, picker.read()], ['Nessuna', undefined], 'la prossima volta riparte da capo');
+  });
+
+  pageTest('Nuova lista dalla barra laterale: creata, si dice qual è, perché il fuoco ci vada', { lists: [CASA] }, page => {
+    page.ui.openList(null);
+    assertEqual(page.el('list-sheet-title').textContent, 'Nuova lista');
+    page.write('Viaggio');
+    page.submit();
+    assertEqual([page.state.lists.map(list => list.name), page.made], [['Casa', 'Viaggio'], [page.state.lists[1].id]]);
+    // Chiusa senza crearla, niente; da «Le tue liste» il fuoco va sulla sua riga
+    page.ui.openList(null);
+    page.el('list-sheet').close();
+    page.el('list-sheet').dispatchEvent(new Event('close'));
+    page.ui.open();
+    page.el('lists-add').click();
+    page.write('Studio');
+    page.submit();
+    assertEqual(page.made.length, 1);
+    assertEqual(document.activeElement.dataset.list, page.state.lists[2].id);
   });
 
   /* ---------- La card ---------- */
@@ -262,6 +293,10 @@
       page.ui.fillCard(plain, other);
       assertEqual([plain.childElementCount, 'color' in plain.dataset], [0, false], other.id);
     });
+    // Con una lista scelta le card sono tutte sue: resta il colore della spunta, senza il nome
+    const unnamed = card();
+    page.ui.fillCard(unnamed, task('a', 'casa'), false);
+    assertEqual([unnamed.childElementCount, unnamed.dataset.color], [0, 'orange']);
     assertEqual(L.LISTS.colors.length, page.el('list-colors').children.length);
   });
 })();

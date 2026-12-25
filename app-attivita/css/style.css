@@ -1150,7 +1150,8 @@ button {
   .mood:hover { border-color: var(--border-strong); }
 }
 
-.section + .section { margin-top: 24px; }
+.section + .section,
+.only-rest + .section { margin-top: 24px; } /* la riga di «una lista alla volta», nell'Agenda, anche quando non si vede */
 
 .section__header {
   display: flex;
@@ -1363,6 +1364,73 @@ button {
 .meta--list { max-width: 100%; }
 .meta__list { min-width: 0; overflow-wrap: anywhere; } /* un nome lungo, con il testo grande, va a capo */
 .list-dot { flex: none; width: 18px; height: 18px; margin: 0 3px; border-radius: 50%; background: var(--list); }
+
+/* Una lista alla volta (passo 13.2; js/ui-list-filter.js), in Focus e nell'Agenda: «Tutte» e le liste con qualcosa da fare,
+   in una riga che scorre di lato fino al bordo dello schermo. Il pulsante è alto 44 px, con dentro la pillola di 36; il suo
+   margine di 4 px fa anche lo spazio tra una pillola e l'altra e per l'anello del fuoco. Quella scelta ha il bordo del
+   colore della sua lista. Sul computer le liste stanno nella barra laterale (.side-lists, css/pc.css) */
+.only-row {
+  display: flex;
+  margin: 0 calc(-1 * max(var(--gutter), env(safe-area-inset-right, 0px))) 14px calc(-1 * max(var(--gutter), env(safe-area-inset-left, 0px)));
+  padding: 0 calc(max(var(--gutter), env(safe-area-inset-right, 0px)) - 4px) 0 calc(max(var(--gutter), env(safe-area-inset-left, 0px)) - 4px);
+  overflow-x: auto;
+  overscroll-behavior-x: contain;
+  scrollbar-width: none;
+}
+.only-row::-webkit-scrollbar { display: none; }
+.only {
+  flex: none;
+  min-height: var(--tap);
+  padding: 4px;
+  border: 0;
+  background: none;
+  color: var(--text-2);
+  transition: transform var(--dur-tap) var(--ease-out);
+}
+.only:active { transform: scale(.96); }
+.only__pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  min-height: 36px;
+  padding: 4px 13px;
+  border: 1.5px solid var(--field-border);
+  border-radius: 999px;
+  background: var(--surface);
+  font-size: calc(14 * var(--px));
+  font-weight: 700;
+  line-height: 1.25;
+  white-space: nowrap;
+  transition: background-color var(--dur-color) var(--ease-out), border-color var(--dur-color) var(--ease-out), color var(--dur-color) var(--ease-out);
+}
+.only__pill.list-mark { gap: 7px; }
+.only__count { color: var(--text-3); font-weight: 650; font-variant-numeric: tabular-nums; }
+.only[aria-pressed="true"] .only__pill { border-color: var(--list, var(--accent)); background: var(--accent-soft); color: var(--accent-text); }
+.only[aria-pressed="true"] .only__count { color: inherit; }
+.only:focus-visible { outline: none; }
+.only:focus-visible .only__pill { outline: 2px solid var(--accent-text); outline-offset: 2px; }
+/* Dove la riga non arriva al bordo dello schermo le liste vanno a capo: con il mouse non si scorre di lato */
+@media (min-width: 641px) {
+  .only-row { flex-wrap: wrap; margin: 0 -4px 14px; padding: 0; overflow: visible; }
+}
+@media (hover: hover) {
+  .only:not([aria-pressed="true"]):hover .only__pill { border-color: var(--border-strong); color: var(--text); }
+}
+/* Quante attività restano fuori, con «Mostra tutte»: sotto le card */
+.only-rest {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 0 8px;
+  margin: 14px 4px 0;
+  color: var(--text-2);
+  font-size: calc(14 * var(--px));
+  line-height: 1.35;
+  text-align: center;
+}
+.only-rest span { text-wrap: balance; overflow-wrap: anywhere; }
+.only-rest .link-btn { flex: none; font-size: calc(14 * var(--px)); }
 
 .pill {
   display: inline-flex;
@@ -2574,10 +2642,11 @@ button {
   .fab:hover { filter: brightness(1.07); transform: translateY(-1px); }
 }
 
-/* Solo sul computer, con la finestra larga (css/pc.css; P-007, passi 7.1, 7.2 e 7.3): il fondo della barra laterale con
-   l'account e «Scorciatoie», le righe «Aura sul computer» e «Scorciatoie da tastiera» delle Impostazioni, «Mese | Settimana»
-   e la settimana su sette colonne dell'Agenda */
-.side-foot,
+/* Solo sul computer, con la finestra larga (css/pc.css; P-007, passi 7.1, 7.2 e 7.3; P-013, passo 13.2): il resto della
+   barra laterale, con le liste e in fondo l'account e «Scorciatoie», le righe «Aura sul computer» e «Scorciatoie da
+   tastiera» delle Impostazioni, «Mese | Settimana» e la settimana su sette colonne dell'Agenda */
+.side-rest,
+.lists-drag,
 .settings__pc,
 .agenda-bar,
 .wk { display: none; }
@@ -2598,6 +2667,9 @@ button {
 .suggest-ahead { display: flex; gap: 6px; margin: 10px 2px 0; color: var(--text-2); font-size: calc(14 * var(--px)); line-height: 1.4; }
 .suggest-ahead .icon { flex: none; width: 16px; height: calc(20 * var(--px)); color: var(--accent-text); }
 .suggest-ahead span { min-width: 0; overflow-wrap: anywhere; }
+/* «Solo «Lavoro»», con una lista scelta in Focus o nell'Agenda: da dove vengono le proposte */
+.suggest-only { margin: 0 0 20px; }
+.suggest-only .chip { max-width: 100%; padding-block: 6px; overflow-wrap: anywhere; text-align: left; }
 .field__error { margin: 8px 2px 0; font-size: calc(13.5 * var(--px)); font-weight: 600; color: var(--danger); }
 
 .input {
@@ -3430,6 +3502,9 @@ button.setting:not(:disabled):active { background: var(--hover); }
 .hit__when.is-late { color: var(--danger); }
 .hit__piece { display: flex; gap: 6px; margin-top: 2px; color: var(--text-2); font-size: calc(13.5 * var(--px)); line-height: 1.4; }
 .hit__piece .icon { flex: none; width: 15px; height: 15px; margin-top: 2px; color: var(--text-3); }
+/* La lista (P-013, passo 13.2): il suo puntino, largo con i margini quanto l'icona delle altre righe */
+.hit__piece--list.list-mark[data-color] { display: flex; gap: 6px; }
+.hit__piece--list.list-mark[data-color]::before { width: 9px; height: 9px; margin: 0 3px; }
 .hit__words { min-width: 0; overflow-wrap: anywhere; }
 /* Le parti trovate: lo sfondo tenue dell'accento, senza margini, così le lettere non si spostano mentre si scrive */
 .hit mark { border-radius: 3px; background: var(--mark); color: var(--text); }

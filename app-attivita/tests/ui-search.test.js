@@ -44,7 +44,7 @@
     const real = window.visualViewport;
     if (viewport) Object.defineProperty(window, 'visualViewport', { configurable: true, writable: true, value: viewport });
     const lens = node('button', { id: 'search-button', attrs: { type: 'button' } });
-    const input = node('input', { id: 'search-input', attrs: { type: 'text' } });
+    const input = node('input', { id: 'search-input', attrs: { type: 'text', placeholder: 'Titolo', 'aria-label': 'Cerca: titolo' } });
     const body = node('div', { id: 'search-body' }, [
       node('p', { id: 'search-status' }),
       node('p', { id: 'search-intro', text: 'Dove cerca' }),
@@ -61,6 +61,7 @@
     const page = { tasks, calls: [], sheet, input, body, lens };
     page.ui = UI.init({
       getTasks: () => page.tasks,
+      getLists: () => page.lists || [],
       showTask: id => page.calls.push('showTask ' + id),
       focusCard: id => page.calls.push('focusCard ' + id),
       hasScreenKeyboard: () => phone,
@@ -115,6 +116,25 @@
     assert(!page.el('intro').hidden && page.el('none').hidden && page.el('clear').hidden);
     assertEqual(page.ids(), ['-', '-']);
     assertEqual(page.input.maxLength, S.LIMITS.query);
+  });
+
+  searchTest('chi ha delle liste legge che si cerca anche nel loro nome, e il risultato dice quale (P-013, passo 13.2)', page => {
+    const where = () => [page.input.placeholder, page.input.getAttribute('aria-label'), page.el('intro').textContent];
+    page.ui.open();
+    const plain = where();
+    assertEqual(plain, ['Titolo', 'Cerca: titolo', 'Dove cerca'], 'senza liste, i testi della pagina');
+    page.type('casa');
+    assertEqual(page.ids(), ['-', '-']);
+    page.lists = [{ id: 'casa', name: 'Casa nuova', color: 'orange', createdAt: 1 }];
+    page.tasks[0].list = 'casa';
+    page.ui.open();
+    assertEqual(where(), [S.TEXTS.withLists.hint, S.TEXTS.withLists.label, S.TEXTS.withLists.intro]);
+    assertEqual(page.ids(), ['dentista', '-']);
+    const piece = page.hits()[0].querySelector('.hit__piece');
+    assertEqual([piece.textContent, piece.dataset.color, piece.querySelectorAll('.icon').length, piece.querySelector('mark').textContent], ['Casa nuova', 'orange', 0, 'Casa']);
+    page.lists = [];
+    page.ui.open();
+    assertEqual([where(), page.ids()], [plain, ['-', '-']], 'eliminata: come prima');
   });
 
   searchTest('i risultati cambiano a ogni lettera: da fare e completate, con il numero e le parti trovate in evidenza', page => {

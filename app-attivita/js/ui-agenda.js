@@ -7,9 +7,11 @@
  * Sul computer, con la finestra larga (P-007, passo 7.1), anche «La tua giornata» accanto alla lista di Focus: le ore di
  * oggi, disegnate allo stesso modo (vedi docs/computer.md). Lì l'Agenda ha anche «Mese | Settimana»: con «Mese», «Da
  * pianificare» sta sotto il calendario; con «Settimana» i sette giorni stanno uno accanto all'altro. Con il mouse le card
- * si portano su un altro giorno o su «Da pianificare» (passo 7.2; il gesto sta in js/ui-drag.js). Con la tastiera, ← e →
- * vanno al giorno (o alla settimana) prima e dopo e T a oggi (passo 7.3: `step()` e `goToday()`, che chiama
- * js/ui-computer.js).
+ * si portano su un altro giorno o su «Da pianificare» (passo 7.2; il gesto sta in js/ui-drag.js), e su una lista della barra
+ * laterale (P-013, passo 13.2). Con la tastiera, ← e → vanno al giorno (o alla settimana) prima e dopo e T a oggi (passo
+ * 7.3: `step()` e `goToday()`, che chiama js/ui-computer.js).
+ * Con una lista scelta (`ctx.shownList()`, passo 13.2) la scheda mostra solo le sue attività, e in fondo al giorno si dice
+ * quante restano fuori; «La tua giornata» e «Organizza» restano con tutte: una giornata è una sola.
  * Tocca la pagina come app.js, che con init() gli passa quello che serve: stato, commit, card, avvisi, foglio «Nuova attività»,
  * preferenze. La logica sta in js/agenda.js; qui solo disegno, gesti e movimenti (Aura.motion, solo transform e opacity).
  */
@@ -63,10 +65,13 @@
       }
       view.today = today;
     }
-    const tasks = ctx.getState().tasks;
-    const returns = A.returnsByDay(tasks, today);
+    const { lists, tasks } = ctx.getState();
+    const list = ctx.shownList();
+    const mine = L.only(tasks, list);
+    const allReturns = A.returnsByDay(tasks, today);
+    const returns = list ? A.returnsByDay(mine, today) : allReturns;
     const week = weekOn();
-    renderBar(today, week);
+    renderBar(today, week, lists.length > 0);
     // Con la settimana il calendario, il giorno scelto e «Prossimi giorni» non si vedono e non si disegnano
     els.tab.classList.toggle('is-week', week);
     els.cal.hidden = week;
@@ -74,29 +79,37 @@
     els.week.hidden = !week;
     placeUnplanned(ctx.wideLayout() && !week);
     if (week) {
-      renderWeek(tasks, now, today, returns);
+      renderWeek(mine, now, today, returns, list);
       els.upcoming.hidden = true;
       if (els.upcomingList.firstChild) els.upcomingList.replaceChildren();
-      renderWeekUnplanned(tasks, now);
+      renderWeekUnplanned(mine, now);
     } else {
       if (els.week.firstChild) els.week.replaceChildren();
-      renderCalendar(tasks, today, returns);
-      renderDay(tasks, now, today, returns);
-      renderUpcoming(tasks, now, today);
-      renderUnplanned(tasks, now, today);
+      renderCalendar(mine, today, returns, list);
+      renderDay(tasks, now, today, returns, list);
+      renderUpcoming(mine, now, today);
+      renderUnplanned(mine, now, today);
     }
-    renderSide(tasks, now, today, returns);
+    renderRest(tasks, today, week, list);
+    renderSide(tasks, now, today, allReturns);
     landedId = null;
     if (dragCtl) dragCtl.refresh();
   }
 
-  function renderCalendar(tasks, today, returns) {
+  /** In fondo al giorno, o alla settimana: quante delle sue attività non sono nella lista scelta. */
+  function renderRest(tasks, today, week, list) {
+    const days = week ? A.weekOf(view.selected) : [view.selected];
+    const when = week ? 'di questa settimana' : view.selected === today ? 'di oggi' : 'di questo giorno';
+    ctx.showRest(L.restText(A.outside(tasks, days, today, list), list, when));
+  }
+
+  function renderCalendar(tasks, today, returns, list) {
     const cal = A.calendar(tasks, { ...view, mode: calMode() }, today, returns);
     const title = A.monthTitle(cal.month);
     if (els.month.textContent !== title) els.month.textContent = title; // annunciato (aria-live) solo quando cambia
     const focused = els.grid.contains(document.activeElement) ? document.activeElement.dataset.date : null;
     const fragment = document.createDocumentFragment();
-    cal.rows.forEach(row => row.forEach(cell => fragment.appendChild(cell ? dayButton(cell, today) : blankCell())));
+    cal.rows.forEach(row => row.forEach(cell => fragment.appendChild(cell ? dayButton(cell, today, list) : blankCell())));
     els.grid.replaceChildren(fragment);
     // Con Tab si raggiunge un giorno solo (quello scelto); con le frecce si va agli altri.
     const buttons = Array.from(els.grid.querySelectorAll('.cal__day'));
@@ -117,14 +130,14 @@
     els.next.setAttribute('aria-label', week ? 'Settimana dopo' : 'Mese dopo');
   }
 
-  function dayButton(cell, today) {
+  function dayButton(cell, today, list) {
     const button = document.createElement('button');
     button.type = 'button';
     button.className = 'cal__day' + (cell.isToday ? ' is-today' : '') + (cell.isSelected ? ' is-selected' : '') + (cell.isPast ? ' is-past' : '');
     button.dataset.date = cell.date;
     button.tabIndex = -1;
     button.setAttribute('aria-pressed', String(cell.isSelected));
-    button.setAttribute('aria-label', A.cellLabel(cell, today));
+    button.setAttribute('aria-label', A.cellLabel(cell, today, list));
     const number = document.createElement('span');
     number.className = 'cal__num';
     number.textContent = cell.day;
@@ -145,6 +158,9 @@
     return button;
   }
 
+  /** La card di un'attività: con una lista scelta senza il suo nome, perché sono tutte sue. */
+  const card = (task, now, options = {}) => ctx.buildTask(task, now, { showList: !ctx.shownList(), ...options });
+
   /** Un giorno di un altro mese, nella griglia del mese: resta vuoto. */
   function blankCell() {
     const blank = document.createElement('span');
@@ -155,32 +171,36 @@
 
   /**
    * I blocchi di un giorno: «In giornata» e «Con orario», oppure la frase del giorno libero; sotto, le attività che si
-   * ripetono e tornano quel giorno (`returns`, da A.returnsByDay()). Restituisce { info, blocks, rows }.
+   * ripetono e tornano quel giorno (`returns`, da A.returnsByDay()). Con una lista scelta (`list`) solo le sue, ma le
+   * sovrapposizioni si guardano su tutte. Restituisce { info, blocks, rows }.
    */
-  function dayBlocks(tasks, day, now, today, returns) {
-    const info = A.dayTasks(tasks, day, today);
+  function dayBlocks(tasks, day, now, today, returns, list) {
+    const whole = A.dayTasks(tasks, day, today);
+    const info = list ? A.dayTasks(L.only(tasks, list), day, today) : whole;
+    const isEmpty = !info.untimed.length && !info.timed.length;
     const blocks = [];
     let rows = [];
     // «Organizza» (P-008, passo 8.1): solo oggi o in un giorno che viene, e se c'è qualcosa da mettere in fila. Sta accanto
     // a «In giornata»; oggi, quando da mettere in fila ci sono solo attività in ritardo, accanto a «Con orario» o, nel
-    // giorno libero, sopra la sua frase, con il titolo «In giornata»
-    let action = day >= today ? ctx.organizeButton(day, now) : null;
-    if (!info.untimed.length && !info.timed.length) {
+    // giorno libero, sopra la sua frase, con il titolo «In giornata». Mette in fila tutte le attività del giorno, anche con
+    // una lista scelta; se di quella lista non ce n'è nessuna, il pulsante non c'è
+    let action = day >= today && !(list && isEmpty) ? ctx.organizeButton(day, now) : null;
+    if (isEmpty) {
       const empty = document.createElement('p');
       empty.className = 'day__empty';
       empty.dataset.flip = 'day:empty';
-      empty.textContent = A.emptyText(day, today);
+      empty.textContent = A.emptyText(day, today, list);
       blocks.push(action ? group('In giornata', 'untimed', empty, action) : empty);
     }
     if (info.untimed.length) {
-      const list = document.createElement('ul');
-      list.className = 'task-list';
-      info.untimed.forEach(task => list.appendChild(ctx.buildTask(task, now)));
-      blocks.push(group('In giornata', 'untimed', list, action));
+      const items = document.createElement('ul');
+      items.className = 'task-list';
+      info.untimed.forEach(task => items.appendChild(card(task, now)));
+      blocks.push(group('In giornata', 'untimed', items, action));
       action = null;
     }
     if (info.timed.length) {
-      rows = A.schedule(info.timed, day, now);
+      rows = A.schedule(whole.timed, day, now, list);
       blocks.push(group('Con orario', 'timed', scheduleList(rows, now), action));
     }
     const back = returns[day] || [];
@@ -188,19 +208,19 @@
     return { info, blocks, rows };
   }
 
-  /** Le righe di A.schedule(), in un elenco. */
-  function scheduleList(rows, now) {
+  /** Le righe di A.schedule(), in un elenco. `options` sono quelle delle card (ctx.buildTask). */
+  function scheduleList(rows, now, options) {
     const list = document.createElement('ol');
     list.className = 'sched';
-    rows.forEach(row => list.appendChild(scheduleRow(row, now)));
+    rows.forEach(row => list.appendChild(scheduleRow(row, now, options)));
     return list;
   }
 
   /** Il giorno scelto: titolo, numeri e i blocchi del giorno (dayBlocks). */
-  function renderDay(tasks, now, today, returns) {
+  function renderDay(tasks, now, today, returns, list) {
     const spot = focusSpot(els.dayBody);
     const day = view.selected;
-    const { info, blocks, rows } = dayBlocks(tasks, day, now, today, returns);
+    const { info, blocks, rows } = dayBlocks(tasks, day, now, today, returns, list);
     els.dayTitle.textContent = A.dayTitle(day, today);
     els.dayInfo.textContent = A.dayInfo(info);
     els.dayBody.replaceChildren(...blocks);
@@ -210,8 +230,8 @@
 
   /**
    * «La tua giornata» (P-007, passo 7.1): sul computer, accanto alla lista di Focus, le ore di oggi, qualunque giorno sia
-   * scelto nel calendario. Si disegna solo con la disposizione larga (`ctx.isWide()`); altrimenti resta nascosta e vuota, e
-   * non costa niente.
+   * scelto nel calendario e qualunque lista si veda (P-013, passo 13.2). Si disegna solo con la disposizione larga
+   * (`ctx.isWide()`); altrimenti resta nascosta e vuota, e non costa niente.
    */
   function renderSide(tasks, now, today, returns) {
     const on = ctx.isWide();
@@ -241,11 +261,11 @@
     const blocks = [];
     let rows = [];
     const action = ctx.organizeButton(today, now, { inHeader: false });
-    const loose = A.looseText(info, Boolean(action));
+    const loose = A.looseText(info, Boolean(action), ctx.shownList());
     if (loose) blocks.push(looseRow(loose, action));
     if (info.timed.length) {
       rows = A.schedule(info.timed, today, now);
-      const list = scheduleList(rows, now);
+      const list = scheduleList(rows, now, { showList: true }); // qui le liste ci sono sempre tutte
       list.classList.add('day__block');
       list.dataset.flip = 'day:timed';
       list.setAttribute('aria-label', 'Con orario');
@@ -302,12 +322,13 @@
    * La barra in cima all'Agenda, sul computer: «Mese | Settimana»; con la settimana anche il suo titolo («7 – 13 dicembre»,
    * annunciato quando cambia), «Oggi» (se la settimana non è questa) e le frecce.
    */
-  function renderBar(today, week) {
+  function renderBar(today, week, hasLists) {
     els.viewMonth.setAttribute('aria-pressed', String(view.wide !== 'week'));
     els.viewWeek.setAttribute('aria-pressed', String(view.wide === 'week'));
     els.wkTitle.hidden = !week;
     els.wkNav.hidden = !week;
     els.monthHint.hidden = week;
+    els.monthHint.textContent = 'Trascina un\'attività su un giorno' + (hasLists ? ' o su una lista.' : ' del calendario.');
     if (!week) return;
     const title = A.weekTitle(view.selected, today);
     if (els.wkTitle.textContent !== title) els.wkTitle.textContent = title;
@@ -315,9 +336,9 @@
   }
 
   /** I sette giorni della settimana del giorno scelto, uno accanto all'altro. */
-  function renderWeek(tasks, now, today, returns) {
+  function renderWeek(tasks, now, today, returns, list) {
     const spot = focusSpot(els.week);
-    els.week.replaceChildren(...A.weekColumns(tasks, view.selected, today, returns).map(column => weekColumn(column, now, today)));
+    els.week.replaceChildren(...A.weekColumns(tasks, view.selected, today, returns).map(column => weekColumn(column, now, today, list)));
     restoreFocus(els.week, spot);
   }
 
@@ -325,7 +346,7 @@
    * Una colonna: il giorno («Gio 10», per il lettore di schermo «Giovedì 10 dicembre, oggi»), i suoi numeri, le card delle
    * attività, le righe «Torna: …» e, da oggi in poi, «Aggiungi». Ci si lascia una card trascinata (data-drop-day).
    */
-  function weekColumn(column, now, today) {
+  function weekColumn(column, now, today, list) {
     const col = document.createElement('section');
     col.className = 'wk-col' + (column.isToday ? ' is-today' : '') + (column.isPast ? ' is-past' : '');
     col.dataset.dropDay = column.date;
@@ -347,14 +368,14 @@
     head.append(seen, spoken);
     const info = document.createElement('p');
     info.className = 'wk-col__info';
-    info.textContent = A.columnInfo(column.info, column.date, today);
+    info.textContent = A.columnInfo(column.info, column.date, today, list);
     col.append(head, info);
     if (column.tasks.length || column.returns.length) {
-      const list = document.createElement('ul');
-      list.className = 'wk-list';
-      column.tasks.forEach(task => list.appendChild(weekItem(task, now)));
-      column.returns.forEach(task => list.appendChild(weekReturn(task, column.date)));
-      col.appendChild(list);
+      const items = document.createElement('ul');
+      items.className = 'wk-list';
+      column.tasks.forEach(task => items.appendChild(weekItem(task, now)));
+      column.returns.forEach(task => items.appendChild(weekReturn(task, column.date)));
+      col.appendChild(items);
     }
     if (!column.isPast) {
       // La chiave sta sul contenitore: il fuoco sul pulsante si ritrova dopo un ridisegno (focusSpot), e scivola con le card
@@ -389,10 +410,12 @@
 
   /**
    * L'interno della card: l'ora (rossa se è passata o se il giorno è passato), il titolo e «1 h 30 min · Alta», con ↻ se si
-   * ripete; sotto, la lista (P-013), con il suo colore. `tag` 'button' per la settimana, 'div' per la card che segue il mouse (js/ui-drag.js).
+   * ripete; sotto, la lista (P-013), con il suo colore, se non è quella scelta: allora la hanno tutte. `tag` 'button' per la
+   * settimana, 'div' per la card che segue il mouse (js/ui-drag.js).
    */
   function weekCard(task, now, tag) {
-    const list = L.ofTask(ctx.getState().lists, task);
+    const its = L.ofTask(ctx.getState().lists, task);
+    const list = its === ctx.shownList() ? null : its;
     const info = A.weekCard(task, now, list ? list.name : '');
     const card = document.createElement(tag);
     if (tag === 'button') {
@@ -536,7 +559,7 @@
   }
 
   /** Una riga di «Con orario»: un'attività con l'ora a sinistra, uno spazio libero con il «+», oppure la linea dell'ora. */
-  function scheduleRow(row, now) {
+  function scheduleRow(row, now, options) {
     const li = document.createElement('li');
     if (row.kind === 'now') {
       li.className = 'sched__now';
@@ -606,15 +629,15 @@
     time.appendChild(document.createTextNode(task.time));
     const list = document.createElement('ul');
     list.className = 'task-list sched__card';
-    const card = ctx.buildTask(task, now, { showTime: false });
-    delete card.dataset.flip;
+    const node = card(task, now, { showTime: false, ...options });
+    delete node.dataset.flip;
     if (row.overlap) {
       const note = document.createElement('span');
       note.className = 'task__note';
       note.textContent = 'Si sovrappone a «' + row.overlap + '»';
-      card.querySelector('.task__body').appendChild(note);
+      node.querySelector('.task__body').appendChild(note);
     }
-    list.appendChild(card);
+    list.appendChild(node);
     li.append(time, list);
     return li;
   }
@@ -662,7 +685,7 @@
     head.append(spoken, name, number);
     const list = document.createElement('ul');
     list.className = 'task-list';
-    tasks.forEach(task => list.appendChild(ctx.buildTask(task, now)));
+    tasks.forEach(task => list.appendChild(card(task, now)));
     block.append(head, list);
     return block;
   }
@@ -693,13 +716,13 @@
       return;
     }
     els.unplannedList.replaceChildren(...list.map(task => {
-      const card = ctx.buildTask(task, now);
+      const node = card(task, now);
       if (plan) {
-        const meta = card.querySelector('.task__meta');
+        const meta = node.querySelector('.task__meta');
         meta.classList.add('task__meta--plan');
         meta.appendChild(planButton(task, plan, today));
       }
-      return card;
+      return node;
     }));
   }
 
@@ -752,18 +775,17 @@
     const day = view.selected === today && !weekOn(); // con la settimana il giorno scelto non si vede
     const side = ctx.isWide() && sideDay === today;
     if (!day && !side) return;
-    const tasks = ctx.getState().tasks;
-    const info = A.dayTasks(tasks, today, today);
-    const rows = info.timed.length ? A.schedule(info.timed, today, now) : [];
-    const key = scheduleKey(rows);
-    let returns = null;
-    const back = () => returns || (returns = A.returnsByDay(tasks, today));
+    const { tasks } = ctx.getState();
+    const list = ctx.shownList();
+    const { timed } = A.dayTasks(tasks, today, today);
     if (day) {
-      if (key !== shownSchedule) renderDay(tasks, now, today, back());
+      const rows = timed.some(task => L.isShown(task, list)) ? A.schedule(timed, today, now, list) : [];
+      if (scheduleKey(rows) !== shownSchedule) renderDay(tasks, now, today, A.returnsByDay(L.only(tasks, list), today), list);
       else moveLine(els.dayBody, rows);
     }
     if (side) {
-      if (key !== shownSide) renderSide(tasks, now, today, back());
+      const rows = timed.length ? A.schedule(timed, today, now) : []; // «La tua giornata» ha sempre tutte le liste
+      if (scheduleKey(rows) !== shownSide) renderSide(tasks, now, today, A.returnsByDay(tasks, today));
       else moveLine(els.sideBody, rows);
     }
   }
@@ -875,11 +897,15 @@
     (weekOn() ? [els.week, els.unplanned] : [els.cal, els.day, els.unplanned]).forEach(el => { if (!el.hidden) M.slideIn(el, 0); });
   }
 
+  /* ---------- Trascinare con il mouse (il gesto sta in js/ui-drag.js) ---------- */
+
   /**
-   * Una card trascinata con il mouse e lasciata su un giorno (`date`) o su «Da pianificare» (null): cambia solo il giorno
-   * (Aura.agenda.moveTask), con l'avviso e «Annulla». Restituisce true se l'ha spostata.
+   * Una card trascinata con il mouse e lasciata su un giorno (`date`), su «Da pianificare» (null) o su una lista della barra
+   * laterale: cambia solo il giorno (Aura.agenda.moveTask) o solo la lista, con l'avviso e «Annulla». Restituisce true se
+   * l'ha spostata.
    */
-  function dropTask(id, date) {
+  function dropTask(id, { date, list }) {
+    if (list) return dropOnList(id, list);
     const today = utils.todayISO();
     const result = A.moveTask(ctx.getState().tasks, id, date, today);
     if (!result.changed) return false;
@@ -896,31 +922,68 @@
     return true;
   }
 
+  /** Su una lista della barra laterale (P-013, passo 13.2). «Annulla» rimette quella di prima, se nel frattempo non è cambiata. */
+  function dropOnList(id, listId) {
+    const { lists, tasks } = ctx.getState();
+    const list = L.find(lists, listId);
+    const result = L.moveTask(tasks, id, listId);
+    if (!list || !result.changed) return false;
+    ctx.setEdited(id);
+    landedId = id;
+    if (!ctx.commit(result.tasks)) return false;
+    ctx.showToast('Messa in «' + list.name + '»', {
+      action: 'Annulla',
+      onAction: () => {
+        const now = ctx.getState().tasks;
+        const task = now.find(item => item.id === id);
+        if (task && task.list === listId) ctx.commit(L.moveTask(now, id, result.previous.list).tasks);
+      }
+    });
+    return true;
+  }
+
   /** Lasciata dove non resta: su «Da pianificare» un'attività che si ripete, e l'avviso spiega perché. */
-  function refuseDrop(id, date, refusal) {
+  function refuseDrop(id, zone, refusal) {
     if (refusal === 'repeat') ctx.showToast(A.REPEAT_NEEDS_DAY, { duration: 6000 });
   }
 
-  /** La card da cui parte un trascinamento: una da fare, nella settimana o nell'Agenda del mese; mai «Torna: …». */
+  /**
+   * La card da cui parte un trascinamento: una da fare, nella settimana o nell'Agenda del mese; mai «Torna: …». Da Focus si
+   * parte solo se c'è una lista su cui lasciarla. `home` è la parte della pagina in cui sta: in Focus la stessa attività può
+   * avere due card, una nella lista e una in «La tua giornata».
+   */
   function dragSource(el) {
     const node = el.closest('[data-drag], .task');
-    if (!node || !els.tab.contains(node) || node.closest('.motion-ghosts')) return null;
+    if (!node || node.closest('.motion-ghosts')) return null;
+    const { lists, tasks } = ctx.getState();
+    const home = [els.tab].concat(lists.length ? [els.sections, els.side] : []).find(part => part.contains(node));
     const id = node.dataset.drag || node.dataset.id;
-    const task = ctx.getState().tasks.find(item => item.id === id);
-    return task && !task.done ? { id, node } : null;
+    const task = tasks.find(item => item.id === id);
+    return home && task && !task.done ? { id, node, home } : null;
   }
 
-  /** Dove si può lasciare: una colonna della settimana, un giorno del calendario, «Da pianificare». */
+  /**
+   * Dove si può lasciare: una lista della barra laterale ({ el, list }) o, nell'Agenda, una colonna della settimana, un
+   * giorno del calendario o «Da pianificare» ({ el, date }, senza giorno con null).
+   */
   function dropZone(el) {
+    const list = el.closest('[data-drop-list]');
+    if (list) return { el: list, list: list.dataset.dropList };
     const day = el.closest('[data-drop-day], .cal__day');
-    if (day && els.tab.contains(day)) return { date: day.dataset.dropDay || day.dataset.date, el: day };
+    if (day && els.tab.contains(day)) return { el: day, date: day.dataset.dropDay || day.dataset.date };
     const plan = el.closest('[data-drop-unplanned]');
-    return plan && els.tab.contains(plan) ? { date: null, el: plan } : null;
+    return plan && els.tab.contains(plan) ? { el: plan, date: null } : null;
   }
 
-  /** La card di un'attività nell'Agenda, per il trascinamento (gli id sono confrontati come testo, senza selettori). */
-  function findCard(id) {
-    return Array.from(els.tab.querySelectorAll('[data-drag], .task')).find(node => (node.dataset.drag || node.dataset.id) === id) || null;
+  /** Perché un'attività non resta in quel posto, o null (Aura.agenda.dropRefusal, Aura.lists.dropRefusal). */
+  function checkDrop(id, { date, list }) {
+    const task = ctx.getState().tasks.find(item => item.id === id);
+    return list ? L.dropRefusal(task, list) : A.dropRefusal(task, date, utils.todayISO());
+  }
+
+  /** La card di un'attività in quella parte della pagina (gli id sono confrontati come testo, senza selettori). */
+  function findCard(id, home) {
+    return Array.from(home.querySelectorAll('[data-drag], .task')).find(node => (node.dataset.drag || node.dataset.id) === id) || null;
   }
 
   /** La card piccola di un'attività nella settimana sul computer (mai «Torna: …»); null con il mese, o se lì non c'è. */
@@ -1025,6 +1088,7 @@
     ctx = context;
     Object.assign(els, {
       main: byId('main'),
+      sections: byId('sections'),
       tab: byId('tab-agenda'),
       left: byId('agenda-left'),
       cal: byId('cal'),
@@ -1077,13 +1141,13 @@
     els.wkPrev.addEventListener('click', () => go(-1));
     els.wkNext.addEventListener('click', () => go(1));
     els.wkToday.addEventListener('click', goToday);
-    // Trascinare con il mouse, sul computer: una card su un altro giorno o su «Da pianificare»
+    // Trascinare con il mouse, sul computer: una card su un altro giorno, su «Da pianificare» o su una lista
     dragCtl = D.init({
-      root: els.tab,
+      root: els.main,
       enabled: () => ctx.wideLayout(),
       source: dragSource,
       zone: dropZone,
-      check: (id, date) => A.dropRefusal(ctx.getState().tasks.find(item => item.id === id), date, utils.todayISO()),
+      check: checkDrop,
       drop: dropTask,
       refuse: refuseDrop,
       chip: id => {
@@ -1091,7 +1155,7 @@
         return task ? weekCard(task, new Date(), 'div') : null;
       },
       find: findCard,
-      compact: node => node.classList.contains('wk-card')
+      compact: (node, zone) => !zone.list && node.classList.contains('wk-card')
     });
     // «Metti a…» e il «+» degli spazi liberi (spunta, modifica e cestino delle card li gestisce app.js, su tutta la lista).
     els.tab.addEventListener('click', event => {

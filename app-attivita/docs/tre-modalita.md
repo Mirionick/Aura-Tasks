@@ -408,7 +408,7 @@ Cosa è cambiato durante il ripasso:
 - **Sul computer**, con la finestra larga almeno 1200 px, la barra diventa una barra laterale a sinistra, con «Nuova attività» in cima e l'account in fondo; gli avvisi stanno al centro del contenuto (P-007, passo 7.1; vedi [computer.md](computer.md)).
 
 ## Focus: per fare
-- **In cima**, «Cosa faccio adesso?». Poi **In ritardo**, **Oggi** (in ordine d'ora) e **Senza data**. In fondo, «Completate oggi», chiusa.
+- **In cima**, «Cosa faccio adesso?»; sotto, per chi ha delle liste, i pulsanti per vederne una alla volta, che valgono anche per l'Agenda ([liste.md](liste.md)). Poi **In ritardo**, **Oggi** (in ordine d'ora) e **Senza data**. In fondo, «Completate oggi», chiusa.
 - **Intestazione**, compatta (sotto i 220 px su iPhone 13): saluto, data e i riquadri "Per oggi", "Tempo" e "Fatte oggi" in una riga sola, con etichetta e valore affiancati. «Per oggi» e «Tempo» contano le attività da fare di oggi e quelle in ritardo (`summarize()` in `js/tasks.js`), non quelle dei prossimi giorni né quelle senza giorno: prima del passo 12.2 di [P-012](../../docs/proposte/P-012.md) il primo si chiamava "Da fare" e le contava tutte.
 - **Serie e punti** restano visibili in piccolo, in due chip nella riga del saluto (fiamma con i giorni, stella con i punti), con gli effetti di sempre. Un tocco porta a Motivazione.
 - **Musica** (P-004, passo 4.2; vedi [musica.md](musica.md)): sotto «Cosa faccio adesso?», senza un servizio scelto, l'avviso «Musica mentre ti concentri?», che si rimanda; con un servizio, il carosello «Musica per concentrarti», che si riduce a una riga. Solo quando c'è la striscia.
@@ -424,11 +424,12 @@ Cosa è cambiato durante il ripasso:
 - **Sotto il tempo, la prossima attività con un orario** (passo 12.2 di [P-012](../../docs/proposte/P-012.md)): «Alle 11:00 hai «Riunione con Luca»», se comincia entro 2 ore (`SUGGEST.aheadMinutes`, `aheadText()`). Così si sceglie il tempo sapendo quanto ce n'è davvero.
 - **Il tempo passa anche a foglio aperto**: ogni minuto, e tornando nell'app, «Comincia tra 10 minuti» diventa «tra 9» e la riga sotto il tempo segue l'ora (`tickSuggestion()` in `js/ui-focus.js`). La proposta non cambia sotto il dito.
 - Il pulsante è nascosto quando non c'è niente da fare adesso.
-- **Striscia** (passo 1 dell'assistente, vedi [assistente.md](assistente.md)): il pulsante ha due righe, «Cosa faccio adesso?» e sotto il titolo dell'attività proposta, calcolata senza il pizzico di caso; senza proposta dice «Una pausa ☕?».
+- **Striscia** (passo 1 dell'assistente, vedi [assistente.md](assistente.md)): il pulsante ha due righe, «Cosa faccio adesso?» e sotto il titolo dell'attività proposta, calcolata senza il pizzico di caso; senza proposta dice «Una pausa ☕?», o, con una lista scelta, quello che poi dice il foglio.
   - Toccandola, il foglio si apre sulla **stessa attività**, con lo stesso motivo: `openSuggest({ taskId, reason })` la passa a `suggest()` come `first`. Le due alternative sono le migliori delle altre.
   - Il caso torna solo con «Un'altra proposta». Se nel frattempo l'attività è stata completata o eliminata, il foglio ricalcola.
   - Si rifà anche ogni minuto (passo 12.2 di P-012): quando arriva il momento di un'attività con l'ora, la striscia la dice da sé.
-- **Algoritmo**: funzione pura `suggest(tasks, { minutes, energy, today, now, strict, exclude, first, random })` in `js/suggest.js`. `now` è l'istante attuale in millisecondi.
+- **Con una lista scelta** (passo 13.2 di [P-013](../../docs/proposte/P-013.md); vedi [liste.md](liste.md), «Una lista alla volta») si propongono le sue attività, e quella al suo momento di qualunque lista. Nel foglio «Solo «Lavoro»», spento con un tocco, fa guardare in tutte.
+- **Algoritmo**: funzione pura `suggest(tasks, { minutes, energy, today, now, strict, exclude, first, list, random })` in `js/suggest.js`. `now` è l'istante attuale in millisecondi.
   - `candidates(tasks, { minutes, energy, today, now, strict })` restituisce tutte le candidate, senza caso. La usa `suggest()`, e l'assistente per controllare una proposta dell'IA.
   - **Candidate**: attività non completate, con `duration ≤ minutes`, con `ENERGY[t.energy].order ≤ ENERGY[energy].order` e con data nulla oppure `≤ oggi`.
   - **Orario** (correzione del 12 novembre 2026): un'attività di oggi con l'orario è candidata solo quando l'ora è passata o mancano al massimo 15 minuti (`SUGGEST.soonMinutes`). Di mattina «Dentista» delle 16:30 non si propone. Quelle in ritardo si propongono a qualsiasi ora.
@@ -448,7 +449,8 @@ Cosa è cambiato durante il ripasso:
 - **Nessuna candidata**: un messaggio gentile con l'illustrazione `suggest-none`, e uno di questi suggerimenti (`fallback` di `suggest()`):
   - "Hai più tempo?", con il valore che basterebbe ("Ho 45 minuti");
   - "Una pausa ☕?", con l'attività più breve se con questa energia non c'è niente di adatto ("Proponimela lo stesso");
-  - "Una pausa ☕?" e basta, se adesso non c'è niente da fare.
+  - "Una pausa ☕?" e basta, se adesso non c'è niente da fare;
+  - con una lista scelta che non ha niente per adesso, mentre le altre sì: «In «Studio» niente, per adesso», con «Guarda in tutte le liste».
 
 ### Focus a tutto schermo con timer
 - **Avvio**: "Inizia focus" dal foglio «Modifica attività» (solo per le attività da fare; prima salva le modifiche) oppure dalla proposta.
@@ -616,9 +618,10 @@ Non realizzato: P-003 lo ha sostituito (vedi «Rapporto con il piano di prima» 
   - `sanitizeStats()` aggiunge `focus: {}` e scarta giorni non validi e minuti non interi o fuori da 1–1440 (`Aura.focus.sanitizeMinutes`).
   - `emptyStats()` parte con `focus: {}`, quindi anche `rebuildStats()`.
   - I backup della v1, v2 e v3 si importano ancora: passano dalle stesse migrazioni.
-- **Preferenze**: `aura-tasks:prefs = { lastTab, lastTabAt, suggest: { minutes, energy }, agendaView, weeklyGoal, music }`.
+- **Preferenze**: `aura-tasks:prefs = { lastTab, lastTabAt, suggest: { minutes, energy }, agendaView, onlyList, weeklyGoal, music }`.
   - `agendaView` (P-003, passo 3.2): `'month'` o `'week'`, la vista del calendario dell'Agenda; un valore diverso torna `'month'`.
   - `agendaWideView` (P-007, passo 7.2): lo stesso per «Mese | Settimana» sul computer (vedi [computer.md](computer.md)).
+  - `onlyList` (P-013, passo 13.2): l'id della lista scelta in Focus e nell'Agenda, o `null` per «Tutte» (vedi [liste.md](liste.md)). Se la lista non c'è più, `render()` di `js/app.js` torna a `null`.
   - `shortcuts` (P-007, passo 7.3): l'interruttore «Scorciatoie da tastiera» del computer, acceso salvo `false` (vedi [computer.md](computer.md)).
   - `weeklyGoal` (P-003, passo 3.3): l'obiettivo della settimana, 5, 10, 15, 20, 30 o 50 attività, oppure `null` (all'inizio); un valore diverso torna `null`.
   - `music` (P-004, passo 4.2): `{ service, remind, mood, folded }`, il servizio scelto, il rimando dell'avviso, l'ultimo umore e il carosello ridotto (vedi [musica.md](musica.md), «Dati»).

@@ -10,6 +10,8 @@ Un pulsante piccolo, con la stellina e la scritta «Organizza», che c'è solo q
 - in Focus, nell'intestazione di «Oggi», o di «In ritardo» quando «Oggi» non c'è (`addOrganizeButton()` in `app.js`);
 - sul computer, nella riga in cima a «La tua giornata» («5 attività senza ora · 3 h 40 min · qui accanto»; vedi [computer.md](computer.md)), subito sopra le ore dove le attività andranno. Lì basta quello: con la finestra larga il pulsante nell'intestazione della lista è nascosto, e torna sotto i 1200 px (P-012, passo 12.4).
 
+Con una lista scelta ([liste.md](liste.md), «Una lista alla volta») mette in fila lo stesso tutta la giornata, perché una giornata è una sola. Nell'Agenda non c'è nei giorni in cui quella lista non ha niente.
+
 Il lettore di schermo sente anche il giorno: «Organizza la giornata di oggi», «… di domani», «… di lunedì 21 dicembre». Un solo ascoltatore sul documento apre il foglio da tutti e tre i punti (`data-organize-day`).
 
 Il pulsante non allunga la riga del titolo. (Quello di «La tua giornata» sta in una riga sua, che va a capo da sola: `button(giorno, adesso, { inHeader: false })`, senza `fit()`.) `fit()` sceglie con le larghezze naturali delle parti, le stesse in ogni modo, e con quelle del pulsante, intero e stellina, che misura ogni volta (il testo può cambiare misura con la pagina aperta, con «Dimensione testo» o con la spaziatura del testo):

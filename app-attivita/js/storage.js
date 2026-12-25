@@ -345,7 +345,8 @@
    * Preferenze ripulite: ultima scheda usata e quando (lastTab, lastTabAt), scelte di «Cosa faccio adesso?» (suggest),
    * interruttori e permessi dell'assistente (assistant, vedi Aura.assistant.sanitizePrefs), vista del calendario
    * dell'Agenda (agendaView: 'month' o 'week', vedi Aura.agenda) e, sul computer, «Mese» o «Settimana» (agendaWideView,
-   * stessi valori; P-007, passo 7.2), obiettivo della settimana in Motivazione (weeklyGoal:
+   * stessi valori; P-007, passo 7.2), la lista scelta in Focus e nell'Agenda (onlyList: il suo id, o null per «Tutte»; se
+   * la lista non c'è più lo sistema app.js; P-013, passo 13.2), obiettivo della settimana in Motivazione (weeklyGoal:
    * 5, 10, 15, 20, 30 o 50; null = nessun obiettivo, vedi Aura.motivation), musica nel focus (music: servizio scelto,
    * rimando dell'avviso, ultimo umore, carosello ridotto; vedi Aura.music), volto di Aura (avatar: presentazione, saluto
    * e domanda della sera; vedi Aura.avatar), «Continua senza account» scelto alla fine del tour (withoutAccount: l'invito
@@ -370,6 +371,7 @@
       assistant: A.sanitizePrefs(base.assistant),
       agendaView: AG.AGENDA.views.includes(base.agendaView) ? base.agendaView : AG.AGENDA.views[0],
       agendaWideView: AG.AGENDA.views.includes(base.agendaWideView) ? base.agendaWideView : AG.AGENDA.views[0],
+      onlyList: LS.cleanField(base.onlyList) || null,
       weeklyGoal: MO.sanitizeGoal(base.weeklyGoal),
       music: MU.sanitize(base.music),
       avatar: AV.sanitize(base.avatar),

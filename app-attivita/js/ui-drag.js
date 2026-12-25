@@ -1,9 +1,10 @@
 /*
- * Aura Tasks — trascinare con il mouse nell'Agenda, sul computer (P-007, passo 7.2; vedi docs/computer.md, «Trascinare»).
- * Si preme su una card, la si porta su un giorno (una colonna della settimana o un giorno del calendario del mese) oppure
- * su «Da pianificare», e la si lascia. Solo con il mouse o il trackpad (Aura.agenda.dragAccepts): con il dito e con la
- * penna si scorre la pagina e si scorrono le card come sempre (js/ui-swipe.js). Il trascinamento parte dopo 6 px: prima
- * è un clic, e la card si apre come sempre.
+ * Aura Tasks — trascinare con il mouse, sul computer (P-007, passo 7.2; vedi docs/computer.md, «Trascinare»).
+ * Nell'Agenda si preme su una card, la si porta su un giorno (una colonna della settimana o un giorno del calendario del
+ * mese) oppure su «Da pianificare», e la si lascia; dall'Agenda e da Focus, anche su una lista della barra laterale (P-013,
+ * passo 13.2). Solo con il mouse o il trackpad (Aura.agenda.dragAccepts): con il dito e con la penna si scorre la pagina e
+ * si scorrono le card come sempre (js/ui-swipe.js). Il trascinamento parte dopo 6 px: prima è un clic, e la card si apre
+ * come sempre.
  * Qui solo il gesto: la card che segue il mouse, il posto che si accende dove si può lasciare, Esc, il ritorno al suo
  * posto e il clic da non contare. Che cosa si trascina, dove si può lasciare e che cosa succede lo dice js/ui-agenda.js,
  * che lo avvia con init(). Movimenti solo con transform e opacity (Aura.motion); niente con «Riduci movimento».
@@ -20,8 +21,8 @@
   const ASIDE = { x: 16, y: 20 };
 
   let ctx = null;
-  let press = null;  // il tasto premuto su una card: { id, node, x, y, pointerId, cancelled }
-  let drag = null;   // il trascinamento in corso: { id, node, chip, shift, card, size, offsetX, offsetY, zone, refusal, lit, aside }
+  let press = null;  // il tasto premuto su una card: { id, node, home, x, y, pointerId, cancelled }
+  let drag = null;   // il trascinamento in corso: { id, node, home, chip, shift, card, size, offsetX, offsetY, zone, refusal, lit, aside }
   let swallow = false; // il clic che il browser manda subito dopo aver lasciato il tasto di un trascinamento (o dopo Esc)
 
   /* ---------- Il gesto ---------- */
@@ -30,7 +31,7 @@
     if (press || drag || !A.dragAccepts(event) || !ctx.enabled()) return;
     const found = ctx.source(event.target);
     if (!found) return;
-    press = { id: found.id, node: found.node, x: event.clientX, y: event.clientY, pointerId: event.pointerId, cancelled: false };
+    press = { ...found, x: event.clientX, y: event.clientY, pointerId: event.pointerId, cancelled: false };
     listen(true);
   }
 
@@ -75,7 +76,7 @@
     if (zone && !refusal) land(zone);
     else {
       goBack();
-      if (zone && refusal) ctx.refuse(id, zone.date, refusal);
+      if (zone && refusal) ctx.refuse(id, zone, refusal);
     }
     stop();
   }
@@ -118,9 +119,12 @@
 
   /* ---------- La card che segue il mouse ---------- */
 
+  /** La card da cui si parte, com'è adesso: la stessa, o quella nuova se intanto la pagina è stata ridisegnata. */
+  const current = from => (from.node && from.node.isConnected ? from.node : ctx.find(from.id, from.home));
+
   function start() {
     // La card premuta può essere stata ridisegnata intanto (un minuto che passa): si cerca quella nuova
-    if (!press.node.isConnected) press.node = ctx.find(press.id);
+    press.node = current(press);
     const card = press.node ? ctx.chip(press.id) : null;
     if (!card) return false;
     const rect = press.node.getBoundingClientRect();
@@ -139,6 +143,7 @@
     drag = {
       id: press.id,
       node: press.node,
+      home: press.home,
       chip,
       shift,
       card,
@@ -166,7 +171,7 @@
     drag.chip.style.transform = 'translate(' + (x - drag.offsetX) + 'px, ' + (y - drag.offsetY) + 'px)';
     const hit = document.elementFromPoint(x, y);
     const zone = hit ? ctx.zone(hit) : null;
-    const refusal = zone ? ctx.check(drag.id, zone.date) : null;
+    const refusal = zone ? ctx.check(drag.id, zone) : null;
     const lit = zone && !refusal ? zone.el : null;
     if (drag.lit !== lit) {
       if (drag.lit) drag.lit.classList.remove('is-drop');
@@ -207,13 +212,13 @@
    * Lasciata dove si può. Se la card nel posto nuovo è grande come quella che segue il mouse (una card della settimana),
    * parte da lì e scivola al suo posto: prima del ridisegno quella vecchia va dove sta la card sotto il mouse, così il
    * movimento delle card (Aura.motion, in commit()) la prende da lì. Altrimenti la card sotto il mouse sparisce dentro il
-   * giorno, e quella vecchia esce dal suo posto come sempre.
+   * giorno (o la lista), e quella vecchia esce dal suo posto come sempre, se ne esce.
    */
   function land(zone) {
     const { id, chip, shift, card } = drag;
-    const node = drag.node.isConnected ? drag.node : ctx.find(id);
+    const node = current(drag);
     const keyed = node ? node.closest('[data-flip]') : null;
-    const settle = Boolean(keyed) && ctx.compact(node);
+    const settle = Boolean(keyed) && ctx.compact(node, zone);
     const to = shift.getBoundingClientRect();
     if (settle) {
       const from = keyed.getBoundingClientRect();
@@ -226,7 +231,7 @@
     document.documentElement.classList.remove('is-dragging', 'is-refused');
     if (settle || !M.canAnimate()) chip.remove();
     else fade(chip, card);
-    const moved = ctx.drop(id, zone.date);
+    const moved = ctx.drop(id, zone);
     if (!moved && keyed) keyed.style.transform = ''; // non salvata: la card resta dov'era
   }
 
@@ -241,8 +246,8 @@
 
   /** Non lasciata (fuori da un posto, su un posto che dice di no, Esc): la card torna al suo posto. */
   function goBack() {
-    const { id, chip, shift, card, aside } = drag;
-    const node = ctx.find(id) || drag.node;
+    const { chip, shift, card, aside } = drag;
+    const node = current(drag) || drag.node;
     clearLit();
     document.documentElement.classList.remove('is-dragging', 'is-refused');
     drag = null;
@@ -286,12 +291,12 @@
   /* ---------- Per js/ui-agenda.js ---------- */
 
   /**
-   * Dopo un ridisegno dell'Agenda durante un trascinamento (un minuto che passa, la sincronizzazione): la card da cui si
-   * è partiti è nuova, e si riconosce di nuovo; il posto acceso si ritrova al prossimo movimento del mouse.
+   * Dopo un ridisegno durante un trascinamento (un minuto che passa, la sincronizzazione): la card da cui si è partiti è
+   * nuova, e si riconosce di nuovo; il posto acceso si ritrova al prossimo movimento del mouse.
    */
   function refresh() {
     if (!drag) return;
-    const node = ctx.find(drag.id);
+    const node = current(drag);
     if (node) {
       node.classList.add('is-drag-source');
       drag.node = node;
@@ -305,10 +310,11 @@
   }
 
   /**
-   * `context`: { root (dove partono i trascinamenti), enabled() (la disposizione larga), source(el) → { id, node } o null,
-   * zone(el) → { date, el } o null (date null: «Da pianificare»), check(id, date) → motivo di Aura.agenda.dropRefusal() o
-   * null, drop(id, date) → true se spostata, refuse(id, date, motivo), chip(id) → la card che segue il mouse,
-   * find(id) → la card nella pagina, compact(node) → true se la card nel posto nuovo è grande come lei }.
+   * `context`: { root (dove partono i trascinamenti), enabled() (la disposizione larga), source(el) → { id, node, home } o
+   * null (`home`: la parte della pagina che contiene la card, e non si ridisegna), zone(el) → { el, … } o null (che posto è
+   * lo sa chi lo dà), check(id, zone) → il motivo per cui non ci resta, o null ('same': è già lì), drop(id, zone) → true se
+   * spostata, refuse(id, zone, motivo), chip(id) → la card che segue il mouse, find(id, home) → la card nella pagina,
+   * compact(node, zone) → true se nel posto nuovo la card è grande come lei }.
    */
   function init(context) {
     ctx = context;

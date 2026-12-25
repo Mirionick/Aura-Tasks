@@ -318,4 +318,65 @@
     assertEqual(summary('Casa', 'Lavoro', 'Studio'), 'Casa, Lavoro e Studio');
     assertEqual(summary('Casa', 'Lavoro', 'Studio', 'Spesa'), 'Casa, Lavoro e altre 2');
   });
+
+  /* ---------- Una lista alla volta (passo 13.2) ---------- */
+
+  const SPESA = { id: 'spesa', name: 'Spesa', color: 'verdone', createdAt: NOW };
+  const MIXED = [
+    task('a', 'A', { list: 'casa' }), task('b', 'B', { list: 'lavoro' }), task('c', 'C', { list: 'lavoro', done: true }),
+    task('d', 'D'), task('e', 'E', { list: 'eliminata' }), task('f', 'F', { list: null })
+  ];
+
+  test('Una lista alla volta: si vedono solo le sue attività; senza una scelta, tutte', () => {
+    assertEqual(LS.only(MIXED, LAVORO).map(item => item.id), ['b', 'c']);
+    assertEqual(LS.only(MIXED, SPESA), []);
+    assert(LS.only(MIXED, null) === MIXED, 'lo stesso elenco: senza liste non costa niente');
+    assertEqual(MIXED.map(item => LS.isShown(item, CASA)), [true, false, false, false, false, false]);
+    assert(MIXED.every(item => LS.isShown(item, null)));
+  });
+
+  test('Una lista alla volta: i pulsanti sono «Tutte» e le liste con qualcosa da fare, più quella scelta', () => {
+    const lists = [CASA, LAVORO, SPESA];
+    const seen = (chosen, options) => LS.choices(lists, MIXED, chosen, options)
+      .map(choice => (choice.pressed ? '*' : '') + choice.name + (choice.count === null ? '' : ' ' + choice.count));
+    assertEqual(seen(null), ['*Tutte', 'Casa 1', 'Lavoro 1']);
+    assertEqual(seen(LAVORO), ['Tutte', 'Casa 1', '*Lavoro 1']);
+    assertEqual(seen(SPESA), ['Tutte', 'Casa 1', 'Lavoro 1', '*Spesa 0'], 'quella scelta resta anche quando ha finito');
+    assertEqual(seen(null, { every: true }), ['*Tutte', 'Casa 1', 'Lavoro 1', 'Spesa 0'], 'sul computer tutte');
+    assertEqual(LS.choices(lists, MIXED, SPESA)[3], { id: 'spesa', name: 'Spesa', color: 'blue', count: 0, pressed: true }, 'un colore sconosciuto');
+    assertEqual(LS.choices(lists, [task('d', 'D')], null), [], 'nessuna lista ha qualcosa da fare: niente riga');
+    assertEqual(LS.choices([], MIXED, null, { every: true }), [], 'nessuna lista');
+    assertEqual(LS.choices(lists, MIXED, null).map(LS.choiceLabel), ['Tutte le attività', 'Casa, 1 da fare', 'Lavoro, 1 da fare']);
+    assertEqual(LS.choiceLabel(LS.choices(lists, MIXED, SPESA)[3]), 'Spesa, niente da fare');
+  });
+
+  test('Una lista alla volta: le frasi di quello che non si vede e della lista vuota', () => {
+    assertEqual(LS.restText(0, LAVORO, 'per oggi'), '');
+    assertEqual(LS.restText(1, LAVORO, 'per oggi'), 'Un\'altra attività per oggi non è in «Lavoro»');
+    assertEqual(LS.restText(6, LAVORO, 'per oggi'), 'Altre 6 attività per oggi non sono in «Lavoro»');
+    assertEqual(LS.emptyText(LAVORO, { done: 0, later: 0 }), { title: 'Niente in «Lavoro» ✨', text: 'Con «Nuova\u00a0attività» ne aggiungi una in questa lista.' });
+    assertEqual(LS.emptyText(LAVORO, { done: 2, later: 1 }), { title: 'In «Lavoro» hai fatto tutto 🎉', text: 'C\'è 1 attività nei prossimi giorni.' });
+    assertEqual(LS.emptyText(LAVORO, { done: 0, later: 3 }).text, 'Ci sono 3 attività nei prossimi giorni.');
+    const place = item => LS.placeText([CASA, LAVORO], item);
+    assertEqual(MIXED.map(place), ['in «Casa»', 'in «Lavoro»', 'in «Lavoro»', 'senza lista', 'senza lista', 'senza lista']);
+  });
+
+  test('Una lista alla volta: un\'attività portata su una lista ci va, e «Annulla» la rimette com\'era', () => {
+    assertEqual([LS.dropRefusal(MIXED[0], 'casa'), LS.dropRefusal(MIXED[2], 'casa'), LS.dropRefusal(undefined, 'casa'), LS.dropRefusal(MIXED[0], 'lavoro'), LS.dropRefusal(MIXED[3], 'lavoro')],
+      ['same', 'done', 'gone', null, null]);
+    const moved = LS.moveTask(MIXED, 'd', 'lavoro');
+    assert(moved.changed && moved.previous === MIXED[3]);
+    assertEqual(moved.tasks[3], { ...MIXED[3], list: 'lavoro' }, 'cambia solo la lista');
+    assert(moved.tasks.every((item, index) => index === 3 || item === MIXED[index]), 'le altre sono le stesse');
+    const back = LS.moveTask(moved.tasks, 'd', MIXED[3].list);
+    assertEqual(back.tasks, MIXED, 'senza il campo, come prima');
+    assertEqual(LS.moveTask(LS.moveTask(MIXED, 'e', 'casa').tasks, 'e', 'eliminata').tasks[4].list, 'eliminata', 'anche l\'id di una lista che non c\'è più');
+    assertEqual(LS.moveTask(MIXED, 'a', 'casa'), { tasks: MIXED, previous: MIXED[0], changed: false });
+    assertEqual(LS.moveTask(MIXED, 'x', 'casa'), { tasks: MIXED, previous: null, changed: false });
+  });
+
+  test('storage.sanitizePrefs: la lista scelta è un id, o niente', () => {
+    assertEqual(storage.sanitizePrefs({ onlyList: 'l-123' }).onlyList, 'l-123');
+    [undefined, null, '', 5, {}, ['a'], 'x'.repeat(101)].forEach(value => assertEqual(storage.sanitizePrefs({ onlyList: value }).onlyList, null));
+  });
 })();

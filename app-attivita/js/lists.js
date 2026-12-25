@@ -1,7 +1,8 @@
 /*
- * Aura Tasks — le liste (P-013, passo 13.1; specifica in docs/liste.md): «Casa», «Lavoro», ognuna con un nome e un colore.
- * Solo funzioni pure: le liste (state.lists), la lista di un'attività (il suo campo facoltativo `list`, l'id della lista),
- * i limiti, la pulizia dei dati letti e le frasi. Niente DOM, niente localStorage: l'interfaccia sta in js/ui-lists.js.
+ * Aura Tasks — le liste (P-013, passi 13.1 e 13.2; specifica in docs/liste.md): «Casa», «Lavoro», ognuna con un nome e un
+ * colore. Solo funzioni pure: le liste (state.lists), la lista di un'attività (il suo campo facoltativo `list`, l'id della
+ * lista), i limiti, la pulizia dei dati letti, le frasi e che cosa si vede con una lista scelta. Niente DOM, niente
+ * localStorage: l'interfaccia sta in js/ui-lists.js, e quella di «una lista alla volta» in js/ui-list-filter.js.
  * Eliminare una lista non tocca le sue attività: tengono l'id, che senza la lista non dice più niente. Così «Annulla»
  * rimette la lista con tutte le sue attività, e un altro dispositivo riceve una modifica sola.
  */
@@ -267,9 +268,74 @@
     return names.slice(0, 2).join(', ') + ' e altre ' + (names.length - 2);
   }
 
+  /* ---------- Una lista alla volta (passo 13.2) ---------- */
+
+  /** true se con questa lista scelta l'attività si vede; senza una lista scelta (null) si vedono tutte. */
+  const isShown = (task, list) => !list || task.list === list.id;
+
+  /** Le attività che si vedono con questa lista scelta; senza, lo stesso elenco. */
+  const only = (tasks, list) => (list ? tasks.filter(task => isShown(task, list)) : tasks);
+
+  /**
+   * Le scelte: «Tutte» e poi le liste, nell'ordine in cui sono nate, [{ id, name, color, count, pressed }]. Sul telefono
+   * solo quelle con qualcosa da fare, e quella scelta (`chosen`) anche quando ha finito; con `every`, sul computer, tutte:
+   * su una vuota si porta un'attività con il mouse. Un elenco vuoto se non c'è niente da scegliere.
+   */
+  function choices(lists, tasks, chosen, { every = false } = {}) {
+    const counts = openCounts(lists, tasks);
+    const shown = lists.filter(list => every || counts.get(list.id) > 0 || list === chosen);
+    if (!shown.length) return [];
+    return [{ id: null, name: 'Tutte', color: null, count: null, pressed: !chosen }]
+      .concat(shown.map(list => ({ id: list.id, name: list.name, color: colorOf(list), count: counts.get(list.id), pressed: list === chosen })));
+  }
+
+  /** Quello che il lettore di schermo dice di una scelta: «Tutte le attività», «Lavoro, 4 da fare». */
+  const choiceLabel = choice => (choice.id ? choice.name + ', ' + countText(choice.count).toLowerCase() : 'Tutte le attività');
+
+  /** Le attività che con una lista scelta non si vedono: «Altre 6 attività per oggi non sono in «Lavoro»». '' se non ce ne sono. */
+  function restText(count, list, when) {
+    if (!count) return '';
+    return (count === 1 ? 'Un\'altra attività ' + when + ' non è' : 'Altre ' + utils.formatNumber(count) + ' attività ' + when + ' non sono') + ' in «' + list.name + '»';
+  }
+
+  /**
+   * Focus vuoto con una lista scelta: { title, text }. `done` sono le attività della lista completate oggi, `later` quelle
+   * nei prossimi giorni.
+   */
+  function emptyText(list, { done, later }) {
+    return {
+      title: done ? 'In «' + list.name + '» hai fatto tutto 🎉' : 'Niente in «' + list.name + '» ✨',
+      text: later
+        ? (later === 1 ? 'C\'è 1 attività nei prossimi giorni.' : 'Ci sono ' + utils.formatNumber(later) + ' attività nei prossimi giorni.')
+        : 'Con «Nuova\u00a0attività» ne aggiungi una in questa lista.'
+    };
+  }
+
+  /** Dove è finita un'attività che con la lista scelta non si vede: «in «Casa»», «senza lista». */
+  function placeText(lists, task) {
+    const list = ofTask(lists, task);
+    return list ? 'in «' + list.name + '»' : 'senza lista';
+  }
+
+  /** Perché un'attività non può andare in una lista con il mouse: 'gone', 'done', 'same'; null se può. */
+  function dropRefusal(task, id) {
+    if (!task) return 'gone';
+    if (task.done) return 'done';
+    return task.list === id ? 'same' : null;
+  }
+
+  /** Mette un'attività in una lista: { tasks, previous, changed }. Con `id` undefined toglie il campo, per «Annulla». */
+  function moveTask(tasks, taskId, id) {
+    const previous = tasks.find(task => task.id === taskId) || null;
+    const next = previous && withList(previous, id);
+    if (!previous || next === previous) return { tasks, previous, changed: false };
+    return { tasks: tasks.map(task => (task === previous ? next : task)), previous, changed: true };
+  }
+
   Aura.lists = {
     LISTS, cleanName, fold, sanitizeList, sanitizeLists, canAdd, find, named, colorOf, nextColor, colorFor, readyFor,
     validateInput, addList, updateList, removeList, dropUnused, restoreList, hasField, cleanField, idOf, ofTask, withList,
-    recover, openCounts, countText, fullText, summary
+    recover, openCounts, countText, fullText, summary, isShown, only, choices, choiceLabel, restText, emptyText, placeText,
+    dropRefusal, moveTask
   };
 })(window.Aura = window.Aura || {});
