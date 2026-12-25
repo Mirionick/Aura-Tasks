@@ -59,7 +59,7 @@
     const { CHALLENGES } = C;
     assertEqual([CHALLENGES.count.min, CHALLENGES.count.max, CHALLENGES.count.fallback], [2, 6, 2]);
     assert(!('keepDays' in CHALLENGES), 'dalla versione 9 dei dati i giorni restano tutti');
-    assertEqual([CHALLENGES.focus.first, CHALLENGES.focus.regular, CHALLENGES.oldest.minAgeDays], [10, 25, 3]);
+    assertEqual([CHALLENGES.focus.first, CHALLENGES.focus.regular, CHALLENGES.oldest.minDays], [10, 25, 3]);
     assertEqual(CHALLENGES.before.hours, [12, 18, 22]);
   });
 
@@ -91,20 +91,27 @@
     assertEqual(C.focusTarget({ totalPoints: 0, days: {} }), 10, 'registro senza focus');
   });
 
-  test('oldestTask: l\'attività da fare creata da più tempo, da almeno 3 giorni, non fissata nel futuro', () => {
+  test('oldestTask: quella che aspetta da più giorni, almeno 3: senza giorno da quando è nata, in ritardo dal suo giorno', () => {
     const tasks = [
       task({ id: 'b', createdAt: at(10, 0, -5) }),
-      task({ id: 'a', createdAt: at(9, 0, -6), date: day(3) }),                  // la più vecchia, ma per fra 3 giorni
+      task({ id: 'a', createdAt: at(9, 0, -30), date: day(3) }),                  // per fra 3 giorni: non aspetta
       task({ id: 'c', createdAt: at(7, 0, -9), done: true, completedAt: NOW - 1 }), // già fatta
-      task({ id: 'd', createdAt: at(7, 0, -5), date: day(-1) }),                 // in ritardo: conta
-      task({ id: 'e', createdAt: at(23, 0, -2) })                                // 2 giorni: troppo giovane
+      task({ id: 'd', createdAt: at(7, 0, -40), date: day(-4) }),                 // in ritardo da 4 giorni
+      task({ id: 'e', createdAt: at(7, 0, -40), date: day(-1) }),                 // in ritardo solo da ieri
+      task({ id: 'f', createdAt: at(23, 0, -2) })                                 // 2 giorni: troppo giovane
     ];
-    assertEqual(C.oldestTask(tasks, TODAY).id, 'd');
+    assertEqual(C.oldestTask(tasks, TODAY).id, 'b', '5 giorni senza un giorno sono più di 4 di ritardo');
+    assertEqual(C.oldestTask(tasks.slice(1), TODAY).id, 'd');
+    assertEqual(C.oldestTask(tasks.slice(4), TODAY), null);
     assertEqual(C.oldestTask([task({ id: 'x', createdAt: at(23, 59, -3) })], TODAY).id, 'x', '3 giorni di calendario bastano');
     assertEqual(C.oldestTask([task({ id: 'x', createdAt: at(0, 0, -2) })], TODAY), null);
-    assertEqual(C.oldestTask([task({ id: 'x', createdAt: at(8, 0, -4), date: TODAY })], TODAY).id, 'x', 'fissata oggi: conta');
+    assertEqual(C.oldestTask([task({ id: 'x', createdAt: at(8, 0, -2), date: day(-3) })], TODAY).id, 'x', 'conta il ritardo, non la creazione');
+    // «Palestra» di oggi nasce quando si completa quella di giorni fa: è da fare oggi, non una cosa lasciata indietro
+    const gym = task({ id: 'x', createdAt: at(8, 0, -4), date: TODAY, repeat: { every: 'week', days: [2], step: 1 } });
+    assertEqual([C.oldestTask([gym], TODAY), C.oldestTask([{ ...gym, repeat: null }], TODAY)], [null, null], 'quella di oggi non aspetta');
     const same = at(8, 0, -4);
     assertEqual(C.oldestTask([task({ id: 'z', createdAt: same }), task({ id: 'y', createdAt: same })], TODAY).id, 'y', 'a pari età, l\'id che viene prima');
+    assertEqual(C.oldestTask([task({ id: 'y', createdAt: at(9, 0, -4) }), task({ id: 'z', createdAt: same })], TODAY).id, 'z', 'a pari giorni, la più vecchia');
   });
 
   test('beforeHour: la prima tra le 12, le 18 e le 22 che arriva almeno 2 ore dopo', () => {
@@ -326,6 +333,9 @@
       ['Chiudi «Leggere 20 pagine»', 'Aspetta da 6 giorni', 0, false]
     ]);
     assertEqual([view.done, view.total, view.points, view.all], [1, 3, 10, false]);
+    const noteOf = fields => C.forToday({ ...stats, challenges: { [TODAY]: entry } }, [{ ...old, ...fields }], at(11, 0)).rows[2].note;
+    assertEqual([noteOf({ date: day(-4) }), noteOf({ date: day(-1) }), noteOf({ date: TODAY }), noteOf({ date: day(1) })],
+      ['In ritardo da 4 giorni', 'In ritardo da ieri', 'È per oggi', 'È per domani'], 'dal suo giorno; spostata, il giorno nuovo');
     const focusView = C.forToday({ ...stats, challenges: { [TODAY]: { ...entry, items: [entry.items[0], { kind: 'focus', target: 25 }, entry.items[2]] } } }, [old], at(11, 0));
     assertEqual(focusView.rows[1].note, '10 su 25 min');
     assertEqual(C.forToday(stats, [], NOW), null, 'oggi non ci sono ancora');

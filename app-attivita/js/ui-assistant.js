@@ -122,13 +122,12 @@
   }
   let lastFocusCount = 0;
 
-  /** La proposta dell'IA della striscia, se l'attività è ancora tra le candidate delle regole (con l'ultima scelta). */
+  /** La proposta dell'IA della striscia, se vale ancora per le regole (con l'ultima scelta di tempo ed energia). */
   function validAi() {
     if (!aiStrip) return null;
     const now = Date.now();
-    const choice = ctx.getPrefs().suggest;
-    const task = SG.candidates(ctx.getState().tasks, { minutes: choice.minutes, energy: choice.energy, today: utils.todayISO(now), now })
-      .find(item => item.id === aiStrip.taskId);
+    const { minutes, energy } = ctx.getPrefs().suggest;
+    const task = SG.stillGood(ctx.getState().tasks, aiStrip.taskId, { minutes, energy, today: utils.todayISO(now), now });
     return task ? { task, say: aiStrip.say, reason: aiStrip.reason } : null;
   }
 

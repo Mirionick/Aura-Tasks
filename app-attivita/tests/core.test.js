@@ -237,13 +237,16 @@
     assertEqual(completed.map(t => t.id), ['y', 'x']);
   });
 
-  test('summarize conta le attività da fare e la loro durata', () => {
+  test('summarize conta le attività per oggi, comprese quelle in ritardo, e la loro durata', () => {
     const list = [
-      make({ duration: 20 }),
-      make({ duration: 25 }),
-      make({ done: true, completedAt: 9, pointsAwarded: 24 })
+      make({ duration: 20, date: '2026-11-10' }),
+      make({ duration: 25, date: '2026-11-08' }),
+      make({ duration: 60, date: '2026-11-11' }),
+      make({ duration: 90, date: null }),
+      make({ date: '2026-11-10', done: true, completedAt: 9, pointsAwarded: 24 })
     ];
-    assertEqual(T.summarize(list), { openCount: 2, openMinutes: 45 });
+    assertEqual(T.summarize(list, '2026-11-10'), { openCount: 2, openMinutes: 45 }, 'non domani, non senza giorno, non le fatte');
+    assertEqual(T.summarize([], '2026-11-10'), { openCount: 0, openMinutes: 0 });
   });
 
   /* ---------- Salvataggio ---------- */

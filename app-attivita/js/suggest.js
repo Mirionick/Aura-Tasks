@@ -1,7 +1,8 @@
 /*
  * Aura Tasks — «Cosa faccio adesso?»: logica pura.
  * suggest() sceglie, tra le attività da fare adesso, quella che conviene col tempo e l'energia che hai,
- * e dice il perché in italiano. Scelte e pesi stanno in SUGGEST (vedi docs/tre-modalita.md).
+ * e dice il perché in italiano. Guarda anche l'ora: un'attività al suo momento viene prima di tutte, e quella con un
+ * orario che sta per arrivare non si scavalca. Scelte e pesi stanno in SUGGEST (vedi docs/tre-modalita.md).
  * Niente DOM, niente localStorage; il caso è un parametro (random), così i test sono ripetibili.
  */
 (function (Aura) {
@@ -12,10 +13,13 @@
   const SUGGEST = {
     minutes: [10, 15, 30, 45, 60, 90, null], // scelte di «Quanto tempo hai?», in ordine; null = «120+», senza limite
     openEnded: 120,                          // «120+» conta come 120 minuti nello sfruttamento del tempo
+    aheadMinutes: 120,                       // nel foglio, la prossima attività con un orario se comincia entro 2 ore
     defaults: { minutes: 30, energy: 'medium' },
     alternatives: 2,                         // proposte in più, sotto la migliore
-    soonMinutes: 15,                         // un'attività di oggi con l'orario si propone solo da 15 minuti prima
+    soonMinutes: 15,                         // un'attività di oggi con l'orario si propone solo da 15 minuti prima…
+    runningMinutes: 120,                     // …e resta «al suo momento» finché dura, al massimo per 2 ore («Lavoro», 9-17)
     weights: {
+      passed: 130,       // di oggi, con l'ora già passata: più di qualunque altra
       overdue: 50,       // in ritardo…
       overduePerDay: 5,  // …più 5 per ogni giorno di ritardo…
       overdueMax: 30,    // …fino a +30
@@ -31,6 +35,13 @@
 
   const minuteOfDay = time => Number(time.slice(0, 2)) * 60 + Number(time.slice(3, 5));
 
+  /** Quanti minuti mancano all'ora di un'attività di oggi: 0 se è adesso, meno di 0 se è passata; null se oggi non ha un'ora. */
+  function minutesLeft(task, today, now) {
+    if (task.date !== today || !task.time) return null;
+    const moment = new Date(now);
+    return minuteOfDay(task.time) - (moment.getHours() * 60 + moment.getMinutes());
+  }
+
   /**
    * Da fare adesso: non completata, senza data oppure di oggi o in ritardo.
    * Se è di oggi e ha l'orario, solo quando l'ora è passata o manca poco (SUGGEST.soonMinutes):
@@ -38,24 +49,56 @@
    */
   function isNow(task, today, now) {
     if (task.done || (task.date && task.date > today)) return false;
-    if (task.date !== today || !task.time) return true;
-    const moment = new Date(now);
-    return minuteOfDay(task.time) - (moment.getHours() * 60 + moment.getMinutes()) <= SUGGEST.soonMinutes;
+    const left = minutesLeft(task, today, now);
+    return left === null || left <= SUGGEST.soonMinutes;
   }
+
+  /** È il suo momento: di oggi, con l'ora, da 15 minuti prima fino a quando finisce (o per le prime 2 ore, se è lunga). */
+  function isOnTime(task, today, now) {
+    const left = task.done ? null : minutesLeft(task, today, now);
+    return left !== null && left <= SUGGEST.soonMinutes && left > -Math.min(task.duration, SUGGEST.runningMinutes);
+  }
+
+  /** La prossima attività di oggi con un orario, ancora da cominciare: { task, minutes }, con i minuti che mancano; null se non c'è. */
+  function nextTimed(tasks, today, now) {
+    return tasks.reduce((next, task) => {
+      const left = task.done ? null : minutesLeft(task, today, now);
+      return left > 0 && (!next || left < next.minutes) ? { task, minutes: left } : next;
+    }, null);
+  }
+
+  /** «Alle 11:00 hai «Riunione con Luca»», per il foglio, se comincia entro 2 ore; altrimenti null. */
+  function aheadText(tasks, today, now) {
+    const next = nextTimed(tasks, today, now);
+    return next && next.minutes <= SUGGEST.aheadMinutes ? 'Alle ' + next.task.time + ' hai «' + next.task.title + '»' : null;
+  }
+
   const fitsTime = (task, minutes) => minutes === null || task.duration <= minutes;
   const fitsEnergy = (task, energy) => T.ENERGY[task.energy].order <= T.ENERGY[energy].order;
   const ageDays = (task, today) => Math.max(0, utils.daysBetween(utils.todayISO(task.createdAt), today));
 
-  /** Punteggio: urgenza, sfruttamento del tempo, energia, anzianità e un pizzico di caso. */
-  function score(task, { minutes, energy, today, random }) {
+  /**
+   * La prossima attività con un orario (nextTimed), se comincia prima che finisca il tempo a disposizione: allora il tempo
+   * vero è quello che manca. Con «120+» (null) conta sempre: anche un'attività di tre ore non deve scavalcarla.
+   */
+  function limitFor(tasks, { minutes, today, now }) {
+    const next = nextTimed(tasks, today, now);
+    return next && (minutes === null || next.minutes < minutes) ? next : null;
+  }
+
+  /**
+   * Punteggio: urgenza, sfruttamento del tempo, energia, anzianità e un pizzico di caso. `limit` (limitFor) è la prossima
+   * attività con un orario, se accorcia il tempo che hai.
+   */
+  function score(task, { minutes, energy, today, now = Date.now(), limit = null, random }) {
     const w = SUGGEST.weights;
     let urgency = w.someday;
     if (task.date && task.date < today) {
       urgency = w.overdue + Math.min(w.overdueMax, w.overduePerDay * utils.daysBetween(task.date, today));
     } else if (task.date === today) {
-      urgency = w.today;
+      urgency = T.isTimePassed(task, now) ? w.passed : w.today;
     }
-    const cap = minutes === null ? SUGGEST.openEnded : minutes;
+    const cap = Math.min(minutes === null ? SUGGEST.openEnded : minutes, limit ? limit.minutes : Infinity);
     const timeUse = w.timeUse * Math.min(task.duration, cap) / cap;
     const energyMatch = task.energy === energy ? w.energyMatch : 0;
     const age = Math.min(w.ageMax, Math.floor(ageDays(task, today) / w.ageEveryDays));
@@ -76,26 +119,53 @@
     return (inside ? 'nei tuoi ' : 'i tuoi ') + minutesLabel(minutes);
   }
 
-  /** Il motivo della proposta: "È in ritardo da 2 giorni e ci sta nei tuoi 30 minuti". */
-  function reasonFor(task, { minutes, today }) {
+  /** Quando finisce un'attività con l'ora: "12:00". */
+  function endTime(task) {
+    const end = utils.parseISODate(task.date);
+    end.setMinutes(minuteOfDay(task.time) + task.duration);
+    return utils.formatTime(end);
+  }
+
+  /**
+   * Il motivo della proposta: "È in ritardo da 2 giorni e ci sta nei tuoi 30 minuti", "Era alle 08:00 e ci sta prima delle
+   * 11:00" (`limit`, da limitFor: alle 11:00 comincia la prossima attività con un orario, prima che finisca il tempo scelto).
+   * Con l'ora che sta per arrivare, o in corso: "Comincia tra 10 minuti e dura 1 h", "È adesso, dalle 10:00 alle 11:00".
+   */
+  function reasonFor(task, { minutes, today, now = Date.now(), limit = null }) {
+    const left = minutesLeft(task, today, now);
+    if (left !== null && left > -task.duration) {
+      if (left < 0) return 'È adesso, dalle ' + task.time + ' alle ' + endTime(task);
+      return (left === 0 ? 'Comincia adesso' : 'Comincia tra ' + minutesLabel(left)) + ' e dura ' + minutesLabel(task.duration);
+    }
     let why;
     if (task.date && task.date < today) {
       const late = utils.daysBetween(task.date, today);
       why = late === 1 ? 'È in ritardo da ieri' : 'È in ritardo da ' + late + ' giorni';
     } else if (task.date === today) {
-      why = task.time ? 'È per oggi alle ' + task.time : 'È per oggi';
+      why = task.time ? 'Era alle ' + task.time : 'È per oggi';
     } else {
       const age = ageDays(task, today);
       why = age >= 7 ? 'Aspetta da ' + age + ' giorni' : 'Non ha una data';
     }
     let fit;
-    if (minutes === null) fit = 'dura ' + minutesLabel(task.duration);
+    if (limit && limit.minutes <= SUGGEST.aheadMinutes && task.duration <= limit.minutes) fit = 'ci sta prima delle ' + limit.task.time;
+    else if (minutes === null) fit = 'dura ' + minutesLabel(task.duration);
     else if (task.duration === minutes) fit = 'occupa giusto ' + yourTime(minutes, false);
     else fit = 'ci sta ' + yourTime(minutes, true);
     return why + ' e ' + fit;
   }
 
   const byScore = (a, b) => b.score - a.score || a.task.createdAt - b.task.createdAt || (a.task.id < b.task.id ? -1 : a.task.id > b.task.id ? 1 : 0);
+
+  /**
+   * L'ordine delle proposte: prima quelle al loro momento, dalla più vicina alla sua ora; poi quelle che finiscono prima
+   * della prossima con un orario; poi il punteggio.
+   */
+  function byRank(a, b) {
+    if (a.away !== b.away) return a.away - b.away;
+    return Number(b.inTime) - Number(a.inTime) || byScore(a, b);
+  }
+
   const shortest = list => list.slice().sort((a, b) => a.duration - b.duration || a.createdAt - b.createdAt)[0] || null;
 
   /** Quando non c'è niente da proporre: perché, e che cosa suggerire al posto della proposta. */
@@ -111,11 +181,25 @@
 
   /**
    * Tutte le candidate, senza caso: da fare adesso, che stanno nel tempo e nell'energia (stesse regole di suggest()).
+   * Un'attività al suo momento c'è anche se dura di più o chiede più energia: un appuntamento non aspetta. Con `strict`,
+   * quando tempo ed energia sono stati appena scelti, valgono anche per lei.
    * Serve anche a controllare una proposta dell'IA: va accettata solo se è qui dentro, qualunque sia il suo punteggio.
    * `minutes` può essere anche un numero detto dall'utente (40) e non solo una delle scelte; null = senza limite.
    */
-  function candidates(tasks, { minutes = SUGGEST.defaults.minutes, energy = SUGGEST.defaults.energy, today, now = Date.now() }) {
-    return tasks.filter(task => isNow(task, today, now) && fitsTime(task, minutes) && fitsEnergy(task, energy));
+  function candidates(tasks, { minutes = SUGGEST.defaults.minutes, energy = SUGGEST.defaults.energy, today, now = Date.now(), strict = false }) {
+    return tasks.filter(task => isNow(task, today, now) &&
+      ((fitsTime(task, minutes) && fitsEnergy(task, energy)) || (!strict && isOnTime(task, today, now))));
+  }
+
+  /**
+   * L'attività di una proposta fatta prima (quella dell'IA nella striscia può essere di tre ore fa), se vale ancora: è tra
+   * le candidate, e intanto non è arrivato il momento di un'altra con l'ora. Altrimenti null: vale la proposta delle regole.
+   */
+  function stillGood(tasks, id, { minutes, energy, today, now = Date.now() }) {
+    const list = candidates(tasks, { minutes, energy, today, now });
+    const task = list.find(item => item.id === id) || null;
+    if (!task || isOnTime(task, today, now)) return task;
+    return list.some(item => isOnTime(item, today, now)) ? null : task;
   }
 
   /**
@@ -124,6 +208,7 @@
    * - energy: 'low' | 'medium' | 'high';
    * - today: 'YYYY-MM-DD';
    * - now: l'istante attuale in millisecondi (per gli orari di oggi; di solito Date.now());
+   * - strict: tempo ed energia valgono anche per un'attività al suo momento (vedi candidates);
    * - exclude: id già proposti in questa sessione;
    * - first: id di un'attività da proporre per prima (quella già scritta nella striscia, o un'alternativa toccata),
    *   se è tra le candidate e non è esclusa; le alternative sono le migliori delle altre;
@@ -134,18 +219,24 @@
    * - { kind: 'more-time', task, minutes }: con più tempo ci sarebbe `task`; `minutes` è la scelta che basta;
    * - { kind: 'rest', task }: con questa energia non c'è niente; `task` è la più breve da fare adesso, oppure null.
    */
-  function suggest(tasks, { minutes = SUGGEST.defaults.minutes, energy = SUGGEST.defaults.energy, today, now = Date.now(), exclude = [], first = null, random = Math.random }) {
-    const options = { minutes, energy, today, random };
+  function suggest(tasks, { minutes = SUGGEST.defaults.minutes, energy = SUGGEST.defaults.energy, today, now = Date.now(), strict = false, exclude = [], first = null, random = Math.random }) {
+    const limit = limitFor(tasks, { minutes, today, now });
+    const options = { minutes, energy, today, now, limit, random };
     const excluded = new Set(exclude);
     const open = tasks.filter(task => isNow(task, today, now));
-    const fitting = candidates(tasks, { minutes, energy, today, now });
+    const fitting = candidates(tasks, { minutes, energy, today, now, strict });
     let ranked = fitting
       .filter(task => !excluded.has(task.id))
-      .map(task => ({ task, score: score(task, options) }))
-      .sort(byScore);
+      .map(task => ({
+        task,
+        score: score(task, options),
+        away: isOnTime(task, today, now) ? Math.abs(minutesLeft(task, today, now)) : Infinity,
+        inTime: !limit || task.duration <= limit.minutes
+      }))
+      .sort(byRank);
     const fixed = first ? ranked.find(item => item.task.id === first) : null;
     if (fixed) ranked = [fixed].concat(ranked.filter(item => item !== fixed));
-    ranked = ranked.map(item => ({ ...item, reason: reasonFor(item.task, options) }));
+    ranked = ranked.map(item => ({ task: item.task, score: item.score, reason: reasonFor(item.task, options) }));
     if (ranked.length) return { best: ranked[0], alternatives: ranked.slice(1, 1 + SUGGEST.alternatives), fallback: null };
     return { best: null, alternatives: [], fallback: fallbackFor(open, fitting, energy) };
   }
@@ -155,5 +246,5 @@
     return tasks.filter(task => isNow(task, today, now)).length;
   }
 
-  Aura.suggest = { SUGGEST, suggest, candidates, score, reasonFor, minutesLabel, countNow };
+  Aura.suggest = { SUGGEST, suggest, candidates, stillGood, score, limitFor, reasonFor, aheadText, minutesLabel, countNow };
 })(window.Aura = window.Aura || {});

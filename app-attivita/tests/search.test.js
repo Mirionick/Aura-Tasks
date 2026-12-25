@@ -92,6 +92,21 @@
     assertEqual(found(tasks, 'casa'), 'da-fare | oggi nota-ieri vecchia senza-istante');
   });
 
+  test('Cerca: le completate con lo stesso titolo stanno in una riga, con l\'ultima davanti', () => {
+    const done = (id, title, at, fields) => task(id, { title, done: true, completedAt: at, ...fields });
+    const rows = (tasks, query) => {
+      const { words, done: found } = S.find(tasks, query);
+      return S.grouped(found, words).map(row => [row.task.id].concat(row.others.map(other => other.id)).join(' '));
+    };
+    const gym = [done('a', 'Palestra', 10), done('b', 'Palestra', 30), done('c', 'PALÈSTRA', 20), done('d', 'Palestra nuova', 25)];
+    assertEqual(rows(gym, 'palestra'), ['b c a', 'd'], 'maiuscole e accenti non contano; un titolo diverso ha la sua riga');
+    // La parola è nella nota: si vede il pezzo della nota, quindi stanno insieme solo quelle con la stessa
+    const luca = [done('a', 'Riunione', 10, { note: 'Con Luca: ferie' }), done('b', 'Riunione', 30, { note: 'Con Luca: budget' }), done('c', 'Riunione', 20, { note: 'Con Luca: ferie' })];
+    assertEqual(rows(luca, 'luca'), ['b', 'c a']);
+    assertEqual(rows(luca, 'riunione'), ['b c a'], 'nel titolo c\'è tutto: una riga');
+    assertEqual(rows(gym, ''), []);
+  });
+
   test('Cerca: un\'attività modificata si trova con i testi nuovi', () => {
     const before = task('uno', { title: 'Dentista', note: 'via Roma' });
     assertEqual(found([before], 'roma'), 'uno | ');
@@ -227,6 +242,9 @@
     assertEqual([hit.id, hit.done, show(hit.title), hit.when, hit.late], ['visita', false, '[Vis]ita', 'Ieri · 10:00', true]);
     assertEqual(hit.pieces.map(piece => piece.kind), ['note', 'step']);
     assertEqual(hit.label, 'Visita, in ritardo, ieri alle 10:00. Nella nota: Portare gli esami. Via Roma. Nel passo: Prenotare');
+    const gym = S.describe(task('palestra', { title: 'Palestra', done: true, completedAt: at(23, 19) }), ['pal'], NOW, 12);
+    assertEqual([gym.when, gym.label], ['Completata ieri', 'Palestra, completata 12 volte, l\'ultima ieri'], 'una riga per 12 volte');
+    assertEqual(S.describe(task('x', { title: 'Palestra', done: true, completedAt: at(23, 19) }), ['pal'], NOW).label, 'Palestra, completata ieri');
     const long = S.describe(task('Lunga', { note: 'uno '.repeat(30) + 'ricetta ' + 'due '.repeat(30) }), ['ricetta'], NOW);
     assert(!long.label.includes('…') && long.label.includes('uno ricetta due'), 'senza i puntini: ' + long.label);
   });
@@ -236,6 +254,8 @@
     assertEqual(S.countText(0, 2), '2 completate');
     assertEqual(S.countText(1, 0), '1 da fare');
     assertEqual(S.countText(0, 0), 'Nessun risultato');
+    assertEqual(S.timesText(12, 'Palestra'), { text: '12 volte', label: '12 volte, mostra le altre 11 di «Palestra»' });
+    assertEqual(S.timesText(2, 'Palestra').label, '2 volte, mostra l\'altra di «Palestra»');
     assertEqual(S.noneText('  denx ', ['denx']), { title: 'Nessuna attività con «denx»', hint: 'Prova con meno lettere, o con un\'altra parola.' });
     assertEqual(S.noneText('a  b', ['a', 'b']).hint, 'Cerco le attività che hanno tutte le parole: prova con una sola.');
   });

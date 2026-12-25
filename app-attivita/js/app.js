@@ -453,6 +453,7 @@
     if (historyCtl) historyCtl.render(completed, now);
     if (organizeCtl) organizeCtl.refresh(); // il foglio «Organizza la giornata», se è aperto, rifà il piano con le attività di adesso
     if (searchCtl) searchCtl.sync(); // e il foglio «Cerca», se è aperto, i risultati
+    if (focusCtl) focusCtl.tickSuggestion(); // e «Cosa faccio adesso?», se è aperto, il motivo: «Comincia tra 9 minuti»
     renderedPassed = T.passedCount(state.tasks, now);
 
     // Se l'elemento che aveva il focus è stato ridisegnato, il focus resta nella lista (utile da tastiera).
@@ -517,7 +518,7 @@
   }
 
   function renderHeader(now, today) {
-    const summary = T.summarize(state.tasks);
+    const summary = T.summarize(state.tasks, today);
     const todayTotals = P.dayTotals(state.stats, today);
     els.greeting.textContent = utils.greeting(now);
     els.today.textContent = utils.formatLongDate(now);
@@ -3304,6 +3305,8 @@
     if (newDay || T.passedCount(state.tasks, now) !== renderedPassed) render();
     else {
       els.greeting.textContent = utils.greeting(now);
+      if (assistantCtl) assistantCtl.renderStrip({ animate: true }); // è arrivato il momento di un'attività con l'ora
+      if (focusCtl) focusCtl.tickSuggestion();
       if (agendaCtl) agendaCtl.tick(now); // la linea dell'ora in «Con orario», se il giorno scelto è oggi, e in «La tua giornata»
       if (computerCtl) computerCtl.renderFooter(); // «Sincronizzato alle 18:58» diventa «ieri alle 18:58» dopo mezzanotte
       if (challengesCtl) challengesCtl.tick(now); // «Hai tempo fino alle 18» diventa «Entro le 18»

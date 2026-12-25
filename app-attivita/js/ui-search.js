@@ -1,6 +1,7 @@
 /*
  * Aura Tasks — il foglio «Cerca» (P-010, passo 10.2; specifica in docs/cerca.md): la lente nell'intestazione, il campo e i
- * risultati, che cambiano a ogni lettera. Un tocco su un risultato chiude il foglio e porta alla card (app.js, showTask).
+ * risultati, che cambiano a ogni lettera. Un tocco su un risultato chiude il foglio e porta alla card (app.js, showTask);
+ * un'attività completata più volte ha una riga sola, e «12 volte» apre le altre lì sotto.
  * Che cosa si trova, in che ordine e con quali parole in evidenza lo decide js/search.js; qui solo la pagina, sempre con
  * textContent. app.js passa ciò che serve con Aura.searchUI.init().
  */
@@ -39,20 +40,53 @@
     return el;
   }
 
-  /** Un risultato: il titolo, quando è e, se una parola non è nel titolo, il pezzo della nota o il passo dove sta. */
-  function fillHit(button, hit) {
+  /** Il pulsante di `line` con la classe `cls`: quello che c'è già, che può avere il fuoco, oppure uno nuovo in fondo. */
+  function buttonIn(line, cls) {
+    let button = line.querySelector('.' + cls);
+    if (!button) {
+      button = document.createElement('button');
+      button.type = 'button';
+      button.className = cls;
+      line.appendChild(button);
+    }
+    return button;
+  }
+
+  /**
+   * Un risultato: il titolo, quando è e, se una parola non è nel titolo, il pezzo della nota o il passo dove sta. `again`:
+   * un'altra volta della riga sopra, che il titolo l'ha già; resta solo quando. `go`: la freccia in fondo.
+   */
+  function fillHit(line, hit, { again = false, go = true } = {}) {
+    const button = buttonIn(line, 'hit');
+    button.classList.toggle('hit--again', again);
     button.dataset.hit = hit.id;
     button.setAttribute('aria-label', hit.label);
     const text = document.createElement('span');
     text.className = 'hit__text';
-    text.append(span('hit__title', hit.title), span('hit__when' + (hit.late ? ' is-late' : ''), hit.when));
-    hit.pieces.forEach(piece => {
-      const line = document.createElement('span');
-      line.className = 'hit__piece';
-      line.append(icon(piece.kind === 'note' ? 'i-note' : 'i-steps'), span('hit__words', piece.parts));
-      text.appendChild(line);
+    if (!again) text.append(span('hit__title', hit.title));
+    text.append(span('hit__when' + (hit.late ? ' is-late' : ''), hit.when));
+    (again ? [] : hit.pieces).forEach(piece => {
+      const row = document.createElement('span');
+      row.className = 'hit__piece';
+      row.append(icon(piece.kind === 'note' ? 'i-note' : 'i-steps'), span('hit__words', piece.parts));
+      text.appendChild(row);
     });
-    button.replaceChildren(text, icon('i-arrow-right', 'hit__go'));
+    button.replaceChildren(text, ...(go ? [icon('i-arrow-right', 'hit__go')] : []));
+  }
+
+  /** «12 volte», accanto a un'attività completata più volte: apre e chiude le altre. `count` 1: il pulsante non c'è. */
+  function fillTimes(line, { key, count, title, open }) {
+    if (count === 1) {
+      const old = line.querySelector('.hit-times');
+      if (old) old.remove();
+      return;
+    }
+    const button = buttonIn(line, 'hit-times');
+    const { text, label } = S.timesText(count, title);
+    button.dataset.key = key;
+    button.setAttribute('aria-expanded', String(open));
+    button.setAttribute('aria-label', label);
+    button.replaceChildren(document.createTextNode(text), icon('i-chevron'));
   }
 
   /**
@@ -80,34 +114,69 @@
       more: byId('search-' + key + '-more'),
       shown: S.LIMITS.page
     }));
+    const opened = new Map(); // le righe aperte con «12 volte»: la loro `key` e quante altre volte si vedono
     let timer = null;
     let chosen = null; // l'attività toccata: a foglio chiuso il fuoco va sulla sua card
 
-    /** Le righe restano le stesse da un disegno all'altro (una per attività), così il fuoco della tastiera non si perde. */
-    function drawGroup(group, tasks, words, now) {
-      group.root.hidden = tasks.length === 0;
-      group.count.textContent = tasks.length;
-      group.more.hidden = tasks.length <= group.shown;
-      const rows = new Map(Array.from(group.list.children, row => [row.firstElementChild.dataset.hit, row]));
-      tasks.slice(0, group.shown).forEach((task, index) => {
-        let row = rows.get(task.id);
-        rows.delete(task.id);
-        if (!row) {
-          row = document.createElement('li');
-          const button = document.createElement('button');
-          button.type = 'button';
-          button.className = 'hit';
-          row.appendChild(button);
+    /**
+     * Le righe di un gruppo, nell'ordine in cui si vedono: { id, fill }. Una per attività e, se è aperta, una per ognuna
+     * delle altre volte, 20 alla volta, con «Mostra altre» in fondo.
+     */
+    function linesOf({ key, task, others }, words, now) {
+      const count = others.length + 1;
+      const shown = opened.get(key) || 0;
+      const lines = [{
+        id: task.id,
+        fill: line => {
+          fillHit(line, S.describe(task, words, now, count), { go: count === 1 }); // al posto della freccia c'è «12 volte»
+          fillTimes(line, { key, count, title: task.title, open: shown > 0 });
         }
-        fillHit(row.firstElementChild, S.describe(task, words, now));
-        if (group.list.children[index] !== row) group.list.insertBefore(row, group.list.children[index] || null);
+      }];
+      others.slice(0, shown).forEach(other => lines.push({
+        id: other.id,
+        fill: line => {
+          fillHit(line, S.describe(other, words, now), { again: true });
+          fillTimes(line, { count: 1 });
+        }
+      }));
+      if (shown && others.length > shown) {
+        lines.push({
+          id: 'more ' + key,
+          fill: line => {
+            const button = buttonIn(line, 'hit-more');
+            button.dataset.key = key;
+            button.textContent = 'Mostra altre volte';
+          }
+        });
+      }
+      return lines;
+    }
+
+    /** Le righe restano le stesse da un disegno all'altro (una per attività), così il fuoco della tastiera non si perde. */
+    function drawGroup(group, rows, words, now) {
+      group.root.hidden = rows.length === 0;
+      group.count.textContent = rows.length;
+      group.more.hidden = rows.length <= group.shown;
+      const old = new Map(Array.from(group.list.children, line => [line.dataset.line, line]));
+      rows.slice(0, group.shown).flatMap(row => linesOf(row, words, now)).forEach(({ id, fill }, index) => {
+        let line = old.get(id);
+        old.delete(id);
+        if (!line) {
+          line = document.createElement('li');
+          line.dataset.line = id;
+        }
+        fill(line);
+        if (group.list.children[index] !== line) group.list.insertBefore(line, group.list.children[index] || null);
       });
-      rows.forEach(row => row.remove());
+      old.forEach(line => line.remove());
     }
 
     /** I risultati di quello che c'è scritto adesso. Restituisce quanti sono, detto per il lettore dello schermo. */
     function draw() {
-      const { words, open: todo, done } = S.find(ctx.getTasks(), input.value);
+      const result = S.find(ctx.getTasks(), input.value);
+      const { words } = result;
+      const todo = result.open.map(task => ({ key: task.id, task, others: [] }));
+      const done = S.grouped(result.done, words);
       const now = new Date();
       const found = todo.length + done.length;
       clear.hidden = !input.value;
@@ -132,6 +201,7 @@
     /** Quello che è scritto è cambiato: risultati nuovi, dall'inizio. */
     function search() {
       groups.forEach(group => { group.shown = S.LIMITS.page; });
+      opened.clear();
       body.scrollTop = 0;
       speak(draw());
     }
@@ -174,20 +244,41 @@
       ctx.showTask(id);
     }
 
+    /** Il fuoco sulla riga al posto `index` di un gruppo. */
+    function focusLine(group, index) {
+      const line = group.list.children[index];
+      if (line) line.firstElementChild.focus({ preventScroll: true });
+    }
+
     /** «Mostra altre»: altre 20 del gruppo; il fuoco va alla prima di loro, che prende il posto del pulsante. */
     function showMore(group) {
       const first = group.list.children.length;
       group.shown += S.LIMITS.page;
       draw();
-      const row = group.list.children[first];
-      if (row) row.firstElementChild.focus({ preventScroll: true });
+      focusLine(group, first);
     }
 
-    /** Freccia giù e su: dal campo al primo risultato e da uno all'altro, compresi i «Mostra altre». */
+    /** «12 volte»: apre le altre volte sotto la riga, dalla più recente, oppure le chiude. Il fuoco resta sul pulsante. */
+    function toggleTimes(key) {
+      if (!opened.delete(key)) opened.set(key, S.LIMITS.page);
+      draw();
+    }
+
+    /** «Mostra altre volte»: altre 20 della riga aperta; il fuoco va alla prima, che prende il posto del pulsante. */
+    function showMoreTimes(button) {
+      const { key } = button.dataset;
+      const group = groups.find(item => item.list.contains(button));
+      const first = Array.from(group.list.children).indexOf(button.parentElement);
+      opened.set(key, opened.get(key) + S.LIMITS.page);
+      draw();
+      focusLine(group, first);
+    }
+
+    /** Freccia giù e su: dal campo al primo risultato e da uno all'altro, compresi i «Mostra altre». A «12 volte» va Tab. */
     function onKeydown(event) {
       const step = { ArrowDown: 1, ArrowUp: -1 }[event.key];
       if (!step || event.isComposing || event.ctrlKey || event.metaKey || event.altKey || event.shiftKey) return;
-      const stops = [input, ...body.querySelectorAll('.hit, .search__more:not([hidden])')];
+      const stops = [input, ...body.querySelectorAll('.hit, .hit-more, .search__more:not([hidden])')];
       const at = stops.indexOf(document.activeElement);
       const next = at >= 0 ? stops[at + step] : null;
       if (!next) return;
@@ -215,6 +306,10 @@
     body.addEventListener('click', event => {
       const hit = event.target.closest('.hit');
       if (hit) go(hit.dataset.hit);
+      const times = event.target.closest('.hit-times');
+      if (times) toggleTimes(times.dataset.key);
+      const moreTimes = event.target.closest('.hit-more');
+      if (moreTimes) showMoreTimes(moreTimes);
       const more = groups.find(group => group.more.contains(event.target));
       if (more) showMore(more);
     });

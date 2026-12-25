@@ -188,6 +188,66 @@
     assertEqual(page.hits().length, 20, 'una ricerca nuova riparte da 20');
   }, { tasks: Array.from({ length: 45 }, (_, index) => task('t' + index, { title: 'Casa ' + index })) });
 
+  /** «Palestra» completata `count` volte, una al giorno fino a ieri, tra un'attività di oggi e una di molto tempo fa. */
+  const gym = count => [task('spesa', { title: 'Spesa e palestra', done: true, completedAt: Date.now() })]
+    .concat(Array.from({ length: count }, (_, index) => task('p' + index, { title: 'Palestra', done: true, completedAt: new Date().setHours(12, 0, 0, 0) - (index + 1) * 86400000 })))
+    .concat(task('gita', { title: 'Gita con la palestra', done: true, completedAt: 5 }));
+
+  searchTest('un\'attività completata più volte ha una riga sola: «45 volte» apre le altre, 20 alla volta, e le chiude', page => {
+    page.ui.open();
+    page.type('palestra');
+    const times = () => page.body.querySelector('.hit-times');
+    const shown = () => page.hits().map(hit => hit.dataset.hit).join(' ');
+    const days = (from, to) => Array.from({ length: to - from }, (_, index) => 'p' + (from + index)).join(' ');
+    assertEqual([shown(), page.el('done-count').textContent], ['spesa p0 gita', '3'], 'il numero è quello delle attività');
+    assertEqual([times().textContent, times().getAttribute('aria-expanded'), times().getAttribute('aria-label')],
+      ['45 volte', 'false', '45 volte, mostra le altre 44 di «Palestra»']);
+    assertEqual(page.body.querySelectorAll('.hit-times').length, 1, 'chi è stata completata una volta sola non ce l\'ha');
+    const first = page.hits()[1];
+    assertEqual([first.getAttribute('aria-label'), Boolean(first.querySelector('.hit__go'))], ['Palestra, completata 45 volte, l\'ultima ieri', false]);
+
+    times().focus();
+    times().click();
+    assertEqual([times().getAttribute('aria-expanded'), document.activeElement === times()], ['true', true], 'aperta, e il fuoco resta sul pulsante');
+    assertEqual(shown(), 'spesa ' + days(0, 21) + ' gita', 'le altre sotto la sua riga, dalla più recente');
+    const again = page.hits()[2];
+    const when = S.when(page.tasks[2], new Date()).text;
+    assertEqual([Boolean(again.querySelector('.hit__title')), again.querySelector('.hit__when').textContent, again.getAttribute('aria-label')],
+      [false, when, 'Palestra, ' + when.replace('C', 'c')], 'il titolo è già nella riga sopra');
+    const more = () => page.body.querySelector('.hit-more');
+    more().click();
+    assertEqual(document.activeElement.dataset.hit, 'p21', 'il fuoco sulla prima delle nuove');
+    more().click();
+    assertEqual([shown(), more()], ['spesa ' + days(0, 45) + ' gita', null], 'tutte, e il pulsante non serve più');
+
+    // Una volta tolta da un'altra parte: la riga resta aperta. Una ricerca nuova la richiude.
+    page.tasks = page.tasks.filter(item => item.id !== 'p3');
+    page.ui.sync();
+    assertEqual([times().textContent, shown()], ['44 volte', 'spesa ' + days(0, 3) + ' ' + days(4, 45) + ' gita']);
+    times().click();
+    assertEqual([times().getAttribute('aria-expanded'), shown()], ['false', 'spesa p0 gita']);
+    times().click();
+    page.type('palestr');
+    assertEqual([times().getAttribute('aria-expanded'), shown()], ['false', 'spesa p0 gita']);
+    page.tasks = page.tasks.filter(item => item.id === 'p0' || item.id === 'spesa');
+    page.ui.sync();
+    assert(!times() && page.hits().every(hit => hit.querySelector('.hit__go')), 'rimasta una volta sola: torna una riga come le altre');
+  }, { tasks: gym(45) });
+
+  searchTest('con le frecce si passa anche dalle altre volte di un\'attività, e un tocco porta alla sua card', page => {
+    page.ui.open();
+    page.type('palestra');
+    page.body.querySelector('.hit-times').click();
+    const stops = () => page.body.querySelectorAll('.hit, .hit-more');
+    page.input.focus();
+    for (let i = 0; i < stops().length; i++) page.key(document.activeElement, 'ArrowDown');
+    assertEqual([document.activeElement.dataset.hit, stops().length], ['gita', 24], 'le tre righe, venti volte e «Mostra altre volte»');
+    page.key(document.activeElement, 'ArrowUp');
+    assert(document.activeElement.classList.contains('hit-more'));
+    page.hits().find(hit => hit.dataset.hit === 'p7').click();
+    assert(!page.sheet.open && page.calls.includes('showTask p7'));
+  }, { tasks: gym(30) });
+
   searchTest('con le frecce si va dal campo ai risultati e da uno all\'altro, e si torna nel campo', page => {
     page.ui.open();
     page.type('den');

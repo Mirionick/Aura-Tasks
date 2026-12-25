@@ -32,7 +32,9 @@
   let firstReason = null; // il suo motivo, se viene dalla striscia o dall'IA (altrimenti quello delle regole)
   let forced = null; // la più breve, proposta a mano quando non c'è niente di adatto
   let saidChoice = null; // tempo ed energia detti all'assistente ({ minutes, energy }): valgono finché il foglio è aperto
+  let asked = false; // tempo o energia scelti adesso, in questo foglio: allora valgono anche per un'attività al suo momento
   let shownProposal = null; // attività della proposta principale mostrata adesso
+  let ruleReason = false;   // il motivo mostrato è quello delle regole, e non quello della striscia o dell'IA
   let noneAction = null;    // cosa fa il pulsante del messaggio «niente da proporre»
 
   /** La scelta che vale adesso: quella detta all'assistente in questo foglio, altrimenti l'ultima salvata. */
@@ -48,6 +50,7 @@
     firstReason = reason;
     forced = null;
     saidChoice = null;
+    asked = false;
     syncChoice();
     updateSuggestion();
     if (ctx.onSuggestOpening) ctx.onSuggestOpening(); // l'assistente azzera la sua parte del foglio (js/ui-assistant.js)
@@ -72,6 +75,7 @@
   function saveChoice(change) {
     ctx.setPrefs({ suggest: { ...currentChoice(), ...change } });
     saidChoice = null; // un chip toccato vale più di ciò che era stato detto
+    asked = true;
     syncChoice();
     first = null;
     firstReason = null;
@@ -85,20 +89,45 @@
     const now = Date.now();
     const today = utils.todayISO(now);
     const { minutes, energy } = currentChoice();
-    let result = SG.suggest(state.tasks, { minutes, energy, today, now, exclude: excluded, first });
+    let result = SG.suggest(state.tasks, { minutes, energy, today, now, strict: asked, exclude: excluded, first });
 
     const forcedTask = forced && state.tasks.find(task => task.id === forced && !task.done);
+    ruleReason = false;
     if (forcedTask) {
       result = { best: { task: forcedTask, reason: 'È la più breve da fare adesso' }, alternatives: [], fallback: null };
     } else if (first && firstReason && result.best && result.best.task.id === first) {
       result = { ...result, best: { ...result.best, reason: firstReason } }; // il motivo scritto nella striscia o detto dall'IA
-    }
+    } else ruleReason = true;
 
     els.suggestResult.hidden = !result.best;
     els.suggestNone.hidden = Boolean(result.best);
     shownProposal = result.best ? result.best.task : null;
+    showAhead(now, today);
     if (result.best) showProposal(result.best, result.alternatives, today);
     else showNoProposal(result.fallback);
+  }
+
+  /** «Alle 11:00 hai «Riunione con Luca»», sotto il tempo: la prossima attività con un orario, se comincia entro 2 ore. */
+  function showAhead(now, today) {
+    const text = SG.aheadText(ctx.getState().tasks, today, now);
+    els.suggestAhead.hidden = !text;
+    if (text !== els.suggestAheadText.textContent) els.suggestAheadText.textContent = text || '';
+  }
+
+  /**
+   * Il tempo passa a foglio aperto (ogni minuto, e tornando nell'app): la proposta resta quella e le sue parole restano
+   * vere. «Comincia tra 10 minuti» diventa «tra 9», e quando la riunione è cominciata la riga sotto il tempo se ne va.
+   */
+  function tickSuggestion() {
+    if (!els.suggestSheet.open) return;
+    const now = Date.now();
+    const today = utils.todayISO(now);
+    showAhead(now, today);
+    if (!shownProposal || !ruleReason) return;
+    const { minutes } = currentChoice();
+    const limit = SG.limitFor(ctx.getState().tasks, { minutes, today, now });
+    const reason = SG.reasonFor(shownProposal, { minutes, today, now, limit });
+    if (reason !== els.suggestReason.textContent) els.suggestReason.textContent = reason;
   }
 
   function showProposal(best, alternatives, today) {
@@ -203,6 +232,7 @@
   function setSessionChoice(use, save) {
     ctx.setPrefs({ suggest: { ...ctx.getPrefs().suggest, ...save } });
     saidChoice = { minutes: use.minutes, energy: use.energy };
+    asked = true;
     first = null;
     firstReason = null;
     forced = null;
@@ -665,6 +695,7 @@
     ctx = context;
     [
       'suggestSheet:suggest-sheet', 'suggestHeading:suggest-sheet-title', 'suggestMinutes:suggest-minutes', 'suggestSaid:suggest-said',
+      'suggestAhead:suggest-ahead', 'suggestAheadText:suggest-ahead-text',
       'suggestResult:suggest-result', 'suggestReason:suggest-reason', 'suggestTitle:suggest-title',
       'suggestWhen:suggest-when', 'suggestWhenText:suggest-when-text', 'suggestDuration:suggest-duration',
       'suggestEnergy:suggest-energy', 'suggestEnergyText:suggest-energy-text', 'suggestStart:suggest-start',
@@ -753,7 +784,8 @@
       // per i suoni del focus (js/ui-sound.js): l'audio, se c'è già, e il suo sblocco dentro un tocco
       getAudio: () => audio, unlockAudio,
       // per l'assistente
-      showSuggested, setSessionChoice, ruleProposal, refreshSuggestion, isSuggestOpen, setSuggestTitle, currentChoice
+      showSuggested, setSessionChoice, ruleProposal, refreshSuggestion, tickSuggestion, isSuggestOpen, setSuggestTitle,
+      currentChoice: () => ({ ...currentChoice(), strict: asked })
     };
   }
 

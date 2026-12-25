@@ -202,7 +202,7 @@
         <!-- Etichetta e valore affiancati. «stimato» si vede solo dove c'è spazio; il lettore di schermo lo legge sempre. -->
         <dl class="stats stats--inline">
           <div class="stat">
-            <dt class="stat__label">Da fare</dt>
+            <dt class="stat__label">Per oggi</dt>
             <dd class="stat__value" id="stat-open">0</dd>
           </div>
           <div class="stat">
@@ -1954,6 +1954,11 @@
             <button class="chip" type="button" data-minutes="90" aria-pressed="false" aria-label="90 minuti">90</button>
             <button class="chip" type="button" data-minutes="open" aria-pressed="false" aria-label="120 minuti o più">120+</button>
           </div>
+          <!-- La prossima attività di oggi con un orario, se comincia entro 2 ore: «Alle 11:00 hai «Riunione con Luca»» -->
+          <p class="suggest-ahead" id="suggest-ahead" hidden>
+            <svg class="icon" aria-hidden="true" focusable="false"><use href="#i-alarm"></use></svg>
+            <span id="suggest-ahead-text"></span>
+          </p>
         </fieldset>
 
         <fieldset class="field">

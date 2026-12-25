@@ -46,6 +46,7 @@
     const base = make({ duration: 15, energy: 'low', createdAt: day(10) }); // tempo: 20 × 15 / 30 = 10; energia diversa; nuova
     assertEqual(S.score({ ...base, date: null }, opts), 10 + 10, 'senza data');
     assertEqual(S.score({ ...base, date: TODAY }, opts), 30 + 10, 'oggi');
+    assertEqual(S.score({ ...base, date: TODAY, time: '08:00' }, { ...opts, now: MORNING }), 130 + 10, 'oggi, con l\'ora già passata');
     assertEqual(S.score({ ...base, date: '2026-11-08' }, opts), 50 + 10 + 10, 'in ritardo da 2 giorni');
     assertEqual(S.score({ ...base, date: '2026-10-20' }, opts), 50 + 30 + 10, 'ritardo: al massimo +30');
     assertEqual(S.score({ ...base, energy: 'medium' }, opts), 10 + 10 + 10, 'stessa energia: +10');
@@ -71,7 +72,6 @@
     const reason = (overrides, minutes) => run([make(overrides)], { minutes, energy: 'high' }).best.reason;
     assertEqual(reason({ date: '2026-11-08', duration: 20 }, 30), 'È in ritardo da 2 giorni e ci sta nei tuoi 30 minuti');
     assertEqual(reason({ date: '2026-11-09', duration: 15 }, 30), 'È in ritardo da ieri e ci sta nei tuoi 30 minuti');
-    assertEqual(reason({ date: TODAY, time: '09:10', duration: 45 }, 45), 'È per oggi alle 09:10 e occupa giusto i tuoi 45 minuti');
     assertEqual(reason({ date: TODAY }, 90), 'È per oggi e ci sta nella tua ora e mezza');
     assertEqual(reason({ date: TODAY, duration: 60 }, 60), 'È per oggi e occupa giusto la tua ora');
     assertEqual(reason({ createdAt: day(1) }, null), 'Aspetta da 9 giorni e dura 30 minuti');
@@ -116,7 +116,103 @@
     assertEqual(ids(run([ieri], { now: at(0, 5) })), ['ieri'], 'in ritardo: si propone a qualsiasi ora');
     const presto = make({ id: 'presto', date: TODAY, time: '00:10' });
     assertEqual(ids(run([presto], { now: at(0, 0) })), ['presto'], 'subito dopo mezzanotte, mancano 10 minuti');
-    assertEqual(run([dentista], { minutes: 60, now: at(16, 20) }).best.reason, 'È per oggi alle 16:30 e occupa giusto la tua ora');
+  });
+
+  test('suggest: un\'attività al suo momento viene prima di tutte, anche se dura di più o chiede più energia', () => {
+    const riunione = make({ id: 'riunione', date: TODAY, time: '11:00', duration: 60, energy: 'high' });
+    const list = [make({ id: 'ritardo', date: '2026-10-20' }), make({ id: 'passata', date: TODAY, time: '08:00' }), riunione, make({ id: 'oggi', date: TODAY })];
+    const best = (now, options) => {
+      const item = run(list, { minutes: 30, energy: 'medium', now, ...options }).best;
+      return [item.task.id, item.reason];
+    };
+    assertEqual(best(at(10, 44)), ['passata', 'Era alle 08:00 e occupa giusto i tuoi 30 minuti'], '16 minuti prima: non ancora');
+    assertEqual(best(at(10, 45)), ['riunione', 'Comincia tra 15 minuti e dura 1 h']);
+    assertEqual(best(at(10, 59)), ['riunione', 'Comincia tra 1 minuto e dura 1 h']);
+    assertEqual(best(at(11, 0)), ['riunione', 'Comincia adesso e dura 1 h']);
+    assertEqual(best(at(11, 20)), ['riunione', 'È adesso, dalle 11:00 alle 12:00']);
+    assertEqual(best(at(11, 59)), ['riunione', 'È adesso, dalle 11:00 alle 12:00']);
+    assertEqual(best(at(12, 0)), ['passata', 'Era alle 08:00 e occupa giusto i tuoi 30 minuti'], 'finita: torna a guardare tempo ed energia');
+    assertEqual(best(at(12, 0), { minutes: 60, energy: 'high' }), ['riunione', 'Era alle 11:00 e occupa giusto la tua ora']);
+    // Chi ha appena scelto 30 minuti ed energia media vuole un'attività che ci sta: quella dopo le 11 può aspettare.
+    assertEqual(best(at(10, 50), { strict: true }), ['passata', 'Era alle 08:00 e occupa giusto i tuoi 30 minuti']);
+    assertEqual(best(at(10, 50), { strict: true, minutes: 60, energy: 'high' }), ['riunione', 'Comincia tra 10 minuti e dura 1 h'], 'se ci sta, resta la prima');
+    assertEqual(run(list, { minutes: 30, now: at(10, 50), exclude: ['riunione'] }).best.task.id, 'passata', '«Un\'altra proposta» va avanti');
+    const notte = make({ id: 'notte', date: TODAY, time: '23:30', duration: 60 });
+    assertEqual(run([notte], { minutes: 30, now: at(23, 45) }).best.reason, 'È adesso, dalle 23:30 alle 00:30', 'oltre la mezzanotte');
+  });
+
+  test('suggest: due attività al loro momento, prima la più vicina alla sua ora', () => {
+    const lavoro = make({ id: 'lavoro', date: TODAY, time: '10:00', duration: 90 });
+    const riunione = make({ id: 'riunione', date: TODAY, time: '11:00', duration: 15 });
+    const first = now => run([lavoro, riunione], { now }).best.task.id;
+    assertEqual([at(10, 30), at(10, 50), at(11, 10), at(11, 20)].map(first), ['lavoro', 'riunione', 'riunione', 'lavoro']);
+  });
+
+  test('suggest: un\'attività lunga è al suo momento per le prime 2 ore, poi torna a guardare il tempo che hai', () => {
+    const lavoro = make({ id: 'lavoro', date: TODAY, time: '09:00', duration: 480 });
+    const email = make({ id: 'email', duration: 20 });
+    const first = (now, minutes) => ids(run([lavoro, email], { now, minutes }))[0];
+    assertEqual([at(8, 45), at(10, 59), at(11, 0), at(16, 0)].map(now => first(now, 30)), ['lavoro', 'lavoro', 'email', 'email']);
+    const item = run([lavoro, email], { now: at(14, 0), minutes: null }).best;
+    assertEqual([item.task.id, item.reason], ['lavoro', 'È adesso, dalle 09:00 alle 17:00'], 'con tanto tempo resta la prima');
+  });
+
+  test('suggest: l\'ora passata di oggi viene prima dei ritardi e delle altre, se sta nel tempo', () => {
+    const list = [
+      make({ id: 'pastiglia', date: TODAY, time: '08:00', duration: 5, energy: 'low' }),
+      make({ id: 'ritardo', date: '2026-10-20', createdAt: new Date(2026, 8, 1).getTime() }),
+      make({ id: 'oggi', date: TODAY })
+    ];
+    assertEqual(ids(run(list, { now: at(9, 40) })), ['pastiglia', 'ritardo', 'oggi']);
+    assertEqual(run(list, { now: at(9, 40) }).best.reason, 'Era alle 08:00 e ci sta nei tuoi 30 minuti');
+    list[0].duration = 60;
+    assertEqual(ids(run(list, { now: at(9, 40) })), ['ritardo', 'oggi'], 'un\'ora di palestra persa non sta in 30 minuti');
+  });
+
+  test('suggest: prima della prossima attività con un orario, quelle che finiscono in tempo', () => {
+    const list = [
+      make({ id: 'riunione', date: TODAY, time: '11:00', duration: 60 }),
+      make({ id: 'lunga', date: '2026-11-08', duration: 60 }),
+      make({ id: 'corta', duration: 20 })
+    ];
+    const at1020 = options => run(list, { minutes: 60, now: at(10, 20), ...options });
+    assertEqual(ids(at1020()), ['corta', 'lunga'], 'un\'ora di lavoro scavalcherebbe la riunione, tra 40 minuti');
+    assertEqual(at1020().best.reason, 'Non ha una data e ci sta prima delle 11:00');
+    assertEqual(at1020().alternatives[0].reason, 'È in ritardo da 2 giorni e occupa giusto la tua ora', 'resta tra le alternative');
+    assertEqual(ids(at1020({ minutes: 30 })), ['corta'], '30 minuti finiscono prima delle 11: la riunione non cambia niente');
+    assertEqual(at1020({ minutes: 30 }).best.reason, 'Non ha una data e ci sta nei tuoi 30 minuti');
+    assertEqual(ids(at1020({ minutes: null })), ['corta', 'lunga'], 'anche con «120+»');
+    // Con «120+» e la riunione lontana il motivo dice quanto dura, ma tre ore di lavoro non la scavalcano lo stesso.
+    const studio = [list[0], make({ id: 'studio', date: '2026-11-08', duration: 180 }), list[2]];
+    const early = run(studio, { minutes: null, now: at(8, 30) });
+    assertEqual([ids(early), early.best.reason], [['corta', 'studio'], 'Non ha una data e dura 20 minuti']);
+    assertEqual(S.score(list[2], { minutes: 60, energy: 'low', today: TODAY, now: at(10, 20), limit: S.limitFor(list, { minutes: 60, today: TODAY, now: at(10, 20) }), random: calm }),
+      10 + 20 * 20 / 40, 'il tempo che si usa è quello che c\'è davvero: 40 minuti');
+  });
+
+  test('suggest.stillGood: la proposta di prima vale finché non arriva il momento di un\'altra con l\'ora', () => {
+    const list = [
+      make({ id: 'libro' }), make({ id: 'riunione', date: TODAY, time: '11:00', duration: 60 }), make({ id: 'pastiglia', date: TODAY, time: '08:00', duration: 5 }),
+      make({ id: 'lunga', duration: 90 })
+    ];
+    const good = (id, now) => {
+      const task = S.stillGood(list, id, { minutes: 30, energy: 'medium', today: TODAY, now });
+      return task && task.id;
+    };
+    assertEqual([at(9, 0), at(10, 44), at(10, 45), at(11, 59), at(12, 0)].map(now => good('libro', now)), ['libro', 'libro', null, null, 'libro']);
+    assertEqual([good('riunione', at(10, 50)), good('riunione', at(9, 0)), good('riunione', at(12, 0))], ['riunione', null, null], 'lei sì, ma solo al suo momento');
+    assertEqual([good('lunga', at(9, 0)), good('sparita', at(9, 0))], [null, null]);
+  });
+
+  test('suggest.aheadText: la prossima attività con un orario, se comincia entro 2 ore', () => {
+    const list = [
+      make({ title: 'Riunione', date: TODAY, time: '11:00' }), make({ title: 'Pranzo', date: TODAY, time: '13:00' }),
+      make({ title: 'Fatta', date: TODAY, time: '10:30', done: true, completedAt: 1 }), make({ title: 'Domani', date: '2026-11-11', time: '10:00' })
+    ];
+    const text = now => S.aheadText(list, TODAY, now);
+    assertEqual([at(8, 59), at(9, 0), at(10, 59)].map(text), [null, 'Alle 11:00 hai «Riunione»', 'Alle 11:00 hai «Riunione»']);
+    assertEqual([at(11, 0), at(12, 59), at(13, 0)].map(text), ['Alle 13:00 hai «Pranzo»', 'Alle 13:00 hai «Pranzo»', null], 'cominciata: conta la prossima');
+    assertEqual(S.aheadText([], TODAY, MORNING), null);
   });
 
   test('suggest.candidates: tutte le adatte, senza caso, con la regola dell\'orario', () => {
@@ -130,6 +226,8 @@
     assertEqual(ids4({ minutes: 40, energy: 'medium' }), ['a', 'b', 'c', 'd'], 'minuti detti (40), non solo le scelte');
     assertEqual(ids4({ minutes: null, energy: 'high' }), ['a', 'alta', 'b', 'c', 'd', 'lunga'], '«120+» ed energia alta');
     assertEqual(ids4({ minutes: 90, energy: 'medium', now: at(16, 20) }), ['a', 'b', 'c', 'd', 'lunga', 'pomeriggio'], 'con l\'orario solo da 15 minuti prima');
+    assertEqual(ids4({ minutes: 10, energy: 'medium', now: at(16, 20) }), ['a', 'pomeriggio'], 'al suo momento c\'è anche se dura di più…');
+    assertEqual(ids4({ minutes: 10, energy: 'medium', now: at(16, 20), strict: true }), ['a'], '…ma non se i 10 minuti sono stati appena scelti');
     // Stesso risultato a ogni chiamata, qualunque sia il caso: una proposta dell'IA è accettata o scartata sempre allo stesso modo.
     const again = Array.from({ length: 20 }, () => ids4({ minutes: 30, energy: 'medium' }).join());
     assert(again.every(value => value === 'a,b,c,d'), 'nessun caso');
