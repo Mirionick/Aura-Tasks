@@ -59,11 +59,12 @@
   /**
    * Avviso, carosello o niente (Aura.music.view). Lo chiama app.js a ogni render(): `strip` dice se la striscia di «Cosa
    * faccio adesso?» si vede (senza attività in Focus non c'è, e allora niente musica: prima viene la prima attività).
+   * `ctx.canInvite()` dice se è già il momento dell'avviso.
    */
   function render(strip) {
     stripShown = strip === true;
     const m = music();
-    const view = stripShown ? MU.view(m, today()) : null;
+    const view = stripShown ? MU.view(m, today(), { invite: ctx.canInvite() }) : null;
     const block = view === 'carousel' || view === 'folded';
     els.note.hidden = view !== 'notice';
     els.block.hidden = !block;

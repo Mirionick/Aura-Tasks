@@ -308,6 +308,15 @@
   /* ---------- I tuoi numeri ---------- */
 
   /**
+   * C'è già qualcosa da raccontare: un'attività completata o un minuto di focus, anche se poi le completate sono state
+   * svuotate. Prima di allora l'app si presenta e basta (P-012, passo 12.5): niente riquadri di zeri, niente invito alla musica.
+   */
+  function hasStarted(stats) {
+    const days = stats.days || {};
+    return F.totalMinutes(stats) > 0 || Object.keys(days).some(day => days[day].done > 0);
+  }
+
+  /**
    * «I tuoi numeri», dal registro: minuti di focus di oggi, della settimana e in tutto; la serie più lunga (il record);
    * le attività del giorno migliore; le completate in tutto. «Svuota» non li cambia.
    */
@@ -324,16 +333,30 @@
     };
   }
 
-  /** Le sei righe di «I tuoi numeri», in ordine: prima i tre del focus, poi serie, giorno migliore e completate. */
+  /**
+   * Le righe di «I tuoi numeri», in ordine: prima i tre del focus, poi serie, giorno migliore e completate. Un terzetto che
+   * direbbe solo zeri non c'è ancora (P-012, passo 12.5): al suo posto numbersNote() dice quando arriva.
+   */
   function numberRows(values) {
-    return [
+    const focus = [
       { key: 'focus-today', label: 'Focus oggi', value: utils.formatDuration(values.focusToday) },
       { key: 'focus-week', label: 'Focus in settimana', value: utils.formatDuration(values.focusWeek) },
-      { key: 'focus-total', label: 'Focus in tutto', value: utils.formatDuration(values.focusTotal) },
+      { key: 'focus-total', label: 'Focus in tutto', value: utils.formatDuration(values.focusTotal) }
+    ];
+    const done = [
       { key: 'best-streak', label: 'Serie più lunga', value: daysLabel(values.bestStreak) },
       { key: 'best-day', label: 'Giorno migliore', value: tasksLabel(values.bestDay) },
       { key: 'completed', label: 'Completate in tutto', value: utils.formatNumber(values.completed) }
     ];
+    return (values.focusTotal > 0 ? focus : []).concat(values.completed > 0 ? done : []);
+  }
+
+  /** Quando arrivano i numeri che non ci sono ancora; con tutti e sei, niente. */
+  function numbersNote(values) {
+    if (values.focusTotal > 0 && values.completed > 0) return '';
+    if (values.completed > 0) return 'I minuti di focus arrivano da «Inizia focus», in «Cosa faccio adesso?» o nel foglio di un\'attività.';
+    if (values.focusTotal > 0) return 'La serie più lunga e il giorno migliore arrivano con la prima attività completata.';
+    return 'Arrivano con la prima attività completata e con il primo focus.';
   }
 
   Aura.motivation = {
@@ -357,7 +380,9 @@
     skyNote,
     skyLabel,
     goalAnnouncement,
+    hasStarted,
     numbers,
-    numberRows
+    numberRows,
+    numbersNote
   };
 })(window.Aura = window.Aura || {});

@@ -431,7 +431,7 @@
   /** Un giorno vuoto: libero, con l'invito ad aggiungere qualcosa; un giorno passato non ha inviti. */
   function emptyText(day, today) {
     if (day < today) return 'Nessuna attività in questo giorno.';
-    return 'Giornata libera. Con «Nuova attività» aggiungi qualcosa per ' + dayWords(day, today) + '.';
+    return 'Giornata libera. Con «Nuova\u00a0attività» aggiungi qualcosa per ' + dayWords(day, today) + '.'; // il nome del pulsante non va a capo
   }
 
   /**

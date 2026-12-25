@@ -5,7 +5,7 @@ Passo 11.5 di [P-011](../../docs/proposte/P-011.md): in Motivazione, per ogni at
 Regole pure in `js/habits.js` (`Aura.habits`), con i test in `tests/habits.test.js`; la card in `js/ui-habits.js` (`Aura.habitsUI`), con i test in `tests/ui-habits.test.js`. In `index.html` la sezione `#habits`.
 
 ## Dove
-- In **Motivazione**, tra «La tua settimana» e «I tuoi premi», anche sul computer. Senza abitudini la card non c'è.
+- In **Motivazione**, tra «Sfide di oggi» e «I tuoi premi», anche sul computer. Senza abitudini la card non c'è.
 - Una riga per abitudine: il titolo, «N di fila» (da 2 in su), ogni quanto e a che ora, le ultime 14 volte. **Un tocco apre la volta da fare**, nel foglio di sempre; chiudendolo il fuoco torna sulla riga.
 - Dalla più frequente; a pari ritmo per ora e per titolo. Così completarne una non sposta le righe.
 - Fino a cinque si vedono tutte; da sei in poi le prime quattro e «Mostra tutte (N)», che poi diventa «Mostra meno».

@@ -243,12 +243,33 @@
     ]);
   });
 
-  test('motivation.numbers: all\'inizio tutto a zero, e «Svuota» non li cambia (vengono dal registro)', () => {
-    const empty = Mo.numberRows(Mo.numbers(P.emptyStats(), TODAY)).map(row => row.value);
-    assertEqual(empty, ['0 min', '0 min', '0 min', '0 giorni', '0 attività', '0']);
-    const one = Mo.numberRows(Mo.numbers(stats({ [TODAY]: 1 }), TODAY)).map(row => row.value);
-    assertEqual(one.slice(3), ['1 giorno', '1 attività', '1']);
-    const big = Mo.numberRows(Mo.numbers(stats({ [TODAY]: 1234 }), TODAY));
-    assertEqual(big[5].value, utils.formatNumber(1234));
+  test('motivation.numbers: all\'inizio nessun riquadro di zeri, ma quando arrivano; poi ogni terzetto con il suo primo numero', () => {
+    const at = (days, focus) => Mo.numbers(stats(days, focus), TODAY);
+    const start = Mo.numbers(P.emptyStats(), TODAY);
+    assertEqual(Mo.numberRows(start), []);
+    assertEqual(Mo.numbersNote(start), 'Arrivano con la prima attività completata e con il primo focus.');
+
+    const done = at({ [TODAY]: 1 });
+    assertEqual(Mo.numberRows(done).map(row => row.label + ': ' + row.value),
+      ['Serie più lunga: 1 giorno', 'Giorno migliore: 1 attività', 'Completate in tutto: 1']);
+    assertEqual(Mo.numbersNote(done), 'I minuti di focus arrivano da «Inizia focus», in «Cosa faccio adesso?» o nel foglio di un\'attività.');
+
+    const focus = at({}, { [TODAY]: 10 });
+    assertEqual(Mo.numberRows(focus).map(row => row.label + ': ' + row.value),
+      ['Focus oggi: 10 min', 'Focus in settimana: 10 min', 'Focus in tutto: 10 min']);
+    assertEqual(Mo.numbersNote(focus), 'La serie più lunga e il giorno migliore arrivano con la prima attività completata.');
+
+    const both = at({ [TODAY]: 1234 }, { '2026-11-02': 5 });
+    assertEqual(Mo.numberRows(both).map(row => row.value), ['0 min', '0 min', '5 min', '1 giorno', '1234 attività', utils.formatNumber(1234)],
+      'da qui in poi i sei riquadri restano, anche nei giorni senza focus');
+    assertEqual(Mo.numbersNote(both), '');
+  });
+
+  test('motivation.hasStarted: vero dalla prima attività completata o dal primo minuto di focus, di qualunque giorno', () => {
+    assertEqual(Mo.hasStarted(P.emptyStats()), false);
+    assertEqual(Mo.hasStarted({}), false, 'un registro senza giorni e senza focus');
+    assertEqual(Mo.hasStarted(stats({ [TODAY]: 0 })), false, 'una completata annullata subito non conta');
+    assertEqual(Mo.hasStarted(stats({ '2026-01-02': 1 })), true);
+    assertEqual(Mo.hasStarted(stats({}, { '2026-01-02': 1 })), true);
   });
 })();

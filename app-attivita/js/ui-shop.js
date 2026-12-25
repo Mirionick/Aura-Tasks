@@ -52,6 +52,7 @@
     const value = utils.formatNumber(available);
     els.balanceValue.textContent = value;
     els.sheetBalanceValue.textContent = value;
+    els.balance.hidden = !state.stats.totalPoints; // come in «I tuoi premi»; nel foglio, accanto ai prezzi, il saldo c'è sempre
     if (shownBalance !== null && shownBalance !== available) {
       if (ctx.isActive()) M.flash(els.balance, 'is-bumping');
       if (els.sheet.open) M.flash(els.sheetBalance, 'is-bumping');

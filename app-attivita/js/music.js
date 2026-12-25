@@ -94,11 +94,13 @@
    * - 'notice', l'avviso: nessun servizio scelto e nessun rimando, oppure il giorno del rimando è arrivato;
    * - 'carousel', il carosello aperto, oppure 'folded', ridotto a una riga, quando c'è un servizio;
    * - null, niente: «Nessuno», «Non ricordarmelo più», o un rimando non ancora scaduto.
+   * Con `invite: false` l'avviso aspetta: chi apre Aura per la prima volta non ha ancora niente da accompagnare con la
+   * musica (P-012, passo 12.5; quando arriva lo decide app.js).
    */
-  function view(music, today) {
+  function view(music, today, { invite = true } = {}) {
     const m = sanitize(music);
     if (serviceOf(m.service)) return m.folded ? 'folded' : 'carousel';
-    if (m.service === NONE || m.remind === NEVER) return null;
+    if (!invite || m.service === NONE || m.remind === NEVER) return null;
     if (m.remind && today < m.remind) return null;
     return 'notice';
   }

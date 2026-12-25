@@ -31,6 +31,8 @@ Aura è **un livello CSS dietro il volto** (un alone ciano e rosa) che si muove 
 - **Mai dove non si vede**: il volto della riga si muove solo con la scheda Focus aperta, la riga visibile e nessun foglio sopra; quelli dei fogli solo con il loro foglio aperto. Con la pagina nascosta tutto si ferma.
 
 ## Prima apertura
+La prima volta Aura si presenta e basta (P-012, passo 12.5): l'invito a scegliere la musica arriva dopo il primo focus o la prima attività completata (vedi [musica.md](musica.md)), e la lista vuota dice da dove si comincia, «Apri «Nuova attività» e scrivi come parli: «dentista domani alle 15».».
+
 In quest'ordine, e **niente si apre da solo**:
 1. **Aura si presenta** nella riga: il volto saluta e parla, la striscia dice «Ciao, sono Aura!» e «Ti mostro come funziono?». È una frase, non una finestra: chi non la tocca continua a usare l'app.
 2. **Il tour**, toccando la striscia: al massimo 4 schermate, solo su ciò che esiste.
