@@ -69,19 +69,29 @@
     return rest ? hours + ' h ' + rest + ' min' : hours + ' h';
   }
 
+  /** Una data in breve, "mar 3 nov" (con l'anno, se non è quello di oggi). */
+  function formatShortDate(iso, today) {
+    return (iso.slice(0, 4) === today.slice(0, 4) ? shortDate : shortDateWithYear).format(parseISODate(iso));
+  }
+
   /** Etichetta breve di una data rispetto a oggi: "Oggi", "Domani", "Ieri" oppure "mar 3 nov" (con l'anno, se diverso). */
   function formatDateLabel(iso, today) {
     const diff = daysBetween(today, iso);
     if (diff === 0) return 'Oggi';
     if (diff === 1) return 'Domani';
     if (diff === -1) return 'Ieri';
-    const sameYear = iso.slice(0, 4) === today.slice(0, 4);
-    return (sameYear ? shortDate : shortDateWithYear).format(parseISODate(iso));
+    return formatShortDate(iso, today);
   }
 
   /** Date → 'HH:MM' in ora locale. */
   function formatTime(date) {
     return pad2(date.getHours()) + ':' + pad2(date.getMinutes());
+  }
+
+  /** Il giorno di un'ora detta o scritta senza un giorno: oggi, o domani se in quel momento (`at`, ms) è già passata. */
+  function dayForTime(time, at) {
+    const today = todayISO(at);
+    return time > formatTime(new Date(at)) ? today : addDays(today, 1);
   }
 
   /** Un istante (ms) rispetto a oggi: "Oggi alle 10:30", "Ieri alle 21:05", "mar 3 nov alle 08:05" (con l'anno, se diverso). */
@@ -147,8 +157,10 @@
     addDays,
     daysBetween,
     formatDuration,
+    formatShortDate,
     formatDateLabel,
     formatTime,
+    dayForTime,
     formatMoment,
     formatLongDate,
     formatNumber,

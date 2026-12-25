@@ -1,6 +1,6 @@
 # Scorrimento sulle card (passo 5.2 realizzato, gratuito; da provare sull'iPhone)
 
-Passo 5.2 di [P-005](../../docs/proposte/P-005.md): sulle card delle attività da fare, con il dito, **verso destra si completa** e **verso sinistra si elimina**, tutti e due con «Annulla». È un modo in più: la spunta e il cestino restano, per la tastiera, per il lettore di schermo e per chi non vuole scorrere.
+Passo 5.2 di [P-005](../../docs/proposte/P-005.md): sulle card delle attività da fare, con il dito, **verso destra si completa** e **verso sinistra si elimina**, tutti e due con «Annulla». È un modo in più: la tastiera, il lettore di schermo e chi non vuole scorrere hanno la spunta ed «Elimina» nel foglio dell'attività. Dal passo 12.3 di [P-012](../../docs/proposte/P-012.md) il cestino sulla card c'è solo con il mouse ([foglio-attivita.md](foglio-attivita.md)).
 
 Regole pure in `js/swipe.js` (`Aura.swipe`), con i test in `tests/swipe.test.js`; gli eventi della pagina in `js/ui-swipe.js` (`Aura.swipeUI`), avviato da `app.js`; lo sfondo dietro la card nel `<template id="swipe-template">` di `index.html`.
 
@@ -28,10 +28,10 @@ Regole pure in `js/swipe.js` (`Aura.swipe`), con i test in `tests/swipe.test.js`
 
 ## Che cosa succede
 - **Verso destra**, come la spunta: la card torna al suo posto, poi punti, festa e «Annulla»; per una ripetizione arriva la prossima, con «torna …» (passo 5.1).
-- **Verso sinistra**, come il cestino: la card continua verso sinistra e sfuma, le altre salgono al suo posto, «Attività eliminata» con «Annulla», che la rimette dov'era.
+- **Verso sinistra**, come «Elimina» nel foglio: la card continua verso sinistra e sfuma, le altre salgono al suo posto, «Attività eliminata» con «Annulla», che la rimette dov'era.
 
 ## Accessibilità e movimento
-- Lo sfondo è solo per gli occhi (`aria-hidden`): la tastiera e il lettore di schermo usano la spunta e il cestino, che restano uguali.
+- Lo sfondo è solo per gli occhi (`aria-hidden`): la tastiera e il lettore di schermo usano la spunta ed «Elimina» nel foglio.
 - Contrasto del testo «Fatto» ed «Elimina» di almeno 4,5 a 1, sul colore tenue e su quello pieno, nei due temi: nel tema chiaro testo bianco sul pieno, nel tema scuro testo scuro (`--on-swipe`).
 - Con «Riduci movimento» la card segue comunque il dito (lo muove chi la tocca), ma al rilascio niente rimbalzi: torna subito al suo posto, oppure l'azione parte come oggi, senza animazioni.
 - Solo `transform` e `opacity`. Una scrittura per fotogramma: i movimenti arrivati intanto si raccolgono e la card si sposta una volta, con `requestAnimationFrame`; lo sfondo cambia solo quando cambiano il lato o la soglia. Durante il gesto la card ha `will-change: transform`.
@@ -39,7 +39,7 @@ Regole pure in `js/swipe.js` (`Aura.swipe`), con i test in `tests/swipe.test.js`
 ## Codice
 - `js/swipe.js`: `accepts` (dito o penna), `atEdge` (bordi), `lock` (direzione), `offset` (dove sta la card), `side`, `armed` (soglia), `velocity`, `decide` (al rilascio) e `track`, un gesto intero passo per passo. Niente DOM.
 - `js/ui-swipe.js`: un solo ascoltatore per tipo di evento (`pointerdown`, `pointermove`, `pointerup`, `pointercancel`, e il clic in cattura) su `#main`, per tutte le liste, che si ridisegnano a ogni cambio. Se la lista si ridisegna sotto il dito (un minuto nuovo, un'altra scheda del browser), il gesto finisce senza fare niente.
-- `js/motion.js`: l'opzione `slideX` di `play()`, perché il fantasma della card eliminata continui il gesto (con `ease-out`); senza, l'eliminazione con il cestino scivola di 28 px a destra come prima.
+- `js/motion.js`: l'opzione `slideX` di `play()`, perché il fantasma della card eliminata continui il gesto (con `ease-out`); senza, l'eliminazione con il cestino o dal foglio scivola di 28 px a destra come prima.
 - `js/app.js`: `onDelete(id, slideX)` restituisce se ha eliminato; avvio di `Aura.swipeUI`. Il calendario dell'Agenda, che già si scorre di lato, e il carosello della musica stanno fuori dalle card: nessun conflitto.
 - Niente dati nuovi: lo schema resta alla versione 7, il backup è uguale, al server non va niente.
 

@@ -289,6 +289,51 @@
     assertEqual(checked, 108);
   });
 
+  test('la riga «Avviso», chiusa, dice gli stessi avvisi in poche parole (P-012, passo 12.3)', () => {
+    const label = (fields, options) => RM.alertsLabel(task('a', { createdAt: NOW_MS, ...fields }), { enabled: true, lead: 10, now: NOW, ...options });
+    assertEqual(label({}), '10 minuti prima', '«Come sempre»');
+    assertEqual(label({ alerts: 2 }), '10 minuti prima e all\'ora');
+    assertEqual(label({ alerts: 2 }, { end: true }), '10 minuti prima, all\'ora e alla fine');
+    assertEqual(label({ lead: 0 }), 'All\'ora');
+    assertEqual(label({ lead: 60 }), 'Un\'ora prima');
+    assertEqual(label({ lead: 1440, alerts: 2 }), 'Un giorno prima e un\'ora prima', 'senza il momento: lo dice la riga aperta');
+    assertEqual(label({}, { lead: 0 }), 'All\'ora', 'l\'anticipo di tutte');
+    // Il momento è già passato: quello che succede davvero, come nella riga lunga
+    const soon = { date: '2026-10-30', time: '08:00', lead: 1440 };
+    assertEqual(label(soon), 'Un\'ora prima', 'aggiunta adesso: il primo avviso ancora possibile');
+    assertEqual(label({ ...soon, createdAt: 1 }), 'Subito');
+    assertEqual(label({ ...soon, createdAt: 1, alerts: 2 }), 'Subito e un\'ora prima');
+    assertEqual(label({ ...soon, createdAt: 1 }, { saved: task('a', soon) }), 'Già passato', 'quell\'avviso è già arrivato');
+    assertEqual(label({ ...soon, createdAt: 1 }, { saved: task('a', soon), end: true }), 'Alla fine');
+  });
+
+  test('la riga «Avviso» con i promemoria spenti lo dice, dopo quello che si è scelto', () => {
+    const label = fields => RM.alertsLabel(task('a', { createdAt: NOW_MS, ...fields }), { enabled: false, lead: 10, end: true, now: NOW });
+    assertEqual(label({}), 'Promemoria spenti');
+    assertEqual(label({ lead: null, alerts: 1 }), 'Promemoria spenti');
+    assertEqual(label({ lead: 60 }), 'Un\'ora prima · promemoria spenti');
+    assertEqual(label({ alerts: 2 }), '10 minuti prima e all\'ora · promemoria spenti', 'l\'anticipo di tutte, ma due volte');
+    assertEqual(label({ lead: 1440, date: '2026-10-30', time: '08:00' }), 'Un giorno prima · promemoria spenti', 'non parte niente: dice la scelta');
+    assertEqual([{}, { lead: 0 }, { lead: null }, { alerts: 2 }, { lead: 60, time: null }].map(fields => RM.hasOwnAlerts(task('a', fields))), [false, true, false, true, false]);
+  });
+
+  test('la riga «Avviso» e la riga lunga dicono gli stessi avvisi', () => {
+    let checked = 0;
+    [null, 0, 10, 60, 120, 1440].forEach(lead => [1, 2, 3].forEach(alerts => [NOW_MS, 1].forEach(createdAt => [false, true].forEach(end => {
+      ['2026-10-29 08:00', '2026-10-29 09:05', '2026-10-29 10:30', '2026-10-30 08:00', '2026-11-20 10:00'].forEach(when => {
+        const [date, time] = when.split(' ');
+        const item = task('a', { date, time, lead, alerts, createdAt });
+        const options = { lead: 10, end, now: NOW };
+        const short = RM.alertsLabel(item, { ...options, enabled: true });
+        const long = RM.alertsHint(item, options).replace(/ \([^)]*\)/g, ''); // senza i momenti
+        const said = long.slice(long.toLowerCase().indexOf('ti avviso ') + 10, -1);
+        assertEqual(short, utils.capitalize(said), JSON.stringify([lead, alerts, createdAt, end, when]));
+        checked++;
+      });
+    }))));
+    assertEqual(checked, 360);
+  });
+
   test('«Vuoi un avviso?» dice l\'anticipo dell\'attività', () => {
     assertEqual(RM.offerQuestion(task('a', { lead: 1440 }), 10), 'Vuoi un avviso un giorno prima?');
     assertEqual(RM.offerQuestion(task('a', { lead: 0 }), 10), 'Vuoi un avviso all\'ora esatta?');

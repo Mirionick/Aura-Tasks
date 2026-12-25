@@ -601,7 +601,7 @@ Non realizzato: P-003 lo ha sostituito (vedi «Rapporto con il piano di prima» 
   - oggi ha il bordo;
   - il lettore di schermo legge data e numero.
 - **Minuti di focus**: oggi, questa settimana e in tutto.
-- **Storico delle completate**, raggruppate per giorno di completamento (Oggi, Ieri, poi la data). Spunta, modifica e cestino funzionano come oggi, e c'è «Svuota». Realizzato con il passo 12.1 di P-012: [completate.md](completate.md).
+- **Storico delle completate**, raggruppate per giorno di completamento (Oggi, Ieri, poi la data). Spunta, modifica ed eliminazione funzionano come nelle altre liste, e c'è «Svuota». Realizzato con il passo 12.1 di P-012: [completate.md](completate.md).
 - **Frase del giorno**: una frase incoraggiante da un elenco locale, scelta in base al giorno e uguale per tutto il giorno.
 - **Mai sensi di colpa**: a serie interrotta niente "hai perso", ma un invito a ripartire, con l'illustrazione `streak-restart`: "Ogni giorno è buono per ricominciare: completa un'attività e la fiamma si riaccende".
 - In fondo: "I dati restano solo su questo dispositivo" e «Backup dei dati».
@@ -661,7 +661,7 @@ Non realizzato: P-003 lo ha sostituito (vedi «Rapporto con il piano di prima» 
 | Sezioni "Domani" e "Prossimi giorni" | Agenda: nel giorno scelto e nell'elenco «Prossimi giorni», con tutte le attività da domani in poi in ordine di data |
 | Sezione "Senza data" | Focus (da fare) e Agenda (da pianificare) |
 | «Completate» con «Svuota» | Storico in Motivazione, con «Svuota». In Focus resta «Completate oggi» |
-| Spunta, modifica, cestino e "Annulla" | Su ogni card, in ogni scheda |
+| Spunta, modifica, cestino e "Annulla" | Su ogni card, in ogni scheda; dal passo 12.3 di P-012 si elimina anche dal foglio, e il cestino sulla card c'è con il mouse |
 | «+ Nuova attività» | Sopra la barra, in tutte le schede. In Agenda propone il giorno scelto |
 | Lista vuota con l'illustrazione | Uno stato vuoto per scheda, con la sua illustrazione |
 | "I dati restano solo su questo dispositivo" e «Backup dei dati» | In fondo a Motivazione |

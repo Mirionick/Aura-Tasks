@@ -1260,7 +1260,7 @@ button {
   pointer-events: none;
 }
 
-.task__body { position: relative; flex: 1; min-width: 0; padding: 11px 0 9px; }
+.task__body { position: relative; flex: 1; min-width: 0; margin-right: 8px; padding: 11px 0 9px; }
 
 /* Tutto il corpo della card apre "Modifica attività": il pulsante contiene il titolo e il suo ::after copre anche la riga sotto */
 .task__edit {
@@ -1344,9 +1344,21 @@ button {
 .energy-bars[data-level="2"] rect:nth-child(-n+2),
 .energy-bars[data-level="3"] rect { opacity: 1; }
 
-.task__delete { color: var(--text-3); }
-@media (hover: hover) {
-  .task__delete:hover { color: var(--danger); background: var(--danger-soft); }
+/* Il cestino sulla card (P-012, passo 12.3). Con il dito non c'è: si elimina scorrendo la card, o con «Elimina» nel suo
+   foglio, e il titolo ha più posto. Con il mouse compare passando sulla card, o arrivandoci con la tastiera: il suo posto
+   c'è sempre, così il titolo non si muove */
+.task .task__delete { display: none; color: var(--text-3); } /* più preciso di .icon-btn, che viene dopo */
+@media (hover: hover) and (pointer: fine) {
+  .task__body { margin-right: 0; }
+  .task .task__delete {
+    display: grid;
+    opacity: 0;
+    transition: opacity var(--dur-quick) var(--ease-out), background-color var(--dur-color) var(--ease-out), color var(--dur-color) var(--ease-out), transform var(--dur-tap) var(--ease-out);
+  }
+  .task:hover .task__delete,
+  .task .task__delete:focus-visible { opacity: 1; }
+  .task:has(:focus-visible) .task__delete { opacity: 1; } /* da sola: un browser che non conosce :has() scarterebbe anche le altre */
+  .task .task__delete:hover { color: var(--danger); background: var(--danger-soft); }
 }
 
 .task.is-done { box-shadow: none; }
@@ -2795,17 +2807,54 @@ button {
   -webkit-appearance: none;
   appearance: none;
 }
-/* Ora: stesso selettore della data (input invisibile sopra l'etichetta), accanto il chip "Nessuna" */
-/* Con il testo grande «Nessuna» va sotto, quando l'orario resterebbe più stretto di 150 px (--px) */
-.time-row { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
-.time-row .date-picker { flex: 1 1 calc(150 * var(--px)); }
-.time-row .chip { flex: none; }
-.time-row .date-picker { margin-top: 0; }
-.field--time:disabled .time-row { opacity: .5; }
-.field--time:disabled .date-picker__input { cursor: not-allowed; }
+/* «Quando» (P-012, passo 12.3): il giorno e l'ora affiancati, larghi uguali; quando uno dei due non ci starebbe intero, con
+   il testo grande, vanno uno sotto l'altro (min-width: max-content decide quando), come «Dalle» e «Alle» di «Organizza» */
+.when { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 10px; }
+.when__part { position: relative; flex: 1 1 0; min-width: max-content; }
+.when .date-picker { margin-top: 0; padding: 0 14px; }
+.when .date-picker__label { white-space: nowrap; font-variant-numeric: tabular-nums; }
+#time-picker.is-custom { padding-right: 46px; } /* il posto della × */
+.when__clear { position: absolute; top: 0; right: 0; height: 100%; color: var(--accent-text); }
+.when__clear .icon { width: 18px; height: 18px; }
+.when__hint:empty { margin: 0; }
 
-/* «Si ripete» (P-005, passo 5.1): i giorni della settimana in una fila di sette, larghi quanto il campo */
-/* Sette cerchi da 44 px, allineati ai bordi del campo: da 375 px ci stanno sempre interi; sotto si stringono un po' */
+/* Le righe che si aprono (P-012, passo 12.3; js/ui-folds.js): «Avviso», «Si ripete» e «Passi». Il nome a sinistra e il
+   valore a destra; un valore lungo, che accanto non ci sta, va sotto il nome */
+.folds { margin: 0 0 20px; border: 1.5px solid var(--field-border); border-radius: 14px; background: var(--field-bg); overflow: hidden; }
+.fold:not([hidden]) ~ .fold { border-top: 1px solid var(--border); }
+.fold__button {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  min-height: 50px;
+  padding: 8px 14px;
+  border: 0;
+  background: transparent;
+  color: var(--text);
+  text-align: left;
+  transition: background-color var(--dur-color) var(--ease-out);
+}
+.fold__button:active { background: var(--hover); }
+@media (hover: hover) {
+  .fold__button:hover { background: var(--hover); }
+}
+.fold__button:focus-visible { outline: 2px solid var(--accent-text); outline-offset: -2px; border-radius: 12px; } /* dentro: overflow: hidden lo taglierebbe */
+.fold__icon { color: var(--accent-text); }
+.fold__text { display: flex; flex: 1; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 1px 14px; min-width: 0; }
+.fold__name { font-size: calc(16 * var(--px)); font-weight: 650; }
+.fold__value { color: var(--text-2); font-size: calc(14.5 * var(--px)); font-variant-numeric: tabular-nums; overflow-wrap: anywhere; text-wrap: pretty; }
+.fold__value.is-set { color: var(--accent-text); font-weight: 650; }
+.fold__chevron { width: 18px; height: 18px; color: var(--text-3); transition: transform var(--dur-quick) var(--ease-out); }
+.fold__button[aria-expanded="true"] .fold__chevron { transform: rotate(180deg); }
+/* «Salta questa volta»: una riga che fa qualcosa, invece di aprirsi. Non ha la freccia, quindi il valore arriva al bordo */
+.fold__button--action .fold__name { color: var(--accent-text); }
+.fold__body { padding: 6px 12px 16px; animation: fold-in var(--dur-move) var(--ease-out); }
+@keyframes fold-in { from { opacity: 0; transform: translateY(-4px); } }
+.fold__body .field:last-child { margin-bottom: 0; }
+
+/* «Si ripete» (P-005, passo 5.1): i giorni della settimana in una fila di sette, larghi quanto il campo: cerchi da 44 px, che
+   sul telefono si stringono un po'. L'area del tocco (::before) prende anche lo spazio tra l'uno e l'altro */
 .weekdays {
   display: grid;
   grid-template-columns: repeat(7, minmax(0, 44px));
@@ -2814,6 +2863,7 @@ button {
   margin-top: 12px;
 }
 .weekday {
+  position: relative;
   min-width: 0;
   height: 44px;
   padding: 0;
@@ -2825,6 +2875,7 @@ button {
   font-weight: 650;
   transition: background-color var(--dur-color) var(--ease-out), border-color var(--dur-color) var(--ease-out), color var(--dur-color) var(--ease-out), transform var(--dur-tap) var(--ease-out);
 }
+.weekday::before { content: ""; position: absolute; inset: -1.5px -3px; }
 .weekday:active { transform: scale(.93); }
 .weekday[aria-pressed="true"] { border-color: var(--accent); background: var(--accent-soft); color: var(--accent-text); }
 @media (hover: hover) {
@@ -2847,7 +2898,6 @@ button {
 .repeat-pace [aria-disabled="true"] { opacity: .4; cursor: default; }
 .repeat-pace [aria-disabled="true"]:active { transform: none; }
 .repeat-hint:empty { margin: 0; } /* vuota quando non si ripete: resta nella pagina, senza occupare spazio */
-.repeat-skip { margin-top: 12px; }
 
 /* «Passi» nel foglio dell'attività (P-009, passo 9.1; js/ui-steps.js): una riga per passo, con la spunta (solo modificando
    un'attività da fare), il testo e «Togli», tutti da 44 × 44 px; sotto, «Aggiungi un passo». */
@@ -3014,7 +3064,12 @@ button {
   border-top: 1px solid var(--border);
   background: var(--surface-raised);
 }
-.sheet__footer .btn + .btn { margin-top: 8px; } /* «Inizia focus» sopra «Salva modifiche» */
+.sheet__footer .btn + .btn { margin-top: 8px; }
+/* «Elimina» e «Inizia focus» in una riga, sopra «Salva modifiche» (P-012, passo 12.3): le scritte crescono meno (--px-ui),
+   così ci stanno anche con il testo grande. In un'attività completata «Elimina» è da solo, al centro */
+.edit-actions { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; margin-bottom: 8px; }
+.sheet__footer .edit-actions .btn { min-height: 52px; margin-top: 0; padding: 0 16px; font-size: calc(16 * var(--px-ui)); white-space: nowrap; }
+.edit-actions__focus { flex: 1; }
 
 /* Foglio «Impostazioni» (js/ui-settings.js): un indice a gruppi. Ogni riga ha icona, nome, stato di adesso e freccia */
 .settings {

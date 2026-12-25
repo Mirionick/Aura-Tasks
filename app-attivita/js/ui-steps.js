@@ -23,6 +23,15 @@
     return progress.done + (progress.done === 1 ? ' fatto' : ' fatti') + ' su ' + progress.total;
   }
 
+  /** Il valore della riga «Passi» nel foglio (P-012, passo 12.3): «Nessuno», «5 passi», «2 fatti su 5». `rows`: read() di createEditor. */
+  function countText(rows) {
+    const written = rows.filter(row => ST.cleanTitle(row.title)); // le righe vuote non si salvano
+    const done = written.filter(row => row.done).length;
+    if (!written.length) return 'Nessuno';
+    if (done) return progressText({ done, total: written.length });
+    return written.length === 1 ? '1 passo' : written.length + ' passi';
+  }
+
   /**
    * «2/5» sulla card: `el` è la riga `.meta--steps` del modello della card, `progress` è { done, total }
    * (Aura.steps.progress). Con tutti i passi fatti il numero prende il colore della spunta. Il lettore di schermo legge
@@ -48,7 +57,7 @@
 
   /**
    * Il gruppo «Passi» del foglio. `els`: { list (l'elenco delle righe), add (il pulsante «Aggiungi un passo»), note (la
-   * nota sotto), template (il modello di una riga), onChange (facoltativo: dopo ogni riga aggiunta o tolta) }.
+   * nota sotto), template (il modello di una riga), onChange (facoltativo: dopo ogni riga aggiunta o tolta, ogni lettera e ogni spunta) }.
    * Restituisce { load, read, count, filled, room, propose }:
    * - load(steps, { checks }): le righe dei passi; `checks` mostra le spunte (in «Modifica attività», per un'attività da
    *   fare). Senza spunte un passo resta com'era, fatto o da fare (la spunta nascosta tiene il suo stato);
@@ -176,6 +185,11 @@
         removeRow(row, 'previous');
       }
     });
+
+    // Una lettera o una spunta: le righe sono quelle di prima, ma i passi scritti o fatti possono essere cambiati
+    ['input', 'change'].forEach(type => els.list.addEventListener(type, () => {
+      if (els.onChange) els.onChange();
+    }));
 
     function load(steps, options = {}) {
       checks = options.checks === true;
@@ -449,5 +463,5 @@
     return { open, sync, close };
   }
 
-  Aura.stepsUI = { fillChip, progressText, createEditor, createSplit, createSheet, LIMIT_NOTE, SPLIT };
+  Aura.stepsUI = { fillChip, progressText, countText, createEditor, createSplit, createSheet, LIMIT_NOTE, SPLIT };
 })(window.Aura = window.Aura || {});

@@ -130,6 +130,30 @@
     assertEqual(plan.enters, ['task:n']);
   });
 
+  test('una card eliminata mentre si chiude un foglio aspetta con le altre: parte tutto insieme', () => {
+    const root = document.createElement('div');
+    root.setAttribute('style', 'position:fixed;left:0;top:0;width:200px');
+    ['a', 'b'].forEach(key => {
+      const card = root.appendChild(document.createElement('div'));
+      card.dataset.flip = 'task:' + key;
+      card.setAttribute('style', 'height:40px');
+    });
+    document.body.appendChild(root);
+    try {
+      const before = M.snapshot(root);
+      if (!before) return; // «Riduci movimento»: non si anima niente
+      root.firstElementChild.remove();
+      const plan = M.play(root, before, { slide: 'task:a', delay: 220 });
+      assertEqual([plan.exits.map(exit => exit.key), plan.moves.map(move => move.key)], [['task:a'], ['task:b']]);
+      const ghost = root.querySelector('.motion-ghost');
+      const card = root.querySelector('[data-flip="task:b"]');
+      assertEqual([ghost, card].map(el => el.getAnimations()[0].effect.getTiming().delay), [220, 220]);
+      assertEqual(ghost.getAnimations()[0].effect.getTiming().fill, 'forwards', 'prima di partire si vede, dov\'era');
+    } finally {
+      root.remove();
+    }
+  });
+
   test('cambio di scheda: i blocchi entrano uno dopo l\'altro, al massimo cinque gradini', () => {
     assertEqual(M.staggerDelays(0), []);
     assertEqual(M.staggerDelays(1), [0]);
