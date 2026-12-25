@@ -473,9 +473,12 @@
     return { sections, completed };
   }
 
-  /** Numeri dell'intestazione: attività da fare e loro durata totale. Le fatte oggi vengono dal registro (points.js). */
-  function summarize(tasks) {
-    const open = tasks.filter(task => !task.done);
+  /**
+   * «Per oggi» e «Tempo» in cima a Focus: le attività da fare di oggi e quelle in ritardo, con la loro durata totale.
+   * Quelle dei prossimi giorni e quelle senza giorno non sono per oggi. Le fatte oggi vengono dal registro (points.js).
+   */
+  function summarize(tasks, today) {
+    const open = tasks.filter(task => !task.done && task.date && task.date <= today);
     return { openCount: open.length, openMinutes: totalMinutes(open) };
   }
 

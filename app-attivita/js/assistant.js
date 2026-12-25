@@ -201,7 +201,8 @@
    * - tasks, refs (da buildRequest), perms { autoAdd, autoEdit };
    * - now: adesso; at: il momento della frase (per Siri, la dettatura; «domani» si conta da lì);
    * - message: il testo dell'utente, letto anche con le regole di js/nlp.js;
-   * - memory: la memoria breve (per le correzioni); choice: la scelta attuale di tempo ed energia.
+   * - memory: la memoria breve (per le correzioni); choice: la scelta attuale di tempo ed energia, con `strict` se
+   *   l'utente li ha appena scelti (Aura.suggest.candidates).
    * Restituisce { auto, ask, proposal, context, say, modelSay }:
    * - auto e ask: le azioni, già validate. Ognuna ha `kind` (add, update, complete, delete, steps) e, se diventa
    *   domanda per un freno, `brake` ('words', 'past', 'duplicate', 'many'). I passi proposti (`steps`, P-009 passo
@@ -215,7 +216,7 @@
     const spokenDay = utils.todayISO(at);
     const actions = Array.isArray(reply && reply.actions) ? reply.actions : [];
     const context = contextOf(reply && reply.context, choice);
-    const use = context ? context.use : choice;
+    const use = context ? { ...context.use, strict: true } : choice;
     const edits = actions.filter(action => action && (action.type === 'add' || action.type === 'update')).length;
     // Giorno e ora letti dalle regole: valgono solo con una sola aggiunta o modifica (la frase non dice a quale va un'ora).
     const words = message && edits === 1 ? nlp.parseDetails(message, new Date(at)) : null;
@@ -240,7 +241,7 @@
       if (action.type === 'suggest') {
         suggested = true;
         const id = refs[action.task];
-        const fits = id && SG.candidates(tasks, { minutes: use.minutes, energy: use.energy, today, now }).some(task => task.id === id);
+        const fits = id && SG.candidates(tasks, { ...use, today, now }).some(task => task.id === id);
         // Il motivo del modello arriva spesso con la minuscola («è breve»): nel foglio comincia la riga.
         if (fits && !proposal) proposal = { taskId: id, reason: utils.capitalize(clean(action.reason)) || null };
         return;
@@ -284,7 +285,7 @@
       const dropped = (Number(reply && reply.dropped) || 0) + invalid;
       if (suggested && !proposal) {
         // Il modello ha proposto un'attività che le regole non ammettono: vale la proposta delle regole.
-        const best = SG.suggest(tasks, { minutes: use.minutes, energy: use.energy, today, now, random: () => 0.5 }).best;
+        const best = SG.suggest(tasks, { ...use, today, now, random: () => 0.5 }).best;
         proposal = best ? { taskId: best.task.id, reason: null } : null;
         say = best ? 'Ti propongo «' + best.task.title + '».' : TEXTS.nothingFits;
       } else if (dropped > 0 && !proposal) {

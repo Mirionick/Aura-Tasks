@@ -32,7 +32,7 @@ Ognuno si pubblica da solo e si prova sull'iPhone prima del successivo.
 ```
 Buongiorno                         🔥 3 giorni  ⭐ 240
 Mercoledì 11 novembre
-Da fare 6 · Tempo 3 h · Fatte oggi 1
+Per oggi 6 · Tempo 3 h · Fatte oggi 1
 ┌────────────────────────────────────────────────┐
 │ ◎  Per cominciare ti propongo:              🎤 │
 │    Rispondere alle email                       │
@@ -61,6 +61,7 @@ Da fare 6 · Tempo 3 h · Fatte oggi 1
   - A lista vuota, o senza candidate, non parte nessuna richiesta.
 - **La proposta dell'IA deve essere tra le candidate delle regole** (da fare adesso, che ci sta nel tempo e nell'energia). Altrimenti resta quella delle regole.
   - Si controlla contro **tutte** le candidate (`Aura.suggest.candidates()`, senza caso), non contro le prime tre di `suggest()`: quelle cambiano col pizzico di caso, e la stessa risposta verrebbe accettata o scartata a caso (scelta dell'utente, 12 novembre 2026).
+  - **Vale finché vale** (passo 12.2 di [P-012](../../docs/proposte/P-012.md)): una proposta può restare nella striscia per ore. Quando arriva il momento di un'altra attività con l'ora, la striscia passa a quella, con la proposta delle regole (`Aura.suggest.stillGood()`).
   - In un messaggio valgono i minuti e l'energia detti, se ci sono.
   - Il motivo mostrato è quello dell'IA, se c'è; altrimenti quello delle regole.
 

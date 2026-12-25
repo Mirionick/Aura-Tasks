@@ -65,7 +65,7 @@ Le specifiche stanno nelle sezioni qui sotto ("Navigazione", "Focus: per fare").
   - **Motivazione**: i riquadri grandi di serie e punti (nell'intestazione), la riga dei minuti di focus, lo storico di tutte le completate con «Svuota», e in fondo «I dati restano…» con «Backup dei dati».
 - **Intestazione di Focus compatta** (da una prova in emulazione iPhone 13: era alta 331 px su 664 e si vedevano 2 attività):
   - nella riga del saluto ci sono serie e punti, in due chip, con gli effetti di sempre;
-  - «Da fare», «Tempo» e «Fatte oggi» stanno in una riga sola, con etichetta e valore affiancati. «Tempo stimato» è scritto «Tempo» sotto i 430 px di larghezza, perché in una riga non ci sta; il lettore di schermo legge sempre «Tempo stimato»;
+  - «Per oggi», «Tempo» e «Fatte oggi» stanno in una riga sola, con etichetta e valore affiancati. «Tempo stimato» è scritto «Tempo» sotto i 430 px di larghezza, perché in una riga non ci sta; il lettore di schermo legge sempre «Tempo stimato»;
   - dove in una riga non ci stanno interi (sotto i 375 px circa, oppure con numeri lunghi come «12 h 45 min»), i tre riquadri vanno su due righe, etichetta sopra e valore sotto, come Serie e Punti: un'etichetta non si accorcia mai («T…»). Lo decide `fitStats()` in `app.js`, che somma le larghezze naturali di etichette e valori, le stesse nei due modi, con un `ResizeObserver` sulla riga e sui valori (prima che la pagina si disegni, senza letture forzate dentro `render()`). Con il testo spaziato di WCAG 1.4.12 a 320 px l'etichetta va a capo tra le parole. A 390 px, con numeri normali, l'intestazione resta quella di prima, pixel per pixel;
   - «Cosa faccio adesso?» è su una riga, a cavallo del bordo dell'intestazione (`.hero--cta`). Con il passo 1 dell'assistente diventa una striscia di due righe, alta 48 px invece di 50: l'intestazione resta di 188 px (vedi [assistente.md](assistente.md));
   - le card sono 4 px più basse (84 → 80 px).
@@ -409,7 +409,7 @@ Cosa è cambiato durante il ripasso:
 
 ## Focus: per fare
 - **In cima**, «Cosa faccio adesso?». Poi **In ritardo**, **Oggi** (in ordine d'ora) e **Senza data**. In fondo, «Completate oggi», chiusa.
-- **Intestazione**, compatta (sotto i 220 px su iPhone 13): saluto, data e i riquadri "Da fare", "Tempo" e "Fatte oggi" in una riga sola, con etichetta e valore affiancati.
+- **Intestazione**, compatta (sotto i 220 px su iPhone 13): saluto, data e i riquadri "Per oggi", "Tempo" e "Fatte oggi" in una riga sola, con etichetta e valore affiancati. «Per oggi» e «Tempo» contano le attività da fare di oggi e quelle in ritardo (`summarize()` in `js/tasks.js`), non quelle dei prossimi giorni né quelle senza giorno: prima del passo 12.2 di [P-012](../../docs/proposte/P-012.md) il primo si chiamava "Da fare" e le contava tutte.
 - **Serie e punti** restano visibili in piccolo, in due chip nella riga del saluto (fiamma con i giorni, stella con i punti), con gli effetti di sempre. Un tocco porta a Motivazione.
 - **Musica** (P-004, passo 4.2; vedi [musica.md](musica.md)): sotto «Cosa faccio adesso?», senza un servizio scelto, l'avviso «Musica mentre ti concentri?», che si rimanda; con un servizio, il carosello «Musica per concentrarti», che si riduce a una riga. Solo quando c'è la striscia.
 - **Niente ▶ sulle card**: toglierebbe spazio al titolo. Il focus si avvia dal foglio «Modifica attività» o dalla proposta di «Cosa faccio adesso?».
@@ -421,21 +421,26 @@ Cosa è cambiato durante il ripasso:
   - "Come ti senti?", con energia bassa/media/alta.
 - Ricorda l'ultima scelta (`aura-tasks:prefs`); la prima volta propone 30 minuti ed energia media.
 - La proposta compare subito sotto le domande e si aggiorna a ogni scelta. Sotto ci sono due alternative: un tocco ne fa la proposta principale.
+- **Sotto il tempo, la prossima attività con un orario** (passo 12.2 di [P-012](../../docs/proposte/P-012.md)): «Alle 11:00 hai «Riunione con Luca»», se comincia entro 2 ore (`SUGGEST.aheadMinutes`, `aheadText()`). Così si sceglie il tempo sapendo quanto ce n'è davvero.
+- **Il tempo passa anche a foglio aperto**: ogni minuto, e tornando nell'app, «Comincia tra 10 minuti» diventa «tra 9» e la riga sotto il tempo segue l'ora (`tickSuggestion()` in `js/ui-focus.js`). La proposta non cambia sotto il dito.
 - Il pulsante è nascosto quando non c'è niente da fare adesso.
 - **Striscia** (passo 1 dell'assistente, vedi [assistente.md](assistente.md)): il pulsante ha due righe, «Cosa faccio adesso?» e sotto il titolo dell'attività proposta, calcolata senza il pizzico di caso; senza proposta dice «Una pausa ☕?».
   - Toccandola, il foglio si apre sulla **stessa attività**, con lo stesso motivo: `openSuggest({ taskId, reason })` la passa a `suggest()` come `first`. Le due alternative sono le migliori delle altre.
   - Il caso torna solo con «Un'altra proposta». Se nel frattempo l'attività è stata completata o eliminata, il foglio ricalcola.
-- **Algoritmo**: funzione pura `suggest(tasks, { minutes, energy, today, now, exclude, first, random })` in `js/suggest.js`. `now` è l'istante attuale in millisecondi.
-  - `candidates(tasks, { minutes, energy, today, now })` restituisce tutte le candidate, senza caso. La usa `suggest()`, e l'assistente per controllare una proposta dell'IA.
+  - Si rifà anche ogni minuto (passo 12.2 di P-012): quando arriva il momento di un'attività con l'ora, la striscia la dice da sé.
+- **Algoritmo**: funzione pura `suggest(tasks, { minutes, energy, today, now, strict, exclude, first, random })` in `js/suggest.js`. `now` è l'istante attuale in millisecondi.
+  - `candidates(tasks, { minutes, energy, today, now, strict })` restituisce tutte le candidate, senza caso. La usa `suggest()`, e l'assistente per controllare una proposta dell'IA.
   - **Candidate**: attività non completate, con `duration ≤ minutes`, con `ENERGY[t.energy].order ≤ ENERGY[energy].order` e con data nulla oppure `≤ oggi`.
   - **Orario** (correzione del 12 novembre 2026): un'attività di oggi con l'orario è candidata solo quando l'ora è passata o mancano al massimo 15 minuti (`SUGGEST.soonMinutes`). Di mattina «Dentista» delle 16:30 non si propone. Quelle in ritardo si propongono a qualsiasi ora.
+  - **Al suo momento** (passo 12.2 di P-012): un'attività di oggi con l'ora è al suo momento da 15 minuti prima fino a quando finisce, o per le prime 2 ore se è più lunga (`SUGGEST.runningMinutes`: «Lavoro» dalle 9 alle 17 non resta in cima tutto il giorno). È candidata anche se dura di più o chiede più energia dell'ultima scelta: un appuntamento non aspetta. Quando tempo ed energia si scelgono adesso, nel foglio o parlando con Aura («ho 20 minuti»), valgono anche per lei (`strict`).
+  - **Ordine**: prima le attività al loro momento, dalla più vicina alla sua ora; poi quelle che finiscono prima della prossima attività con un orario, se comincia prima che finisca il tempo scelto (`limitFor()`); poi il punteggio. Alle 9:40, con 120 minuti e una riunione alle 11:00, una cosa da un'ora viene prima di una da due.
   - **Punteggio** (i pesi stanno in costanti):
-    - urgenza: in ritardo +50, più 5 per ogni giorno di ritardo fino a +30; oggi +30; senza data +10;
-    - sfruttamento del tempo: `20 × durata / minuti`;
+    - urgenza: di oggi con l'ora già passata +130, più di qualunque altra (la pastiglia delle 8:00 viene prima delle email); in ritardo +50, più 5 per ogni giorno di ritardo fino a +30; oggi +30; senza data +10;
+    - sfruttamento del tempo: `20 × durata / minuti`, con i minuti che mancano alla prossima attività con un orario quando sono meno di quelli scelti;
     - energia: +10 se uguale a quella disponibile (con energia alta si preferiscono le attività impegnative);
     - anzianità: +1 ogni 2 giorni dalla creazione, fino a +10;
     - un pizzico di casualità (±5) per variare. Si disattiva nei test passando `random: () => 0.5`.
-  - **Risultato**: la migliore più qualche alternativa, con il **motivo** in italiano. Per esempio: "È in ritardo da 2 giorni e ci sta nei tuoi 30 minuti".
+  - **Risultato**: la migliore più qualche alternativa, con il **motivo** in italiano (`reasonFor()`): «È in ritardo da 2 giorni e ci sta nei tuoi 30 minuti», «Era alle 08:00 e ci sta prima delle 11:00», «Comincia tra 10 minuti e dura 1 h», «È adesso, dalle 11:00 alle 12:00».
 - **Azioni**:
   - "Inizia focus" chiude il foglio e apre il timer;
   - "Fatto" chiude il foglio e completa l'attività come la spunta, con punti e "Annulla";
@@ -650,7 +655,7 @@ Non realizzato: P-003 lo ha sostituito (vedi «Rapporto con il piano di prima» 
 | Oggi | Dopo |
 |---|---|
 | Logo, campanella e tema nell'intestazione | Intestazione di tutte le schede |
-| Saluto, data e riquadri "Da fare", "Tempo stimato", "Fatte oggi" | Intestazione di Focus |
+| Saluto, data e riquadri "Da fare" (dal passo 12.2 di P-012 "Per oggi"), "Tempo stimato", "Fatte oggi" | Intestazione di Focus |
 | Riquadri "Serie" e "Punti", con i loro effetti | In piccolo in Focus, in grande in Motivazione |
 | Sezioni "In ritardo" e "Oggi" | Focus |
 | Sezioni "Domani" e "Prossimi giorni" | Agenda: nel giorno scelto e nell'elenco «Prossimi giorni», con tutte le attività da domani in poi in ordine di data |

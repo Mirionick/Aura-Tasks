@@ -11,7 +11,7 @@
 
   /**
    * - query: caratteri che si scrivono nel campo;
-   * - page: risultati per gruppo, prima di «Mostra altre» e a ogni suo tocco;
+   * - page: risultati per gruppo, prima di «Mostra altre» e a ogni suo tocco; anche le altre volte di una completata;
    * - pieces: pezzi (nota o passi) sotto il titolo di un risultato;
    * - before, after: caratteri della nota prima e dopo la parola trovata.
    */
@@ -86,6 +86,24 @@
       open: inTitle.sort(byDay).concat(elsewhere.sort(byDay)),
       done: done.sort((a, b) => (b.completedAt || 0) - (a.completedAt || 0))
     };
+  }
+
+  /**
+   * Le completate, una riga per attività: chi si ripete ogni giorno, dopo un anno, ne riempirebbe trecento. Restituisce
+   * [{ key, task, others }], nell'ordine di `done`: `task` è l'ultima volta, `others` quelle prima, `key` riconosce la riga.
+   * Sono la stessa attività se hanno lo stesso titolo; se una parola non è nel titolo, anche la stessa nota e gli stessi
+   * passi, perché la riga ne mostra il pezzo. Così vale anche per chi riscrive «Spesa» ogni settimana senza ripeterla.
+   */
+  function grouped(done, words) {
+    const rows = new Map();
+    done.forEach(task => {
+      const { title, all } = textsOf(task);
+      const key = words.every(word => title.includes(word)) ? title : all;
+      const row = rows.get(key);
+      if (row) row.others.push(task);
+      else rows.set(key, { key, task, others: [] });
+    });
+    return Array.from(rows.values());
   }
 
   /* ---------- L'evidenza ---------- */
@@ -251,9 +269,9 @@
 
   /**
    * Un risultato, pronto da disegnare: { id, done, title, when, late, pieces, label }. `title` e i `parts` dei pezzi sono
-   * [{ text, hit }]; `label` è quello che dice il lettore dello schermo.
+   * [{ text, hit }]; `label` è quello che dice il lettore dello schermo. `times`: quante volte è stata completata (grouped).
    */
-  function describe(task, words, now) {
+  function describe(task, words, now, times = 1) {
     const { text, late } = when(task, now);
     const found = pieces(task, words);
     // «Visita, in ritardo, ieri alle 10:00. Nella nota: Portare gli esami»
@@ -261,11 +279,19 @@
       const plain = piece.parts.map(part => part.text).join('').replace(/\s*…\s*/g, ' ').replace(/[\s.,;:]+$/, '').trim();
       return '. ' + (piece.kind === 'note' ? 'Nella nota: ' : 'Nel passo: ') + plain;
     });
-    const label = task.title + ', ' + (late ? 'in ritardo, ' : '') + lowerFirst(text.replace(' · ', ' alle ')) + spoken.join('');
+    // «Oggi · 10:00» → «oggi alle 10:00»; «Completata ieri», più volte → «completata 12 volte, l'ultima ieri»
+    const said = times > 1 ? text.replace(/^Completata/, 'completata ' + times + ' volte, l\'ultima') : lowerFirst(text.replace(' · ', ' alle '));
+    const label = task.title + ', ' + (late ? 'in ritardo, ' : '') + said + spoken.join('');
     return { id: task.id, done: task.done, title: parts(task.title, words), when: text, late, pieces: found, label };
   }
 
-  /** Quanti risultati, per il lettore dello schermo: «3 da fare, 1 completata»; «Nessun risultato». */
+  /** Il pulsante di una riga completata più volte: { text, label }. «12 volte», e per il lettore dello schermo che cosa fa. */
+  function timesText(count, title) {
+    const others = count === 2 ? 'mostra l\'altra' : 'mostra le altre ' + (count - 1);
+    return { text: count + ' volte', label: count + ' volte, ' + others + ' di «' + title + '»' };
+  }
+
+  /** Quanti risultati, uno per riga, per il lettore dello schermo: «3 da fare, 1 completata»; «Nessun risultato». */
   function countText(open, done) {
     if (!open && !done) return 'Nessun risultato';
     const list = [];
@@ -282,5 +308,5 @@
     };
   }
 
-  Aura.search = { LIMITS, TEXTS, fold, wordsOf, find, ranges, parts, pieces, when, describe, countText, noneText };
+  Aura.search = { LIMITS, TEXTS, fold, wordsOf, find, grouped, ranges, parts, pieces, when, describe, timesText, countText, noneText };
 })(window.Aura = window.Aura || {});

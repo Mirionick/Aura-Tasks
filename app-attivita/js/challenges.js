@@ -17,7 +17,7 @@
   const CHALLENGES = {
     count: { lookback: 7, min: 2, max: 6, fallback: 2 },
     focus: { first: 10, regular: 25 },             // minuti: 10 finché il registro non ha minuti di focus
-    oldest: { minAgeDays: 3 },                     // un'attività da fare creata almeno 3 giorni fa
+    oldest: { minDays: 3 },                        // un'attività che aspetta da almeno 3 giorni
     before: { hours: [12, 18, 22], marginMs: 2 * HOUR_MS } // la prima ora che arriva almeno 2 ore dopo
   };
 
@@ -49,14 +49,35 @@
   }
 
   /**
-   * L'attività da fare creata da più tempo (a pari età, l'id che viene prima), se è stata creata almeno 3 giorni fa.
-   * Non conta un'attività fissata in un giorno futuro: non è da fare adesso. null se non ce n'è una.
+   * Da quanti giorni aspetta un'attività da fare, contati al giorno `day`: una senza giorno da quando è stata creata, una
+   * in ritardo dal suo giorno. Una di oggi o dei prossimi giorni non aspetta: 0. Così «Palestra» di oggi, creata quando
+   * si è completata quella di tre giorni fa, non sembra una cosa lasciata indietro.
    */
+  function waitingDays(task, day) {
+    const since = task.date || (Number.isFinite(task.createdAt) ? utils.todayISO(task.createdAt) : day);
+    return task.done ? 0 : Math.max(0, utils.daysBetween(since, day));
+  }
+
+  /** L'attività che aspetta da più giorni, almeno 3 (a pari giorni la più vecchia, poi l'id che viene prima); null se non c'è. */
   function oldestTask(tasks, today) {
-    const old = tasks.filter(task => !task.done && Number.isFinite(task.createdAt) && (!task.date || task.date <= today) &&
-      utils.daysBetween(utils.todayISO(task.createdAt), today) >= CHALLENGES.oldest.minAgeDays);
-    old.sort((a, b) => a.createdAt - b.createdAt || (a.id < b.id ? -1 : a.id > b.id ? 1 : 0));
-    return old[0] || null;
+    const old = tasks
+      .map(task => ({ task, days: waitingDays(task, today) }))
+      .filter(item => item.days >= CHALLENGES.oldest.minDays);
+    old.sort((a, b) => b.days - a.days || a.task.createdAt - b.task.createdAt || (a.task.id < b.task.id ? -1 : a.task.id > b.task.id ? 1 : 0));
+    return old.length ? old[0].task : null;
+  }
+
+  /**
+   * Da quando aspetta l'attività della sfida: «Aspetta da 6 giorni», «In ritardo da 4 giorni». Dopo che la sfida è nata la
+   * si può spostare: «È per oggi», «È per domani».
+   */
+  function waitingText(task, day) {
+    if (task.date && task.date >= day) {
+      const label = utils.formatDateLabel(task.date, day);
+      return 'È per ' + label.charAt(0).toLowerCase() + label.slice(1);
+    }
+    const days = waitingDays(task, day);
+    return (task.date ? 'In ritardo da ' : 'Aspetta da ') + (days === 0 ? 'oggi' : days === 1 ? 'ieri' : days + ' giorni');
   }
 
   /** L'istante di `day` alle `hour`:00, ora locale. */
@@ -279,8 +300,7 @@
       case 'oldest': {
         const task = tasks.find(t => t.id === item.taskId);
         if (!task) return { ...row, title: "Chiudi l'attività più vecchia", note: done ? doneText(item) : "Non c'è più", progress: done ? 1 : 0 };
-        const age = Math.max(0, utils.daysBetween(utils.todayISO(task.createdAt), day));
-        return { ...row, title: 'Chiudi «' + task.title + '»', note: done ? doneText(item) : 'Aspetta da ' + age + ' giorni', progress: done ? 1 : 0 };
+        return { ...row, title: 'Chiudi «' + task.title + '»', note: done ? doneText(item) : waitingText(task, day), progress: done ? 1 : 0 };
       }
       case 'before': {
         const open = now < hourOn(day, item.target);
