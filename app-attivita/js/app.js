@@ -20,7 +20,7 @@
 (function (Aura) {
   'use strict';
 
-  const { utils, repeat: RP, steps: ST, note: NT, tasks: T, nlp, phrase: PH, points: P, focus: F, rewards: RW, shop: SH, challenges: C, storage, sync: S, theme,
+  const { utils, repeat: RP, steps: ST, note: NT, tasks: T, nlp, phrase: PH, points: P, focus: F, motivation: Mo, rewards: RW, shop: SH, challenges: C, storage, sync: S, theme,
     reminders: RM, morning: MO, remote: R, motion: M, settings: Settings, focusUI: FocusUI, assistantUI: AssistantUI, avatarUI: AvatarUI, settingsUI: SettingsUI,
     agendaUI: AgendaUI, motivationUI: MotivationUI, habitsUI: HabitsUI, historyUI: HistoryUI, rewardsUI: RewardsUI, challengesUI: ChallengesUI, shopUI: ShopUI,
     musicUI: MusicUI, swipeUI: SwipeUI, soundUI: SoundUI, claudeUI: ClaudeUI, accountUI: AccountUI, syncUI: SyncUI,
@@ -679,7 +679,8 @@
       return;
     }
     els.emptyTitle.textContent = allDone ? 'Hai fatto tutto! 🎉' : 'Tutto libero ✨';
-    if (!allDone) els.emptyText.textContent = 'Aggiungi la tua prima attività con il pulsante qui sotto.';
+    // La prima volta, da dove si comincia e che si può scrivere come si parla; poi, a lista vuota, solo un augurio
+    if (!Mo.hasStarted(state.stats)) els.emptyText.textContent = 'Apri «Nuova attività» e scrivi come parli: «dentista domani alle 15».';
     else if (lit && streak >= 2) els.emptyText.textContent = 'Serie di ' + daysLabel(streak) + ' 🔥: domani continuala.';
     else if (agendaCount > 0) els.emptyText.textContent = 'Goditi il momento. ' + upcoming;
     else els.emptyText.textContent = 'Goditi il momento, oppure aggiungi una nuova attività.';
@@ -3615,9 +3616,13 @@
   });
   // La musica nel focus, senza account: l'avviso o il carosello in Focus, il foglio «Quando te lo ricordo?», la riga
   // «Musica» nelle Impostazioni e «🎧» nel focus a tutto schermo. Tutto nelle preferenze (prefs.music), fuori dal backup.
+  // L'avviso che invita a scegliere un servizio aspetta il primo focus, oppure la prima riapertura dopo la prima attività
+  // completata: la prima volta Aura si presenta e basta (P-012, passo 12.5).
+  const startedBefore = Mo.hasStarted(state.stats);
   musicCtl = MusicUI.init({
     getPrefs: () => prefs,
     setPrefs,
+    canInvite: () => startedBefore || F.totalMinutes(state.stats) > 0,
     openSheet,
     closeSheet,
     setupSheet,

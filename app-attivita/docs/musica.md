@@ -25,6 +25,7 @@ Logica pura in `js/music.js` (`Aura.music`), con i test in `tests/music.test.js`
 - Quando c'è (`Aura.music.view()`):
   - nessun servizio scelto e nessun rimando, oppure è arrivato il giorno del rimando;
   - solo quando c'è la striscia, cioè con almeno un'attività in Focus: senza attività prima viene la prima attività;
+  - **non al primo avvio** (P-012, passo 12.5): la prima volta Aura si presenta e basta. L'avviso arriva tornando dal primo focus (almeno un minuto), oppure alla prima riapertura di Aura dopo la prima attività completata. Lo decide `app.js` (`canInvite`), che lo passa a `view()` come `invite`. Il carosello di chi ha già scelto un servizio non aspetta, e la riga «Musica» delle Impostazioni c'è da subito;
   - mai in Agenda, in Motivazione e nel focus a tutto schermo, che resta calmo.
 - **«Scegli»**: è tutta la riga, come la striscia «Cosa faccio adesso?», e il suo titolo è «Scegli il tuo servizio». Apre le Impostazioni sulla riga «Musica», con il focus sulla prima scelta. È il «Scegli» della proposta, in una riga sola: così a 320 px il testo non si taglia.
 - **×** (nome per il lettore di schermo: «Non ora: scegli quando ricordarmelo») apre il foglio piccolo **«Quando te lo ricordo?»**: una frase («La musica per concentrarti si sceglie quando vuoi, nelle Impostazioni, riga «Musica».») e quattro righe, ognuna con il giorno in cui l'avviso torna:
@@ -88,7 +89,7 @@ Un valore non valido torna quello di partenza; i campi sconosciuti restano, come
 - Con «Riduci movimento» niente si muove e i passaggi di colore e di scala delle parti nuove sono spenti.
 
 ## Test
-`tests/music.test.js`: servizi, umori e link delle playlist (anche per valori sconosciuti e per i nomi dell'oggetto, come `toString`), quando si vedono l'avviso e il carosello, i rimandi di «Quando te lo ricordo?» (anche oltre la fine del mese e dell'anno), il servizio scelto, l'ultimo umore per «🎧», le frasi della riga «Musica», le preferenze ripulite, salvate e lette, e il backup che non le contiene.
+`tests/music.test.js`: servizi, umori e link delle playlist (anche per valori sconosciuti e per i nomi dell'oggetto, come `toString`), quando si vedono l'avviso e il carosello (l'avviso aspetta, il carosello no), i rimandi di «Quando te lo ricordo?» (anche oltre la fine del mese e dell'anno), il servizio scelto, l'ultimo umore per «🎧», le frasi della riga «Musica», le preferenze ripulite, salvate e lette, e il backup che non le contiene.
 
 ## Da verificare sull'iPhone
 - Nell'app installata sulla schermata Home, un tocco su una card e su «🎧» apre la playlist giusta: nell'app del servizio, oppure nella pagina del servizio dentro Aura con il suo pulsante per aprire l'app. Annotare che cosa succede con Spotify, Apple Music e Amazon Music.

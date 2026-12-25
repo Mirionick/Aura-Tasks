@@ -39,6 +39,7 @@
     const state = ctx.getState();
     const available = R.balance(state.stats);
     els.balanceValue.textContent = utils.formatNumber(available);
+    els.balance.hidden = !state.stats.totalPoints; // «0 da spendere» prima del primo punto non dice niente (P-012, passo 12.5)
     if (shownBalance !== null && shownBalance !== available && ctx.isActive()) M.flash(els.balance, 'is-bumping');
     shownBalance = available;
 

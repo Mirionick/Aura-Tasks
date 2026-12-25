@@ -75,7 +75,7 @@ In cima, a cavallo del bordo dell'intestazione come il calendario, una barra (`#
 - **Un ridisegno a metà** (un minuto che passa, la sincronizzazione) non ferma il trascinamento: la card da cui si è partiti si ritrova (`refresh()`).
 
 ## Motivazione
-Le card su due colonne (`columns: 2`), nello stesso ordine di lettura del telefono: prima tutta la colonna di sinistra, poi quella di destra. Una card non si spezza tra due colonne. Da «I tuoi numeri» in giù (i numeri, le completate e la nota del backup) tutta la larghezza, con lo stesso spazio di 24 px sopra «I tuoi numeri» che c'è tra le card.
+Le card su due colonne (`columns: 2`), nello stesso ordine di lettura del telefono: prima tutta la colonna di sinistra, poi quella di destra. Con le abitudini, a sinistra «La tua settimana» e «Sfide di oggi», a destra «Le tue abitudini», «I tuoi premi» e «Negozio». Una card non si spezza tra due colonne. Da «I tuoi numeri» in giù (i numeri, le completate e la nota del backup) tutta la larghezza, con lo stesso spazio di 24 px sopra «I tuoi numeri» che c'è tra le card.
 
 ## Fogli e avvisi
 - I fogli sono come oggi: una finestra al centro.

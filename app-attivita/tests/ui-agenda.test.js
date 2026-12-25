@@ -389,7 +389,7 @@
     const now = todayAt(10);
     app.tasks = [task('e', 'Senza giorno')];
     ui.render(now);
-    assertEqual(el('day-side-body').textContent, 'Giornata libera. Con «Nuova attività» aggiungi qualcosa per oggi.');
+    assertEqual(el('day-side-body').textContent, 'Giornata libera. Con «Nuova\u00a0attività» aggiungi qualcosa per oggi.');
     assertEqual(el('day-side-info').textContent, '');
     assertEqual(el('day-side-body').firstElementChild.dataset.flip, 'side:day:empty');
   });

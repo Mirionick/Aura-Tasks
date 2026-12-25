@@ -1465,11 +1465,12 @@ button {
 }
 .block__head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; min-height: 32px; margin-bottom: 10px; }
 .block__title { min-width: 0; font-size: calc(17 * var(--px)); font-weight: 800; letter-spacing: -.01em; }
-/* L'obiettivo: testo dell'accento, con l'area di tocco piena che sporge un poco nel margine del riquadro */
+/* L'obiettivo: testo dell'accento, con l'area di tocco piena che sporge un poco nel margine del riquadro, dalle due parti:
+   con il testo grande va a capo, e la scritta resta allineata al titolo */
 .block__action {
   flex: none;
   min-height: var(--tap);
-  margin: -6px -8px -6px 0;
+  margin: -6px -8px;
   padding: 0 8px;
   border: 0;
   border-radius: 999px;
@@ -1534,11 +1535,13 @@ button {
   font-weight: 800;
 }
 
-/* I tuoi numeri: sei riquadri, tre per riga (due sugli schermi stretti) */
-/* Tre colonne; con il testo grande due, quando una colonna sarebbe più stretta di 100 px (--px): mai quattro o cinque */
-.nums__grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(max(calc((100% - 16px) / 3), min(100%, calc(100 * var(--px)))), 1fr)); gap: 8px; margin: 0; }
+/* I tuoi numeri: tre riquadri per riga (due sugli schermi stretti, e con il testo grande quando uno sarebbe più stretto di
+   100 px, --px): mai quattro o cinque. Sono sei, oppure tre finché manca il focus o la prima attività completata; l'ultimo di
+   una riga incompleta si allarga, così la riga resta piena (P-012, passo 12.5) */
+.nums__grid { display: flex; flex-wrap: wrap; gap: 8px; margin: 0; }
 /* Le etichette lunghe vanno a capo: i valori restano allineati in basso */
 .num {
+  flex: 1 1 max(30%, min(40%, calc(100 * var(--px)))); /* almeno due per riga, al massimo tre */
   display: flex;
   flex-direction: column;
   justify-content: space-between;
@@ -1553,7 +1556,7 @@ button {
 .num dd { margin: 4px 0 0; font-size: calc(15 * var(--px)); font-weight: 800; font-variant-numeric: tabular-nums; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .nums__hint { margin-top: 8px; padding: 0 4px; color: var(--text-3); font-size: calc(13 * var(--px)); line-height: 1.45; }
 @media (max-width: 359px) {
-  .nums__grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .num { flex-basis: 40%; }
 }
 
 /* «I tuoi premi» (P-003, passo 3.4): pillola d'oro del saldo, righe con emoji, barra e «Riscatta», riscatti chiusi.
@@ -1905,10 +1908,15 @@ button {
 .shop-group + .shop-group { margin-top: 20px; }
 .shop-group__title { margin: 0 0 4px; font-size: calc(15 * var(--px)); font-weight: 800; text-wrap: balance; }
 .shop-group__note { margin: 0 0 10px; color: var(--text-3); font-size: calc(13 * var(--px)); line-height: 1.45; text-wrap: pretty; }
-.shop-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; margin: 0; padding: 0; list-style: none; }
-.shop-grid--packs { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+/* Gli oggetti di un gruppo: due per riga, tre dai 480 px. L'ultima riga, quando ne ha di meno, si allarga e resta piena; dai
+   480 px quattro oggetti stanno due e due, invece di tre e uno (P-012, passo 12.5) */
+.shop-grid { display: flex; flex-wrap: wrap; gap: 10px; margin: 0; padding: 0; list-style: none; }
+.shop-grid > * { flex: 1 1 40%; min-width: 0; }
+.shop-grid--packs { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
 @media (min-width: 480px) {
-  .shop-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .shop-grid > * { flex-basis: 30%; }
+  .shop-grid > :first-child:nth-last-child(4),
+  .shop-grid > :first-child:nth-last-child(4) ~ * { flex-basis: 40%; }
 }
 /* Un oggetto: anteprima, nome e quello che fa un tocco («In uso», «Usa» o il prezzo) */
 .shop-item {
@@ -2020,8 +2028,8 @@ button {
   color: var(--text-3);
   text-align: center;
 }
-.footnote__text { display: flex; align-items: center; justify-content: center; gap: 6px; }
-.footnote .icon { width: 14px; height: 14px; }
+.footnote__text { text-wrap: balance; }
+.footnote .icon { width: 14px; height: 14px; margin-right: 2px; vertical-align: -2px; } /* accanto alla prima parola, anche se la frase va a capo */
 
 /* ---------- Agenda a calendario (js/ui-agenda.js; P-003, passo 3.2) ---------- */
 
@@ -3518,7 +3526,6 @@ button.setting:not(:disabled):active { background: var(--hover); }
   display: flex;
   align-items: flex-start;
   gap: 8px;
-  margin: 0;
   padding: 10px 12px;
   border-radius: var(--radius-sm);
   background: var(--surface-raised);
@@ -3527,7 +3534,7 @@ button.setting:not(:disabled):active { background: var(--hover); }
   font-weight: 600;
   text-wrap: balance; /* una frase corta: su due righe simili */
 }
-.status::before { content: ""; flex: none; width: 8px; height: 8px; margin-top: 7px; border-radius: 50%; background: currentColor; }
+.status::before { content: ""; flex: none; width: 8px; height: 8px; margin-top: calc(.725em - 4px); border-radius: 50%; background: currentColor; } /* a metà della prima riga */
 .status[data-tone="on"] { color: var(--low); background: var(--low-soft); }
 .status[data-tone="warn"] { color: var(--medium); background: var(--medium-soft); }
 .status[data-tone="busy"] { color: var(--accent-text); background: var(--accent-soft); }
@@ -3885,7 +3892,7 @@ button.setting:not(:disabled):active { background: var(--hover); }
   cursor: pointer;
 }
 .panel > .switch-row + .switch-row,
-.panel > .switch-row + .fixed-row { margin-top: 4px; }
+.panel > .switch-row + .fixed-row { margin-top: 10px; }
 .switch-row__text { display: grid; font-size: calc(15 * var(--px)); font-weight: 600; }
 .switch-row--main .switch-row__text { font-size: calc(17 * var(--px)); font-weight: 800; }
 .switch-row__hint { font-size: calc(13.5 * var(--px)); font-weight: 600; color: var(--text-2); text-wrap: pretty; }
@@ -3981,7 +3988,9 @@ button.setting:not(:disabled):active { background: var(--hover); }
    livelli di stelline che brillano. Livelli assoluti dietro il contenuto, senza tocchi, solo transform e opacity.
    Le fasce sono disegnate piccole e ingrandite con scale (3 volte in larghezza), come i bagliori di prima: una
    sfumatura non perde qualità e il livello occupa molta meno memoria. Lo stato di riposo di ogni livello è il primo
-   fotogramma della sua animazione: con «Riduci movimento» l'aurora c'è, ferma. */
+   fotogramma della sua animazione: con «Riduci movimento» l'aurora c'è, ferma.
+   Le stelline stanno dove non passa nessuna scritta e fuori dall'anello: sul telefono ai lati e in alto, tra i due pulsanti;
+   dai 700 px in su hanno più spazio e altri posti (P-012, passo 12.5). */
 .focus__aura { position: absolute; inset: 0; z-index: -1; overflow: hidden; pointer-events: none; }
 .aurora__stars {
   position: absolute;
@@ -3995,41 +4004,71 @@ button.setting:not(:disabled):active { background: var(--hover); }
 }
 .aurora__stars--a {
   box-shadow:
-    6vw 9vh 0 0 var(--aurora-star),
-    17vw 31vh 0 1px var(--aurora-star),
-    26vw 4vh 0 0 var(--aurora-star),
-    34vw 22vh 0 0 var(--aurora-star),
-    43vw 47vh 0 0 var(--aurora-star),
-    51vw 12vh 0 1px var(--aurora-star),
-    58vw 36vh 0 0 var(--aurora-star),
-    64vw 6vh 0 0 var(--aurora-star),
-    71vw 27vh 0 0 var(--aurora-star),
-    78vw 52vh 0 0 var(--aurora-star),
-    84vw 15vh 0 1px var(--aurora-star),
-    91vw 39vh 0 0 var(--aurora-star),
-    96vw 3vh 0 0 var(--aurora-star),
-    12vw 56vh 0 0 var(--aurora-star),
-    38vw 60vh 0 0 var(--aurora-star),
-    67vw 58vh 0 0 var(--aurora-star);
+    22vw 2vh 0 0 var(--aurora-star),
+    76vw 4.5vh 0 1px var(--aurora-star),
+    1vw 12vh 0 0 var(--aurora-star),
+    97vw 9vh 0 0 var(--aurora-star),
+    2vw 27vh 0 1px var(--aurora-star),
+    97.5vw 24vh 0 0 var(--aurora-star),
+    7vw 46vh 0 0 var(--aurora-star),
+    93vw 41vh 0 1px var(--aurora-star),
+    4vw 57vh 0 0 var(--aurora-star),
+    95vw 61vh 0 0 var(--aurora-star);
   animation: aurora-twinkle 3.4s var(--ease-in-out) infinite alternate paused;
 }
 .aurora__stars--b {
   box-shadow:
-    3vw 24vh 0 0 var(--aurora-star),
-    10vw 41vh 0 0 var(--aurora-star),
-    21vw 15vh 0 0 var(--aurora-star),
-    30vw 51vh 0 1px var(--aurora-star),
-    47vw 29vh 0 0 var(--aurora-star),
-    55vw 2vh 0 0 var(--aurora-star),
-    61vw 44vh 0 0 var(--aurora-star),
-    75vw 11vh 0 0 var(--aurora-star),
-    81vw 33vh 0 0 var(--aurora-star),
-    88vw 58vh 0 0 var(--aurora-star),
-    94vw 20vh 0 1px var(--aurora-star),
-    40vw 8vh 0 0 var(--aurora-star),
-    24vw 35vh 0 0 var(--aurora-star),
-    70vw 49vh 0 0 var(--aurora-star);
+    25vw 5vh 0 1px var(--aurora-star),
+    74vw 1.5vh 0 0 var(--aurora-star),
+    1vw 20vh 0 0 var(--aurora-star),
+    98vw 16vh 0 1px var(--aurora-star),
+    97vw 32vh 0 0 var(--aurora-star),
+    1.5vw 36vh 0 0 var(--aurora-star),
+    9vw 42vh 0 0 var(--aurora-star),
+    91vw 53vh 0 0 var(--aurora-star),
+    3vw 51vh 0 1px var(--aurora-star),
+    96vw 48vh 0 0 var(--aurora-star),
+    8vw 62vh 0 0 var(--aurora-star),
+    92vw 65vh 0 0 var(--aurora-star);
   animation: aurora-twinkle 4.8s var(--ease-in-out) -2s infinite alternate-reverse paused;
+}
+@media (min-width: 700px) {
+  .aurora__stars--a {
+    box-shadow:
+      11vw 8vh 0 0 var(--aurora-star),
+      17vw 31vh 0 1px var(--aurora-star),
+      26vw 2vh 0 0 var(--aurora-star),
+      14vw 21vh 0 0 var(--aurora-star),
+      27vw 47vh 0 0 var(--aurora-star),
+      9vw 15vh 0 1px var(--aurora-star),
+      73vw 36vh 0 0 var(--aurora-star),
+      77vw 3vh 0 0 var(--aurora-star),
+      76vw 27vh 0 0 var(--aurora-star),
+      78vw 52vh 0 0 var(--aurora-star),
+      88vw 15vh 0 1px var(--aurora-star),
+      91vw 39vh 0 0 var(--aurora-star),
+      88vw 4vh 0 0 var(--aurora-star),
+      12vw 56vh 0 0 var(--aurora-star),
+      31vw 63vh 0 0 var(--aurora-star),
+      71vw 60vh 0 0 var(--aurora-star);
+  }
+  .aurora__stars--b {
+    box-shadow:
+      3vw 24vh 0 0 var(--aurora-star),
+      10vw 41vh 0 0 var(--aurora-star),
+      4vw 17vh 0 0 var(--aurora-star),
+      25vw 55vh 0 1px var(--aurora-star),
+      19vw 45vh 0 0 var(--aurora-star),
+      33vw 3vh 0 0 var(--aurora-star),
+      75vw 45vh 0 0 var(--aurora-star),
+      90vw 10vh 0 0 var(--aurora-star),
+      81vw 33vh 0 0 var(--aurora-star),
+      88vw 58vh 0 0 var(--aurora-star),
+      94vw 20vh 0 1px var(--aurora-star),
+      66vw 2vh 0 0 var(--aurora-star),
+      24vw 35vh 0 0 var(--aurora-star),
+      73vw 50vh 0 0 var(--aurora-star);
+  }
 }
 /* Sale con il tempo: js/ui-focus.js la sposta in basso all'inizio (16%) e a zero alla fine, una volta al secondo */
 .aurora__rise { position: absolute; inset: 0; transform: translateY(16%); }
@@ -4193,6 +4232,8 @@ button.setting:not(:disabled):active { background: var(--hover); }
 /* L'anello si adatta all'altezza dello schermo (38vh): su un iPhone SE titolo, anello e comandi stanno in una schermata */
 /* --dial: il lato dell'anello, che segue lo schermo (le regole per gli schermi bassi cambiano lei, non width) */
 .focus__dial { --dial: min(74vw, 38vh, 320px); position: relative; display: grid; place-items: center; flex: none; width: var(--dial); aspect-ratio: 1; }
+/* Con la riga del passo un filo più piccolo: con il testo grande tutto resta nello schermo, senza scorrere di pochi pixel */
+.sheet--focus.has-step .focus__dial { --dial: min(74vw, 37vh, 320px); }
 .focus__ring { position: absolute; inset: 0; width: 100%; height: 100%; transform: rotate(-90deg); }
 .focus__track,
 .focus__arc { fill: none; stroke-width: 6; }
@@ -4393,7 +4434,7 @@ button.setting:not(:disabled):active { background: var(--hover); }
      Il tempo rimpicciolisce con l'anello (un quarto del suo lato, come senza passi); con le ore, di un quarto in più */
   .sheet--focus.has-step .focus__head { gap: 2px; }
   .sheet--focus.has-step .focus__step { margin-top: 0; }
-  .sheet--focus.has-step .focus__dial { --dial: min(64vw, 30vh, 320px); }
+  .sheet--focus.has-step .focus__dial { --dial: min(64vw, 29.5vh, 320px); }
   .sheet--focus.has-step .focus__clock { font-size: calc(var(--clock-scale) * clamp(35px, min(16vw, 7.5vh), 76px)); } /* px fisso: il timer segue già lo schermo */
 }
 
@@ -4414,7 +4455,7 @@ button.setting:not(:disabled):active { background: var(--hover); }
   width: max-content;
   max-width: calc(100vw - 32px);
   min-height: 48px;
-  padding: 6px 6px 6px 16px;
+  padding: 6px 16px;
   border: 1px solid var(--toast-border);
   border-radius: 14px;
   background: var(--toast-bg);
@@ -4429,10 +4470,10 @@ button.setting:not(:disabled):active { background: var(--hover); }
 }
 .toast.is-visible { opacity: 1; transform: translate(-50%, 0); pointer-events: auto; }
 .toast__text { padding: 6px 0; }
-.toast__text:only-child { padding-right: 10px; }
 
 .toast__action {
   position: relative;
+  margin-right: -10px; /* a 6 px dal bordo dell'avviso, come sopra e sotto */
   min-height: 36px;
   padding: 0 12px;
   border: 0;

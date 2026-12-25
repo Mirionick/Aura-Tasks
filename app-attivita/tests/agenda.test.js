@@ -373,8 +373,8 @@
     assertEqual(A.freeLabel(570, 690), 'Libero dalle 09:30 alle 11:30 · 2 h');
     assertEqual(A.freeParts(570, 690), { hours: '09:30–11:30', length: '2 h' });
     assertEqual(A.freeParts(720, 1110), { hours: '12:00–18:30', length: '6 h 30 min' }, 'due pezzi corti, per una riga sola');
-    assertEqual(A.emptyText(TODAY, TODAY), 'Giornata libera. Con «Nuova attività» aggiungi qualcosa per oggi.');
-    assertEqual(A.emptyText('2026-11-21', TODAY), 'Giornata libera. Con «Nuova attività» aggiungi qualcosa per sabato 21 novembre.');
+    assertEqual(A.emptyText(TODAY, TODAY), 'Giornata libera. Con «Nuova\u00a0attività» aggiungi qualcosa per oggi.');
+    assertEqual(A.emptyText('2026-11-21', TODAY), 'Giornata libera. Con «Nuova\u00a0attività» aggiungi qualcosa per sabato 21 novembre.');
     assertEqual(A.emptyText('2026-11-18', TODAY), 'Nessuna attività in questo giorno.');
     const cell = (date, count) => ({ date, count, isToday: date === TODAY, isPast: date < TODAY });
     assertEqual(A.cellLabel(cell(TODAY, 3), TODAY), 'Giovedì 19 novembre, oggi, 3 attività');

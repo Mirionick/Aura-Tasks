@@ -52,6 +52,15 @@
     assertEqual(MU.view(undefined, TODAY), 'notice', 'preferenze mancanti');
   });
 
+  test('view: finché non è il momento di invitare l\'avviso aspetta; il carosello di chi ha scelto un servizio no', () => {
+    const wait = { invite: false };
+    assertEqual(MU.view(prefs(), TODAY, wait), null);
+    assertEqual(MU.view(prefs({ remind: TODAY }), TODAY, wait), null, 'anche con un rimando arrivato');
+    assertEqual(MU.view(prefs({ service: 'spotify' }), TODAY, wait), 'carousel');
+    assertEqual(MU.view(prefs({ service: 'spotify', folded: true }), TODAY, wait), 'folded');
+    assertEqual(MU.view(prefs(), TODAY, { invite: true }), 'notice');
+  });
+
   test('view: un rimando nasconde l\'avviso fino al suo giorno, che lo rimostra', () => {
     assertEqual(MU.view(prefs({ remind: day(1) }), TODAY), null, 'domani');
     assertEqual(MU.view(prefs({ remind: day(30) }), TODAY), null, 'tra un mese');

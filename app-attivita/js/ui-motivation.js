@@ -133,10 +133,12 @@
     if (appeared && lines && ctx.isActive()) M.flash(lines, 'is-appearing');
   }
 
-  /** «I tuoi numeri»: sei riquadri; senza minuti di focus, una riga dice da dove arrivano. */
+  /** «I tuoi numeri»: i riquadri che hanno qualcosa da dire; per gli altri, una riga dice da dove arrivano. */
   function renderNumbers(stats, today) {
     const values = Mo.numbers(stats, today);
-    els.numsGrid.replaceChildren(...Mo.numberRows(values).map(row => {
+    const rows = Mo.numberRows(values);
+    els.numsGrid.hidden = !rows.length;
+    els.numsGrid.replaceChildren(...rows.map(row => {
       const item = document.createElement('div');
       item.className = 'num';
       const label = document.createElement('dt');
@@ -146,7 +148,9 @@
       item.append(label, value);
       return item;
     }));
-    els.numsHint.hidden = values.focusTotal > 0;
+    const note = Mo.numbersNote(values);
+    els.numsHint.hidden = !note;
+    els.numsHint.textContent = note;
   }
 
   /* ---------- Gesti ed effetti ---------- */
