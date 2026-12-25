@@ -98,7 +98,8 @@ export const MCP_TEXTS = {
     'Per ripetere: «ogni lunedì», «ogni giorno». Non scrivere password, codici o altri dati riservati. ' +
     'Lo strumento può solo aggiungere: non legge, non cambia e non cancella le attività.',
   argDescription: 'Da 1 a 10 attività. Ognuna è una frase breve in italiano, al massimo 200 caratteri, che comincia con l\'azione ' +
-    'e, se ha un giorno, lo scrive come data: «Chiamare il dentista il 27 novembre alle 10».',
+    'e, se ha un giorno, lo scrive come data: «Chiamare il dentista il 27 novembre alle 10». ' +
+    'Solo se l\'utente dice in quale delle sue liste va, finisce con quella: «Comprare il latte nella lista Spesa».',
   added: count => count === 1
     ? 'Fatto: 1 attività nella casella di Aura. L\'utente la vedrà la prossima volta che apre l\'app.'
     : 'Fatto: ' + count + ' attività nella casella di Aura. L\'utente le vedrà la prossima volta che apre l\'app.',

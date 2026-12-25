@@ -21,7 +21,7 @@ Su iPhone un'app web non può comparire da sola in «Condividi»: per questo lì
 ## Che cosa diventa titolo e che cosa nota
 
 ### Una frase (`Aura.phrase.parse`)
-Giorno, ora, durata, energia e ripetizione si capiscono come sempre ([linguaggio-naturale.md](linguaggio-naturale.md)). In più:
+Giorno, ora, durata, energia, ripetizione e lista si capiscono come sempre ([linguaggio-naturale.md](linguaggio-naturale.md)). In più:
 - **I link vanno nella nota**, uno per riga. Dal titolo spariscono anche i segni che li legavano alla frase: «Presepi viventi - https://…» diventa «Presepi viventi», «guarda il video su https://…» diventa «Guarda il video». Che cosa è un link lo dicono le regole della nota ([note.md](note.md), «I link»): il resto, per esempio `mailto:` o «ilpost.it» senza `www.`, resta nel titolo.
 - **Se resta solo il link**, il titolo è «Link di ilpost.it», da cambiare. Aura non visita il link e non ne chiede il titolo.
 - **Un titolo oltre i 120 caratteri** si accorcia all'ultima parola intera, con «…», e nella nota va la frase com'è scritta. Prima il foglio non si poteva salvare finché non la si accorciava a mano.
@@ -29,9 +29,9 @@ Giorno, ora, durata, energia e ripetizione si capiscono come sempre ([linguaggio
 
 ### Un testo condiviso (`Aura.phrase.share`)
 Dall'altra app arrivano un titolo, un testo e un indirizzo, ognuno facoltativo; su Android l'indirizzo di solito sta nel testo.
-- **Con un titolo** (una pagina, un articolo): è il titolo dell'attività, com'è scritto. Giorno e ora non si leggono, perché «10 cose da fare domani a Roma» non è un impegno di domani. Il testo e il link vanno nella nota; un testo che ripete solo il titolo no, e un link che c'è due volte conta una volta.
+- **Con un titolo** (una pagina, un articolo): è il titolo dell'attività, com'è scritto. Giorno, ora e lista non si leggono, perché «10 cose da fare domani a Roma» non è un impegno di domani. Il testo e il link vanno nella nota; un testo che ripete solo il titolo no, e un link che c'è due volte conta una volta.
 - **Senza titolo, su una riga**: è una frase, e finisce in «Scrivi in una frase», come se la si fosse scritta.
-- **Senza titolo, di più righe** (un messaggio): la prima riga fa da titolo e si legge come una frase. Le righe dopo che dicono **solo** quando («venerdì alle 20:30») o quanto dura riempiono i campi; le altre vanno nella nota, con i loro a capo. Una riga che dice il giorno insieme ad altro («Ci vediamo domani alle 10 in ufficio») resta nella nota: il giorno si mette a mano.
+- **Senza titolo, di più righe** (un messaggio): la prima riga fa da titolo e si legge come una frase. Le righe dopo che dicono **solo** quando («venerdì alle 20:30»), quanto dura o in quale lista va («nella lista casa») riempiono i campi; le altre vanno nella nota, con i loro a capo. Una riga che dice il giorno insieme ad altro («Ci vediamo domani alle 10 in ufficio») resta nella nota: il giorno si mette a mano.
 
 | Arriva | Titolo | Quando | Nota |
 |---|---|---|---|
@@ -89,7 +89,7 @@ Con `share_target` e con `?add=` il testo arriva **nell'indirizzo** della pagina
 - Le due guide di Siri si aprono con Tab e Invio; i pulsanti e i link del foglio restano alti almeno 44 px. Nessuna animazione nuova.
 
 ## Codice
-- `js/phrase.js`: `TEXTS` (le tre frasi di «non ci sta tutto»), `hasLink(text)`, `parse(text, now, { note, today })` (`now` è quando la frase è stata detta, `today` il giorno di adesso da cui comincia una ripetizione), `share({ title, text, url }, now)` ed `example(n)`, l'esempio nel campo vuoto (P-011, passo 11.1). `parse` e `share` danno i campi di `Aura.nlp.parseTaskText()` con `note` (tutta la nota), `added` (la parte arrivata), `links` (quanti link ci sono entrati) e `left` (che cosa non ci sta); `parse` anche `whole`, vero se nella nota c'è tutta la frase; `share` dà `{ phrase }` quando il testo è una frase. Niente DOM, niente rete.
+- `js/phrase.js`: `TEXTS` (le tre frasi di «non ci sta tutto»), `hasLink(text)`, `parse(text, now, { note, today, chosen, lists })` (`now` è quando la frase è stata detta, `today` il giorno di adesso da cui comincia una ripetizione, `chosen` il giorno già scelto nel foglio, `lists` le liste che ci sono), `share({ title, text, url }, now, { lists })` ed `example(n, lists)`, l'esempio nel campo vuoto (P-011, passo 11.1; con una lista, P-013, passo 13.3). `parse` e `share` danno i campi di `Aura.nlp.parseTaskText()` con `note` (tutta la nota), `added` (la parte arrivata), `links` (quanti link ci sono entrati) e `left` (che cosa non ci sta); `parse` anche `whole`, vero se nella nota c'è tutta la frase; `share` dà `{ phrase }` quando il testo è una frase. Niente DOM, niente rete.
 - `js/note.js`: `tidy` (la pulizia, senza il limite dei 1000 caratteri), `addresses` (gli indirizzi web di un testo, con il posto dove stanno), `distinct`; `links()` è fatta con loro. `cut` ora è pubblica.
 - `js/ui-note.js`: `write(text, left)`, `text()` e `left()` del campo del foglio.
 - `js/app.js`: `openShared()`; `openAddSheet()` riceve anche quello che è stato condiviso; `applyPhrase()` con `withSaid()` e `noteBase()`; `phraseSummary()`; `openFromLink()` con tutti i parametri; `showNextInboxItem()` tiene nel foglio le frasi con un link.

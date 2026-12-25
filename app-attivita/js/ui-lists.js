@@ -68,6 +68,15 @@
     return touched ? chosen : undefined;
   }
 
+  /** Com'è adesso la riga: serve alla frase del foglio, che cambia la lista solo finché ne dice una (say). */
+  const current = () => ({ chosen, touched, fresh });
+
+  /** La lista che dice una frase (il suo id). Con null la riga torna com'era prima della frase: `before`, di current(). */
+  function say(id, before) {
+    ({ chosen, touched, fresh } = id ? { chosen: id, touched: true, fresh: null } : before);
+    renderPicker();
+  }
+
   /** Le liste da salvare insieme all'attività: con in più quella pronta appena scelta, se è la sua e se non c'è già. */
   function withNew(lists, id) {
     return fresh && fresh.id === id && !L.find(lists, id) ? lists.concat(fresh) : lists;
@@ -174,6 +183,8 @@
     }));
     els.rows.hidden = !lists.length;
     els.drag.hidden = !lists.length;
+    els.say.hidden = !lists.length;
+    if (lists.length) els.say.textContent = 'In una frase, anche con Siri, basta dire «nella lista ' + lists[0].name + '».';
     els.empty.hidden = lists.length > 0;
     const full = !L.canAdd(lists);
     els.add.hidden = full;
@@ -330,6 +341,7 @@
       empty: byId('lists-empty'),
       rows: byId('lists-rows'),
       drag: byId('lists-drag'),
+      say: byId('lists-say'),
       rowTemplate: byId('list-row-template'),
       add: byId('lists-add'),
       listsFull: byId('lists-full'),
@@ -384,7 +396,7 @@
     ctx.setupSheet(els.listsSheet);
     ctx.setupSheet(els.sheet);
     els.sheet.addEventListener('close', onSheetClose);
-    return { render, open, openList, fillCard, picker: { load, read, withNew } };
+    return { render, open, openList, fillCard, picker: { load, read, withNew, current, say } };
   }
 
   Aura.listsUI = { init };

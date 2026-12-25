@@ -4,9 +4,10 @@
 
 **Interfaccia**
 - In cima al foglio "Nuova attività" c'è il campo **"Scrivi in una frase"**. Mentre scrivi, i campi sotto si compilano e restano modificabili. Una riga dice cosa è stato capito: "Capito: Domani · alle 10:00 · 30 min".
-- Nel campo vuoto c'è un esempio, un altro a ogni apertura del foglio e ogni giorno («Es. tra un'ora lavatrice», «Es. venerdì sera cinema»): fa vedere che cosa si può dire (`Aura.phrase.example()`; P-011, passo 11.1).
+- Nel campo vuoto c'è un esempio, un altro a ogni apertura del foglio e ogni giorno («Es. tra un'ora lavatrice», «Es. venerdì sera cinema»): fa vedere che cosa si può dire (`Aura.phrase.example()`; P-011, passo 11.1). Chi ha una delle liste pronte ne trova anche uno con la sua: «latte nella lista Spesa» (P-013, passo 13.3).
 - La frase sovrascrive solo i campi di cui parla. Se modifichi un campo a mano, quella diventa la nuova base.
 - **Il giorno già scelto resta**, se la frase non ne dice un altro (P-011, passo 11.2): in Agenda, sul 24, «Nuova attività» propone il 24, e «cena alle 20» è il 24 alle 20:00. Così «ogni due settimane», «ogni mese» e «ogni anno» partono da quel giorno. Vale per un giorno dopo oggi; con oggi, o senza un giorno, un'ora già passata è di domani.
+- **La lista detta** («nella lista Casa»; P-013, passo 13.3) si sceglie da sola nella riga «Lista», anche se in Focus ne è scelta un'altra; togliendo le parole torna quella di prima, e una scelta a mano dopo la frase resta. La riga lo dice: "Capito: Domani · lista «Casa»".
 - **I link e le frasi lunghe vanno nella nota** (P-010, passo 10.4; vedi [condividi.md](condividi.md)): un indirizzo web esce dal titolo, e un titolo oltre i 120 caratteri si accorcia mentre la frase intera va nella nota. La riga lo dice: "Capito: Domani · link nella nota".
 - **Campo "Ora"**: selettore nativo, più il chip "Nessuna". È spento finché non c'è un giorno, e togliere il giorno svuota l'ora.
 - L'orario compare sulla card con l'icona della sveglia.
@@ -20,12 +21,13 @@
 
 **Parser**: `Aura.nlp.parseTaskText(testo, adesso)` in `js/nlp.js`. È a regole, offline e senza API.
 - Il foglio la usa attraverso `Aura.phrase.parse()`, che prima toglie i link e poi, se serve, accorcia il titolo: `Aura.nlp` di link e di note non sa niente.
-- Restituisce `{ title, duration, energy, date, time, repeat, alert }`. Un campo non riconosciuto vale `null`, e il titolo vale `''`. `repeat` è la regola delle attività che si ripetono (P-005, passo 5.1; vedi [ripetizioni.md](ripetizioni.md)); `alert` è l'avviso chiesto, `{ lead, alerts }`: quanti minuti prima e quante volte, `null` per quello che la frase non dice.
+- `parseTaskText(testo, adesso, { chosen, lists })`: `chosen` è il giorno già scelto nel foglio, `lists` le liste che ci sono, le sole che una frase può dire.
+- Restituisce `{ title, duration, energy, date, time, repeat, alert, list }`. Un campo non riconosciuto vale `null`, e il titolo vale `''`. `repeat` è la regola delle attività che si ripetono (P-005, passo 5.1; vedi [ripetizioni.md](ripetizioni.md)); `alert` è l'avviso chiesto, `{ lead, alerts }`: quanti minuti prima e quante volte, `null` per quello che la frase non dice; `list` è l'id della lista.
 - `adesso` è **sempre un parametro**: serve per "oggi o domani?". Nei test si usa un adesso fisso: **giovedì 29/10/2026 alle 9:00**. Per una frase di Siri o di Claude è **quando è stata detta** (`Aura.remote.saidAt()`): «domani», detto ieri sera e aperto stamattina, è oggi. Una ripetizione comincia comunque da oggi.
 - Le parole si riconoscono su una copia minuscola e senza accenti, lunga quanto il testo, così il titolo conserva gli accenti originali.
-- Ordine di lettura: avviso, ripetizione, «dalle… alle…», quello che resta nel titolo, più giorni, «tra un'ora», ora, durata, giorno, energia, parte del giorno da sola. Ogni regola cancella dalla copia il suo pezzo, così quelle dopo non lo leggono più: il «lunedì» di «ogni lunedì» non diventa una data, «alle 10» non diventa una durata, e nemmeno l'ora di «avvisami un'ora prima».
+- Ordine di lettura: lista, avviso, ripetizione, «dalle… alle…», quello che resta nel titolo, più giorni, «tra un'ora», ora, durata, giorno, energia, parte del giorno da sola. Ogni regola cancella dalla copia il suo pezzo, così quelle dopo non lo leggono più: il «lunedì» di «ogni lunedì» non diventa una data, «alle 10» non diventa una durata, e nemmeno l'ora di «avvisami un'ora prima». La lista viene per prima: «Weekend» o «Lunedì» possono essere i nomi di una lista.
 - Gli schemi sono tabelle (`DAY_RULES`, `REPEAT_RULES`, `ALERTS`, `HELD`, `OPENERS`), con un esempio accanto a ogni riga: per una frase nuova si aggiunge una riga lì e una in `tests/nlp-frasi.test.js`.
-- `Aura.nlp.parseDetails()` dà anche `dateSaid` e `timeSaid`: falsi quando il giorno o l'ora non li ha detti la frase ma li hanno scelti le regole («domani mattina» → 9:00). Servono all'assistente ([assistente.md](assistente.md)), come `alertIntent()` («avvisami un'ora prima del dentista»: di quale attività si parla) e `alertFor()` (l'avviso, contato dal giorno e dall'ora di quell'attività).
+- `Aura.nlp.parseDetails()` dà anche `dateSaid` e `timeSaid`: falsi quando il giorno o l'ora non li ha detti la frase ma li hanno scelti le regole («domani mattina» → 9:00). Servono all'assistente ([assistente.md](assistente.md)), come `alertIntent()` («avvisami un'ora prima del dentista»: di quale attività si parla) e `alertFor()` (l'avviso, contato dal giorno e dall'ora di quell'attività). Per le liste ci sono `takeList(testo, liste)`, la frase senza le parole che dicono la lista, e `listIntent(testo, adesso, liste)`, che riconosce una domanda su una lista e «sposta il dentista nella lista Casa».
 - Nelle regex niente lookbehind né gruppi con nome: Safari meno recente non li supporta.
 
 ## Che cosa riconosce
@@ -91,6 +93,13 @@ Le frasi come si dicono sono dei passi 11.1, 11.2 e 11.3 di [P-011](../../docs/p
 - **Serve un'ora**: se la frase dice solo il giorno, "il giorno prima" e "la sera prima" mettono l'attività alle 9:00; con "un'ora prima" la riga dice «per l'avviso scegli l'ora».
 - **"La riunione delle 15"** dà l'ora solo se la frase chiede un avviso.
 
+**Lista** (P-013, passo 13.3; vedi [liste.md](liste.md), «Le liste nelle frasi»)
+- "Comprare il latte nella lista Spesa", "… alla lista della spesa", "… sulla lista casa", "… in lista lavoro", in qualunque punto della frase; "lista lavoro chiamare Rossi"; "#lavoro", "# lavoro" e "hashtag lavoro", com'è scritto da una dettatura.
+- **Solo i nomi delle liste che ci sono**, senza badare a maiuscole, accenti e segni; un'emoji in fondo al nome si può lasciare fuori. Se vanno bene due nomi vale il più lungo: "nella lista casa al mare" è «Casa al mare», non «Casa».
+- **Se ne dice due**, vale la prima e l'altra resta nel titolo.
+- Con una lista se ne va anche l'inizio che si dice a un assistente: "aggiungi il latte alla lista della spesa" → "Latte". "Metti in ordine il garage nella lista casa" resta «Metti in ordine il garage».
+- **Quando la lista è la cosa da fare** le parole restano: "fare la lista della spesa", "stampa lista lavoro". "Lista della spesa", e basta, è un'attività con quel titolo, nella lista «Spesa».
+
 **Energia**: "energia bassa/media/alta"; "facile", "leggera" e "veloce" → bassa; "impegnativa", "difficile", "pesante" e "concentrazione" → alta.
 
 **Titolo**: quello che resta.
@@ -98,6 +107,7 @@ Le frasi come si dicono sono dei passi 11.1, 11.2 e 11.3 di [P-011](../../docs/p
 - Se ne vanno le preposizioni, le virgole e le parentesi rimaste sole.
 
 **Resta nel titolo, intero**
+- Una lista che non c'è: "comprare il pane nella lista vacanze".
 - Quello che Aura non sa ancora tenere: "ogni 2 ore", "ogni primo lunedì del mese", "ogni 2 giorni e mezzo", "due volte a settimana", "per due settimane", "fino alle 18", "mezz'ora prima di cena".
 - Un avviso che Aura non sa dare: "avvisami due giorni prima", "ricordamelo una settimana prima", "avvisami 5 minuti dopo". E quando l'avviso è la cosa da fare: "mandare un avviso ai condomini", "dire a Marco di avvisarmi", "avvisare la scuola il giorno prima".
 - Quello che tiene solo in parte, e allora il titolo dice tutto: "ferie da lunedì a venerdì" e "dal 15 al 20 gennaio" (il primo giorno), "tutto il weekend al mare" (sabato), "pastiglia alle 8 e alle 20" (le 8), "dalle 8 alle 20 mercatino" (le 8).
@@ -130,8 +140,19 @@ Sono anche test, con adesso = giovedì 29/10/2026 alle 9:00. Tutte le frasi prov
 | "volo sabato alle 9, ricordamelo la sera prima" | Volo | — | — | 31/10 | 09:00 (avviso 13 ore prima, alle 20:00) |
 | "comprare il pane" | Comprare il pane | — | — | — | — |
 
+Con le liste «Casa», «Lavoro», «Studio» e «Spesa»:
+
+| Testo | Titolo | Lista | Giorno | Ora |
+|---|---|---|---|---|
+| "comprare il latte nella lista spesa" | Comprare il latte | Spesa | — | — |
+| "aggiungi alla lista della spesa il latte" | Latte | Spesa | — | — |
+| "lista lavoro chiamare Rossi" | Chiamare Rossi | Lavoro | — | — |
+| "chiamare Rossi #lavoro domani alle 10" | Chiamare Rossi | Lavoro | 30/10 | 10:00 |
+| "fare la lista della spesa" | Fare la lista della spesa | — | — | — |
+| "comprare il pane nella lista vacanze" | Comprare il pane nella lista vacanze | — | — | — |
+
 **Test**
-- `tests/nlp-frasi.test.js`: una tabella per argomento, con una riga per frase; le frasi che non devono cambiare; ogni minuto del giorno in cifre e in lettere; ogni giorno dei dodici mesi dopo, in dieci forme; giorno, ora e titolo in ogni ordine; maiuscole, apostrofi tipografici, spazi e punto finale; le frasi dette di notte, di sabato, a fine anno e al cambio dell'ora.
+- `tests/nlp-frasi.test.js`: una tabella per argomento, con una riga per frase; le frasi che non devono cambiare; ogni minuto del giorno in cifre e in lettere; ogni giorno dei dodici mesi dopo, in dieci forme; giorno, ora e titolo in ogni ordine; maiuscole, apostrofi tipografici, spazi e punto finale; le frasi dette di notte, di sabato, a fine anno e al cambio dell'ora; le liste, dette in ogni modo e in ogni punto, con nomi di ogni tipo, le domande su una lista e gli spostamenti.
 - `tests/nlp.test.js`: i casi di prima, le date impossibili come il 31/02, il testo vuoto, gli accenti nel titolo.
 
 **Limiti noti**
@@ -140,6 +161,7 @@ Sono anche test, con adesso = giovedì 29/10/2026 alle 9:00. Tutte le frasi prov
 - "Andare a dormire alle 11" sono le 11 di mattina: la sera bisogna dirla.
 - "Il venerdì santo" e i giorni di Carnevale non sono tra le feste.
 - "Avvisami un'ora prima del dentista", scritto nel foglio «Nuova attività», resta nel titolo: lì si aggiunge un'attività. Detto ad Aura cambia quella che c'è già ([assistente.md](assistente.md), «Avvisi»).
+- Una lista non si crea con la voce, e nel foglio una lista pronta che non è ancora nata non si può dire: prima va scelta o creata a mano.
 
 **«Organizza la giornata» detto ad Aura** (P-008, passo 8.2; vedi [organizza-giornata.md](organizza-giornata.md)): `Aura.nlp.organizeIntent(testo, adesso)` restituisce `{ date }` oppure `null`.
 - Il comando all'inizio della frase, al più dopo «Aura», «per favore», «puoi», «potresti», «riesci a», «vuoi» e «mi»: «organizza», «organizzami», «organizzare», «riorganizza», «pianifica», «sistema», «metti in fila», «metti in ordine», nelle forme che si dicono a qualcuno («organizzi», «organizziamo»…).

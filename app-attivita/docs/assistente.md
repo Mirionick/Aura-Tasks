@@ -54,7 +54,7 @@ Per oggi 6 · Tempo 3 h · Fatte oggi 1
 - **Primo disegno**: nessuna richiesta di rete. La proposta delle regole (`Aura.suggest.suggest()`, con l'ultima scelta di tempo ed energia e senza il pizzico di caso) compare subito.
 - **Richiesta all'IA**: parte dopo il caricamento, a pagina visibile. Se la risposta arriva entro 4 secondi e l'utente non ha toccato la striscia, il testo cambia con una dissolvenza (solo `opacity`). La striscia ha altezza fissa: nessuna card si sposta.
 - **Che cosa conta come apertura** (scelta dell'utente, 12 novembre 2026): il caricamento della pagina e il ritorno in Aura dopo almeno 30 minuti, la stessa soglia dell'ultima scheda (`LAST_TAB_MS`).
-- **Con una lista scelta** (P-013, passo 13.2; [liste.md](liste.md)) all'IA vanno solo le sue attività, e quella al suo momento di qualunque lista; mai il nome della lista.
+- **Con una lista scelta** (P-013, passo 13.2; [liste.md](liste.md)) all'IA vanno solo le sue attività, e quella al suo momento di qualunque lista; mai il nome della lista. Per i nomi detti in un messaggio vedi «Liste», più sotto.
 - **Se arriva tardi**, o la striscia è già stata toccata: sotto il dito non cambia niente. La risposta resta come copia per la prossima apertura.
 - **Risparmio**: con la stessa lista e la stessa parte della giornata si riusa la risposta salvata, per 3 ore. Al massimo 8 richieste automatiche al giorno per dispositivo.
   - «Stessa parte della giornata» sono le fasce del saluto: mattina (5–12), pomeriggio (12–18), sera.
@@ -113,6 +113,7 @@ Per oggi 6 · Tempo 3 h · Fatte oggi 1
   - **«Cosa ha risposto Aura» è una frase intera**, scritta dall'app dai dati veri nello stile del modello: «Ho aggiunto «Chiamare il medico» per domani.», «Ho spostato «Palestra» a domani alle 18:00.» (`recallDone()` e `recallReply()` in `js/assistant.js`). Poi vengono le domande rimaste in attesa.
   - Non è la frase corta che si vede nel foglio («Aggiunta: Chiamare il medico · Domani»). La frase intera è la forma che usa il modello stesso, e nelle misure lo aiuta a riconoscere l'attività da correggere; da sola però non basta (vedi "Risultati del passo 1").
   - Di un'attività che non c'è più resta la frase, ma non la sigla.
+  - Le liste non ci sono (P-013, passo 13.3): né nella frase dell'utente né in quella di Aura. Nel foglio, a voce e nell'elenco «Cosa ha fatto l'assistente», che restano sul telefono, il nome c'è.
 - **Dove stanno**: sul telefono, in `aura-tasks:assistant`, così reggono anche se iOS ricarica la pagina. Sul server non si salvano: li riceve, li passa al modello e basta.
 - **Quando spariscono**: dopo 10 minuti, spegnendo l'assistente e con «Scollega questo dispositivo».
 - **Cosa conta come scambio**: i messaggi scritti, quelli a voce e le frasi di Siri. Le proposte all'apertura no.
@@ -142,7 +143,8 @@ Per oggi 6 · Tempo 3 h · Fatte oggi 1
 | Proporre un'attività, con motivo e alternative | sì: non cambia niente |
 | Capire tempo ed energia | sì: imposta la proposta |
 | Aggiungere un'attività | sì, se «Aggiungere da solo» è acceso (all'inizio: acceso) |
-| Cambiare giorno, ora, durata o energia, e gli avvisi | solo se «Cambiare da solo» è acceso (all'inizio: spento); altrimenti chiede |
+| Cambiare giorno, ora, durata o energia, gli avvisi e la lista | solo se «Cambiare da solo» è acceso (all'inizio: spento); altrimenti chiede |
+| Dire che cosa c'è in una lista | sì: non cambia niente |
 | Completare | **mai**: mostra «Fatto», lo tocca l'utente |
 | Eliminare | **mai**: mostra «Elimina», lo tocca l'utente |
 | Passo 3: organizzare la giornata, spezzare un'attività | sempre con anteprima e un tocco |
@@ -153,6 +155,13 @@ Per oggi 6 · Tempo 3 h · Fatte oggi 1
   - **Un'attività nuova o cambiata con un avviso** («dentista domani alle 15, avvisami un'ora prima», «sposta il dentista a lunedì e ricordamelo la sera prima»): giorno e ora come sempre, dal modello con i suoi freni; l'avviso lo aggiunge l'app, contato da quell'ora. Se il modello ha lasciato la richiesta nel titolo, vale il titolo delle regole.
   - **Un avviso per un'attività che c'è già** («avvisami un'ora prima del dentista», «ricordamelo la sera prima»): risponde l'app da sola, senza server e senza quota (`alertReply()`). L'attività è la prima che viene, tra quelle da fare con un'ora, con tutte le parole dette nel titolo, e quel giorno se è detto; senza un nome è quella dell'ultimo scambio della memoria breve. Se non la trova, la frase va al modello come le altre.
   - **Le frasi di Aura lo dicono**: «Aggiunta: Dentista · Domani alle 15:00, avviso un'ora prima», «Cambio «Dentista»: avviso un'ora prima?». Con i promemoria spenti un avviso non suonerebbe, e Aura aggiunge: «I promemoria sono spenti: li accendi dalla campanella in alto.»
+- **Liste** (P-013, passo 13.3; [liste.md](liste.md), «Le liste nelle frasi»): le capiscono le regole (`js/nlp.js`), e **il server non ne sa niente**: non riceve i nomi delle liste e il modello non sa che esistono.
+  - **Che cosa parte** (`withoutList()`): la frase senza le parole che dicono la lista. Di «comprare il latte nella lista Spesa» parte «comprare il latte»; la lista la mette l'app sull'attività aggiunta o cambiata. Con più aggiunte in un messaggio va a tutte; con due modifiche no, perché non si sa di quale si parla.
+  - **Una domanda** («che cosa ho nella lista Lavoro?», «leggimi la lista della spesa», «e nella lista casa?»): risponde l'app da sola, senza server e senza quota (`listReply()`, `listAnswer()`). Le prime cinque attività nell'ordine di Focus, quante sono le altre, e «Mostra in Focus». Con un giorno solo le sue; con «oggi» anche quelle in ritardo. Dopo un messaggio a voce la risposta si sente.
+  - **Uno spostamento** («sposta il dentista nella lista Casa», «spostalo nella lista casa», «no, nella lista casa»): anche questo senza server, con «Cambiare da solo» e i freni di sempre. L'attività è quella con tutte le parole dette nel titolo, e il giorno o l'ora se sono detti; senza parole è quella dell'ultimo scambio. Se ne vanno bene di più, o nessuna del tutto, sono domande, al massimo tre, ognuna con il suo giorno. Con «metti…» si sposta solo un'attività che si chiama così: altrimenti è un'attività nuova. Un giorno o un'ora nuovi («sposta il dentista a venerdì nella lista casa») vanno al modello, e la lista la aggiunge l'app.
+  - **Quello che c'è già in una lista** («togli il latte dalla lista della spesa», «ho finito il report nella lista lavoro»): al modello vanno solo le attività di quella lista, senza dirgli quale. Se la lista è vuota lo dice l'app.
+  - **Se Aura non capisce di quale si parla** lo dice: «Non trovo «la palestra» tra le attività da fare.», «Di quale attività parli? Dimmi il suo nome.», ««Dentista» è già in «Casa».».
+  - **Quando la lista è la cosa da fare** («fare la lista della spesa», «quanto è lunga la lista della spesa?») le parole restano, e partono con la frase: sono il testo dell'attività o della domanda.
 - **Il titolo** non cambia mai da solo: non è tra i permessi. Si apre «Modifica attività».
 - **Freni sulle azioni automatiche**: diventano una domanda quando
   - sono più di 3 nello stesso messaggio;
@@ -200,8 +209,9 @@ Per oggi 6 · Tempo 3 h · Fatte oggi 1
   - Più frasi insieme: un avviso solo («Da Siri: aggiunte 3 attività»), e «Annulla» le toglie tutte. Nell'elenco c'è una riga per ognuna, con l'origine «Siri».
   - Ciò che aspetta un tocco apre un foglio: per un'aggiunta, «Nuova attività» già compilata come oggi; per il resto, il foglio «Aura» con la conferma («Da Siri: serve un tuo tocco.»). Lì le azioni già fatte sono righe con «Annulla», non un avviso.
   - **«Domani» si conta da quando la frase è stata dettata** (`createdAt` della frase), non da quando si apre Aura. Se il giorno risulta già passato, l'assistente chiede.
+  - **Le frasi su una lista** (P-013, passo 13.3) seguono le regole di «Liste»: una risposta apre il foglio «Aura», e uno spostamento segue i permessi. «Lista della spesa», e basta, e un'attività che non si trova aprono «Nuova attività».
   - La risposta è solo scritta.
-  - Le frasi contano nei messaggi del giorno.
+  - Le frasi contano nei messaggi del giorno, tranne quelle a cui risponde l'app.
   - Le richieste partono dopo il caricamento della pagina, mai prima del primo disegno.
 - **Se l'IA non risponde** (senza internet, a quota finita, con un errore, con una risposta non valida o non capita): come oggi, si apre «Nuova attività» già compilata dalle regole (scelta dell'utente, 12 novembre 2026).
   - La frase **non resta in coda a riprovare** a ogni apertura: esce dalla coda quando il foglio si chiude, come con l'assistente spento. Nessuna frase si perde.
@@ -314,7 +324,7 @@ Codice in `server/`, sullo stesso Worker di promemoria e Siri.
 - **Un'app di prima del passo 9.4** (fino alla versione 45) che riceve l'azione `steps` la conta come scartata e risponde «Non ci sono riuscita: prova a dirlo in un altro modo», senza la frase del modello. Così il server si può pubblicare prima che ogni telefono abbia l'app nuova. Dal passo 9.4 l'app la mostra come domanda («Aggiungi i passi»).
 
 ### Cosa va al modello
-- Istruzioni fisse, il calendario dei prossimi 14 giorni, il messaggio, l'ora, le attività da fare (titolo, durata, energia, giorno, ora) e la memoria breve.
+- Istruzioni fisse, il calendario dei prossimi 14 giorni, il messaggio (senza le parole che dicono una lista: «Liste»), l'ora, le attività da fare (titolo, durata, energia, giorno, ora) e la memoria breve.
 - **Il calendario** lo calcola il server dalla data locale mandata dall'app: i modelli sbagliano i conti con le date.
 - **Le attività** vanno in due gruppi: «da fare adesso» (in ritardo, oggi, senza data) e «più avanti, da non proporre per adesso». Senza questa divisione il modello proponeva per adesso un'attività di domani.
 - **Le istruzioni** (`SYSTEM` in `server/src/assistant.js`) sono nate dalla prova sulle 40 frasi: eseguire senza chiedere conferma, mai le sigle nella frase, niente proposte non richieste, giorno vuoto se l'utente non lo nomina. Ogni ritocco va riprovato con `eval-assistant.mjs`.
@@ -354,6 +364,7 @@ Codice in `server/`, sullo stesso Worker di promemoria e Siri.
   - prepara ciò che si manda (`buildRequest`: attività scelte, sigle, memoria breve degli ultimi 10 minuti);
   - ricontrolla la risposta con le regole del modulo e con i freni (`planReply`, che usa `validateInput` e `Aura.nlp.parseDetails`);
   - risponde da sé a chi chiede un avviso per un'attività che c'è già (`alertReply`), e dice se un'azione dà un avviso (`setsAlert`);
+  - toglie dalla frase il nome della lista (`withoutList`) e risponde da sé alle domande su una lista e agli spostamenti (`listReply`, `listAnswer`);
   - decide che cosa è automatico e che cosa chiede, secondo i permessi (`isAutomatic`). «Completare» ed «eliminare» non sono automatici con nessuna combinazione: lo fissa un test;
   - applica, registra nell'elenco e annulla (`applyAuto`, `undoEntries`, `addToLog`);
   - scrive le frasi: quelle che si vedono (`describeDone`, `summarizeDone`, `askText`) e quelle della memoria breve (`recallDone`, `recallReply`);
@@ -364,7 +375,7 @@ Codice in `server/`, sullo stesso Worker di promemoria e Siri.
 - **«Dividi in passi»** (P-009, passo 9.4; vedi [passi.md](passi.md)): in `js/assistant.js` `buildStepsRequest` (solo titolo, durata ed energia, con la sigla `t1`), `stepsFrom` (i passi di `t1` nella risposta, ripuliti, da 2 a 8), le voci `steps` di `planReply` (sempre domande; con `none` quando non ne resta nessuno da aggiungere, e allora la frase è dell'app), `applySteps` e `undoSteps`, `TEXTS.split`; in `js/ui-assistant.js` `splitSteps(fields)` per il pulsante del foglio dell'attività (`createSplit` in `js/ui-steps.js`), la riga con l'elenco e «Aggiungi i passi» (`confirmSteps`), e le frasi della casella, che lasciano fuori i passi.
 - **`js/ui-focus.js`**: il foglio resta suo. `openSuggest({ taskId, reason })` lo apre sull'attività della striscia; `showSuggested()` mostra una proposta dell'IA e i minuti detti («· hai detto 40 minuti»); `ruleProposal()` dà alla striscia la proposta delle regole, senza caso, e il titolo quando non ce n'è una. Con una lista scelta (P-013, passo 13.2) la proposta viene da lei; se quella dell'IA è di un'altra lista, il foglio guarda in tutte.
 - **`js/suggest.js`**: `candidates()` e l'opzione `first` di `suggest()` (vedi [tre-modalita.md](tre-modalita.md)).
-- **`js/nlp.js`**: `parseDetails()`, cioè `parseTaskText()` più `dateSaid` (la frase nomina un giorno?), per la regola dell'ora senza giorno.
+- **`js/nlp.js`**: `parseDetails()`, cioè `parseTaskText()` più `dateSaid` (la frase nomina un giorno?), per la regola dell'ora senza giorno; `takeList()` e `listIntent()` per le liste.
 - **`js/remote.js`**: le due richieste nuove.
 - **Frasi di Siri**: `showNextInboxItem()` in `app.js` passa le frasi all'assistente quando è acceso; quelle che lui non gestisce, e tutte quando è spento, si aprono come oggi.
 - **Dati**: nessun cambio di schema.
@@ -377,7 +388,7 @@ Codice in `server/`, sullo stesso Worker di promemoria e Siri.
 ## Nota sulla privacy: che cosa deve dire
 - **Cosa parte**: quello che l'utente scrive, oppure la registrazione della sua voce; l'ora; le attività da fare (titolo, durata, energia, giorno, ora); gli ultimi scambi con l'assistente (anche i passi che ha proposto), fino a 3 e solo degli ultimi 10 minuti. Toccando «Dividi in passi» (P-009, passo 9.4) partono solo il titolo, la durata e l'energia scritti nel foglio dell'attività.
 - **Siri**: con l'assistente acceso, anche le frasi dettate a «Ehi Siri, Aura» passano dall'assistente, quando si apre Aura; e così i testi condivisi con il suo comando. Non quelle con un link ([condividi.md](condividi.md)).
-- **Cosa non parte mai**: le note e i passi delle attività (dei passi solo quelli appena proposti, negli scambi), le attività completate, punti e serie, backup. Il codice del dispositivo arriva al server solo per contare le richieste, e non va al modello.
+- **Cosa non parte mai**: le note, i passi e le liste delle attività (dei passi solo quelli appena proposti, negli scambi), le attività completate, punti e serie, backup. Le parole che dicono in quale lista va un'attività si tolgono dal messaggio prima di mandarlo (P-013, passo 13.3). Il codice del dispositivo arriva al server solo per contare le richieste, e non va al modello.
 - **Quando**: solo con l'assistente acceso. Il microfono è aperto solo mentre si parla. All'apertura di Aura parte la richiesta per la proposta.
 - **Dove va**: al server di Aura, su Cloudflare, che lo passa ai modelli di Workers AI. Non è detto che resti in Europa.
 - **Cosa resta sul server**: nessun contenuto, solo i conteggi del giorno. Cloudflare dichiara di non usare i contenuti per addestrare modelli e di trattarli solo per il tempo della risposta.
@@ -743,6 +754,7 @@ Sull'iPhone, nell'elenco finale:
   - la proposta dell'IA accettata solo tra tutte le candidate, senza caso;
   - «Annulla» dall'elenco solo se l'attività non è cambiata;
   - la copia di 3 ore, la fascia della giornata e il tetto di 8;
+  - le liste (P-013, passo 13.3): che cosa parte di una frase che ne nomina una, le domande e gli spostamenti a cui rispondono le regole, quale attività si intende, le frasi di Aura con la lista;
   - `dropped` con la frase di riserva, e la pulizia dei dati salvati.
 - **Server**: `npm test` con un'IA finta (`env.AI`), che non consuma quota. Copre limiti, conteggi, tetto, risposta non valida, pulizia, il corpo dell'audio passato senza analisi, e che cosa va al modello. Dal passo 9.3 di P-009 anche «Dividi in passi»: la richiesta con una sola attività, ciò che va al modello, la quota, l'azione `steps` ricontrollata e lo spazio nei 350 token.
 - **Interfaccia**, con Playwright in Edge e in WebKit «iPhone 13» e il server simulato: striscia e foglio con la stessa attività (20 aperture col caso vero); consenso; aggiunta automatica con la sua riga, elenco e «Annulla»; modifica che chiede; correzione sull'attività appena aggiunta e su un'altra; completare ed eliminare con la domanda; frasi di Siri con l'assistente acceso e spento, una e tre insieme, e con l'IA che non risponde; senza internet, a quota finita e con una risposta non valida; i due temi; `file://` senza errori. Per la voce (passo 2), in Chromium con il microfono finto: vedi "Risultati del passo 2".

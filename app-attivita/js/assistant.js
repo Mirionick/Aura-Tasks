@@ -9,7 +9,7 @@
 (function (Aura) {
   'use strict';
 
-  const { utils, tasks: T, nlp, suggest: SG, steps: ST } = Aura;
+  const { utils, lists: LS, tasks: T, nlp, suggest: SG, steps: ST } = Aura;
 
   const ASSISTANT = {
     messageMax: 500,
@@ -19,6 +19,8 @@
     memory: { max: 3, ttlMs: 10 * 60 * 1000, said: 500, reply: 200 },
     autoMax: 3,          // più di 3 azioni automatiche nello stesso messaggio: diventano tutte domande
     stepsMax: 8,         // passi di un'azione «steps» (P-009), come il server: da 2 a 8
+    listShown: 5,        // attività mostrate per «che cosa ho nella lista Lavoro?» (P-013): le altre le conta
+    whichMax: 3,         // se la frase può dire più di un'attività, al massimo tre domande
     open: { reuseMs: 3 * 60 * 60 * 1000, perDay: 8, waitMs: 4000, returnMs: 30 * 60 * 1000 },
     log: { max: 50, keepMs: 30 * utils.DAY_MS },
     // Permessi e interruttori, all'inizio (aura-tasks:prefs.assistant). Senza consenso (consentAt) non parte niente.
@@ -37,6 +39,7 @@
   const TEXTS = {
     failed: 'Non ci sono riuscita: prova a dirlo in un altro modo.',
     split: 'Adesso non riesco: scrivi tu i passi.', // «Dividi in passi» senza risposta (P-009, passo 9.4)
+    whichTask: 'Di quale attività parli? Dimmi il suo nome.', // «spostala nella lista Casa» senza niente prima (P-013)
     nothingFits: 'Con questo tempo e questa energia non trovo niente di adatto.'
   };
 
@@ -196,16 +199,19 @@
    * - now: adesso; at: il momento della frase (per Siri, la dettatura; «domani» si conta da lì);
    * - message: il testo dell'utente, letto anche con le regole di js/nlp.js;
    * - memory: la memoria breve (per le correzioni); choice: la scelta attuale di tempo ed energia, con `strict` se
-   *   l'utente li ha appena scelti (Aura.suggest.candidates).
-   * Restituisce { auto, ask, proposal, context, say, modelSay }:
+   *   l'utente li ha appena scelti (Aura.suggest.candidates);
+   * - list: l'id della lista che la frase dice (P-013, passo 13.3), tra le `lists`: va alle aggiunte e alla modifica, se è
+   *   una sola. `move` quando la risposta è di listReply(): le modifiche mettono solo la lista, tutte; 'which' chiede per
+   *   ognuna, perché la frase può dire più di un'attività.
+   * Restituisce { auto, ask, proposal, context, say, recall, modelSay }:
    * - auto e ask: le azioni, già validate. Ognuna ha `kind` (add, update, complete, delete, steps) e, se diventa
-   *   domanda per un freno, `brake` ('words', 'past', 'duplicate', 'many'). I passi proposti (`steps`, P-009 passo
-   *   9.4) sono sempre una domanda, con `steps` (i titoli che ci stanno) ed `existing` (quanti passi ha già);
+   *   domanda per un freno, `brake` ('words', 'past', 'duplicate', 'many', 'which'). I passi proposti (`steps`, P-009
+   *   passo 9.4) sono sempre una domanda, con `steps` (i titoli che ci stanno) ed `existing` (quanti passi ha già);
    * - proposal: { taskId, reason } solo se l'attività è tra tutte le candidate delle regole (Aura.suggest.candidates);
    * - say: la frase del modello quando vale (proposte, nessuna azione), oppure una frase dell'app; null se le frasi
-   *   le scrive l'app dalle azioni (describeDone, askText).
+   *   le scrive l'app dalle azioni (describeDone, askText). `recall` è la stessa per la memoria breve, senza liste.
    */
-  function planReply(reply, { tasks, refs, perms, now, at = now, message = '', memory = [], choice }) {
+  function planReply(reply, { tasks, refs, perms, now, at = now, message = '', memory = [], choice, list = null, lists = [], move = null }) {
     const today = utils.todayISO(now);
     const spokenDay = utils.todayISO(at);
     const actions = Array.isArray(reply && reply.actions) ? reply.actions : [];
@@ -222,10 +228,10 @@
     // all'attività dell'ultimo scambio anche se il modello ne ha indicata un'altra.
     const changes = actions.filter(action => action && CHANGE_TYPES.includes(action.type));
     const lone = changes.length === 1 && changes[0].type === 'update' ? changes[0] : null;
-    const redirect = lone ? correctionTarget(lone, { tasks, refs, recent, message, at }) : null;
+    const redirect = lone && !move ? correctionTarget(lone, { tasks, refs, recent, message, at }) : null;
     const entries = [];
     let invalid = 0;
-    let unchanged = null; // la prima modifica che non cambia niente (l'attività è già così)
+    const unchanged = []; // le modifiche che non cambiano niente (l'attività è già così)
     let none = null;      // i primi passi proposti che non si possono aggiungere (P-009, passo 9.4): 10 passi, o già tutti
     let proposal = null;
     let suggested = false;
@@ -248,14 +254,17 @@
         return;
       }
       let entry = null;
-      if (action.type === 'add') entry = planAdd(action, { tasks, entries, words, today, spokenDay, at });
-      else if (action.type === 'update') entry = planUpdate(action, { refs, openTask, words, said, today, spokenDay, at, recent, message, target: action === lone ? redirect : null });
+      if (action.type === 'add') entry = planAdd(action, { tasks, entries, words, today, spokenDay, at, list });
+      else if (action.type === 'update') {
+        entry = planUpdate(action, { refs, openTask, words, said, today, spokenDay, at, recent, message, target: action === lone ? redirect : null, list: move || edits === 1 ? list : null });
+        if (entry && move === 'which') entry.brake = 'which';
+      }
       else if (action.type === 'complete' || action.type === 'delete') {
         const task = openTask(refs[action.task]);
         entry = task ? { kind: action.type, taskId: task.id, title: task.title } : null;
       }
       if (entry && entry.same) { // una modifica che non cambia niente
-        unchanged = unchanged || entry;
+        unchanged.push(entry);
         return;
       }
       if (entry) entries.push(entry);
@@ -274,6 +283,7 @@
     const ask = entries.filter(entry => !entry.auto);
 
     let say = null;
+    let recall = null;
     let modelSay = false;
     if (!auto.length && !ask.length) {
       const dropped = (Number(reply && reply.dropped) || 0) + invalid;
@@ -284,9 +294,11 @@
         say = best ? 'Ti propongo «' + best.task.title + '».' : TEXTS.nothingFits;
       } else if (dropped > 0 && !proposal) {
         say = TEXTS.failed;
-      } else if (unchanged && !proposal) {
+      } else if (unchanged.length && !proposal) {
         // Il modello direbbe «Ho spostato…», magari con un'ora letta a modo suo: ma non c'era niente da cambiare.
-        say = '«' + unchanged.title + '» è già così.';
+        const place = move ? placeOf(null, { list }, lists) : '';
+        recall = unchanged.length > 1 ? 'Sono già così.' : '«' + unchanged[0].title + '» è già così.';
+        say = place ? recall.replace(/così\.$/, () => place + '.') : recall;
       } else if (none && !proposal) {
         say = '«' + none.title + '» ' + (none.none === 'full' ? 'ha già ' + none.count + ' passi: per aggiungerne, togline qualcuno.' : 'ha già questi passi.');
       } else {
@@ -294,7 +306,7 @@
         modelSay = true;
       }
     }
-    return { auto, ask, proposal, context, say, modelSay };
+    return { auto, ask, proposal, context, say, recall: recall === null ? say : recall, modelSay };
   }
 
   /**
@@ -395,8 +407,131 @@
     return target ? { data: { actions: [{ type: 'update', task: 't1' }] }, refs: { t1: target.id } } : null;
   }
 
+  /* ---------- Le liste: le capiscono le regole, e il server non ne sa niente (P-013, passo 13.3) ---------- */
+
+  // La frase parla di quello che nella lista c'è già: una domanda, o qualcosa da finire, togliere o rimandare
+  const ABOUT_LIST = new RegExp('^(?:(?:ehi|hey|ok|no|e|allora|poi|senti|aura|per favore)[\\s,.]+)*(?:(?:mi )?(?:puoi|potresti) )?' +
+    '(?:(?:complet|spunt|cancell|elimin|togli|rimuov|rimand|rinvi|posticip|anticip|svuot|finit|fatt)[a-z]*|segn[a-z]* .*\\bfatt[aeio]|' +
+    'ho (?:gia )?[a-z]+(?:at|ut|it|es|rs|tt|st)[aeio]|che|cos[ae]?|qual[ei]?|quant[aeio]?|quando|dove|come?|a che|c\'e|ci sono|perche|chi|' +
+    '(?:fammi |fai )?ved[a-z]+|mostr[a-z]+|legg[a-z]+|elenc[a-z]+|dimmi|riassum[a-z]+)(?![a-z])');
+
+  /** Le attività da fare, nell'ordine di Focus: in ritardo, oggi, i giorni che vengono, senza giorno. */
+  const inOrder = (tasks, today) => T.groupTasks(tasks, today).sections.reduce((rows, section) => rows.concat(section.tasks), []);
+
+  /**
+   * Che cosa si manda al server di un messaggio che nomina una lista: { text, tasks, list, about }. Il nome non parte: `text`
+   * è la frase senza. `list` è la lista da dare all'attività aggiunta o cambiata; oppure, se la frase parla di quello che
+   * nella lista c'è già («togli il latte dalla lista della spesa»), è null, `about` dice di quale lista si parla e tra le
+   * attività (`tasks`) ci sono solo le sue. «Fare la lista della spesa» è la cosa da fare, e resta com'è.
+   */
+  function withoutList(message, { tasks, lists }) {
+    const said = nlp.takeList(message, lists);
+    const about = Boolean(said.list) && (said.how === 'from' || ABOUT_LIST.test(fold(said.text)));
+    if (about) return { text: said.text, tasks: tasks.filter(task => task.list === said.list), list: null, about: said.list };
+    if (!said.list || said.how === 'the') return { text: message, tasks, list: null, about: null };
+    let { text } = said;
+    // Vale la prima lista detta, ma nemmeno il nome di un'altra parte
+    for (let next = nlp.takeList(text, lists); next.list && next.how !== 'the'; next = nlp.takeList(text, lists)) ({ text } = next);
+    return { text, tasks, list: said.list, about: null };
+  }
+
+  /**
+   * «Che cosa ho nella lista Lavoro?», «sposta il dentista nella lista Casa»: le frasi su una lista a cui rispondono le
+   * regole, senza il server (nlp.listIntent). null se la frase dice altro, o anche altro: un giorno nuovo, un'attività da
+   * aggiungere. Restituisce { kind, list, … }:
+   * - 'answer': la domanda, con la sua risposta (`answer`, di listAnswer) e `plain` (vedi listIntent). Anche per una frase
+   *   che parla di quello che c'è in una lista vuota («togli il latte dalla lista della spesa»);
+   * - 'none': l'attività non si trova, e `answer` lo dice;
+   * - 'move': { data, refs, move }, che planReply() legge come una risposta del server. L'attività è quella che la frase dice,
+   *   con le parole del titolo, il giorno e l'ora; senza parole («spostala»), quella dell'ultimo scambio della memoria breve.
+   *   Se possono essere più di una, `move` è 'which': una domanda per ognuna.
+   */
+  function listReply(message, { tasks, lists, memory, now, at = now }) {
+    const today = utils.todayISO(now);
+    const intent = nlp.listIntent(message, new Date(at), lists);
+    if (!intent) {
+      const { about: empty, tasks: mine } = withoutList(message, { tasks, lists });
+      const none = empty && !mine.some(task => !task.done);
+      return none ? { kind: 'answer', list: empty, plain: false, answer: listAnswer(tasks, LS.find(lists, empty), { today }) } : null;
+    }
+    const { kind, list, about, date, firm } = intent;
+    if (kind === 'ask') return { kind: 'answer', list, plain: intent.plain, answer: listAnswer(tasks, LS.find(lists, list), { date, today }) };
+    const none = say => ({ kind: 'none', list, answer: { say, rows: [], more: '', reply: say, recall: say, did: [] } });
+
+    const { times, days } = saidIn(nlp.takeList(message, lists).text, utils.todayISO(at));
+    const isEvery = word => /^tutt[aeio]$/.test(word);
+    const said = tokens(fold(about).replace(SAID_TIME, ' ')).filter(word => !STOP_WORDS.has(word) && !SMALL_TALK.has(word));
+    const words = said.filter(word => !isEvery(word));
+    const all = intent.all || said.some(isEvery);
+    const open = inOrder(tasks, today);
+    const names = (task, word) => tokens(task.title).some(other => sameWord(word, other));
+    // Il titolo è quello che la frase dice, a parte articoli e verbo: «il latte» è «Comprare il latte», non «Latte di soia»
+    const isTitle = task => {
+      const title = tokens(task.title).filter(word => !STOP_WORDS.has(word) && !SMALL_TALK.has(word));
+      const rest = title.length > 1 && !words.includes(title[0]) && /(?:[aei]re|rre)$/.test(title[0]) ? title.slice(1) : title;
+      return rest.length > 0 && rest.every(word => words.some(other => sameWord(word, other))) && words.every(word => names(task, word));
+    };
+    const onTime = task => !times.length || times.some(list => list.includes(task.time));
+    const onDay = task => (date ? dayAlreadyThere(date, task.date, days) : !days.length || days.some(list => list.includes(task.date)));
+
+    let found;
+    let which = false;
+    if (!words.length && !times.length && !days.length && !date) {
+      const last = recentExchanges(memory, now).pop();
+      const touched = last ? last.did.map(entry => entry.taskId) : [];
+      found = open.filter(task => touched.includes(task.id));
+      if (!found.length) return none(TEXTS.whichTask);
+    } else {
+      const named = open.filter(task => words.every(word => names(task, word)));
+      found = named.filter(task => onTime(task) && onDay(task));
+      if (!found.length && named.length && words.length) return null; // dice anche il giorno o l'ora nuovi: ci pensa il modello
+      if (words.length && found.some(isTitle)) found = found.filter(isTitle);
+      else if (!firm) return null; // «metti il latte nella lista Spesa»: un'attività nuova
+      if (!found.length) {
+        which = true;
+        found = open.filter(task => words.some(word => word.length >= 3 && names(task, word)));
+      }
+      if (!found.length) return none('Non trovo «' + about + '» tra le attività da fare.');
+    }
+    which = which || (found.length > 1 && !all);
+    if (which) found = found.slice(0, ASSISTANT.whichMax);
+    const refs = {};
+    const actions = found.map((task, index) => {
+      refs['t' + (index + 1)] = task.id;
+      return { type: 'update', task: 't' + (index + 1) };
+    });
+    return { kind: 'move', list, data: { actions }, refs, move: which ? 'which' : 'all' };
+  }
+
+  /**
+   * La risposta a «che cosa ho nella lista Lavoro?»: le attività da fare della lista, nell'ordine di Focus; con un giorno solo
+   * le sue, e «oggi» anche quelle in ritardo. Restituisce { say, rows, more, reply, recall, did }: la frase, le prime cinque
+   * (`rows`, «Chiamare Rossi · Oggi alle 10:00») e le altre («e altre 3», '' se non ce ne sono); tutto insieme, da dire a
+   * voce; lo stesso senza il nome della lista, e che cosa ha toccato, per la memoria breve.
+   */
+  function listAnswer(tasks, list, { date = null, today }) {
+    const mine = inOrder(LS.only(tasks, list), today)
+      .filter(task => !date || task.date === date || (date === today && task.date && task.date < today));
+    const place = 'In «' + list.name + '» ';
+    const day = date ? ' per ' + lowerFirst(utils.formatDateLabel(date, today)) : '';
+    if (!mine.length) {
+      const nothing = 'non hai niente ' + (day.trim() || 'da fare') + '.';
+      return { say: place + nothing, rows: [], more: '', reply: place + nothing, recall: utils.capitalize(nothing), did: [] };
+    }
+    const count = 'hai ' + utils.formatNumber(mine.length) + ' attività' + (day || ' da fare') + ':';
+    const shown = mine.slice(0, ASSISTANT.listShown);
+    const left = mine.length - shown.length;
+    const more = left > 1 ? 'e altre ' + utils.formatNumber(left) : left ? 'e un\'altra' : '';
+    const rows = shown.map(task => task.title + ' · ' + whenLabel(task, today));
+    const spoken = ' ' + shown.map(task => task.title + (task.date ? ', ' + lowerFirst(whenLabel(task, today)) : '')).concat(more || []).join('; ') + '.';
+    return {
+      say: place + count, rows, more, reply: place + count + spoken, recall: utils.capitalize(count) + spoken,
+      did: mine.length === 1 ? [{ type: 'suggest', taskId: mine[0].id }] : []
+    };
+  }
+
   /** Un'aggiunta: giorno e ora con la regola dell'aggiunta rapida, poi la validazione del modulo e i freni. */
-  function planAdd(action, { tasks, entries, words, today, spokenDay, at }) {
+  function planAdd(action, { tasks, entries, words, today, spokenDay, at, list }) {
     let date = action.date || null;
     let time = action.time || null;
     let brake = null;
@@ -427,7 +562,8 @@
       energy: action.energy || T.DEFAULTS.energy,
       date,
       time,
-      ...alertFields(words && words.alert)
+      ...alertFields(words && words.alert),
+      ...(list ? { list } : {})
     });
     if (Object.keys(errors).length) return null;
     if (!brake && value.date && value.date < today) brake = 'past';
@@ -440,13 +576,13 @@
    * Una modifica: cambiano solo i campi dati dal modello (giorno, ora, durata, energia; mai il titolo).
    * `correction` è true se l'attività l'ha appena aggiunta l'assistente (memoria breve) e nessuno l'ha toccata dopo.
    * `target` è l'attività dell'ultimo scambio, quando la modifica è una correzione senza nome (vedi correctionTarget):
-   * allora i campi del modello vanno su quella, e l'azione porta `redirected: true`.
+   * allora i campi del modello vanno su quella, e l'azione porta `redirected: true`. `list` è la lista detta, o null.
    */
-  function planUpdate(action, { refs, openTask, words, said, today, spokenDay, at, recent, message, target = null }) {
+  function planUpdate(action, { refs, openTask, words, said, today, spokenDay, at, recent, message, target = null, list = null }) {
     const task = target || openTask(refs[action.task]);
     if (!task) return null;
-    const before = T.editableFields(task);
-    const next = { ...before };
+    const before = fieldsOf(task, Boolean(list));
+    const next = { ...before, ...(list ? { list } : {}) };
     let brake = null;
     if ('date' in action) {
       if (words && !words.dateSaid && action.date) {
@@ -495,7 +631,7 @@
     }
     const { value, errors } = T.validateInput(next);
     if (Object.keys(errors).length) return null;
-    if (sameFields(value, before)) return { same: true, title: task.title };
+    if (sameFields(value, before) && (!list || LS.idOf(task) === list)) return { same: true, title: task.title };
     if (!brake && value.date && value.date < today && value.date !== before.date) brake = 'past';
     // L'ultimo stato lasciato dall'assistente su questa attività, se l'ha aggiunta lui in questa conversazione.
     let added = false;
@@ -640,6 +776,15 @@
   /* ---------- Applicare, registrare, annullare ---------- */
 
   /**
+   * I campi di un'attività prima e dopo un'azione. La lista (P-013) solo se l'azione la mette (`listed`), e solo se
+   * l'attività ha il campo: così «Annulla» la rimette com'era, anche senza, e non tocca quella che nessuno ha detto.
+   */
+  function fieldsOf(task, listed) {
+    const fields = T.editableFields(task);
+    return listed && LS.hasField(task) ? { ...fields, list: LS.idOf(task) } : fields;
+  }
+
+  /**
    * Applica le azioni automatiche. Restituisce { tasks, log, did }: `log` sono le righe per l'elenco
    * «Cosa ha fatto l'assistente», `did` ciò che va nella memoria breve.
    */
@@ -651,7 +796,7 @@
       if (entry.kind === 'add') {
         const task = T.createTask(entry.value, now);
         list = list.concat(task);
-        const after = T.editableFields(task);
+        const after = fieldsOf(task, LS.hasField(entry.value));
         log.push(logEntry({ now, origin, said, type: 'add', task, before: null, after }));
         did.push({ type: 'add', taskId: task.id, after });
       } else if (entry.kind === 'update') {
@@ -659,8 +804,9 @@
         if (!result.changed) return;
         list = result.tasks;
         const task = list.find(item => item.id === entry.taskId);
-        const after = T.editableFields(task);
-        log.push(logEntry({ now, origin, said, type: entry.correction ? 'correct' : 'update', task, before: T.editableFields(result.previous), after }));
+        const listed = LS.hasField(entry.value);
+        const after = fieldsOf(task, listed);
+        log.push(logEntry({ now, origin, said, type: entry.correction ? 'correct' : 'update', task, before: fieldsOf(result.previous, listed), after }));
         did.push({ type: 'update', taskId: task.id, after });
       }
     });
@@ -675,7 +821,8 @@
   function canUndo(tasks, entry) {
     if (!entry || entry.undone) return false;
     const task = tasks.find(item => item.id === entry.taskId);
-    return Boolean(task) && !task.done && sameFields(T.editableFields(task), entry.after);
+    return Boolean(task) && !task.done && sameFields(T.editableFields(task), entry.after) &&
+      (!LS.hasField(entry.after) || LS.idOf(task) === LS.idOf(entry.after));
   }
 
   /** Annulla una o più righe (dall'ultima). Restituisce { tasks, undone }: gli id delle righe davvero annullate. */
@@ -685,7 +832,7 @@
     entries.slice().reverse().forEach(entry => {
       if (!canUndo(list, entry)) return;
       if (entry.type === 'add') list = list.filter(task => task.id !== entry.taskId);
-      else list = T.updateTask(list, entry.taskId, entry.before).tasks;
+      else list = T.updateTask(list, entry.taskId, LS.hasField(entry.after) ? { ...entry.before, list: entry.before.list } : entry.before).tasks;
       undone.push(entry.id);
     });
     return { tasks: list, undone };
@@ -744,7 +891,16 @@
     return utils.formatDateLabel(fields.date, today) + (fields.time ? ' alle ' + fields.time : '');
   }
 
-  function changeParts(before, after, today) {
+  /**
+   * «in «Casa»», la lista che un'azione ha messo all'attività; '' se non l'ha cambiata, o se la lista non c'è più. `lists` sono
+   * le liste che ci sono: nella memoria breve, che va al server, nessuna, e così il nome non si dice (P-013, passo 13.3).
+   */
+  function placeOf(before, after, lists) {
+    return LS.idOf(before) !== LS.idOf(after) && LS.ofTask(lists, after) ? LS.placeText(lists, after) : '';
+  }
+  const joined = parts => parts.filter(Boolean).join(', ');
+
+  function changeParts(before, after, today, lists) {
     const parts = [];
     if (after.date !== before.date || after.time !== before.time) {
       if (!after.date) parts.push('senza giorno');
@@ -754,7 +910,7 @@
     if (after.duration !== before.duration) parts.push(utils.formatDuration(after.duration));
     if (after.energy !== before.energy) parts.push('energia ' + T.ENERGY[after.energy].label.toLowerCase());
     if (!sameAlerts(before, after)) parts.push(alertLabel(after) || 'avvisi come sempre');
-    return parts;
+    return parts.concat(placeOf(before, after, lists));
   }
 
   const sameAlerts = (a, b) => T.leadOf(a) === T.leadOf(b) && T.alertsOf(a) === T.alertsOf(b);
@@ -773,15 +929,20 @@
   }
 
   /** Quando è un'attività aggiunta, e il suo avviso se l'ha chiesto: «Domani alle 15:00, avviso un'ora prima». */
-  const addedLabel = (fields, today) => [whenLabel(fields, today), alertLabel(fields)].filter(Boolean).join(', ');
+  const addedLabel = (fields, today) => joined([whenLabel(fields, today), alertLabel(fields)]);
 
-  /** Cosa ha fatto un'azione automatica: «Aggiunta: Chiamare il medico · Domani», «Corretta: …», «Spostata: …». */
-  function describeDone(entry, today) {
-    if (entry.type === 'add') return 'Aggiunta: ' + entry.title + ' · ' + addedLabel(entry.after, today);
-    const verb = entry.type === 'correct' ? 'Corretta' : onlyMoved(entry.before, entry.after) ? 'Spostata' : 'Cambiata';
-    const label = sameAlerts(entry.before, entry.after) ? whenLabel : addedLabel;
-    if (verb !== 'Cambiata') return verb + ': ' + entry.title + ' · ' + label(entry.after, today);
-    return verb + ': ' + entry.title + ' · ' + changeParts(entry.before, entry.after, today).join(', ');
+  /**
+   * Cosa ha fatto un'azione automatica: «Aggiunta: Chiamare il medico · Domani», «Corretta: …», «Spostata: …». Con le `lists`
+   * anche la lista che le ha dato: «Aggiunta: Latte · Senza data, in «Spesa»», «Spostata: Dentista · in «Casa»».
+   */
+  function describeDone(entry, today, lists = []) {
+    const { type, title, before, after } = entry;
+    const place = placeOf(before, after, lists);
+    if (type === 'add') return 'Aggiunta: ' + title + ' · ' + joined([addedLabel(after, today), place]);
+    const verb = type === 'correct' ? 'Corretta' : onlyMoved(before, after) ? 'Spostata' : 'Cambiata';
+    if (verb === 'Cambiata') return verb + ': ' + title + ' · ' + joined(changeParts(before, after, today, lists));
+    const label = sameAlerts(before, after) ? whenLabel : addedLabel;
+    return verb + ': ' + title + ' · ' + joined([place && sameFields(before, after) ? '' : label(after, today), place]);
   }
 
   /** Da dove vengono le frasi della casella gestite insieme: 'siri', 'claude', oppure 'inbox' se ci sono tutte e due. */
@@ -800,11 +961,11 @@
    * L'avviso per più azioni insieme: «Aggiunte 3 attività», «Aggiunte 2 attività e cambiata 1». Per le frasi della
    * casella (origin 'siri', 'claude' o 'inbox') con il prefisso: «Da Claude: aggiunta «Dentista» · Domani alle 10:00».
    */
-  function summarizeDone(entries, today, origin) {
+  function summarizeDone(entries, today, origin, lists = []) {
     const from = fromPrefix(origin);
     let text;
     if (entries.length === 1) {
-      const one = describeDone(entries[0], today);
+      const one = describeDone(entries[0], today, lists);
       text = from ? one.replace(/^(\w+): (.*?) · /, (all, verb, title) => lowerFirst(verb) + ' «' + title + '» · ') : one;
     } else {
       const adds = entries.filter(entry => entry.type === 'add').length;
@@ -824,33 +985,37 @@
    * È scritta come le frasi del modello (l'esempio delle sue istruzioni è questo). Nelle misure lo aiuta a riconoscere
    * l'attività di una correzione («no, facciamo alle 5») più della forma corta degli avvisi («Aggiunta: … · Domani»),
    * ma da sola non basta: vedi «Risultati del passo 1» in docs/assistente.md.
+   * Le `lists` solo per la risposta a voce: «Ho spostato «Dentista» in «Casa».»; nella memoria breve «Ho cambiato «Dentista».»
    */
-  function recallDone(entry, today) {
+  function recallDone(entry, today, lists = []) {
     const title = '«' + entry.title + '»';
     const { before, after } = entry;
-    if (entry.type === 'add') return 'Ho aggiunto ' + title + (after.date ? ' per ' + lowerFirst(addedLabel(after, today)) : '') + '.';
-    if (!onlyMoved(before, after)) return 'Ho cambiato ' + title + ': ' + changeParts(before, after, today).join(', ') + '.';
-    if (!after.date) return 'Ho tolto il giorno a ' + title + '.';
-    if (!after.time && before.time && after.date === before.date) return 'Ho tolto l\'ora a ' + title + '.';
-    return 'Ho spostato ' + title + ' a ' + lowerFirst(whenLabel(after, today)) + '.';
+    const place = placeOf(before, after, lists);
+    const tail = place ? ', ' + place : '';
+    if (entry.type === 'add') return 'Ho aggiunto ' + title + (after.date ? ' per ' + lowerFirst(addedLabel(after, today)) + tail : place ? ' ' + place : '') + '.';
+    if (!onlyMoved(before, after)) return 'Ho cambiato ' + title + ': ' + joined(changeParts(before, after, today, lists)) + '.';
+    if (sameFields(before, after)) return place ? 'Ho spostato ' + title + ' ' + place + '.' : 'Ho cambiato ' + title + '.'; // solo la lista
+    if (!after.date) return 'Ho tolto il giorno a ' + title + tail + '.';
+    if (!after.time && before.time && after.date === before.date) return 'Ho tolto l\'ora a ' + title + tail + '.';
+    return 'Ho spostato ' + title + ' a ' + lowerFirst(whenLabel(after, today)) + tail + '.';
   }
 
   /**
    * Ciò che Aura «ha risposto» in uno scambio, per la memoria breve: la sua frase (se c'è), poi le azioni fatte
-   * (`log`, le righe di applyAuto) e le domande rimaste in attesa (`ask`).
+   * (`log`, le righe di applyAuto) e le domande rimaste in attesa (`ask`). Con le `lists`, la risposta da dire a voce.
    */
-  function recallReply({ say = '', log = [], ask = [] }, today) {
-    return [clean(say)].concat(log.map(entry => recallDone(entry, today)), ask.map(entry => recallAsk(entry, today))).filter(Boolean).join(' ');
+  function recallReply({ say = '', log = [], ask = [] }, today, lists = []) {
+    return [clean(say)].concat(log.map(entry => recallDone(entry, today, lists)), ask.map(entry => recallAsk(entry, today, lists))).filter(Boolean).join(' ');
   }
 
   /** Una domanda nella memoria breve: i passi proposti con i loro titoli, così «fanne di meno» sa di quali si parla. */
-  function recallAsk(entry, today) {
+  function recallAsk(entry, today, lists) {
     if (entry.kind === 'steps') return 'Ho proposto i passi per «' + entry.title + '»: ' + entry.steps.join('; ') + '.';
-    return askText(entry, today);
+    return askText(entry, today, lists);
   }
 
   /** La domanda di un'azione che aspetta un tocco: «Sposto «Palestra» a domani alle 18:00?», «Elimino «X»?». */
-  function askText(entry, today) {
+  function askText(entry, today, lists = []) {
     const title = '«' + entry.title + '»';
     if (entry.kind === 'complete') return 'Segno ' + title + ' come fatta?';
     if (entry.kind === 'delete') return 'Elimino ' + title + '?';
@@ -858,19 +1023,26 @@
       const after = !entry.existing ? '' : entry.existing === 1 ? ', dopo quello che ha già' : ', dopo quelli che ha già';
       return 'Ecco i passi per ' + title + after + ':';
     }
-    if (entry.kind === 'add') {
-      const when = addedLabel(entry.value, today);
-      if (entry.brake === 'duplicate') return 'C\'è già ' + title + ' · ' + when + ': la aggiungo lo stesso?';
-      if (entry.brake === 'past') return title + ' sarebbe per ' + lowerFirst(when) + ', che è passato: la aggiungo lo stesso?';
-      return 'Aggiungo ' + title + ' · ' + when + '?';
-    }
     const { before, value } = entry;
-    if (onlyMoved(before, value)) {
-      if (!value.date) return 'Tolgo il giorno a ' + title + '?';
-      if (!value.time && before.time && value.date === before.date) return 'Tolgo l\'ora a ' + title + '?';
-      return 'Sposto ' + title + ' a ' + lowerFirst(whenLabel(value, today)) + '?';
+    const place = placeOf(before, value, lists);
+    if (entry.kind === 'add') {
+      const when = addedLabel(value, today);
+      const anyway = ': la aggiungo lo stesso' + (place ? ' ' + place : '') + '?';
+      if (entry.brake === 'duplicate') return 'C\'è già ' + title + ' · ' + when + anyway;
+      if (entry.brake === 'past') return title + ' sarebbe per ' + lowerFirst(when) + ', che è passato' + anyway;
+      return 'Aggiungo ' + title + ' · ' + joined([when, place]) + '?';
     }
-    return 'Cambio ' + title + ': ' + changeParts(before, value, today).join(', ') + '?';
+    const tail = place ? ', ' + place : '';
+    if (onlyMoved(before, value)) {
+      if (sameFields(before, value)) { // solo la lista; se la frase poteva dirne più di una, il giorno dice di quale si parla
+        const which = entry.brake === 'which' ? ' (' + lowerFirst(whenLabel(value, today)) + ')' : '';
+        return place ? 'Sposto ' + title + which + ' ' + place + '?' : 'Cambio ' + title + '?';
+      }
+      if (!value.date) return 'Tolgo il giorno a ' + title + tail + '?';
+      if (!value.time && before.time && value.date === before.date) return 'Tolgo l\'ora a ' + title + tail + '?';
+      return 'Sposto ' + title + ' a ' + lowerFirst(whenLabel(value, today)) + tail + '?';
+    }
+    return 'Cambio ' + title + ': ' + joined(changeParts(before, value, today, lists)) + '?';
   }
 
   /** Il pulsante che conferma una domanda. */
@@ -982,6 +1154,9 @@
     contextOf,
     alertReply,
     setsAlert,
+    withoutList,
+    listReply,
+    listAnswer,
     planReply,
     isAutomatic,
     applyAuto,

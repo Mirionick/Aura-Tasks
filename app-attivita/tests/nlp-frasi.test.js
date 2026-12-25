@@ -1,7 +1,7 @@
 /*
- * Test di js/nlp.js, le frasi come si dicono (P-011, passi da 11.1 a 11.3; specifica in docs/linguaggio-naturale.md): ogni
- * riga è una frase con quello che Aura ne capisce. "Adesso" è fisso: giovedì 29/10/2026 alle 9:00 (ora locale). Le frasi nuove
- * si aggiungono qui.
+ * Test di js/nlp.js, le frasi come si dicono (P-011, passi da 11.1 a 11.3, e P-013, passo 13.3 per le liste; specifica in
+ * docs/linguaggio-naturale.md): ogni riga è una frase con quello che Aura ne capisce. "Adesso" è fisso: giovedì 29/10/2026 alle
+ * 9:00 (ora locale). Le frasi nuove si aggiungono qui.
  */
 (function () {
   'use strict';
@@ -12,6 +12,10 @@
   const NOW = new Date(2026, 9, 29, 9, 0);
   const TODAY = '2026-10-29';
 
+  // Le liste di chi parla; l'id è il nome, così nelle righe si legge
+  const listsOf = names => names.map(name => ({ id: name, name }));
+  const LISTS = listsOf(['Casa', 'Lavoro', 'Spesa', 'Casa al mare', 'Università', 'Weekend', 'Corsi & esami', 'Libri 📚']);
+
   /** «30/10», e «01/01/2027» se l'anno non è quello di adesso. */
   const dayText = iso => iso.slice(8) + '/' + iso.slice(5, 7) + (iso.slice(0, 4) === '2026' ? '' : '/' + iso.slice(0, 4));
 
@@ -19,16 +23,16 @@
   const alertText = ({ lead, alerts }) =>
     [lead === null ? '' : reminders.leadLabel(lead), alerts ? alerts + ' avvisi' : ''].filter(Boolean).join(', ');
 
-  /** Che cosa si capisce di una frase: [titolo, giorno e ora], più i minuti, la ripetizione e l'avviso se ci sono. */
-  function read(text, now = NOW) {
-    const said = nlp.parseTaskText(text, now);
+  /** Che cosa si capisce di una frase: [titolo, giorno e ora], più i minuti, la ripetizione, l'avviso e la lista se ci sono. */
+  function read(text, now = NOW, lists = LISTS) {
+    const said = nlp.parseTaskText(text, now, { lists });
     return [said.title, [said.date && dayText(said.date), said.time].filter(Boolean).join(' ')]
-      .concat(said.duration || [], said.repeat ? repeat.label(said.repeat) : [], said.alert ? alertText(said.alert) : []);
+      .concat(said.duration || [], said.repeat ? repeat.label(said.repeat) : [], said.alert ? alertText(said.alert) : [], said.list ? 'lista ' + said.list : []);
   }
 
   const phrases = []; // tutte le frasi delle tabelle, per le prove in fondo
 
-  /** Una riga: [frase, titolo, giorno e ora, minuti, ripetizione, avviso]; gli ultimi tre solo se ci sono. */
+  /** Una riga: [frase, titolo, giorno e ora, minuti, ripetizione, avviso, lista]; gli ultimi quattro solo se ci sono. */
   function table(name, rows) {
     rows.forEach(([text]) => phrases.push(text));
     test('Frasi: ' + name, () => rows.forEach(([text, ...expected]) => assertEqual(read(text), expected, '«' + text + '»')));
@@ -761,6 +765,179 @@ table('gli avvisi, gli esempi di P-011 per il passo 11.3', [
 
   test('Frasi: quello che non è un giorno né un\'ora resta scritto com\'è, senza una parola in meno', () => {
     SAME.forEach(text => assertEqual(read(text), [utils.capitalize(text), ''], '«' + text + '»'));
+  });
+
+  /* ---------- Le liste (P-013, passo 13.3) ---------- */
+
+  const everyday = phrases.concat(SAME); // le frasi fin qui, che non dicono nessuna lista
+
+  test('Frasi: con le liste, senza, o con altre, chi non ne dice una ha la stessa attività di sempre', () => everyday.forEach(text => {
+    const alone = nlp.parseDetails(text, NOW);
+    assertEqual(nlp.parseDetails(text, NOW, { lists: LISTS }), alone, '«' + text + '»');
+    assertEqual(alone.list, null, '«' + text + '»');
+  }));
+
+  table('gli esempi di P-013 per le liste', [
+    ['comprare il latte nella lista Spesa', 'Comprare il latte', '', 'lista Spesa'],
+    ['aggiungi alla lista della spesa il latte', 'Latte', '', 'lista Spesa'],
+    ['lista lavoro chiamare Rossi', 'Chiamare Rossi', '', 'lista Lavoro'],
+    ['#lavoro chiamare Rossi', 'Chiamare Rossi', '', 'lista Lavoro'],
+    ['chiamare Rossi #lavoro domani alle 10', 'Chiamare Rossi', '30/10 10:00', 'lista Lavoro'],
+  ]);
+
+  table('le liste, in tutti i modi in cui si dicono', [
+    ['chiamare Rossi nella lista lavoro', 'Chiamare Rossi', '', 'lista Lavoro'],
+    ['chiamare Rossi nella lista del lavoro', 'Chiamare Rossi', '', 'lista Lavoro'],
+    ['chiamare Rossi nella mia lista di lavoro', 'Chiamare Rossi', '', 'lista Lavoro'],
+    ['nella lista per il lavoro chiamare Rossi', 'Chiamare Rossi', '', 'lista Lavoro'],
+    ['nella lista per l\'università iscriversi all\'esame', 'Iscriversi all\'esame', '', 'lista Università'],
+    ['iscriversi all\'esame, lista dell\'universita', 'Iscriversi all\'esame', '', 'lista Università'],
+    ['latte sulla lista della spesa', 'Latte', '', 'lista Spesa'],
+    ['latte dentro la lista spesa', 'Latte', '', 'lista Spesa'],
+    ['latte in lista spesa', 'Latte', '', 'lista Spesa'],
+    ['latte lista spesa', 'Latte', '', 'lista Spesa'],
+    ['latte, lista spesa', 'Latte', '', 'lista Spesa'],
+    ['latte (lista spesa)', 'Latte', '', 'lista Spesa'],
+    ['latte (nella lista «Spesa»)', 'Latte', '', 'lista Spesa'],
+    ['«lista spesa» latte', 'Latte', '', 'lista Spesa'],
+    ['lista spesa: latte e uova', 'Latte e uova', '', 'lista Spesa'],
+    ['nella lista «Spesa» latte', 'Latte', '', 'lista Spesa'],
+    ['nella lista "Spesa" latte', 'Latte', '', 'lista Spesa'],
+    ['nella lista: spesa, latte', 'Latte', '', 'lista Spesa'],
+    ['latte #spesa', 'Latte', '', 'lista Spesa'],
+    ['latte # spesa', 'Latte', '', 'lista Spesa'],
+    ['#Spesa: latte', 'Latte', '', 'lista Spesa'],
+    ['latte hashtag spesa', 'Latte', '', 'lista Spesa'],
+    ['pere lista spesa', 'Pere', '', 'lista Spesa'],
+    ['comprare carne lista spesa', 'Comprare carne', '', 'lista Spesa'],
+    ['comprare 3 torte lista spesa', 'Comprare 3 torte', '', 'lista Spesa'],
+    ['chiamare Carla lista casa', 'Chiamare Carla', '', 'lista Casa'],
+    ['visita dal dottore lista casa', 'Visita dal dottore', '', 'lista Casa'],
+    ['corriere lista lavoro', 'Corriere', '', 'lista Lavoro'],
+  ]);
+
+  table('le liste, con il giorno, l\'ora, i minuti, le ripetizioni e gli avvisi', [
+    ['domani alle 10 chiamare Rossi nella lista lavoro', 'Chiamare Rossi', '30/10 10:00', 'lista Lavoro'],
+    ['nella lista lavoro domani alle 10 chiamare Rossi', 'Chiamare Rossi', '30/10 10:00', 'lista Lavoro'],
+    ['domani nella lista lavoro alle 10 chiamare Rossi', 'Chiamare Rossi', '30/10 10:00', 'lista Lavoro'],
+    ['riunione con Sara lista lavoro venerdì alle 15 un\'ora', 'Riunione con Sara', '30/10 15:00', 60, 'lista Lavoro'],
+    ['ogni lunedì lista lavoro mandare il report', 'Mandare il report', '02/11', 'Ogni lunedì', 'lista Lavoro'],
+    ['nella lista casa bolletta il 15 novembre alle 10, avvisami il giorno prima', 'Bolletta', '15/11 10:00', 'un giorno prima', 'lista Casa'],
+    ['ricordami di comprare il latte domani nella lista della spesa', 'Comprare il latte', '30/10', 'lista Spesa'],
+    ['nella lista casa cena alle 8', 'Cena', '29/10 20:00', 'lista Casa'],
+    ['nella lista weekend domani controllare le gomme', 'Controllare le gomme', '30/10', 'lista Weekend'],
+    ['nel weekend controllare le gomme', 'Controllare le gomme', '31/10'],
+  ]);
+
+  table('i nomi delle liste: vince il più lungo, e i segni si possono non dire', [
+    ['chiudere il gas nella lista casa al mare', 'Chiudere il gas', '', 'lista Casa al mare'],
+    ['chiudere il gas nella lista casa', 'Chiudere il gas', '', 'lista Casa'],
+    ['#casaalmare chiudere il gas', 'Chiudere il gas', '', 'lista Casa al mare'],
+    ['#casa-al-mare chiudere il gas', 'Chiudere il gas', '', 'lista Casa al mare'],
+    ['#casa_al_mare chiudere il gas', 'Chiudere il gas', '', 'lista Casa al mare'],
+    ['iscrizione nella lista corsi & esami', 'Iscrizione', '', 'lista Corsi & esami'],
+    ['iscrizione nella lista corsi e esami', 'Iscrizione', '', 'lista Corsi & esami'],
+    ['iscrizione nella lista corsi esami', 'Iscrizione', '', 'lista Corsi & esami'],
+    ['#corsi&esami iscrizione', 'Iscrizione', '', 'lista Corsi & esami'],
+    ['Calvino, lista libri', 'Calvino', '', 'lista Libri 📚'],
+    ['Calvino, lista libri 📚', 'Calvino', '', 'lista Libri 📚'],
+  ]);
+
+  table('con una lista detta va via anche il verbo che si dice a un assistente', [
+    ['aggiungi il latte alla lista della spesa', 'Latte', '', 'lista Spesa'],
+    ['aggiungi latte e uova alla lista spesa', 'Latte e uova', '', 'lista Spesa'],
+    ['aggiungi alla mia lista della spesa il latte', 'Latte', '', 'lista Spesa'],
+    ['aggiungimi le uova alla lista della spesa', 'Uova', '', 'lista Spesa'],
+    ['metti il latte nella lista della spesa', 'Latte', '', 'lista Spesa'],
+    ['mettimi il latte nella lista della spesa', 'Latte', '', 'lista Spesa'],
+    ['metti il latte sulla lista della spesa per domani', 'Latte', '30/10', 'lista Spesa'],
+    ['segna il latte nella lista della spesa', 'Latte', '', 'lista Spesa'],
+    ['scrivi nella lista della spesa latte', 'Latte', '', 'lista Spesa'],
+    ['puoi aggiungere il latte alla lista della spesa?', 'Latte', '', 'lista Spesa'],
+    ['ok aura, aggiungi il latte alla lista della spesa', 'Latte', '', 'lista Spesa'],
+    ['aggiungi lista lavoro chiamare Rossi', 'Chiamare Rossi', '', 'lista Lavoro'],
+    ['metti in ordine il garage nella lista casa', 'Metti in ordine il garage', '', 'lista Casa'],
+    ['metti via i giochi nella lista casa', 'Metti via i giochi', '', 'lista Casa'],
+    ['inserire i dati nella lista lavoro', 'Inserire i dati', '', 'lista Lavoro'],
+    ['scrivi la relazione nella lista lavoro', 'Scrivi la relazione', '', 'lista Lavoro'],
+  ]);
+
+  table('quando la cosa da fare è la lista, le parole restano nel titolo', [
+    ['fare la lista della spesa', 'Fare la lista della spesa', ''],
+    ['fare lista spesa', 'Fare lista spesa', ''],
+    ['domani fare la lista della spesa', 'Fare la lista della spesa', '30/10'],
+    ['ricordami di fare lista spesa', 'Fare lista spesa', ''],
+    ['andare a fare lista spesa', 'Andare a fare lista spesa', ''],
+    ['stampa lista lavoro', 'Stampa lista lavoro', ''],
+    ['prepara lista spesa', 'Prepara lista spesa', ''],
+    ['controllare la lista lavoro', 'Controllare la lista lavoro', ''],
+    ['dalla lista casa togliere la lampadina', 'Dalla lista casa togliere la lampadina', ''],
+    ['mettersi in lista per la casa', 'Mettersi in lista per la casa', ''],
+    ['la mia lista lavoro', 'La mia lista lavoro', ''],
+    ['fare la lista della spesa nella lista casa', 'Fare la lista della spesa', '', 'lista Casa'],
+  ]);
+
+  table('una lista che non c\'è, o il suo nome da solo, non toglie niente', [
+    ['latte nella lista viaggio', 'Latte nella lista viaggio', ''],
+    ['comprare il pane nella lista vacanze', 'Comprare il pane nella lista vacanze', ''],
+    ['aggiungi il latte alla lista viaggio', 'Aggiungi il latte alla lista viaggio', ''],
+    ['lista invitati chiamare Rossi', 'Lista invitati chiamare Rossi', ''],
+    ['#idea scrivere un libro', '#idea scrivere un libro', ''],
+    ['lavoro da finire', 'Lavoro da finire', ''],
+    ['portare la spesa a casa', 'Portare la spesa a casa', ''],
+    ['nella lista chiamare Rossi', 'Nella lista chiamare Rossi', ''],
+    ['nella lista casale chiamare Rossi', 'Nella lista casale chiamare Rossi', ''],
+    ['fattura #12 lavoro', 'Fattura #12 lavoro', ''],
+  ]);
+
+  test('Frasi: solo la lista, senza altro', () => {
+    assertEqual(read('lista della spesa'), ['Lista della spesa', '', 'lista Spesa'], 'è lei la cosa da fare');
+    assertEqual(read('lista della spesa domani alle 10'), ['Lista della spesa', '30/10 10:00', 'lista Spesa']);
+    ['nella lista spesa', 'aggiungi alla lista della spesa', '#spesa', 'ricordami nella lista spesa'].forEach(text =>
+      assertEqual(read(text), ['', '', 'lista Spesa'], '«' + text + '»: manca che cosa'));
+    assertEqual(read('domani nella lista spesa'), ['', '30/10', 'lista Spesa']);
+  });
+
+  test('Frasi: con due liste vale la prima, e l\'altra resta scritta', () => {
+    assertEqual(read('latte nella lista spesa e nella lista casa'), ['Latte e nella lista casa', '', 'lista Spesa']);
+    assertEqual(read('#lavoro #casa chiamare Rossi'), ['#casa chiamare Rossi', '', 'lista Lavoro']);
+  });
+
+  test('Frasi: i nomi delle liste che cominciano come una frase, le emoji e gli altri alfabeti', () => {
+    const inList = (text, name) => assertEqual(read(text, NOW, listsOf([name])), ['Latte', '', 'lista ' + name], '«' + text + '»');
+    ['latte nella lista della spesa', 'latte nella lista spesa', 'latte nella lista «Lista della spesa»', '#spesa latte'].forEach(text => inList(text, 'Lista della spesa'));
+    ['latte nella lista la spesa', 'latte nella lista spesa', 'latte nella lista della spesa'].forEach(text => inList(text, 'La spesa'));
+    ['latte nella lista per Luca', 'latte lista «Per Luca»'].forEach(text => inList(text, 'Per Luca'));
+    ['latte nella lista 🎁', '#🎁 latte'].forEach(text => inList(text, '🎁'));
+    ['latte nella lista C++', 'latte nella lista c++'].forEach(text => inList(text, 'C++'));
+    inList('latte nella lista domani', 'Domani');
+    inList('latte nella lista покупки', 'Покупки');
+    inList('latte nella lista 10 minuti', '10 minuti');
+    assertEqual(read('latte nella lista (a|b)*', NOW, listsOf(['(a|b)*'])), ['Latte', '', 'lista (a|b)*'], 'i segni di uno schema sono segni');
+  });
+
+  test('Frasi: una domanda su una lista, o un\'attività da spostare in una lista, si capisce senza il server', () => {
+    const name = id => LISTS.find(list => list.id === id).name;
+    /** «Lavoro domani» per una domanda, «→ Casa: il dentista» per uno spostamento; null per tutte le altre frasi. */
+    const intent = text => {
+      const said = nlp.listIntent(text, NOW, LISTS);
+      if (!said) return null;
+      if (said.kind === 'ask') return [name(said.list), said.date && dayText(said.date), said.plain && 'e basta'].filter(Boolean).join(' ');
+      return '→ ' + name(said.list) + ': ' + [said.about, said.date && dayText(said.date), !said.firm && 'o nuova', said.all && 'tutte'].filter(Boolean).join(', ');
+    };
+    const each = (texts, expected) => texts.forEach(text => assertEqual(intent(text), expected, '«' + text + '»'));
+    each(['che cosa ho nella lista Lavoro?', 'cosa c\'è nella lista lavoro', 'mostrami la lista lavoro', 'fammi vedere la lista lavoro', 'leggimi la lista di lavoro per favore',
+      'quante cose ho ancora nella lista lavoro?', 'e nella lista lavoro?', 'nella lista lavoro?', 'lista lavoro?', 'allora, cosa ho nella lista lavoro?', 'ok Aura, apri la lista lavoro'], 'Lavoro');
+    each(['cosa devo fare domani nella lista lavoro', 'che cosa ho nella lista lavoro domani?', 'e domani nella lista lavoro?'], 'Lavoro 30/10');
+    each(['lista della spesa', 'la lista della spesa', '#spesa'], 'Spesa e basta');
+    each(['sposta il dentista nella lista Casa', 'puoi spostare il dentista nella lista casa?', 'spostami il dentista nella lista casa', 'ok aura, per favore sposta il dentista nella lista casa',
+      'sposta nella lista casa il dentista', 'trasferisci il dentista nella lista casa, grazie', 'sposta il dentista nella lista casa per favore'], '→ Casa: il dentista');
+    each(['sposta il dentista di domani nella lista casa'], '→ Casa: il dentista, 30/10');
+    each(['metti il dentista nella lista casa'], '→ Casa: il dentista, o nuova');
+    each(['spostalo nella lista casa', 'mettila nella lista casa', 'anzi, spostalo nella lista casa', 'no, nella lista casa', 'nella lista casa', 'puoi metterlo nella lista casa?'], '→ Casa: ');
+    each(['mettili nella lista casa', 'spostale nella lista casa'], '→ Casa: tutte');
+    each(['aggiungi il latte alla lista della spesa', 'nella lista lavoro chiamare Rossi', 'togli il latte dalla lista della spesa', 'fare la lista della spesa domani', 'quanto è lunga la lista della spesa?',
+      'sposta tutte le cose della lista lavoro a domani', 'il latte nella lista casa?', 'cosa ho alle 15 nella lista lavoro?', 'che cosa ho nella lista viaggio?', 'sposta il dentista a domani', ''], null);
   });
 
   /* ---------- Tutte le ore, tutti i giorni ---------- */

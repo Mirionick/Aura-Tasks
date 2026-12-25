@@ -1,8 +1,8 @@
-# Le liste (passi 13.1 e 13.2 realizzati, gratuite; da provare sull'iPhone)
+# Le liste (passi 13.1, 13.2 e 13.3 realizzati, gratuite; da provare sull'iPhone)
 
-Passi 13.1 e 13.2 di [P-013](../../docs/proposte/P-013.md): «Casa», «Lavoro», quelle che si vogliono, ognuna con il suo colore; e con un tocco Focus e Agenda fanno vedere solo quella. Sono facoltative: per chi non le usa Aura è quella di prima, con una riga in più nel foglio dell'attività e una nelle Impostazioni.
+Passi 13.1, 13.2 e 13.3 di [P-013](../../docs/proposte/P-013.md): «Casa», «Lavoro», quelle che si vogliono, ognuna con il suo colore; con un tocco Focus e Agenda fanno vedere solo quella; e la lista si può dire nella frase, anche a Siri. Sono facoltative: per chi non le usa Aura è quella di prima, con una riga in più nel foglio dell'attività e una nelle Impostazioni.
 
-Regole pure in `js/lists.js` (`Aura.lists`), con i test in `tests/lists.test.js`; la pagina in `js/ui-lists.js` (`Aura.listsUI`) e, per «Una lista alla volta», in `js/ui-list-filter.js` (`Aura.listFilterUI`), con i test in `tests/ui-lists.test.js` e `tests/ui-list-filter.test.js`. Le liste nelle frasi (13.3) arrivano con il passo dopo.
+Regole pure in `js/lists.js` (`Aura.lists`), con i test in `tests/lists.test.js`; la pagina in `js/ui-lists.js` (`Aura.listsUI`) e, per «Una lista alla volta», in `js/ui-list-filter.js` (`Aura.listFilterUI`), con i test in `tests/ui-lists.test.js` e `tests/ui-list-filter.test.js`. Le frasi le capiscono `js/nlp.js` e `js/assistant.js` («Le liste nelle frasi»).
 
 ## Che cosa è una lista
 - **Un nome**, fino a 24 caratteri, e **uno di otto colori**: rosso, arancio, oro, verde, acqua, blu, viola, rosa.
@@ -62,6 +62,22 @@ Sul computer, con il mouse, una card dell'Agenda, di Focus o di «La tua giornat
 ### «Cerca»
 Trova anche il nome di una lista, e nel risultato si legge quale ([cerca.md](cerca.md)).
 
+## Le liste nelle frasi
+Passo 13.3. «Comprare il latte nella lista Spesa», «aggiungi alla lista della spesa il latte», «lista lavoro chiamare Rossi», «chiamare Rossi #lavoro»: si dice la lista, e l'attività ci va da sola. Vale in «Scrivi in una frase», con Siri, per quello che arriva da Claude o da un'altra app, e per quello che si scrive o si dice ad Aura. Tutte le forme sono in [linguaggio-naturale.md](linguaggio-naturale.md), «Lista».
+
+- **Solo le liste che ci sono.** Maiuscole, accenti e segni non contano, e un'emoji in fondo al nome si può lasciare fuori. Se la lista non c'è, le parole restano nel titolo, intere.
+- **Nel foglio** la riga «Capito: …» la dice («Capito: Domani · lista «Casa»»), e «Lista» la mostra già scelta. La lista detta vale più di quella scelta in Focus; tolte le parole torna quella di prima; una scelta a mano dopo la frase resta.
+- **Quando la lista è la cosa da fare** le parole restano: «fare la lista della spesa», «stampa lista lavoro». «Lista della spesa», e basta, è un'attività di «Spesa».
+- **Come si scopre**: l'esempio nel campo vuoto a volte è «latte nella lista Spesa», solo per chi ha una delle liste pronte; e in «Le tue liste» una riga lo ricorda, con il nome della prima: «In una frase, anche con Siri, basta dire «nella lista Casa».»
+
+### Dette ad Aura
+Scritte nel foglio «Aura», a voce o con «Ehi Siri, Aura» quando l'assistente è acceso. **Le capisce l'app**, e il nome della lista non va al server ([assistente.md](assistente.md), «Liste»).
+- **«Che cosa ho nella lista Lavoro?»**, «mostrami la lista della spesa», «e nella lista casa?»: Aura risponde subito, senza server e senza quota. «In «Lavoro» hai 7 attività da fare:», le prime cinque nell'ordine di Focus, «e altre 2», e «Mostra in Focus», che sceglie quella lista. Con un giorno («che cosa devo fare oggi nella lista casa?») solo quelle di quel giorno; con «oggi» anche quelle in ritardo.
+- **«Sposta il dentista nella lista Casa»**, «spostalo nella lista casa», «no, nella lista casa»: cambia solo la lista, con i permessi di sempre («Cambiare da solo») e «Annulla». Se le attività possono essere più di una, Aura chiede quale, al massimo con tre domande: «Sposto «Riunione con Luca» (oggi alle 11:00) in «Casa»?».
+- **«Metti il latte nella lista Spesa»** sposta «Comprare il latte» se c'è già; altrimenti è un'attività nuova.
+- **Un'attività nuova o cambiata** («chiamare Rossi domani alle 10 nella lista lavoro», «sposta il dentista a venerdì nella lista casa»): giorno e ora come sempre, la lista la mette l'app.
+- **Da Siri** una risposta apre il foglio «Aura». Se Aura non trova l'attività di cui si parla, si apre «Nuova attività», e niente si perde.
+
 ## Dati
 - **`lists`**, accanto a `rewards`: `{ id, name, color, createdAt }`. **`list`** nell'attività: l'id della sua lista. La versione resta la 9: chi non ha liste ha gli stessi dati di prima, e una versione di prima dell'app conserva tutte e due le cose senza capirle.
 - **Eliminare una lista non tocca le attività**, che tengono il suo id: senza la lista non dice più niente. Così «Annulla» è una modifica sola, e un altro dispositivo ne riceve una sola.
@@ -74,22 +90,25 @@ Trova anche il nome di una lista, e nel risultato si legge quale ([cerca.md](cer
 - Vanno nel backup ([backup.md](backup.md)), e il riepilogo dice quante sono: «12 attività · 340 punti · 3 liste».
 - **Sincronizzazione** ([sincronizzazione.md](sincronizzazione.md)): un tipo di record in più, `list`, che si unisce campo per campo; tra una modifica e una cancellazione vince la cancellazione. Il server lo accetta dalla prossima pubblicazione, la stessa che la sincronizzazione aspetta già.
 - **All'assistente non vanno mai**, e nemmeno alle notifiche. Il foglio «Privacy» lo dice. Con una lista scelta la proposta dell'assistente all'apertura riceve solo le attività di quella, e quella al suo momento: meno di prima, e sempre senza il nome della lista.
+- **Da una frase il nome si toglie prima di mandarla**: di «comprare il latte nella lista Spesa» al server dell'assistente arriva «comprare il latte», e nella memoria breve pure. Resta solo quando la lista è la cosa da fare («fare la lista della spesa»). L'elenco «Cosa ha fatto l'assistente», che sta sul telefono, tiene la frase com'è stata detta. Come per tutte le frasi, la registrazione di quello che si dice a voce va al server per essere trascritta, e una frase detta a Siri passa dalla casella ([promemoria-e-siri.md](promemoria-e-siri.md)).
 
 ## Accessibilità
 - I colori hanno almeno 3:1 su ogni superficie dove stanno: da 3,09:1 nel tema chiaro e da 6,15:1 in quello scuro. Le scritte non prendono mai il colore della lista.
 - Gli otto colori sono pulsanti di opzione con il loro nome: la tastiera li scorre con le frecce, e il lettore dello schermo legge «Arancio, 2 di 8».
 - La lista scelta nel foglio e quella appena creata tengono il fuoco; dopo «Elimina lista» va a «Nuova lista».
 - **I pulsanti di «Una lista alla volta»** dicono quante attività hanno e se sono scelti: «Lavoro, 4 da fare», premuto. Con la tastiera si scorrono con Tab, Spazio sceglie e il fuoco resta lì; dopo «Mostra tutte», che sparisce, va su «Tutte». Nella barra laterale il numero e il bordo dicono quello che dice il colore.
+- **Le risposte di Aura su una lista** sono un elenco vero, che il lettore dello schermo legge quando arriva. Dopo «Sposta», «Aggiungi» o «No» il fuoco della tastiera resta sulla riga: su «Annulla», o su quello che è successo.
 - Aree di tocco di almeno 44 px, con ogni misura del testo; nella barra laterale, con il solo mouse, 38.
 
 ## Test
 - `tests/lists.test.js` (30): nomi e pulizia, limiti, aggiungere, cambiare, eliminare e «Annulla», il campo dell'attività con completamento e «Salta questa volta», il recupero, i conteggi, le frasi, l'unione della sincronizzazione, i backup; con una lista scelta che cosa si vede, i pulsanti, le frasi, un'attività portata su una lista.
 - `tests/ui-lists.test.js` (13): la riga con e senza liste, la lista che nasce salvando, venti liste, i due fogli, il colore che segue il nome, «Annulla», una lista sparita intanto, la card, la lista scelta già proposta in un'attività nuova.
 - `tests/ui-list-filter.test.js` (6): la riga del telefono e la barra laterale, il passaggio da una all'altra, il fuoco che resta sulla sua lista, la riga che parte dalla lista scelta, quante restano fuori.
+- **Le frasi**: `tests/nlp-frasi.test.js` e `nlp.test.js` (ogni modo di dire una lista, quello che resta nel titolo, le domande e gli spostamenti), `phrase.test.js` (frasi, testi condivisi, esempio), `assistant.test.js` (che cosa parte, le risposte, quale attività si sposta, i permessi, le frasi di Aura) e `ui-assistant.test.js` (il foglio «Aura», Siri, «Annulla», il fuoco, il nome della lista che non va al server).
 - **Con una lista scelta** anche `tests/agenda.test.js`, `suggest.test.js`, `search.test.js` e `core.test.js` (le regole), `tests/ui-agenda.test.js` (mese, settimana, «La tua giornata» intera, le card trascinate su una lista), `ui-assistant.test.js` (i nomi delle liste non vanno al server) e `ui-search.test.js`.
 - **Server** (`server/test/`): il tipo `list`; la stessa lista creata su due telefoni senza internet, nome e colore cambiati in due posti, la volta dopo nata da una versione di prima; e la prova di convergenza, con liste create, cambiate ed eliminate a caso su tre dispositivi.
-- **Nel browser** (Chromium 158 con Playwright 1.63, orologio finto, giovedì 17 dicembre 2026). Passo 13.1: 94 controlli al telefono e 94 al computer su che cosa succede; 266 tra 320 e 1920 px, con il testo a 17, 23 e 28 px e i nomi di 24 lettere, su che cosa si vede; 41 con axe-core e la sola tastiera. Passo 13.2: 81 al telefono e 119 al computer; 320 tra 320 e 1440 px con il testo a 17, 21, 23 e 28 px, anche con venti liste; 31 con axe-core e la sola tastiera.
-- **Per chi non ha liste** le schermate sono identiche a quelle della versione 64, pixel per pixel, tolte le due righe nuove: 96 su 96, a 320, 390, 768 e 1280 px nei due temi. In più il foglio «Backup dei dati» nomina le liste. Con il passo 13.2 non cambia niente: 96 su 96 uguali alla versione 65.
+- **Nel browser** (Chromium 158 con Playwright 1.63, orologio finto, giovedì 17 dicembre 2026). Passo 13.1: 94 controlli al telefono e 94 al computer su che cosa succede; 266 tra 320 e 1920 px, con il testo a 17, 23 e 28 px e i nomi di 24 lettere, su che cosa si vede; 41 con axe-core e la sola tastiera. Passo 13.2: 81 al telefono e 119 al computer; 320 tra 320 e 1440 px con il testo a 17, 21, 23 e 28 px, anche con venti liste; 31 con axe-core e la sola tastiera. Passo 13.3: 61 sulle frasi nel foglio e 47 su quelle dette ad Aura e a Siri, al telefono e al computer; 320 tra 320 e 1440 px con il testo a 17, 23 e 28 px; 13 con axe-core e la sola tastiera.
+- **Per chi non ha liste** le schermate sono identiche a quelle della versione 64, pixel per pixel, tolte le due righe nuove: 96 su 96, a 320, 390, 768 e 1280 px nei due temi. In più il foglio «Backup dei dati» nomina le liste. Con il passo 13.2 non cambia niente: 96 su 96 uguali alla versione 65; e così con il 13.3 rispetto alla 66.
 
 ## Da provare sull'iPhone
 1. «+ Nuova attività», «Lista», «Casa»: sulla card il cerchio arancio e il nome.
@@ -97,4 +116,7 @@ Trova anche il nome di una lista, e nel risultato si legge quale ([cerca.md](cer
 3. Una ripetizione in una lista: completandola, anche la prossima è lì.
 4. In Focus, un tocco su «Casa» nella riga dei pulsanti: restano solo le sue attività, e in fondo quante restano fuori. Nell'Agenda «Casa» è già scelta.
 5. Con «Casa» scelta, «+ Nuova attività»: la lista è già «Casa». Mettendola in «Lavoro», l'avviso dice dov'è e «Mostra» la trova.
-6. Sul computer: una card trascinata su una lista della barra laterale, e «Annulla».
+6. In «Scrivi in una frase», «comprare il latte nella lista casa»: la riga dice «Capito: lista «Casa»», e nel titolo resta «Comprare il latte».
+7. «Ehi Siri, Aura», «chiamare il medico domani nella lista casa»: aprendo Aura l'attività è in «Casa».
+8. Con l'assistente acceso, nel foglio «Aura»: «che cosa ho nella lista casa?» e «Mostra in Focus»; poi «sposta il medico nella lista lavoro».
+9. Sul computer: una card trascinata su una lista della barra laterale, e «Annulla».

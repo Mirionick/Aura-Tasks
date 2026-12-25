@@ -13,17 +13,17 @@
   /* ---------- Esempi della tabella di docs/linguaggio-naturale.md ---------- */
 
   test('nlp: gli esempi di docs/linguaggio-naturale.md', () => {
-    assertEqual(parse('domani chiamare il dentista 10 min'), { title: 'Chiamare il dentista', duration: 10, energy: null, date: '2026-10-30', time: null, repeat: null, alert: null });
-    assertEqual(parse('palestra 1h energia alta venerdì'), { title: 'Palestra', duration: 60, energy: 'high', date: '2026-10-30', time: null, repeat: null, alert: null });
-    assertEqual(parse('rispondere alle email mezz\'ora facile'), { title: 'Rispondere alle email', duration: 30, energy: 'low', date: null, time: null, repeat: null, alert: null });
-    assertEqual(parse('studiare storia un\'ora e mezza il 15/11'), { title: 'Studiare storia', duration: 90, energy: null, date: '2026-11-15', time: null, repeat: null, alert: null });
-    assertEqual(parse('comprare il pane'), { title: 'Comprare il pane', duration: null, energy: null, date: null, time: null, repeat: null, alert: null });
+    assertEqual(parse('domani chiamare il dentista 10 min'), { title: 'Chiamare il dentista', duration: 10, energy: null, date: '2026-10-30', time: null, repeat: null, alert: null, list: null });
+    assertEqual(parse('palestra 1h energia alta venerdì'), { title: 'Palestra', duration: 60, energy: 'high', date: '2026-10-30', time: null, repeat: null, alert: null, list: null });
+    assertEqual(parse('rispondere alle email mezz\'ora facile'), { title: 'Rispondere alle email', duration: 30, energy: 'low', date: null, time: null, repeat: null, alert: null, list: null });
+    assertEqual(parse('studiare storia un\'ora e mezza il 15/11'), { title: 'Studiare storia', duration: 90, energy: null, date: '2026-11-15', time: null, repeat: null, alert: null, list: null });
+    assertEqual(parse('comprare il pane'), { title: 'Comprare il pane', duration: null, energy: null, date: null, time: null, repeat: null, alert: null, list: null });
   });
 
   /* ---------- Orari ---------- */
 
   test('nlp: "domani alle 10 dentista"', () => {
-    assertEqual(parse('domani alle 10 dentista'), { title: 'Dentista', duration: null, energy: null, date: '2026-10-30', time: '10:00', repeat: null, alert: null });
+    assertEqual(parse('domani alle 10 dentista'), { title: 'Dentista', duration: null, energy: null, date: '2026-10-30', time: '10:00', repeat: null, alert: null, list: null });
   });
 
   test('nlp: dalle 1 alle 7 senza "mattina" si intende il pomeriggio', () => {
@@ -65,7 +65,7 @@
   });
 
   test('nlp: un numero che fa parte del titolo non è una durata', () => {
-    assertEqual(parse('leggere 2 capitoli'), { title: 'Leggere 2 capitoli', duration: null, energy: null, date: null, time: null, repeat: null, alert: null });
+    assertEqual(parse('leggere 2 capitoli'), { title: 'Leggere 2 capitoli', duration: null, energy: null, date: null, time: null, repeat: null, alert: null, list: null });
   });
 
   test('nlp: con più durate vale la prima', () => {
@@ -109,8 +109,8 @@
   });
 
   test('nlp: testo vuoto e accenti nel titolo', () => {
-    assertEqual(parse(''), { title: '', duration: null, energy: null, date: null, time: null, repeat: null, alert: null });
-    assertEqual(parse('   '), { title: '', duration: null, energy: null, date: null, time: null, repeat: null, alert: null });
+    assertEqual(parse(''), { title: '', duration: null, energy: null, date: null, time: null, repeat: null, alert: null, list: null });
+    assertEqual(parse('   '), { title: '', duration: null, energy: null, date: null, time: null, repeat: null, alert: null, list: null });
     assertEqual(pick('comprare caffè e però domani', ['title', 'date']), ['Comprare caffè e però', '2026-10-30']);
     assertEqual(pick('Città: prenotare hôtel venerdì', ['title']), ['Città: prenotare hôtel']);
   });
@@ -120,7 +120,7 @@
   test('nlp: «ogni …» e «tutti i giorni» danno la regola; il primo giorno è il primo della regola da oggi', () => {
     // Adesso è giovedì 29/10/2026 alle 9:00.
     assertEqual(parse('palestra ogni lunedì e giovedì alle 18'),
-      { title: 'Palestra', duration: null, energy: null, date: '2026-10-29', time: '18:00', repeat: { every: 'week', days: [1, 4] }, alert: null },
+      { title: 'Palestra', duration: null, energy: null, date: '2026-10-29', time: '18:00', repeat: { every: 'week', days: [1, 4] }, alert: null, list: null },
       'l\'esempio di P-005: oggi è giovedì e le 18 non sono passate');
     assertEqual(pick('meditare ogni giorno alle 7 di mattina', ['title', 'date', 'time', 'repeat']),
       ['Meditare', '2026-10-30', '07:00', { every: 'day' }], 'le 7 sono passate: da domani');
