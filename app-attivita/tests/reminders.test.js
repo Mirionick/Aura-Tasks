@@ -663,9 +663,20 @@
   test('casella: l\'intestazione del foglio dice da dove viene la frase', () => {
     assertEqual(R.inboxLabel({ source: 'siri' }, 1, 1), 'Da Siri');
     assertEqual(R.inboxLabel({ source: 'claude' }, 1, 1), 'Da Claude');
-    assertEqual(R.inboxLabel({ source: 'claude' }, 1, 3), 'Da Claude · 1 di 3');
-    assertEqual(R.inboxLabel({ source: 'siri' }, 2, 3), 'Da Siri · 2 di 3');
+    assertEqual(R.inboxLabel({ source: 'claude' }, 1, 3), 'Da Claude\u00a0· 1\u00a0di\u00a03');
+    assertEqual(R.inboxLabel({ source: 'siri' }, 2, 3), 'Da Siri\u00a0· 2\u00a0di\u00a03');
     assertEqual(R.inboxLabel({}, 1, 1), 'Da Siri', 'senza origine: Siri, come prima');
+  });
+
+  test('casella: una frase detta un altro giorno dice quando, perché il suo «domani» si conta da lì', () => {
+    const now = new Date(2026, 9, 30, 0, 20).getTime();
+    const label = (createdAt, extra) => R.inboxLabel({ source: 'siri', createdAt, ...extra }, 1, 1, now);
+    assertEqual(label(now - 5 * 60 * 1000), 'Da Siri', 'cinque minuti fa, dopo la mezzanotte');
+    assertEqual(label(new Date(2026, 9, 29, 23, 50).getTime()), 'Da Siri, ieri alle 23:50', 'mezz\'ora fa, ma era ieri');
+    assertEqual(label(new Date(2026, 9, 26, 8, 5).getTime(), { source: 'claude' }), 'Da Claude, lun 26 ott alle 08:05');
+    assertEqual(R.inboxLabel({ source: 'siri', createdAt: new Date(2026, 9, 29, 22, 15).getTime() }, 1, 2, now), 'Da Siri, ieri alle 22:15\u00a0· 1\u00a0di\u00a02');
+    assertEqual([label(0), label(undefined), label(now + 60000)], ['Da Siri', 'Da Siri', 'Da Siri'], 'non si sa quando, o l\'orologio è indietro');
+    assertEqual([R.saidAt({ createdAt: now - 1 }, now), R.saidAt({ createdAt: now + 1 }, now), R.saidAt({}, now), R.saidAt(null, now)], [now - 1, now, now, now]);
   });
 
   test('casella: al massimo 30 frasi in coda', () => {

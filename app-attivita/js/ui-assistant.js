@@ -706,7 +706,7 @@
         continue;
       }
       const origin = item.source === 'claude' ? 'claude' : 'siri';
-      const at = item.createdAt > 0 && item.createdAt <= Date.now() ? item.createdAt : Date.now();
+      const at = R.saidAt(item, Date.now());
       const choice = ctx.getPrefs().suggest;
       const { payload, refs } = A.buildRequest(ctx.getState().tasks, { kind: 'siri', message: item.text, now: Date.now(), at, context: choice, memory: store.memory });
       const result = await chatCall(payload);

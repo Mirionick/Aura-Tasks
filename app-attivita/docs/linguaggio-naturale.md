@@ -4,6 +4,7 @@
 
 **Interfaccia**
 - In cima al foglio "Nuova attività" c'è il campo **"Scrivi in una frase"**. Mentre scrivi, i campi sotto si compilano e restano modificabili. Una riga dice cosa è stato capito: "Capito: Domani · alle 10:00 · 30 min".
+- Nel campo vuoto c'è un esempio, un altro a ogni apertura del foglio e ogni giorno («Es. tra un'ora lavatrice», «Es. venerdì sera cinema»): fa vedere che cosa si può dire (`Aura.phrase.example()`; P-011, passo 11.1).
 - La frase sovrascrive solo i campi di cui parla. Se modifichi un campo a mano, quella diventa la nuova base.
 - **I link e le frasi lunghe vanno nella nota** (P-010, passo 10.4; vedi [condividi.md](condividi.md)): un indirizzo web esce dal titolo, e un titolo oltre i 120 caratteri si accorcia mentre la frase intera va nella nota. La riga lo dice: "Capito: Domani · link nella nota".
 - **Campo "Ora"**: selettore nativo, più il chip "Nessuna". È spento finché non c'è un giorno, e togliere il giorno svuota l'ora.
@@ -19,61 +20,106 @@
 **Parser**: `Aura.nlp.parseTaskText(testo, adesso)` in `js/nlp.js`. È a regole, offline e senza API.
 - Il foglio la usa attraverso `Aura.phrase.parse()`, che prima toglie i link e poi, se serve, accorcia il titolo: `Aura.nlp` di link e di note non sa niente.
 - Restituisce `{ title, duration, energy, date, time, repeat }`. Un campo non riconosciuto vale `null`, e il titolo vale `''`. `repeat` è la regola delle attività che si ripetono (P-005, passo 5.1; vedi [ripetizioni.md](ripetizioni.md)).
-- `adesso` è **sempre un parametro**: serve per "oggi o domani?". Nei test si usa un adesso fisso: **giovedì 29/10/2026 alle 9:00**.
+- `adesso` è **sempre un parametro**: serve per "oggi o domani?". Nei test si usa un adesso fisso: **giovedì 29/10/2026 alle 9:00**. Per una frase di Siri o di Claude è **quando è stata detta** (`Aura.remote.saidAt()`): «domani», detto ieri sera e aperto stamattina, è oggi. Una ripetizione comincia comunque da oggi.
 - Le parole si riconoscono su una copia minuscola e senza accenti, lunga quanto il testo, così il titolo conserva gli accenti originali.
-- Ordine di lettura: prima l'orario, poi durata, ripetizione, data ed energia. Così "alle 10" non diventa una durata e il "lunedì" di "ogni lunedì" non diventa una data.
+- Ordine di lettura: ripetizione, «dalle… alle…», quello che resta nel titolo, più giorni, «tra un'ora», ora, durata, giorno, energia, parte del giorno da sola. Ogni regola cancella dalla copia il suo pezzo, così quelle dopo non lo leggono più: il «lunedì» di «ogni lunedì» non diventa una data, e «alle 10» non diventa una durata.
+- Gli schemi sono tabelle (`DAY_RULES`, `REPEAT_RULES`, `HELD`, `OPENERS`), con un esempio accanto a ogni riga: per una frase nuova si aggiunge una riga lì e una in `tests/nlp-frasi.test.js`.
+- `Aura.nlp.parseDetails()` dà anche `dateSaid` e `timeSaid`: falsi quando il giorno o l'ora non li ha detti la frase ma li hanno scelti le regole («domani mattina» → 9:00). Servono all'assistente ([assistente.md](assistente.md)).
 - Nelle regex niente lookbehind né gruppi con nome: Safari meno recente non li supporta.
 
-Cosa riconosce:
-- **Orario**:
-  - "alle 10", "alle 10:30", "alle 10.30", "ore 15", "alle ore 9", "all'una", "a mezzogiorno", "a mezzanotte";
-  - "alle 8 di sera", "alle 3 del pomeriggio", "alle 5 di mattina".
-- **Regole sull'orario**:
-  - le ore **dalle 1 alle 7** senza "mattina" si intendono del pomeriggio: "alle 3" → 15:00, "alle 3:30" → 15:30;
-  - dalle 8 in su l'ora resta com'è;
-  - "stasera alle 9" → 21:00;
-  - un orario impossibile, come "alle 25", resta nel titolo;
-  - con un orario ma senza giorno: oggi, oppure domani se a quell'ora siamo già passati (l'ora esatta di adesso conta come passata).
-- **Durata**: "30 min", "30m", "30 minuti", "dieci minuti", "1h", "1 ora", "un'ora", "2 ore", "1h30", "1 ora e mezza", "mezz'ora", "un quarto d'ora", "tre quarti d'ora". Va da 1 a 600 minuti.
-- **Data**:
-  - "oggi", "stamattina" e "stasera" (= oggi), "domani", "dopodomani";
-  - "tra/fra 3 giorni", "tra una settimana";
-  - giorni della settimana ("venerdì", "venerdi", "ven"): sempre il prossimo, escluso oggi. "Venerdì prossimo" è quello della settimana dopo;
-  - "il 15" (il prossimo 15, oggi compreso), "15/11", "15-11-2026", "15 novembre". Senza anno vale la prossima data esistente: il 29/02 diventa il prossimo anno bisestile.
-- **Ripetizione** (P-005, passo 5.1):
-  - "ogni giorno" e "tutti i giorni";
-  - "ogni lunedì", "ogni lunedì e giovedì", "ogni lun, mer e ven": ogni settimana in quei giorni;
-  - "ogni settimana" e "ogni mese": nel giorno della data della frase, o di oggi ("ogni mese il 15" → il 15 di ogni mese);
-  - il giorno diventa il primo della regola da quello della frase in poi (oggi, o domani se l'orario è già passato), compreso;
-  - "ogni tanto" e le altre frasi con "ogni" restano nel titolo.
-- **Energia**:
-  - "energia bassa/media/alta";
-  - "facile", "leggera" e "veloce" → bassa;
-  - "impegnativa", "difficile", "pesante" e "concentrazione" → alta.
-- **Titolo**: il testo che resta, senza le preposizioni rimaste ai bordi ("alle", "il", "per"…), con l'iniziale maiuscola.
+## Che cosa riconosce
+Le frasi come si dicono sono del passo 11.1 di [P-011](../../docs/proposte/P-011.md) (25 dicembre 2026). Tre regole valgono dappertutto:
+- **Quello che Aura non sa tenere resta scritto nel titolo, intero.** Niente sparisce.
+- **Nel dubbio non si tocca.** Se la frase non dice niente di riconoscibile, il titolo è quello che la persona ha scritto, con l'iniziale maiuscola.
+- **La riga «Capito: …» dice tutto prima di salvare**, anche l'ora o il giorno che ha scelto Aura.
 
-**Esempi** (sono anche test, con adesso = giovedì 29/10/2026 alle 9:00):
+**Orario**
+- In cifre: "alle 10", "alle 10:30", "alle 10.30", "alle 1030", "ore 15", "h 10", "domani 14:30 call". Con il punto e senza "alle" solo dopo un giorno o all'inizio ("domani 14.30 call"), perché altrove può essere un prezzo.
+- In lettere: "alle diciotto", "alle otto e venti", "alle 8 e mezza", "alle 5 e un quarto", "alle sei meno dieci", "all'una e tre quarti", "a mezzogiorno e mezzo".
+- Vicino a un'ora: "verso le 9", "entro le 18", "dopo le 18", "alle 9 circa", "alle 9 in punto".
+- **Contato da adesso**: "tra un'ora", "fra mezz'ora", "tra 20 minuti", "tra un'ora e mezza", "entro un'ora". Fino a 10 giorni.
+- **Da quando a quando**: "dalle 15 alle 16:30", "dalle 9 alle 11 di sera", "ore 15-17", "tra le 3 e le 4", "da mezzogiorno alle 2". Dà l'ora e la durata; oltre le 10 ore, il massimo di un'attività, l'intervallo resta nel titolo e vale solo l'inizio.
+- Le ore **dalle 1 alle 7** senza altro si intendono del pomeriggio: "alle 3" → 15:00. Dalle 8 in su restano come sono. Con lo zero davanti ("alle 07:30") sono di mattina.
+- "Di mattina", "del pomeriggio", "di sera", "di notte" le precisano, e così "stasera", "venerdì sera", "ogni mattina": "venerdì sera alle 9" → 21:00.
+- Certe attività dicono da sole a che ora si fanno: "cena", "pizza", "aperitivo", "cinema", "teatro" e "concerto" all'inizio del titolo, e "a cena", "al cinema"… dove capitano, vogliono la sera ("cena alle 8" → 20:00); "sveglia", "svegliare" e "colazione" la mattina ("sveglia alle 7" → 7:00).
+- Con un orario ma senza giorno: oggi, oppure domani se a quell'ora siamo già passati (l'ora esatta di adesso conta come passata). "Oggi alle 9", detto alle 15, sono le 21:00.
+- **La mezzanotte** chiude il giorno di cui si parla: "sabato a mezzanotte" è la notte tra sabato e domenica, quindi domenica alle 0:00. "Sabato notte alle 2" è domenica alle 2:00, "sabato alle 2 di notte" è sabato alle 2:00.
+- Un orario impossibile, come "alle 25", resta nel titolo.
 
-| Testo | Titolo | Durata | Energia | Data | Ora |
+**Le parti del giorno, senza un'ora**: danno un orario, perché senza ora non arriva nessun avviso (P-011, decisione 1).
+
+| | presto, prima | di solito | tarda, tardi |
+|---|---|---|---|
+| mattina | 7:00 | 9:00 | 11:00 |
+| pomeriggio | 14:00 | 15:00 | 18:00 |
+| sera | 19:00 | 20:00 | 22:00 |
+| notte | 23:00 | 23:00 | 23:00 |
+
+- "Domani mattina", "domattina", "sabato sera", "nel primo pomeriggio", "in tarda serata", "la mattina del 23", "il 23 sera", "leggere di sera", "la mattina presto".
+- Se quell'ora di oggi è già passata resta solo il giorno; se la parte del giorno è finita, è quella di domani.
+- "Corso di sera", "crema per la notte", "serata di gala" non sono un orario.
+
+**Durata**: "30 min", "30m", "45'", "dieci minuti", "1h", "un'ora", "un'oretta", "1h30", "1,5 ore", "un'ora e mezza", "due ore e un quarto", "mezz'ora", "tre quarti d'ora", "un paio d'ore". Da 1 a 600 minuti. Le preposizioni se ne vanno con lei: "corsa per 30 minuti al parco" → "Corsa al parco".
+
+**Giorno**
+- "Oggi", "domani", "dopodomani"; "tra 3 giorni", "tra una settimana", "tra due mesi", "tra un anno", "entro 3 giorni".
+- I giorni della settimana ("venerdì", "venerdi", "ven"): sempre il prossimo, escluso oggi. **"Venerdì prossimo" e "venerdì della settimana prossima" sono quelli della settimana prossima**, da lunedì a domenica; "il prossimo venerdì" è il primo che arriva, ma non domani.
+- "Sabato 14", "sabato 14 novembre", "il 15", "l'8 dicembre", "il primo gennaio", "il ventitré dicembre", "15/11", "15-11-2026", "15.11.2026", "2026-11-15". Senza anno vale la prossima data esistente: il 29/02 è il prossimo anno bisestile.
+- **Detti larghi**: "nel weekend" → sabato; "la settimana prossima" → lunedì; "il mese prossimo" → il primo; "a fine mese", "a metà novembre", "a inizio dicembre", "a gennaio". Con "entro" vale l'ultimo giorno ("entro il weekend" → domenica). "Prima di venerdì" è il giovedì, "dopo il weekend" il lunedì.
+- **Feste**: Capodanno, Epifania, Pasqua, Pasquetta, Ferragosto, Ognissanti, Immacolata, vigilia di Natale, Natale, Santo Stefano, San Silvestro. Solo quando sono un giorno: "a Natale pranzo dai miei" sì, "i regali di Natale" no.
+- Un giorno abbreviato con la maiuscola a metà frase è una persona: "cena con Gio".
+
+**Ripetizione** (P-005, passo 5.1; vedi [ripetizioni.md](ripetizioni.md))
+- "Ogni giorno", "tutti i giorni", "ogni mattina", "tutte le sere", "tutti i giorni tranne la domenica".
+- "Ogni lunedì", "ogni lunedì mercoledì e venerdì", "ogni lun/mer/ven", "il martedì e il giovedì", "il lunedì alle 18", "dal lunedì al venerdì", "nei giorni feriali", "ogni weekend", "tutte le domeniche".
+- "Ogni settimana", "una volta alla settimana", "ogni mese": nel giorno della data della frase, o di oggi.
+- "Il 15 di ogni mese", "ogni 15 del mese", "ogni fine mese", "l'ultimo giorno di ogni mese".
+- "Leggere mezz'ora al giorno", "yoga un'ora alla settimana": la durata e la ripetizione insieme.
+- Il giorno diventa il primo della regola da quello della frase in poi (oggi, o domani se l'orario è già passato), compreso.
+
+**Energia**: "energia bassa/media/alta"; "facile", "leggera" e "veloce" → bassa; "impegnativa", "difficile", "pesante" e "concentrazione" → alta.
+
+**Titolo**: quello che resta.
+- Se ne va l'inizio che si dice a un assistente: "ricordami di", "ricordati di", "non dimenticare di", "devo comprare…", "crea un promemoria per", "aggiungi un'attività:", "per favore", "Aura,"; con un giorno o un'ora anche "ho il…", "c'è l'…" ("domani ho il dentista" → "Dentista"). "Ricorda a Marco il libro" e "devo un caffè a Luca" restano com'è.
+- Se ne vanno le preposizioni, le virgole e le parentesi rimaste sole.
+
+**Resta nel titolo, intero**
+- Quello che Aura non sa ancora tenere: "ogni 2 ore", "ogni due settimane", "ogni anno", "un giorno sì e uno no", "fino alle 18", "mezz'ora prima di cena", "avvisami un'ora prima".
+- Quello che tiene solo in parte, e allora il titolo dice tutto: "ferie da lunedì a venerdì" e "dal 15 al 20 gennaio" (il primo giorno), "tutto il weekend al mare" (sabato), "pastiglia alle 8 e alle 20" (le 8), "dalle 8 alle 20 mercatino" (le 8).
+- Un'ora che fa parte del nome: "prendere il treno delle 8:30", "chiamare Anna prima delle 10".
+- I numeri che non sono un'ora né un giorno: "le 10 regole", "comprare 1/2 chilo di pane", "torta per 10-12 persone", "leggere 2 capitoli".
+
+## Esempi
+Sono anche test, con adesso = giovedì 29/10/2026 alle 9:00. Tutte le frasi provate, quasi 400, sono in `tests/nlp-frasi.test.js`.
+
+| Testo | Titolo | Durata | Energia | Giorno | Ora |
 |---|---|---|---|---|---|
-| "domani chiamare il dentista 10 min" | Chiamare il dentista | 10 | — | 2026-10-30 | — |
-| "palestra 1h energia alta venerdì" | Palestra | 60 | alta | 2026-10-30 | — |
+| "domani chiamare il dentista 10 min" | Chiamare il dentista | 10 | — | 30/10 | — |
+| "palestra 1h energia alta venerdì" | Palestra | 60 | alta | 30/10 | — |
 | "rispondere alle email mezz'ora facile" | Rispondere alle email | 30 | bassa | — | — |
-| "studiare storia un'ora e mezza il 15/11" | Studiare storia | 90 | — | 2026-11-15 | — |
+| "domani alle 10 dentista" | Dentista | — | — | 30/10 | 10:00 |
+| "alle 3 dentista" | Dentista | — | — | 29/10 | 15:00 |
+| "colazione alle 8:30" | Colazione | — | — | 30/10 (oggi è già passata) | 08:30 |
+| "dopodomani alle 8 e mezza treno" | Treno | — | — | 31/10 | 08:30 |
+| "tra un'ora chiamare Luca" | Chiamare Luca | — | — | 29/10 | 10:00 |
+| "riunione dalle 15 alle 16:30" | Riunione | 90 | — | 29/10 | 15:00 |
+| "domani mattina chiamare il medico" | Chiamare il medico | — | — | 30/10 | 09:00 |
+| "venerdì sera alle 9 pizza" | Pizza | — | — | 30/10 | 21:00 |
+| "ricordami di pagare l'affitto a fine mese" | Pagare l'affitto | — | — | 31/10 | — |
+| "palestra ogni lunedì e giovedì alle 18" | Palestra | — | — | 29/10 (giovedì; si ripete il lunedì e il giovedì) | 18:00 |
+| "ogni mattina alle 7 meditare" | Meditare | — | — | 30/10 (le 7 sono passate; ogni giorno) | 07:00 |
+| "il 15 di ogni mese affitto" | Affitto | — | — | 15/11 (ogni mese il 15) | — |
 | "comprare il pane" | Comprare il pane | — | — | — | — |
-| "domani alle 10 dentista" | Dentista | — | — | 2026-10-30 | 10:00 |
-| "alle 3 dentista" | Dentista | — | — | 2026-10-29 | 15:00 |
-| "colazione alle 8:30" | Colazione | — | — | 2026-10-30 (già passata) | 08:30 |
-| "palestra ogni lunedì e giovedì alle 18" | Palestra | — | — | 2026-10-29 (giovedì; si ripete il lunedì e il giovedì) | 18:00 |
-| "meditare ogni giorno alle 7 di mattina" | Meditare | — | — | 2026-10-30 (le 7 sono passate; ogni giorno) | 07:00 |
-| "pagare le bollette ogni mese il 15" | Pagare le bollette | — | — | 2026-11-15 (ogni mese il 15) | — |
 
-**Casi limite coperti dai test**
-- "leggere 2 capitoli": il 2 resta nel titolo.
-- Date impossibili come il 31/02.
-- Con due durate vale la prima.
-- Testo vuoto.
-- Accenti nel titolo.
+**Test**
+- `tests/nlp-frasi.test.js`: una tabella per argomento, con una riga per frase; le frasi che non devono cambiare; ogni minuto del giorno in cifre e in lettere; ogni giorno dei dodici mesi dopo, in dieci forme; giorno, ora e titolo in ogni ordine; maiuscole, apostrofi tipografici, spazi e punto finale; le frasi dette di notte, di sabato, a fine anno e al cambio dell'ora.
+- `tests/nlp.test.js`: i casi di prima, le date impossibili come il 31/02, il testo vuoto, gli accenti nel titolo.
+
+**Limiti noti**
+- "Pastiglia un'ora dopo i pasti" legge una durata di un'ora; "via Roma 15/3" il 15 marzo; "Gio compleanno", con «Gio» come prima parola, giovedì.
+- "Domani il treno delle 8", senza i minuti, tiene le 8 solo nel titolo.
+- "Andare a dormire alle 11" sono le 11 di mattina: la sera bisogna dirla.
+- "Il venerdì santo" e i giorni di Carnevale non sono tra le feste.
 
 **«Organizza la giornata» detto ad Aura** (P-008, passo 8.2; vedi [organizza-giornata.md](organizza-giornata.md)): `Aura.nlp.organizeIntent(testo, adesso)` restituisce `{ date }` oppure `null`.
 - Il comando all'inizio della frase, al più dopo «Aura», «per favore», «puoi», «potresti», «riesci a», «vuoi» e «mi»: «organizza», «organizzami», «organizzare», «riorganizza», «pianifica», «sistema», «metti in fila», «metti in ordine», nelle forme che si dicono a qualcuno («organizzi», «organizziamo»…).

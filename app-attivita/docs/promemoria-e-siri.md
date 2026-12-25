@@ -30,6 +30,7 @@ Tutto è **facoltativo**. Finché l'utente non tocca "Attiva i promemoria" o "Cr
   - poi l'app le conferma al server, che le cancella;
   - così nessuna frase si perde.
 - Le frasi si aprono una alla volta in "Nuova attività" con `openAddSheet(frase, "Da Siri · 1 di 2")`, oppure "Da Claude · 1 di 2" (`inboxLabel()` di `js/remote.js`).
+  - **Una frase si conta da quando è stata detta** (P-011, passo 11.1): «domani», detto ieri sera e aperto stamattina, è oggi, e «tra un'ora» parte da allora (`saidAt()` di `js/remote.js`, dalla data che dà il server). Se la frase è di un altro giorno, l'intestazione lo dice: «Da Siri, ieri alle 22:15 · 1 di 2». Una ripetizione comincia comunque da oggi. Con l'assistente acceso era già così.
   - "Aggiungi" o "Annulla" la segnano come vista (`done`) e passano alla successiva. L'aggancio è `onSheetClosed()`, chiamato da `closeSheet()` e dall'evento `close`.
   - Se un foglio è già aperto, si aspetta che si chiuda.
   - Le frasi in coda si mostrano anche all'avvio offline.

@@ -77,11 +77,32 @@
     assertEqual(both(parse('vedere ' + tricky)), ['Vedere ' + tricky, ''], 'con un nome prima del sito non dice dove porta davvero');
   });
 
+  /* ---------- Una frase detta prima ---------- */
+
+  test('Frase: una detta ieri si conta da ieri, ma una ripetizione comincia da oggi', () => {
+    const yesterday = new Date(NOW.getTime() - 24 * 60 * 60 * 1000);
+    const heard = text => { const r = PH.parse(text, yesterday, { today: '2026-12-17' }); return [r.title, r.date, r.time, r.repeat]; };
+    assertEqual(heard('domani alle 10 dentista'), ['Dentista', '2026-12-17', '10:00', null], '«domani», detto ieri, è oggi');
+    assertEqual(heard('stasera cinema'), ['Cinema', '2026-12-16', '20:00', null], 'una sera già passata resta quella: si vede e si cambia');
+    assertEqual(heard('ogni giorno alle 21 leggere'), ['Leggere', '2026-12-17', '21:00', { every: 'day' }]);
+    assertEqual(heard('ogni mercoledì calcetto'), ['Calcetto', '2026-12-23', null, { every: 'week', days: [3] }], 'ieri era mercoledì: il prossimo');
+    assertEqual(heard('ogni venerdì calcetto'), ['Calcetto', '2026-12-18', null, { every: 'week', days: [5] }]);
+  });
+
+  test('Frase: gli esempi nel campo vuoto sono tutti diversi e si capiscono tutti', () => {
+    const seen = Array.from({ length: 12 }, (_, n) => PH.example(n));
+    assertEqual([seen[0], new Set(seen).size, seen.slice(6)], ['domani alle 10 dentista', 6, seen.slice(0, 6)], 'finiti, ricominciano');
+    seen.forEach(text => {
+      const said = parse(text);
+      assert(said.date && said.title && (said.time || said.repeat) && said.title.length < text.length, text);
+    });
+  });
+
   /* ---------- Una frase lunga ---------- */
 
   test('Frase: un titolo oltre i 120 caratteri si accorcia all\'ultima parola intera, e tutta la frase va nella nota', () => {
     const said = parse(LONG);
-    assertEqual(said.title, 'Ricordati di chiamare l\'idraulico per la perdita del rubinetto in cucina e chiedere anche se può passare a vedere la…');
+    assertEqual(said.title, 'Chiamare l\'idraulico per la perdita del rubinetto in cucina e chiedere anche se può passare a vedere la caldaia, che da…', 'senza «ricordati di»');
     assert(said.title.length <= T.LIMITS.titleMax, 'entro il limite');
     assertEqual([said.note, said.whole, said.date, said.time, said.left], [LONG, true, '2026-12-18', '10:00', '']);
     const linked = parse(LONG + ' ' + LINK);
@@ -203,7 +224,7 @@
     assert(said.note.length <= NT.LIMITS.max && said.note.startsWith('riga uno\nriga due\n\ntesto '), 'l\'inizio, con i suoi a capo');
     assertEqual([said.note.endsWith('testo…\n' + LINK), said.links, said.left], [true, 1, PH.TEXTS.cut]);
     const rows = share({ text: LONG + '\nseconda riga\n' + 'terza '.repeat(300), url: LINK });
-    assertEqual([rows.title.endsWith('vedere la…'), rows.date, rows.whole, rows.left], [true, '2026-12-18', true, PH.TEXTS.cut]);
+    assertEqual([rows.title.endsWith('caldaia, che da…'), rows.date, rows.whole, rows.left], [true, '2026-12-18', true, PH.TEXTS.cut]);
     assert(rows.note.startsWith(LONG + '\nseconda riga\nterza ') && rows.note.endsWith('terza…\n' + LINK), 'tutto il testo, dall\'inizio');
   });
 

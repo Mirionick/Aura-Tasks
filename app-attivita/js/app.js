@@ -1279,8 +1279,10 @@
     els.submitIcon.setAttribute('href', editing ? '#i-check' : '#i-plus');
     els.dateInput.min = utils.todayISO();
     phraseBase = null;
+    phraseAt = null;
     phraseNote = '';
     els.phraseSummary.textContent = PHRASE_HINT;
+    els.phrase.placeholder = 'Es. ' + PH.example(phraseExample++);
     repeatRule = null;
     repeatFollows = true;
     repeatKept = false;
@@ -1296,11 +1298,16 @@
    * Apre il foglio vuoto, oppure già compilato da una frase (dal link ?add= o dalla casella di Siri).
    * `note` è la riga sopra la frase, per esempio "Da Siri · 1 di 2". `preset` ({ date, time }) scrive già giorno e ora:
    * dall'Agenda, il giorno scelto nel calendario e l'inizio di uno spazio libero. `shared` è un testo condiviso da un'altra
-   * app che non è una frase sola (Aura.phrase.share): i suoi campi e la sua nota.
+   * app che non è una frase sola (Aura.phrase.share): i suoi campi e la sua nota. `saidAt` (ms) è quando la frase è stata
+   * detta, se non è adesso: «domani» e «tra un'ora» si contano da lì (P-011, passo 11.1).
    */
-  function openAddSheet(phrase, note, preset, shared) {
+  function openAddSheet(phrase, note, preset, shared, saidAt) {
     resetAddSheet(false);
     editingId = null;
+    if (saidAt) {
+      phraseAt = saidAt;
+      els.dateInput.min = utils.todayISO(saidAt); // «domani», detto l'altro ieri, è ieri
+    }
     els.inboxNoteText.textContent = note || '';
     els.inboxNote.hidden = !note;
     els.inboxNoteIcon.setAttribute('href', shared ? '#i-share' : '#i-mic');
@@ -1449,7 +1456,9 @@
 
   const PHRASE_HINT = 'Giorno, ora, durata ed energia: i campi sotto si compilano da soli.';
   let phraseBase = null; // valori dei campi prima della frase: la frase li sovrascrive solo dove dice qualcosa
+  let phraseAt = null;   // quando è stata detta la frase (ms), per una frase di Siri o di Claude; null se si scrive adesso
   let phraseNote = '';   // quello che la frase ha messo in fondo alla nota: cambiando la frase, cambia anche lui
+  let phraseExample = Math.floor(Date.now() / 86400000); // l'esempio nel campo vuoto: un altro ogni giorno, e a ogni apertura
 
   function readFields() {
     return {
@@ -1504,7 +1513,7 @@
 
   function applyPhrase() {
     if (!phraseBase) phraseBase = { fields: readFields(), note: noteBase() };
-    const said = PH.parse(els.phrase.value, new Date(), { note: phraseBase.note.text });
+    const said = PH.parse(els.phrase.value, new Date(phraseAt || Date.now()), { note: phraseBase.note.text, today: utils.todayISO() });
     writeFields(withSaid(phraseBase.fields, said));
     noteField.write(said.note, said.left || phraseBase.note.left);
     phraseNote = said.added;
@@ -2522,7 +2531,8 @@
     const item = remote.inbox[0];
     const total = inboxShown + remote.inbox.length;
     inboxShowing = item.id;
-    openAddSheet(item.text, R.inboxLabel(item, inboxShown + 1, total)); // «Da Siri», «Da Claude · 1 di 3»
+    const label = R.inboxLabel(item, inboxShown + 1, total, Date.now()); // «Da Siri», «Da Claude · 1 di 3»
+    openAddSheet(item.text, label, null, null, R.saidAt(item, Date.now()));
   }
 
   /** Frasi gestite: escono dalla coda e restano tra quelle già viste, così il server non le ridà. */

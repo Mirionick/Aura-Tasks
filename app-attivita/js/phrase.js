@@ -7,7 +7,7 @@
 (function (Aura) {
   'use strict';
 
-  const { note: NT, tasks: T, nlp } = Aura;
+  const { note: NT, repeat: RP, tasks: T, nlp } = Aura;
 
   const TITLE_MAX = T.LIMITS.titleMax;
   const TEXT_MAX = 20000; // di un testo condiviso si guarda l'inizio: in una nota ci stanno mille caratteri
@@ -18,6 +18,9 @@
     link: 'Il link non ci sta nella nota.',
     links: 'Nella nota non ci stanno tutti i link.'
   };
+  // Gli esempi nel campo vuoto, corti quanto il primo: fanno vedere che cosa si può dire (P-011, passo 11.1)
+  const EXAMPLES = ['domani alle 10 dentista', 'tra un\'ora lavatrice', 'venerdì sera cinema', 'ogni lunedì palestra',
+    'alle 8 e mezza treno', 'dalle 15 alle 16 corso'];
 
   const MARK = '\u0001'; // al posto di un indirizzo tolto: in un testo ripulito (Aura.note.tidy) non c'è mai
   const SIGNS = '[-–—|•·:,;>→]';
@@ -133,17 +136,20 @@
    * Aura.nlp.parseTaskText, con in più:
    * - gli indirizzi web escono dal titolo e vanno nella nota. Se non resta altro, il titolo è «Link di ilpost.it»;
    * - un titolo oltre i 120 caratteri si accorcia, e nella nota va la frase intera (`whole`).
-   * `note` è la nota che c'è già nel foglio. Restituisce { title, duration, energy, date, time, repeat, whole, note, added,
-   * links, left } (le ultime quattro sono quelle di intoNote).
+   * `now` è quando la frase è stata detta: una di Siri può essere di ieri (P-011, passo 11.1), e allora `today`, il giorno di
+   * adesso, è quello da cui comincia una ripetizione. `note` è la nota che c'è già nel foglio.
+   * Restituisce { title, duration, energy, date, time, repeat, whole, note, added, links, left }: le ultime quattro sono
+   * quelle di intoNote.
    */
-  function parse(text, now, { note = '' } = {}) {
+  function parse(text, now, { note = '', today = null } = {}) {
     const said = oneLine(read(text));
     const found = NT.addresses(said);
     const parsed = nlp.parseTaskText(oneLine(without(said, found)), now);
     const title = found.length && !hasWords(parsed.title) ? 'Link di ' + found[0].site : parsed.title;
+    const date = parsed.repeat && today && parsed.date < today ? RP.onOrAfter(parsed.repeat, today) : parsed.date;
     const whole = title.length > TITLE_MAX;
     const lines = whole ? [said] : textsOf(missingFrom(note, found));
-    return { ...parsed, title: shorten(title), whole, ...intoNote(note, lines, found) };
+    return { ...parsed, date, title: shorten(title), whole, ...intoNote(note, lines, found) };
   }
 
   /** Lo stesso testo, senza badare a maiuscole, segni e spazi: «Guarda: Torta!» e «guarda torta». */
@@ -206,5 +212,8 @@
     return { ...first, phrase: '', ...intoNote('', lines.concat(textsOf(others)), all) };
   }
 
-  Aura.phrase = { TEXTS, hasLink, parse, share };
+  /** Un esempio di frase, uno diverso per ogni `n`. */
+  const example = n => EXAMPLES[n % EXAMPLES.length];
+
+  Aura.phrase = { TEXTS, hasLink, parse, share, example };
 })(window.Aura = window.Aura || {});

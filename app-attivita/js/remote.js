@@ -91,10 +91,21 @@
     return queue.concat(fresh).slice(0, INBOX_MAX);
   }
 
-  /** L'intestazione del foglio «Nuova attività» per una frase della casella: «Da Siri», «Da Claude · 2 di 3». */
-  function inboxLabel(item, position, total) {
-    const from = item && item.source === 'claude' ? 'Da Claude' : 'Da Siri';
-    return total > 1 ? from + ' · ' + position + ' di ' + total : from;
+  /** Quando è stata detta una frase della casella (ms). Se non si sa, o l'orologio del telefono è indietro, vale adesso. */
+  function saidAt(item, now) {
+    return item && item.createdAt > 0 && item.createdAt <= now ? item.createdAt : now;
+  }
+
+  /**
+   * L'intestazione del foglio «Nuova attività» per una frase della casella: «Da Siri», «Da Claude · 2 di 3». Se è di un altro
+   * giorno dice quando («Da Siri, ieri alle 22:15»): il suo «domani» si conta da lì (P-011, passo 11.1).
+   */
+  function inboxLabel(item, position, total, now) {
+    const at = saidAt(item, now);
+    const today = now ? utils.todayISO(now) : '';
+    const when = now && utils.todayISO(at) !== today ? ', ' + utils.formatMoment(at, today).replace(/^I/, 'i') : '';
+    const from = (item && item.source === 'claude' ? 'Da Claude' : 'Da Siri') + when;
+    return total > 1 ? from + '\u00a0· ' + position + '\u00a0di\u00a0' + total : from; // «1 di 4» non si divide a fine riga
   }
 
   /**
@@ -320,6 +331,7 @@
     defaults,
     emptySent,
     mergeInbox,
+    saidAt,
     inboxLabel,
     normalizeSettings,
     troubleMessage,

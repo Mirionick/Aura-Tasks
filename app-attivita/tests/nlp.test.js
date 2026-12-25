@@ -143,15 +143,20 @@
     assertEqual([details.date, details.dateSaid, details.repeat], ['2026-11-02', false, { every: 'week', days: [1] }], 'il giorno della regola non è «detto»');
   });
 
-  test('nlp.parseDetails: dice se la frase nomina un giorno (per l\'assistente)', () => {
-    const said = text => { const r = nlp.parseDetails(text, NOW); return [r.date, r.time, r.dateSaid]; };
-    assertEqual(said('alle 3 dentista'), ['2026-10-29', '15:00', false], 'solo l\'ora: giorno calcolato, non detto');
-    assertEqual(said('alle 8 colazione'), ['2026-10-30', '08:00', false], 'ora già passata: domani, non detto');
-    assertEqual(said('domani alle 3 dentista'), ['2026-10-30', '15:00', true]);
-    assertEqual(said('stasera alle 9 cena'), ['2026-10-29', '21:00', true], '«stasera» nomina oggi');
-    assertEqual(said('venerdì palestra'), ['2026-10-30', null, true]);
-    assertEqual(said('comprare il pane'), [null, null, false]);
-    const { dateSaid, ...rest } = nlp.parseDetails('domani alle 10 dentista 30 min', NOW);
+  test('nlp.parseDetails: dice se la frase nomina il giorno e l\'ora, o se li hanno scelti le regole (per l\'assistente)', () => {
+    const said = text => { const r = nlp.parseDetails(text, NOW); return [r.date, r.time, r.dateSaid, r.timeSaid]; };
+    assertEqual(said('alle 3 dentista'), ['2026-10-29', '15:00', false, true], 'solo l\'ora: giorno calcolato, non detto');
+    assertEqual(said('alle 8 colazione'), ['2026-10-30', '08:00', false, true], 'ora già passata: domani, non detto');
+    assertEqual(said('domani alle 3 dentista'), ['2026-10-30', '15:00', true, true]);
+    assertEqual(said('stasera alle 9 cena'), ['2026-10-29', '21:00', true, true], '«stasera» nomina oggi');
+    assertEqual(said('tra un\'ora chiamare Luca'), ['2026-10-29', '10:00', true, true], 'contata da adesso: è detta');
+    assertEqual(said('venerdì palestra'), ['2026-10-30', null, true, false]);
+    assertEqual(said('domani mattina spesa'), ['2026-10-30', '09:00', true, false], 'una parte del giorno: le 9 le scelgono le regole');
+    assertEqual(said('nel pomeriggio spesa'), ['2026-10-29', '15:00', false, false], 'nemmeno il giorno è detto');
+    assertEqual(said('la settimana prossima dentista'), ['2026-11-02', null, false, false], 'un giorno largo: il lunedì lo scelgono le regole');
+    assertEqual(said('nel weekend alle 10 mercato'), ['2026-10-31', '10:00', false, true]);
+    assertEqual(said('comprare il pane'), [null, null, false, false]);
+    const { dateSaid, timeSaid, ...rest } = nlp.parseDetails('domani alle 10 dentista 30 min', NOW);
     assertEqual(rest, parse('domani alle 10 dentista 30 min'), 'gli altri campi sono quelli di parseTaskText');
   });
 
