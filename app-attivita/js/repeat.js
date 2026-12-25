@@ -276,11 +276,12 @@
   }
 
   /**
-   * Un campo che una versione dell'app di prima non conosce (i passi, P-009; la nota, P-010): completando lì una volta, la
-   * volta dopo nasce senza. Una volta da fare senza il campo lo riprende dalla volta da cui è nata: la volta completata
-   * della stessa serie con `completedAt` uguale al suo `createdAt` (Aura.tasks.toggleDone le dà lo stesso istante). Se
-   * anche quella è senza il campo, risale la serie; una con il campo vuoto (tolto a mano) ferma tutto. `give(value)` dà il
-   * valore da scrivere, oppure undefined se non c'è niente da riprendere. Restituisce lo stesso elenco se non cambia niente.
+   * Un campo che una versione dell'app di prima non conosce (i passi, P-009; la nota, P-010; quanto prima avvisare, P-011):
+   * completando lì una volta, la volta dopo nasce senza. Una volta da fare senza il campo lo riprende dalla volta da cui è
+   * nata: la volta completata della stessa serie con `completedAt` uguale al suo `createdAt` (Aura.tasks.toggleDone le dà
+   * lo stesso istante). Se anche quella è senza il campo, risale la serie; una con il campo vuoto (tolto a mano) ferma
+   * tutto. `give(value, task)` dà il valore da scrivere in `task`, oppure undefined se non c'è niente da riprendere.
+   * Restituisce lo stesso elenco se non cambia niente.
    */
   function inheritField(tasks, field, give) {
     if (!Array.isArray(tasks)) return tasks;
@@ -301,7 +302,7 @@
         const parent = born.get(task.seriesId + '|' + current.createdAt);
         if (!parent || seen.has(parent)) return task;
         if (has(parent)) {
-          const value = give(parent[field]);
+          const value = give(parent[field], task);
           if (value === undefined) return task;
           changed = true;
           return { ...task, [field]: value };

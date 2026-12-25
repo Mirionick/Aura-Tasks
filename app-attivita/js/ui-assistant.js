@@ -16,7 +16,7 @@
 (function (Aura) {
   'use strict';
 
-  const { utils, assistant: A, suggest: SG, storage, remote: R, motion: M, nlp } = Aura;
+  const { utils, assistant: A, suggest: SG, storage, remote: R, reminders: RM, motion: M, nlp } = Aura;
 
   const byId = id => document.getElementById(id);
   const els = {};
@@ -432,10 +432,34 @@
     return true;
   }
 
+  /**
+   * L'avviso per un'attività che c'è già («avvisami un'ora prima del dentista»; P-011, passo 11.3): lo capiscono le regole
+   * (Aura.assistant.alertReply), senza il server, e passa dai permessi come le altre modifiche. `at` è quando la frase è
+   * stata detta. null se la frase dice altro.
+   */
+  const alertReply = (text, at) => A.alertReply(text, { tasks: ctx.getState().tasks, memory: store.memory, now: Date.now(), at });
+
+  /** Con i promemoria spenti un avviso chiesto non suonerebbe: Aura lo dice sopra le righe di quello che ha fatto. */
+  const silentAlert = entries => (entries.some(A.setsAlert) && !ctx.getRemote().reminders.enabled ? RM.OFF_HINT : '');
+
+  /** Un messaggio scritto o detto che chiede un avviso (alertReply): vero se lo era, e allora la risposta c'è già. */
+  function alertFromText(text, typed, origin) {
+    const at = Date.now();
+    const local = alertReply(text, at);
+    if (!local) return false;
+    if (typed) {
+      els.input.value = '';
+      setHeard('');
+    }
+    handleReply(local.data, { text, refs: local.refs, at, origin, choice: focusCtl.currentChoice() });
+    syncSheet(); // il campo vuoto: torna il microfono
+    return true;
+  }
+
   /** `origin`: 'text' (scritto nel campo) oppure 'voice' (capito da una registrazione: il campo non si tocca). */
   async function sendMessage(text, { origin = 'text' } = {}) {
     const typed = origin !== 'voice';
-    if (organizeFromText(text, typed)) return;
+    if (organizeFromText(text, typed) || alertFromText(text, typed, origin)) return;
     if (typed) setHeard('');
     busy = true;
     listening = false;
@@ -493,9 +517,9 @@
     } else {
       focusCtl.refreshSuggestion();
     }
-    // Con delle azioni le righe dicono già tutto (fatte e da confermare): la frase resta per le proposte e per quando
-    // non c'è nessuna azione.
-    const say = plan.say || '';
+    // Con delle azioni le righe dicono già tutto (fatte e da confermare): la frase resta per le proposte, per quando non
+    // c'è nessuna azione e per un avviso che non può suonare.
+    const say = plan.say || silentAlert(done.concat(plan.ask));
     els.asks.replaceChildren(...rows);
     setSay(say);
     // La frase intera, scritta dall'app dai dati veri: per la memoria breve, per «Ascolta» e, dopo un messaggio a voce,
@@ -708,8 +732,9 @@
       const origin = item.source === 'claude' ? 'claude' : 'siri';
       const at = R.saidAt(item, Date.now());
       const choice = ctx.getPrefs().suggest;
-      const { payload, refs } = A.buildRequest(ctx.getState().tasks, { kind: 'siri', message: item.text, now: Date.now(), at, context: choice, memory: store.memory });
-      const result = await chatCall(payload);
+      const local = alertReply(item.text, at);
+      const { payload, refs } = local || A.buildRequest(ctx.getState().tasks, { kind: 'siri', message: item.text, now: Date.now(), at, context: choice, memory: store.memory });
+      const result = local ? { ok: true, data: local.data } : await chatCall(payload);
       if (!result.ok) {
         fallback.push(item.id);
         // Rete assente o quota finita: inutile provare le altre, vanno tutte nel foglio.
@@ -752,10 +777,13 @@
         ...autoLog.map(entry => doneRow(A.summarizeDone([entry], today, entry.origin), () => undo([entry], { quiet: true }))),
         ...asks.map(entry => askRow(entry, today))
       );
-      setSay(A.fromPrefix(A.inboxOrigin(autoLog.map(entry => entry.origin).concat(askedFrom))) + TEXTS.inboxAsk);
+      const from = A.fromPrefix(A.inboxOrigin(autoLog.map(entry => entry.origin).concat(askedFrom)));
+      setSay([from + TEXTS.inboxAsk, silentAlert(autoLog.concat(asks))].filter(Boolean).join(' '));
     } else if (autoLog.length) {
       const from = A.inboxOrigin(autoLog.map(entry => entry.origin));
-      ctx.showToast(A.summarizeDone(autoLog, today, from), { action: 'Annulla', onAction: () => undo(autoLog) });
+      const silent = silentAlert(autoLog);
+      const summary = [A.summarizeDone(autoLog, today, from), silent].filter(Boolean).join('. ');
+      ctx.showToast(summary, { action: 'Annulla', duration: silent ? 7000 : 0, onAction: () => undo(autoLog) });
     }
     renderStrip();
     return { done, fallback };
@@ -983,6 +1011,8 @@
     return {
       renderStrip,
       takesSiri,
+      /** Vero se una frase della casella chiede un avviso per un'attività che c'è già: allora non serve il foglio. */
+      knowsAlert: item => Boolean(alertReply(item.text, R.saidAt(item, Date.now()))),
       handleSiri,
       forget,
       isActive,

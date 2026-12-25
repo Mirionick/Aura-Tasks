@@ -810,7 +810,25 @@
           <p class="field__error" id="err-time" hidden></p>
         </fieldset>
 
-        <!-- Quante volte avvisare (P-002, passo 4): solo con un'ora. L'anticipo è uno per tutte, nel foglio dei promemoria -->
+        <!-- Quanto prima avvisare (P-011, passo 11.3): solo con un'ora. «Come sempre» è l'anticipo di tutte, nel foglio dei
+             promemoria; l'ultima chip c'è quando una frase ne dice un altro («la sera prima»: «13 ore prima») -->
+        <fieldset class="field" id="lead-field" hidden>
+          <legend class="field__label">Quanto prima avvisarti</legend>
+          <div class="lead-box">
+            <div class="chips chips--grid chips--lead" id="lead-chips">
+              <button class="chip" type="button" data-lead="" aria-pressed="true">Come sempre</button>
+              <button class="chip" type="button" data-lead="0" aria-pressed="false" aria-label="All'ora esatta">All'ora</button>
+              <button class="chip" type="button" data-lead="10" aria-pressed="false" aria-label="10 minuti prima">10 min</button>
+              <button class="chip" type="button" data-lead="30" aria-pressed="false" aria-label="30 minuti prima">30 min</button>
+              <button class="chip" type="button" data-lead="60" aria-pressed="false" aria-label="1 ora prima">1 ora</button>
+              <button class="chip" type="button" data-lead="120" aria-pressed="false" aria-label="2 ore prima">2 ore</button>
+              <button class="chip" type="button" data-lead="1440" aria-pressed="false" aria-label="1 giorno prima">1 giorno</button>
+              <button class="chip" type="button" id="lead-other" aria-pressed="false" hidden></button>
+            </div>
+          </div>
+        </fieldset>
+
+        <!-- Quante volte avvisare (P-002, passo 4): solo con un'ora -->
         <fieldset class="field" id="alerts-field" hidden>
           <legend class="field__label">Quante volte avvisarti</legend>
           <div class="chips chips--grid chips--alerts" id="alerts-chips">
@@ -1672,8 +1690,9 @@
               <button class="chip" type="button" data-lead="10" aria-pressed="true" aria-label="10 minuti prima">10 min</button>
               <button class="chip" type="button" data-lead="15" aria-pressed="false" aria-label="15 minuti prima">15 min</button>
               <button class="chip" type="button" data-lead="30" aria-pressed="false" aria-label="30 minuti prima">30 min</button>
-              <button class="chip" type="button" data-lead="60" aria-pressed="false" aria-label="Un'ora prima">1 ora</button>
+              <button class="chip" type="button" data-lead="60" aria-pressed="false" aria-label="1 ora prima">1 ora</button>
             </div>
+            <p class="field__hint">Vale per tutte: in un'attività puoi sceglierne un altro, fino a un giorno prima.</p>
           </fieldset>
           <!-- Avviso alla fine del tempo previsto (P-002, passo 4), spento all'inizio -->
           <label class="switch-row panel__switch">

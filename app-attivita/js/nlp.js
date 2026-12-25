@@ -120,16 +120,19 @@
         }
         return null;
       },
-      /** Quello che viene subito dopo un pezzo già preso («domani» + «mattina»): lo aggiunge al pezzo e dà il suo gruppo. */
-      after(piece, pattern) {
-        const match = regexOf('^[\\s,]\\s*' + pattern + END).exec(work.slice(piece.end));
+      /**
+       * Quello che viene subito dopo un pezzo già preso («domani» + «mattina»): lo aggiunge al pezzo e dà il suo gruppo.
+       * `end` è vuoto per una parola attaccata a quella dopo («dell'»).
+       */
+      after(piece, pattern, end = END) {
+        const match = regexOf('^[\\s,]\\s*' + pattern + end).exec(work.slice(piece.end));
         if (!match) return null;
         claim(piece, piece.end, piece.end + match[0].length, piece.kept);
         return match[1] || match[0];
       },
-      /** Quello che viene subito prima («la mattina» + «del 23»). */
-      before(piece, pattern) {
-        const match = regexOf(START + pattern + '\\s+$').exec(work.slice(0, piece.start));
+      /** Quello che viene subito prima («la mattina» + «del 23»). `start` è vuoto per un segno («alle 15. Avvisami…»). */
+      before(piece, pattern, start = START) {
+        const match = regexOf(start + pattern + '\\s+$').exec(work.slice(0, piece.start));
         if (!match) return null;
         claim(piece, match.index + match[1].length, piece.start, piece.kept);
         return match[2] || match[0];
@@ -331,8 +334,11 @@
     return Boolean(number) && !number[1];
   }
 
-  /** L'ora detta: { from, part, piece }. null se non c'è: un'ora impossibile («alle 25») resta nel titolo. */
-  function findClock(scan) {
+  /**
+   * L'ora detta: { from, part, piece }. null se non c'è: un'ora impossibile («alle 25») resta nel titolo. `asked`: la frase
+   * chiede un avviso, e allora anche «la riunione delle 15» dice l'ora; da sola no («il treno delle 8» può essere un altro).
+   */
+  function findClock(scan, asked = false) {
     const found = (piece, text) => ({ from: readClock(text), part: partAfterClock(scan, piece, readClock(text)), piece });
     const kept = scan.find(KEPT_CLOCK, ({ groups }) => isClock(firstOf(groups)));
     if (kept) return found(kept.keep(), firstOf(kept.groups));
@@ -352,7 +358,9 @@
     // «domani 14.30 call», «14.30 call»
     const dotted = scan.find(DOTTED, ({ groups }) => isClock(groups[0])) ||
       scan.find('(' + QUARTER + ')' + NOT_THINGS, piece => !scan.left(piece).trim() && isClock(piece.groups[0]) && !/^\s*[€$%]/.test(scan.right(piece)));
-    return dotted ? found(dotted.takeLast(dotted.groups[0].length), dotted.groups[0]) : null;
+    if (dotted) return found(dotted.takeLast(dotted.groups[0].length), dotted.groups[0]);
+    const of = asked && scan.find('delle (' + CLOCK + ')' + NOT_THINGS, ({ groups }) => isClock(groups[0]));
+    return of ? found(of.keep(), of.groups[0]) : null;
   }
 
   /** «Tra un'ora», «fra mezz'ora», «entro 20 minuti»: il giorno e l'ora contati da adesso. Troppo in là, resta nel titolo. */
@@ -823,6 +831,167 @@
     return list ? { ...rule, days: daysIn(list.groups[0]) } : rule;
   }
 
+  /* ---------- Avvisi (P-011, passo 11.3) ---------- */
+
+  const AND = '(?:(?:e|ed|poi) )?';
+  // Chi chiede un avviso ad Aura: «avvisami», «ricordamelo», «puoi avvisarmi»; non «dire a Marco di avvisarmi»
+  const ASK_ME = AND + '(?:avvis(?:ami|aci)|avvert(?:imi|ici)|notificami|ricordamel[oaie]|(?:puoi|potresti) (?:avvisarmi|avvertirmi|ricordarmel[oaie])|' +
+    'mi (?:avvisi|avverti|(?:puoi|potresti) (?:avvisare|avvertire))|me l[oaie] ricordi|(?:voglio|vorrei) essere avvisat[oa])';
+  const TO_ME = '(?:mandami|dammi|fammi|mettimi|impostami|aggiungimi|voglio|vorrei|con)';
+  const TO_DO = '(?:metti|imposta|aggiungi)';
+  const ASK_ONE = '(?:' + ASK_ME + '|' + AND + '(?:ricordami|avvisa|avverti)|' +
+    AND + '(?:(?:' + TO_ME + '|' + TO_DO + ') )?(?:(?:un|una|il|la) |l\'\\s*)?(?:avviso|promemoria|notifica))(?: (?:anche|solo))?';
+  const SOME = '(2|3|due|tre) (?:avvisi|promemoria|notifiche)';
+  const TIMES = '(1|2|3|una|due|tre) volt[ae]';
+  const THEN = '(?:\\s*[,:]\\s*| )';
+  // Quando: «un'ora prima», «il giorno prima», «con 10 minuti di anticipo», «quando manca un'ora», «all'ora esatta»
+  const WHEN = '(?:(?:(?:circa|almeno) )?(?:(?:' + AMOUNT + '|(?:un|il|1) giorno|(?:la )?sera) prima|(?:con )?(?:' + AMOUNT + '|(?:un|1) giorno) (?:di |d\'\\s*)anticipo|' +
+    '(?:quando )?manc(?:a|ano) ' + AMOUNT + ')|all\'\\s*(?:ora|orario|inizio)(?: esatt[ao]| precis[ao])?(?! d)|quando (?:inizia|comincia|parte)' + '(?=' + PHRASE_END + '| e | (?:il|lo|la|i|gli|le|l)(?![a-z])))';
+  const WHENS = '(' + WHEN + '(?:(?:\\s*,\\s*(?:e )?| e )(?:poi )?' + WHEN + '){0,2})';
+  // Quello che Aura non sa fare: «due giorni prima», «una settimana prima», «5 minuti dopo»
+  const OTHER_WHEN = '(?:(?:' + COUNT + '|la|il) (?:giorn[oi]|settiman[ae]|mes[ei]|ann[oi])|' + AMOUNT + ') (?:prima|dopo)';
+  const EVENING = 20 * 60;    // «la sera prima»
+  const MORNING = 9 * 60;     // «compleanno di Luca il 3 gennaio, ricordamelo il giorno prima»: l'ora che la frase non dice
+
+  /** Come si chiede un avviso, dalla forma più lunga. Due gruppi: quante volte, e quando. */
+  const ALERTS = [
+    AND + TO_ME + ' ' + SOME + '(?:' + THEN + WHENS + ')?',                                    // «con due avvisi, un giorno prima e un'ora prima»
+    AND + '(?:' + TO_DO + ' )?' + SOME + '(?:' + THEN + WHENS + '|(?!\\s*:)' + PHRASE_END + ')', // «dentista alle 15, due avvisi»
+    ASK_ONE + '(?: ' + TIMES + ')?' + THEN + WHENS,
+    '()' + WHENS + '\\s*,? ' + ASK_ME + '(?! quando)',                                         // «un'ora prima avvisami»
+    ASK_ME + ' ' + TIMES + '()'
+  ];
+
+  /** «Mandare un avviso un'ora prima», «avvisa la sera prima i vicini»: qui l'avviso è la cosa da fare, non una richiesta ad Aura. */
+  function forAura(piece, scan) {
+    if (regexOf('(?:^|[^a-z])' + INFINITIVE + '\\s+(?:(?:un|una|il|la) |l\'\\s*)?$').test(scan.left(piece))) return false;
+    return !/^(?:(?:e|ed|poi)\s+)?avv(?:isa|erti)\s/.test(piece.text) || regexOf('^(?:' + PHRASE_END + '| (?:che|de[il])(?![a-z])| d[ei]ll)').test(scan.right(piece));
+  }
+
+  /** Un pezzo di WHENS: { minutes } prima dell'inizio, oppure { day: true, at } per il giorno prima (a un'ora, se è detta). */
+  function readWhen(text) {
+    if (/^(?:all|quando\s+[^m\s])/.test(text)) return { minutes: 0 };
+    if (/giorno/.test(text)) return { day: true, at: null };
+    if (/sera\s+prima/.test(text)) return { day: true, at: EVENING, evening: true };
+    return { minutes: minutesOf(regexOf(AMOUNT).exec(text)[0]) };
+  }
+
+  /** «Alle 14», «mercoledì sera», «domani»: un momento e nient'altro, oppure null. */
+  function readMoment(text, now) {
+    const scan = scanner(text);
+    const clock = findClock(scan);
+    const day = findDay(scan, now);
+    const part = (clock && clock.part) || (day && day.part) || findPart(scan);
+    return (clock || day || part) && !cleanTitle(scan.rest(), true, true) ? { clock, date: day && day.date, part } : null;
+  }
+
+  /**
+   * L'avviso che la frase chiede: { piece, whens, count, of }, oppure null. `whens` sono i momenti detti (readWhen o
+   * readMoment), null se Aura non sa tenerli; `count` quante volte, null se non è detto. `of`: «avvisami un'ora prima di
+   * cena» vale solo se la frase dice quando è la cena. Va cercato per primo: «un'ora prima» non è una durata.
+   */
+  function findAlert(scan, now) {
+    const mine = piece => forAura(piece, scan);
+    const other = scan.find('(?:' + ASK_ONE + '|' + AND + '(?:' + TO_ME + ' )?' + SOME + ')(?: ' + TIMES + ')?' + THEN + OTHER_WHEN, ({ text }) =>
+      !regexOf('(?:' + AMOUNT + '|(?:^| )(?:un|il|1) giorno) prima$').test(text));
+    if (other) {
+      other.keep();
+      return null;
+    }
+    const asked = ALERTS.reduce((found, pattern) => found || scan.find(pattern, mine), null);
+    // «Ricordami la riunione di domani alle 15 un'ora prima»
+    const said = asked || scan.find('()' + WHENS + PHRASE_END, piece =>
+      /prima$/.test(piece.text) && regexOf('^\\s*(?:' + REMEMBER + '|' + ASK_ME + ')(?![a-z])').test(scan.left(piece)));
+    if (!said) return findAlertAt(scan, now);
+    const [times, list] = said.groups;
+    const piece = said.take();
+    const whens = list ? list.match(regexOf(WHEN)).map(readWhen) : [];
+    // «il giorno prima alle 18», «la sera prima alle 9»
+    const last = whens[whens.length - 1];
+    const clock = last && last.day && scan.after(piece, '(' + SAID_CLOCK + ')');
+    if (clock) {
+      const { from, part } = findClock(scanner(clock));
+      last.at = dayMinutes(from, part ? part.name : last.evening ? 'sera' : null) % DAY_MINUTES;
+      last.evening = false;
+    }
+    const more = scan.after(piece, '((?:e )?' + OTHER_WHEN + ')');
+    const of = scan.after(piece, '(che(?: (?:inizi|cominci|parta))?|di|del|dello|della|dei|degli|delle)') || scan.after(piece, '(dell\'\\s*)(?=[a-z])', '') ||
+      (/quando\s+[^m\s][a-z]+$/.test(piece.text) && !regexOf('^' + PHRASE_END).test(scan.right(piece))); // «quando inizia la partita»
+    scan.before(piece, '([.;:])', '()');
+    return { piece, whens: more ? null : whens, count: times ? toNumber(times) : null, of: Boolean(of) || !asked };
+  }
+
+  /**
+   * «Riunione domani alle 15, avvisami alle 14», «… ricordamelo stasera»: { piece, whens } con quel momento. Se prima non c'è
+   * un'ora, il momento è quello dell'attività («chiamare Luca, ricordamelo domani alle 9»): va via solo il verbo, come
+   * quando è da solo alla fine («dentista domani alle 15, ricordamelo»). Resta se è tutta l'attività («domani alle 9 avvisami»).
+   */
+  function findAlertAt(scan, now) {
+    const ask = '(?:' + ASK_ME + '|' + AND + 'ricordami)';
+    const readLeft = piece => {
+      const left = scan.left(piece);
+      const before = scanner(left);
+      const repeat = findRepeat(before);
+      const hour = Boolean(findRange(before) || findMoment(before, now) || findClock(before, true));
+      const dated = Boolean(findDay(before, now) || repeat || hour);
+      return cleanTitle(before.rest(), true, true) && !/(?:^|[^a-z])(?:quando|se|appena|finche)(?![a-z])/.test(left) ? { hour, dated } : null;
+    };
+    let moment = null;
+    let left = null;
+    const said = scan.find(ask + ' ([^,;]{2,60})' + PHRASE_END, piece => {
+      moment = readMoment(piece.groups[0], now);
+      left = moment && readLeft(piece);
+      return Boolean(left);
+    });
+    if (said && left.hour) {
+      const piece = said.take();
+      scan.before(piece, '([.;:])', '()');
+      return { piece, whens: [moment], count: null, of: false };
+    }
+    const verb = said ? scan.find(ask, piece => piece.start === said.start) :
+      scan.find(ask + '(?: prima| come (?:sempre|al solito))?' + PHRASE_END, piece => (readLeft(piece) || {}).dated);
+    if (verb) verb.take();
+    return null;
+  }
+
+  /** Quanto manca all'inizio (`start`, in minuti) da un momento detto (readMoment); −1 se Aura non ci arriva. */
+  function leadFrom({ clock, date, part }, when, start) {
+    const days = date ? utils.daysBetween(date, when.date) : null;
+    if (!clock && !part) return days === 1 ? DAY_MINUTES : days === 0 ? start - MORNING : -1; // «ricordamelo mercoledì»
+    const at = (clock ? dayMinutes(clock.from, part && part.name) : minutesIn(part.time)) % DAY_MINUTES;
+    if (days !== null) return days * DAY_MINUTES + start - at;
+    // Senza il giorno: l'ultima volta che è quell'ora prima dell'attività, di mattina o di sera se la frase non lo dice
+    const hours = clock && !part && !clock.from.exact ? [at, (at + DAY_MINUTES / 2) % DAY_MINUTES] : [at];
+    return Math.min(...hours.map(hour => (start - hour + DAY_MINUTES) % DAY_MINUTES));
+  }
+
+  /**
+   * L'avviso detto, messo d'accordo con il giorno e l'ora della frase: { lead, alerts, minutes }. `lead` sono i minuti prima,
+   * `alerts` quante volte (null se la frase non lo dice), `minutes` l'ora dell'attività: con «il giorno prima» e senza
+   * un'ora la scelgono le regole, perché senza un'ora non c'è nessun avviso. null se Aura non sa farlo: resta nel titolo.
+   */
+  function settleAlert({ whens, count, of }, when, hasClock, today) {
+    if (!whens || (of && !hasClock && !when.date)) return null;
+    let start = when.minutes;
+    if (start === null && when.date && when.date > today && whens.some(({ day }) => day)) {
+      start = Math.min(MORNING, ...whens.map(({ at }) => at).filter(Number.isInteger)); // «il giorno prima alle 8»: anche lei alle 8
+    }
+    const leads = whens.map(({ day, at, evening, minutes, ...moment }) => {
+      if (minutes !== undefined) return minutes;
+      if (day && at === null) return DAY_MINUTES;
+      if (start === null) return -1;
+      if (!day) return leadFrom(moment, when, start);
+      return evening ? Math.min(DAY_MINUTES, DAY_MINUTES - at + start) : DAY_MINUTES - at + start;
+    }).filter((lead, i, list) => list.indexOf(lead) === i).sort((a, b) => b - a);
+    if (leads.some(lead => lead < 0 || lead > DAY_MINUTES)) return null;
+    const alerts = count || (leads.length > 1 ? leads.length : null);
+    if (leads.length > 1) {
+      const plan = Aura.reminders.alertPlan({ lead: leads[0], alerts }).map(item => -item.minutes);
+      if (plan.length !== leads.length || plan.some((lead, i) => lead + 0 !== leads[i])) return null;
+    }
+    return { lead: leads.length ? leads[0] : null, alerts, minutes: start };
+  }
+
   /* ---------- Quello che resta nel titolo ---------- */
 
   const UNITS = '(?:chil[io]|kg|litr[io]|l|ett[io]|tazz[ae]|bicchier[ei]|cucchia[io]|pizz[ae]|tort[ae]|dose|porzion[ei]|confezion[ei]|' +
@@ -877,13 +1046,14 @@
   const OPENERS = [
     ['(?:ehi|hey|ok) aura(?![a-z])\\s*,?|aura\\s*,|aura(?= (?:' + REMEMBER + '|' + ADD + '|devo|puoi|potresti|per favore)(?![a-z]))'],
     ['per (?:favore|piacere)(?![a-z])'],
-    [REMEMBER + ' (?:di|che)(?![a-z])'],
+    ['(?:' + REMEMBER + '|avvisami|avvertimi) (?:di|che)(?![a-z])'],
     ['ricordami(?![a-z])'],
     ['(?:devo|dobbiamo|dovrei|dovremmo|bisogna|bisognerebbe|voglio|vorrei|occorre)(?: anche| ancora)?(?= ' + INFINITIVE + ')'],
     ['(?:' + ADD + ' ' + ARTICLE + '?|nuov[oa] )(?:(?:promemoria|attivita|task)(?:\\s*:| (?:per|di|che)(?![a-z])|(?![a-z]))|(?:appuntamento|impegno|evento)\\s*:)'],
     ['(?:crea|creami|aggiungi|aggiungimi|inserisci|segna|segnami) ' + ARTICLE + '?(?=(?:appuntamento|impegno|evento|riunione|visita|chiamata)(?![a-z]))'],
     ['promemoria(?:\\s*:| (?:per|di)(?![a-z])|(?= ' + INFINITIVE + '))'],
     ['promemoria(?![a-z])', true],
+    ['avvisami(?! (?:quando|se|appena|non|anche)(?![a-z]))(?![a-z' + GLUE + '])', true],
     ['(?:ho|abbiamo|c\'e|ci sono|ci sara|avro) (?:(?:il|lo|la|i|gli|le|un|uno|una) |(?:l|un)\'\\s*|' +
       '(?=(?:appuntamento|riunione|lezione|palestra|esame|visita|allenamento|call|turno)(?![a-z])))', true]
   ].map(([pattern, onlyDated]) => ['^(?:' + pattern + ')', onlyDated]);
@@ -897,7 +1067,7 @@
         if (onlyDated && !dated) continue;
         const match = regexOf(pattern).exec(fold(title));
         const rest = match ? title.slice(match[0].length).replace(/^[\s,;:]+/, '') : '';
-        if (rest) { title = rest; again = true; }
+        if (/[^\s,.;:!?]/.test(rest)) { title = rest; again = true; }
       }
     }
     return title;
@@ -928,6 +1098,9 @@
   const leanOf = title => (LEANS.find(([, words]) => words.test(fold(title))) || [null])[0];
 
   /* ---------- Tutta la frase ---------- */
+
+  /** Il testo com'è letto dalle regole: al massimo 300 caratteri, senza i segni che le regole usano per sé. */
+  const sourceOf = text => String(text == null ? '' : text).slice(0, 300).replace(/[\u0001\u0002]/g, ' ');
 
   /** I minuti tra due ore: la fine è la prima possibile dopo l'inizio, quindi «dalle 22 alle 2» sono 4 ore. */
   function lengthFrom(start, { to, toPart, part }) {
@@ -995,28 +1168,32 @@
    * giorno o una ripetizione, ma non il giorno («cena alle 20», scritto in Agenda sul 24, è il 24).
    */
   function parseDetails(text, now, { chosen = null } = {}) {
-    const source = String(text == null ? '' : text).slice(0, 300).replace(/[\u0001\u0002]/g, ' ');
     const today = utils.todayISO(now);
-    const scan = scanner(source);
+    const scan = scanner(sourceOf(text));
 
     // L'ordine conta: ogni regola toglie il suo pezzo, e quelle dopo non lo leggono più
+    const alertSaid = findAlert(scan, now);
     const repeatSaid = findRepeat(scan);
     const range = findRange(scan);
     hold(scan);
     const span = findSpan(scan, today);
     const moment = range ? null : findMoment(scan, now);
-    const clock = range || (moment ? null : findClock(scan));
+    const clock = range || (moment ? null : findClock(scan, Boolean(alertSaid)));
     let duration = range ? null : findDuration(scan);
     const daySaid = span || findDay(scan, now) ||
       (repeatSaid && repeatSaid.feast ? { date: holiday(repeatSaid.feast, null, today), vague: false, part: null } : null);
     const energy = findEnergy(scan);
     const part = (clock && clock.part) || (daySaid && daySaid.part) || (repeatSaid && repeatSaid.part) || findPart(scan);
-    const later = chosen && chosen > today && (clock || part || repeatSaid) ? { date: chosen, vague: true, part: null } : null;
+    const dayBefore = Boolean(alertSaid && alertSaid.whens && alertSaid.whens.some(when => when.day));
+    const later = chosen && chosen > today && (clock || part || repeatSaid || dayBefore) ? { date: chosen, vague: true, part: null } : null;
     const day = daySaid || later;
 
     const dated = Boolean(day || clock || moment || repeatSaid || part);
     const lean = clock && !part ? leanOf(cleanTitle(scan.rest(), scan.touched(), dated)) : null;
     const when = moment ? { date: moment.date, minutes: minutesIn(moment.time), length: null, shift: 0 } : settle({ clock, part, day, repeat: repeatSaid, lean }, now);
+    const alert = alertSaid && settleAlert(alertSaid, when, Boolean(clock || moment), today);
+    if (alert) when.minutes = alert.minutes;
+    else if (alertSaid) alertSaid.piece.kept = true; // Aura non sa farlo: resta nel titolo
     if (when.length !== null && when.length <= DURATION_MAX) duration = when.length;
     else if (when.length !== null) range.piece.kept = true; // più lunga di un'attività: «dalle 8 alle 20» resta nel titolo
 
@@ -1032,18 +1209,45 @@
     return {
       title: cleanTitle(scan.rest(), scan.touched(), dated), duration, energy, date,
       time: when.minutes === null ? null : clockOf(when.minutes),
-      dateSaid: Boolean(moment || (day && !day.vague)), timeSaid: Boolean(moment || clock), repeat
+      dateSaid: Boolean(moment || (day && !day.vague)), timeSaid: Boolean(moment || clock), repeat,
+      alert: alert ? { lead: alert.lead, alerts: alert.alerts } : null
     };
   }
 
   /**
    * Capisce una frase come "domani alle 10 dentista 30 min".
-   * Restituisce { title, duration, energy, date, time, repeat }: un campo non riconosciuto vale null
-   * (il titolo vale '' se non resta niente). `options` come in parseDetails().
+   * Restituisce { title, duration, energy, date, time, repeat, alert }: un campo non riconosciuto vale null (il titolo vale ''
+   * se non resta niente). `alert` è { lead, alerts }: i minuti prima e quante volte, null quello che la frase non dice.
+   * `options` come in parseDetails().
    */
   function parseTaskText(text, now, options) {
-    const { title, duration, energy, date, time, repeat } = parseDetails(text, now, options);
-    return { title, duration, energy, date, time, repeat };
+    const { title, duration, energy, date, time, repeat, alert } = parseDetails(text, now, options);
+    return { title, duration, energy, date, time, repeat, alert };
+  }
+
+  /* ---------- Un avviso per un'attività che c'è già (P-011, passo 11.3) ---------- */
+
+  /**
+   * L'avviso che la frase chiede per un'attività di cui si sanno giorno e ora: { lead, alerts }, come `alert` in
+   * parseTaskText(). null se non ne chiede, o se Aura non sa farlo.
+   */
+  function alertFor(text, now, { date, time }) {
+    const said = date && time ? findAlert(scanner(sourceOf(text)), now) : null;
+    const alert = said && settleAlert({ ...said, of: false }, { date, minutes: minutesIn(time) }, true, utils.todayISO(now));
+    return alert ? { lead: alert.lead, alerts: alert.alerts } : null;
+  }
+
+  /**
+   * «Avvisami un'ora prima del dentista», «ricordamelo la sera prima»: una frase che chiede solo un avviso. Restituisce
+   * { about, date }: le parole che dicono per quale attività ('' se nessuna) e il suo giorno, se è detto. null per le altre
+   * frasi: con un'ora, una durata o una ripetizione è un'attività nuova, o un'altra modifica.
+   */
+  function alertIntent(text, now) {
+    const scan = scanner(sourceOf(text));
+    const said = findAlert(scan, now);
+    if (!said || !said.whens || findRepeat(scan) || findRange(scan) || findMoment(scan, now) || findClock(scan, true) || findDuration(scan)) return null;
+    const day = findDay(scan, now);
+    return { about: cleanTitle(scan.rest(), true, true), date: day ? day.date : null };
   }
 
   /* ---------- «Organizza la giornata» (P-008, passo 8.2) ---------- */
@@ -1078,5 +1282,5 @@
     return ORGANIZE_PHRASE.test(scan.rest().replace(/\s+/g, ' ').trim()) ? { date: day ? day.date : utils.todayISO(now) } : null;
   }
 
-  Aura.nlp = { parseTaskText, parseDetails, organizeIntent };
+  Aura.nlp = { parseTaskText, parseDetails, alertFor, alertIntent, organizeIntent };
 })(window.Aura = window.Aura || {});

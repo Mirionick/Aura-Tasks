@@ -1,13 +1,13 @@
 /*
- * Test di js/nlp.js, le frasi come si dicono (P-011, passi 11.1 e 11.2; specifica in docs/linguaggio-naturale.md): ogni riga
- * è una frase con quello che Aura ne capisce. "Adesso" è fisso: giovedì 29/10/2026 alle 9:00 (ora locale). Le frasi nuove
+ * Test di js/nlp.js, le frasi come si dicono (P-011, passi da 11.1 a 11.3; specifica in docs/linguaggio-naturale.md): ogni
+ * riga è una frase con quello che Aura ne capisce. "Adesso" è fisso: giovedì 29/10/2026 alle 9:00 (ora locale). Le frasi nuove
  * si aggiungono qui.
  */
 (function () {
   'use strict';
 
   const { test, assert, assertEqual } = window.AuraTest;
-  const { nlp, repeat, utils } = window.Aura;
+  const { nlp, reminders, repeat, utils } = window.Aura;
 
   const NOW = new Date(2026, 9, 29, 9, 0);
   const TODAY = '2026-10-29';
@@ -15,16 +15,20 @@
   /** «30/10», e «01/01/2027» se l'anno non è quello di adesso. */
   const dayText = iso => iso.slice(8) + '/' + iso.slice(5, 7) + (iso.slice(0, 4) === '2026' ? '' : '/' + iso.slice(0, 4));
 
-  /** Che cosa si capisce di una frase: [titolo, giorno e ora], più i minuti e la ripetizione se ci sono. */
+  /** L'avviso di una frase: «un'ora prima», «2 avvisi» o «un giorno prima, 2 avvisi». */
+  const alertText = ({ lead, alerts }) =>
+    [lead === null ? '' : reminders.leadLabel(lead), alerts ? alerts + ' avvisi' : ''].filter(Boolean).join(', ');
+
+  /** Che cosa si capisce di una frase: [titolo, giorno e ora], più i minuti, la ripetizione e l'avviso se ci sono. */
   function read(text, now = NOW) {
     const said = nlp.parseTaskText(text, now);
     return [said.title, [said.date && dayText(said.date), said.time].filter(Boolean).join(' ')]
-      .concat(said.duration || [], said.repeat ? repeat.label(said.repeat) : []);
+      .concat(said.duration || [], said.repeat ? repeat.label(said.repeat) : [], said.alert ? alertText(said.alert) : []);
   }
 
   const phrases = []; // tutte le frasi delle tabelle, per le prove in fondo
 
-  /** Una riga: [frase, titolo, giorno e ora, minuti, ripetizione]; gli ultimi due solo se ci sono. */
+  /** Una riga: [frase, titolo, giorno e ora, minuti, ripetizione, avviso]; gli ultimi tre solo se ci sono. */
   function table(name, rows) {
     rows.forEach(([text]) => phrases.push(text));
     test('Frasi: ' + name, () => rows.forEach(([text, ...expected]) => assertEqual(read(text), expected, '«' + text + '»')));
@@ -419,6 +423,148 @@
     ['anniversario ogni 20 giugno alle 20', 'Anniversario', '20/06/2027 20:00', 'Ogni anno, il 20 giugno'],
   ]);
 
+table('gli avvisi, gli esempi di P-011 per il passo 11.3', [
+    ['dentista domani alle 15, avvisami un\'ora prima', 'Dentista', '30/10 15:00', 'un\'ora prima'],
+    ['volo sabato alle 9, ricordamelo il giorno prima', 'Volo', '31/10 09:00', 'un giorno prima'],
+    ['dentista domani alle 15, avvisami due volte', 'Dentista', '30/10 15:00', '2 avvisi'],
+  ]);
+
+  table('gli avvisi, in tutti i modi in cui si chiedono', [
+    ['dentista domani alle 15 avvisami un\'ora prima', 'Dentista', '30/10 15:00', 'un\'ora prima'],
+    ['dentista domani alle 15. Avvisami un\'ora prima.', 'Dentista', '30/10 15:00', 'un\'ora prima'],
+    ['dentista domani alle 15 e avvisami un\'ora prima', 'Dentista', '30/10 15:00', 'un\'ora prima'],
+    ['dentista domani alle 15 (avvisami un\'ora prima)', 'Dentista', '30/10 15:00', 'un\'ora prima'],
+    ['dentista domani alle 15, ricordami un\'ora prima', 'Dentista', '30/10 15:00', 'un\'ora prima'],
+    ['dentista domani alle 15, avvisa un\'ora prima', 'Dentista', '30/10 15:00', 'un\'ora prima'],
+    ['dentista domani alle 15, mi avvisi un\'ora prima?', 'Dentista', '30/10 15:00', 'un\'ora prima'],
+    ['dentista domani alle 15, puoi ricordarmelo un\'ora prima?', 'Dentista', '30/10 15:00', 'un\'ora prima'],
+    ['dentista domani alle 15, voglio essere avvisato un\'ora prima', 'Dentista', '30/10 15:00', 'un\'ora prima'],
+    ['dentista domani alle 15, avvisami anche un\'ora prima', 'Dentista', '30/10 15:00', 'un\'ora prima'],
+    ['dentista domani alle 15, un\'ora prima avvisami', 'Dentista', '30/10 15:00', 'un\'ora prima'],
+    ['dentista domani alle 15 con avviso un\'ora prima', 'Dentista', '30/10 15:00', 'un\'ora prima'],
+    ['dentista domani alle 15, con un promemoria il giorno prima', 'Dentista', '30/10 15:00', 'un giorno prima'],
+    ['dentista domani alle 15, mandami una notifica 2 ore prima', 'Dentista', '30/10 15:00', '2 ore prima'],
+    ['dentista domani alle 15, avvisami con un\'ora di anticipo', 'Dentista', '30/10 15:00', 'un\'ora prima'],
+    ['dentista domani alle 15, avvisami quando manca un\'ora', 'Dentista', '30/10 15:00', 'un\'ora prima'],
+    ['dentista domani alle 15, avvisami quando mancano 10 minuti', 'Dentista', '30/10 15:00', '10 minuti prima'],
+    ['dentista domani alle 15, avvisami all\'ora esatta', 'Dentista', '30/10 15:00', 'all\'ora esatta'],
+    ['dentista domani alle 15, avvisami quando inizia', 'Dentista', '30/10 15:00', 'all\'ora esatta'],
+    ['pastiglie domani alle 8, ricordamele 5 minuti prima', 'Pastiglie', '30/10 08:00', '5 minuti prima'],
+    ['riunione alle 15 avviso 5 min prima', 'Riunione', '29/10 15:00', '5 minuti prima'],
+    ['riunione alle 15 avvisami mezz\'ora prima', 'Riunione', '29/10 15:00', '30 minuti prima'],
+    ['riunione alle 15 avvisami un quarto d\'ora prima', 'Riunione', '29/10 15:00', '15 minuti prima'],
+    ['riunione alle 15 avvisami un\'ora e mezza prima', 'Riunione', '29/10 15:00', 'un\'ora e mezza prima'],
+    ['riunione alle 15 avvisami 90 minuti prima', 'Riunione', '29/10 15:00', 'un\'ora e mezza prima'],
+    ['riunione alle 15 avvisami almeno 12 ore prima', 'Riunione', '29/10 15:00', '12 ore prima'],
+  ]);
+
+  table('gli avvisi, detti prima dell\'attività', [
+    ['avvisami un\'ora prima dentista domani alle 10', 'Dentista', '30/10 10:00', 'un\'ora prima'],
+    ['avvisami un\'ora prima del dentista domani alle 15', 'Dentista', '30/10 15:00', 'un\'ora prima'],
+    ['avvisami un\'ora prima dell\'appuntamento di domani alle 15', 'Appuntamento', '30/10 15:00', 'un\'ora prima'],
+    ['avvisami 10 minuti prima della partita alle 20:45', 'Partita', '29/10 20:45', '10 minuti prima'],
+    ['avvisami 10 minuti prima che inizi la partita alle 20:45', 'Partita', '29/10 20:45', '10 minuti prima'],
+    ['avvisami quando inizia la partita alle 20:45', 'Partita', '29/10 20:45', 'all\'ora esatta'],
+    ['avvisa un\'ora prima della riunione delle 15', 'Riunione delle 15', '29/10 15:00', 'un\'ora prima'],
+    ['ricordami un\'ora prima di chiamare Luca alle 15', 'Chiamare Luca', '29/10 15:00', 'un\'ora prima'],
+    ['ricordami la riunione di domani alle 15 un\'ora prima', 'Riunione', '30/10 15:00', 'un\'ora prima'],
+    ['ricordami di chiamare Luca domani alle 15 dieci minuti prima', 'Chiamare Luca', '30/10 15:00', '10 minuti prima'],
+    ['mandami due notifiche per il dentista di domani alle 15', 'Dentista', '30/10 15:00', '2 avvisi'],
+  ]);
+
+  table('gli avvisi, con la durata e con le ripetizioni', [
+    ['riunione domani alle 15 un\'ora, avvisami 10 minuti prima', 'Riunione', '30/10 15:00', 60, '10 minuti prima'],
+    ['riunione domani dalle 15 alle 16:30, avvisami 10 minuti prima', 'Riunione', '30/10 15:00', 90, '10 minuti prima'],
+    ['corsa 30 min domani alle 18, avvisami 10 minuti prima', 'Corsa', '30/10 18:00', 30, '10 minuti prima'],
+    ['ogni lunedì alle 18 palestra, avvisami un\'ora prima', 'Palestra', '02/11 18:00', 'Ogni lunedì', 'un\'ora prima'],
+    ['ogni giorno alle 21 pastiglia, avvisami due volte', 'Pastiglia', '29/10 21:00', 'Ogni giorno', '2 avvisi'],
+    ['tra due ore chiamare Luca, avvisami 10 minuti prima', 'Chiamare Luca', '29/10 11:00', '10 minuti prima'],
+  ]);
+
+  table('più avvisi, quando sono quelli che Aura sa mandare', [
+    ['dentista domani alle 15, avvisami 3 volte', 'Dentista', '30/10 15:00', '3 avvisi'],
+    ['dentista domani alle 15 con due avvisi', 'Dentista', '30/10 15:00', '2 avvisi'],
+    ['dentista domani alle 15, due avvisi', 'Dentista', '30/10 15:00', '2 avvisi'],
+    ['dentista domani alle 15, avvisami due volte un\'ora prima', 'Dentista', '30/10 15:00', 'un\'ora prima, 2 avvisi'],
+    ['dentista domani alle 15, avvisami un\'ora prima e all\'ora', 'Dentista', '30/10 15:00', 'un\'ora prima, 2 avvisi'],
+    ['dentista domani alle 15, avvisami 10 minuti prima e all\'ora', 'Dentista', '30/10 15:00', '10 minuti prima, 2 avvisi'],
+    ['dentista domani alle 15, avvisami 10 minuti prima, 5 minuti prima e all\'ora', 'Dentista', '30/10 15:00', '10 minuti prima, 3 avvisi'],
+    ['dentista domani alle 15, avvisami un giorno prima e un\'ora prima', 'Dentista', '30/10 15:00', 'un giorno prima, 2 avvisi'],
+    ['dentista domani alle 15, avvisami un giorno prima, un\'ora prima e all\'ora esatta', 'Dentista', '30/10 15:00', 'un giorno prima, 3 avvisi'],
+    ['dentista domani alle 15 con 2 avvisi, un giorno prima e un\'ora prima', 'Dentista', '30/10 15:00', 'un giorno prima, 2 avvisi'],
+    ['treno domani alle 9:20, avvisami un\'ora prima, poi quando parte', 'Treno', '30/10 09:20', 'un\'ora prima, 2 avvisi'],
+  ]);
+
+  table('il giorno prima, la sera prima; senza un\'ora la sceglie Aura', [
+    ['esame sabato alle 9, ricordamelo il giorno prima', 'Esame', '31/10 09:00', 'un giorno prima'],
+    ['esame sabato alle 9, ricordamelo la sera prima', 'Esame', '31/10 09:00', '13 ore prima'],
+    ['esame sabato alle 9, ricordamelo la sera prima alle 9', 'Esame', '31/10 09:00', '12 ore prima'],
+    ['esame sabato alle 9, ricordamelo il giorno prima alle 18', 'Esame', '31/10 09:00', '15 ore prima'],
+    ['esame sabato alle 9, ricordamelo 24 ore prima', 'Esame', '31/10 09:00', 'un giorno prima'],
+    ['concerto sabato alle 21, ricordamelo la sera prima', 'Concerto', '31/10 21:00', 'un giorno prima'],
+    ['compleanno di Luca il 3 gennaio, ricordamelo il giorno prima', 'Compleanno di Luca', '03/01/2027 09:00', 'un giorno prima'],
+    ['compleanno di Luca il 3 gennaio, ricordamelo la sera prima', 'Compleanno di Luca', '03/01/2027 09:00', '13 ore prima'],
+    ['compleanno di Luca il 3 gennaio, ricordamelo il giorno prima alle 8', 'Compleanno di Luca', '03/01/2027 08:00', 'un giorno prima'],
+    ['ogni anno il 12 marzo compleanno di Sara, ricordamelo il giorno prima', 'Compleanno di Sara', '12/03/2027 09:00', 'Ogni anno, il 12 marzo', 'un giorno prima'],
+    ['bolletta entro venerdì, avvisami il giorno prima', 'Bolletta', '30/10 09:00', 'un giorno prima'],
+  ]);
+
+  table('gli avvisi, a un\'ora o in un giorno detti', [
+    ['riunione domani alle 15, avvisami alle 14', 'Riunione', '30/10 15:00', 'un\'ora prima'],
+    ['riunione domani alle 15, avvisami alle 2', 'Riunione', '30/10 15:00', 'un\'ora prima'],
+    ['riunione domani alle 15, avvisami alle 9', 'Riunione', '30/10 15:00', '6 ore prima'],
+    ['riunione domani alle 15, ricordamelo stasera', 'Riunione', '30/10 15:00', '19 ore prima'],
+    ['riunione domani alle 15, ricordamelo stasera alle 9', 'Riunione', '30/10 15:00', '18 ore prima'],
+    ['riunione domani alle 15, ricordamelo domani mattina', 'Riunione', '30/10 15:00', '6 ore prima'],
+    ['riunione domani alle 15, ricordamelo oggi', 'Riunione', '30/10 15:00', 'un giorno prima'],
+    ['riunione delle 15 domani, avvisami alle 14', 'Riunione delle 15', '30/10 15:00', 'un\'ora prima'],
+    ['riunione domani alle 8, ricordamelo alle 21', 'Riunione', '30/10 08:00', '11 ore prima'],
+    ['cena sabato alle 20, avvisami alle 7', 'Cena', '31/10 20:00', 'un\'ora prima'],
+    ['cena sabato alle 20, avvisami alle 7 di mattina', 'Cena', '31/10 20:00', '13 ore prima'],
+    ['esame sabato alle 9, ricordamelo venerdì', 'Esame', '31/10 09:00', 'un giorno prima'],
+    ['esame sabato alle 9, ricordamelo venerdì sera', 'Esame', '31/10 09:00', '13 ore prima'],
+    ['esame sabato alle 9, ricordami venerdì alle 18', 'Esame', '31/10 09:00', '15 ore prima'],
+  ]);
+
+  table('«ricordamelo» e «avvisami» da soli: va via il verbo, e gli avvisi sono quelli di sempre', [
+    ['dentista domani alle 15, ricordamelo', 'Dentista', '30/10 15:00'],
+    ['dentista domani alle 15, avvisami come sempre', 'Dentista', '30/10 15:00'],
+    ['dentista domani alle 15, mi avvisi?', 'Dentista', '30/10 15:00'],
+    ['dentista domani alle 15, ricordamelo, grazie', 'Dentista', '30/10 15:00'],
+    ['chiamare Luca, ricordamelo domani alle 9', 'Chiamare Luca', '30/10 09:00'],
+    ['comprare il latte, avvisami stasera', 'Comprare il latte', '29/10 20:00'],
+    ['comprare il latte ricordami domani', 'Comprare il latte', '30/10'],
+    ['ogni giorno alle 8 pastiglia, ricordamelo', 'Pastiglia', '30/10 08:00', 'Ogni giorno'],
+    ['avvisami domani alle 15 del dentista', 'Dentista', '30/10 15:00'],
+    ['avvisami alle 18 di spegnere il forno', 'Spegnere il forno', '29/10 18:00'],
+    ['avvisami di chiamare Luca', 'Chiamare Luca', ''],
+    ['avvisami che domani alle 9 c\'è il dentista', 'Dentista', '30/10 09:00'],
+    ['domani alle 9 avvisami', 'Avvisami', '30/10 09:00'],
+    ['ricordamelo domani alle 9', 'Ricordamelo', '30/10 09:00'],
+  ]);
+
+  table('gli avvisi che Aura non sa mandare restano nel titolo, interi', [
+    ['dentista venerdì alle 9, avvisami due giorni prima', 'Dentista, avvisami due giorni prima', '30/10 09:00'],
+    ['dentista venerdì alle 9, avvisami una settimana prima', 'Dentista, avvisami una settimana prima', '30/10 09:00'],
+    ['dentista venerdì alle 9, avvisami 5 minuti dopo', 'Dentista, avvisami 5 minuti dopo', '30/10 09:00'],
+    ['dentista venerdì alle 9, avvisami 30 ore prima', 'Dentista, avvisami 30 ore prima', '30/10 09:00'],
+    ['dentista venerdì alle 9, avvisami un\'ora prima e due giorni prima', 'Dentista, avvisami un\'ora prima e due giorni prima', '30/10 09:00'],
+    ['dentista venerdì alle 9, avvisami mezz\'ora prima e 10 minuti prima', 'Dentista, avvisami mezz\'ora prima e 10 minuti prima', '30/10 09:00'],
+    ['dentista venerdì alle 9, avvisami un giorno prima e all\'ora', 'Dentista, avvisami un giorno prima e all\'ora', '30/10 09:00'],
+    ['esame sabato alle 9, ricordamelo il giorno prima alle 8', 'Esame, ricordamelo il giorno prima alle 8', '31/10 09:00'],
+    ['esame sabato alle 9, ricordamelo giovedì', 'Esame, ricordamelo giovedì', '31/10 09:00'],
+  ]);
+
+  table('l\'avviso è la cosa da fare, non una richiesta ad Aura', [
+    ['preparare due avvisi domani alle 10', 'Preparare due avvisi', '30/10 10:00'],
+    ['mandare un avviso un\'ora prima dell\'assemblea di domani alle 18', 'Mandare un avviso un\'ora prima dell\'assemblea', '30/10 18:00'],
+    ['avvisa un\'ora prima i vicini della festa di sabato alle 21', 'Avvisa un\'ora prima i vicini della festa', '31/10 21:00'],
+    ['dire a Marco di avvisarmi domani', 'Dire a Marco di avvisarmi', '30/10'],
+    ['se domani piove avvisami', 'Se piove avvisami', '30/10'],
+    ['avvisami quando arriva Luca domani', 'Avvisami quando arriva Luca', '30/10'],
+    ['avviso di pagamento entro venerdì', 'Avviso di pagamento', '30/10'],
+  ]);
+
   table('le durate, con le loro preposizioni', [
     ['corsa per 30 minuti al parco', 'Corsa al parco', '', 30],
     ['riunione di un\'ora con Paolo', 'Riunione con Paolo', '', 60],
@@ -494,7 +640,6 @@
     ['sabato o domenica mare', 'Sabato o domenica mare', '31/10'],
     ['dalle 8 alle 20 mercatino', 'Dalle 8 alle 20 mercatino', '30/10 08:00'],
     ['pastiglia alle 8 e alle 20', 'Pastiglia alle 8 e alle 20', '30/10 08:00'],
-    ['avvisami un\'ora prima dentista domani alle 10', 'Avvisami un\'ora prima dentista', '30/10 10:00'],
     ['prendere il treno delle 8 e mezza', 'Prendere il treno delle 8 e mezza', '30/10 08:30'],
     ['chiamare Anna prima delle 10', 'Chiamare Anna prima delle 10', '29/10 10:00'],
     ['cena con Gio venerdì', 'Cena con Gio venerdì', '30/10'],
@@ -589,7 +734,29 @@
     'tra amici',
     'tra poco uscire',
     'mare',
-    'numero 10'
+    'numero 10',
+    // L'avviso che Aura non sa mandare, o che è la cosa da fare (passo 11.3)
+    'avvisami',
+    'avvisami prima',
+    'avvisami un\'ora prima di cena',
+    'avvisami all\'ora di pranzo',
+    'avvisami due giorni prima',
+    'avvisami quando arriva Luca',
+    'avvisami quando inizia il corso',
+    'avvisami appena arriva il pacco',
+    'avvisami 5 volte',
+    'ricordamelo',
+    'quando arrivi avvisami',
+    'avvisa Marco un\'ora prima',
+    'avvisa la sera prima i vicini',
+    'avverti il giorno prima la scuola',
+    'dire a Marco di avvisarmi',
+    'mandare due avvisi ai condomini',
+    'scrivere due avvisi',
+    'metti due avvisi in bacheca',
+    'aggiungi due promemoria: comprare il latte e il pane',
+    'leggere gli avvisi della scuola',
+    'controllare le notifiche'
   ];
 
   test('Frasi: quello che non è un giorno né un\'ora resta scritto com\'è, senza una parola in meno', () => {
@@ -739,6 +906,27 @@
       [TODAY, '2026-10-01', '', null].forEach(chosen => assertEqual(nlp.parseDetails(text, NOW, { chosen }), plain, '«' + text + '», con oggi, un giorno passato o niente'));
       if (plain.dateSaid) assertEqual(nlp.parseDetails(text, NOW, { chosen: '2026-11-07' }), plain, '«' + text + '» dice già il giorno');
     });
+  });
+
+  test('Frasi: un avviso per un\'attività che c\'è già, contato dal suo giorno e dalla sua ora', () => {
+    // «Dentista», venerdì alle 15:00
+    const forDentist = text => { const alert = nlp.alertFor(text, NOW, { date: '2026-10-30', time: '15:00' }); return alert && alertText(alert); };
+    assertEqual(forDentist('avvisami un\'ora prima del dentista'), 'un\'ora prima');
+    assertEqual(forDentist('ricordamelo la sera prima'), '19 ore prima', 'le 20:00 del giorno prima delle 15:00');
+    assertEqual(forDentist('per il dentista due avvisi, un giorno prima e un\'ora prima'), 'un giorno prima, 2 avvisi');
+    assertEqual(forDentist('spostalo a venerdì e avvisami il giorno prima alle 18'), '21 ore prima');
+    assertEqual([forDentist('avvisami due giorni prima del dentista'), forDentist('sposta il dentista a lunedì'), forDentist('')], [null, null, null]);
+    assertEqual(nlp.alertFor('avvisami un\'ora prima', NOW, { date: '2026-10-30', time: null }), null, 'senza un\'ora non c\'è avviso');
+
+    const about = text => { const intent = nlp.alertIntent(text, NOW); return intent && [intent.about, intent.date].filter(Boolean).join(' '); };
+    assertEqual(about('avvisami un\'ora prima del dentista'), 'Dentista');
+    assertEqual(about('avvisami un\'ora prima della riunione con Luca'), 'Riunione con Luca');
+    assertEqual(about('per il dentista di domani ricordamelo la sera prima'), 'Dentista 2026-10-30');
+    assertEqual(about('mandami due avvisi per il volo'), 'Volo');
+    assertEqual(about('ricordamelo un\'ora prima'), '');
+    ['dentista domani alle 15, avvisami un\'ora prima', 'palestra ogni lunedì, avvisami un\'ora prima', 'riunione di un\'ora, avvisami 10 minuti prima',
+      'avvisami due giorni prima del dentista', 'dentista domani, ricordamelo', 'sposta il dentista a lunedì', 'avvisami', '']
+      .forEach(text => assertEqual(nlp.alertIntent(text, NOW), null, '«' + text + '» è un\'altra cosa'));
   });
 
   test('Frasi: nel weekend, il weekend e i giorni della settimana si contano da quello che è', () => {

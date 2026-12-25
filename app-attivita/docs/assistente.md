@@ -140,13 +140,17 @@ Da fare 6 · Tempo 3 h · Fatte oggi 1
 | Proporre un'attività, con motivo e alternative | sì: non cambia niente |
 | Capire tempo ed energia | sì: imposta la proposta |
 | Aggiungere un'attività | sì, se «Aggiungere da solo» è acceso (all'inizio: acceso) |
-| Cambiare giorno, ora, durata o energia | solo se «Cambiare da solo» è acceso (all'inizio: spento); altrimenti chiede |
+| Cambiare giorno, ora, durata o energia, e gli avvisi | solo se «Cambiare da solo» è acceso (all'inizio: spento); altrimenti chiede |
 | Completare | **mai**: mostra «Fatto», lo tocca l'utente |
 | Eliminare | **mai**: mostra «Elimina», lo tocca l'utente |
 | Passo 3: organizzare la giornata, spezzare un'attività | sempre con anteprima e un tocco |
 
 - **I passi proposti** (`steps`, P-009 passo 9.4) sono sempre una domanda, con qualunque permesso: «Ecco i passi per «Pulizie»:» con l'elenco, «Aggiungi i passi» e «No». Il tocco li aggiunge dopo quelli che l'attività ha già, fino a 10 e senza quelli che ha già, e la riga ha «Annulla» (`applySteps`, `undoSteps`). Le regole e le frasi sono in [passi.md](passi.md), «Dividi in passi».
 
+- **Avvisi** (P-011, passo 11.3): quanto prima e quante volte avvisare li capiscono le regole (`js/nlp.js`), il modello non ne sa niente.
+  - **Un'attività nuova o cambiata con un avviso** («dentista domani alle 15, avvisami un'ora prima», «sposta il dentista a lunedì e ricordamelo la sera prima»): giorno e ora come sempre, dal modello con i suoi freni; l'avviso lo aggiunge l'app, contato da quell'ora. Se il modello ha lasciato la richiesta nel titolo, vale il titolo delle regole.
+  - **Un avviso per un'attività che c'è già** («avvisami un'ora prima del dentista», «ricordamelo la sera prima»): risponde l'app da sola, senza server e senza quota (`alertReply()`). L'attività è la prima che viene, tra quelle da fare con un'ora, con tutte le parole dette nel titolo, e quel giorno se è detto; senza un nome è quella dell'ultimo scambio della memoria breve. Se non la trova, la frase va al modello come le altre.
+  - **Le frasi di Aura lo dicono**: «Aggiunta: Dentista · Domani alle 15:00, avviso un'ora prima», «Cambio «Dentista»: avviso un'ora prima?». Con i promemoria spenti un avviso non suonerebbe, e Aura aggiunge: «I promemoria sono spenti: li accendi dalla campanella in alto.»
 - **Il titolo** non cambia mai da solo: non è tra i permessi. Si apre «Modifica attività».
 - **Freni sulle azioni automatiche**: diventano una domanda quando
   - sono più di 3 nello stesso messaggio;
@@ -189,7 +193,7 @@ Da fare 6 · Tempo 3 h · Fatte oggi 1
 - **Differenza dal link `?add=`** e da «Condividi» ([condividi.md](condividi.md)): lì si conferma sempre. Qui, per scelta dell'utente, l'aggiunta è diretta: le reti di sicurezza sono «Annulla», l'elenco e l'interruttore.
 
 ### Frasi di Siri («Ehi Siri, Aura»)
-- **Con l'assistente acceso**: quando si apre Aura, le frasi ritirate dalla casella passano dall'assistente invece di aprire il foglio, con gli stessi permessi e gli stessi freni. Fanno eccezione quelle con «ogni …», che lui non sa ancora creare ([ripetizioni.md](ripetizioni.md)), e quelle con un link (P-010, passo 10.4): si aprono in «Nuova attività», e l'indirizzo non va all'IA. Un testo **senza link** mandato con «Condividi» dell'iPhone arriva nella stessa casella, quindi passa dall'assistente come una frase detta.
+- **Con l'assistente acceso**: quando si apre Aura, le frasi ritirate dalla casella passano dall'assistente invece di aprire il foglio, con gli stessi permessi e gli stessi freni. Fanno eccezione quelle con «ogni …», che lui non sa ancora creare ([ripetizioni.md](ripetizioni.md)), un'attività nuova con «avvisami un'ora prima» (P-011, passo 11.3) e quelle con un link (P-010, passo 10.4): si aprono in «Nuova attività», e l'indirizzo non va all'IA. Un testo **senza link** mandato con «Condividi» dell'iPhone arriva nella stessa casella, quindi passa dall'assistente come una frase detta.
   - Avviso: «Da Siri: aggiunta "Dentista" · Domani alle 10:00», con «Annulla».
   - Più frasi insieme: un avviso solo («Da Siri: aggiunte 3 attività»), e «Annulla» le toglie tutte. Nell'elenco c'è una riga per ognuna, con l'origine «Siri».
   - Ciò che aspetta un tocco apre un foglio: per un'aggiunta, «Nuova attività» già compilata come oggi; per il resto, il foglio «Aura» con la conferma («Da Siri: serve un tuo tocco.»). Lì le azioni già fatte sono righe con «Annulla», non un avviso.
@@ -347,6 +351,7 @@ Codice in `server/`, sullo stesso Worker di promemoria e Siri.
 - **`js/assistant.js`** (passo 1), logica pura con i suoi test. L'ora è sempre un parametro:
   - prepara ciò che si manda (`buildRequest`: attività scelte, sigle, memoria breve degli ultimi 10 minuti);
   - ricontrolla la risposta con le regole del modulo e con i freni (`planReply`, che usa `validateInput` e `Aura.nlp.parseDetails`);
+  - risponde da sé a chi chiede un avviso per un'attività che c'è già (`alertReply`), e dice se un'azione dà un avviso (`setsAlert`);
   - decide che cosa è automatico e che cosa chiede, secondo i permessi (`isAutomatic`). «Completare» ed «eliminare» non sono automatici con nessuna combinazione: lo fissa un test;
   - applica, registra nell'elenco e annulla (`applyAuto`, `undoEntries`, `addToLog`);
   - scrive le frasi: quelle che si vedono (`describeDone`, `summarizeDone`, `askText`) e quelle della memoria breve (`recallDone`, `recallReply`);

@@ -672,6 +672,71 @@
     assertEqual(A.askText({ kind: 'add', title: 'Dentista', value: { ...fields, title: 'Dentista', date: '2026-11-11', time: null }, brake: 'past' }, TODAY), '«Dentista» sarebbe per ieri, che è passato: la aggiungo lo stesso?');
   });
 
+  /* ---------- Quanto prima avvisare (P-011, passo 11.3) ---------- */
+
+  const DENTIST = { type: 'add', title: 'Dentista', duration: 30, energy: 'medium', date: TOMORROW, time: '15:00' };
+
+  test('assistente: l\'avviso chiesto con un\'attività nuova lo leggono le regole, e la frase di Aura lo dice', () => {
+    const said = 'Dentista domani alle 15, avvisami un\'ora prima';
+    const add = plan([], [DENTIST], { message: said }).auto[0];
+    assertEqual([add.value.title, add.value.date, add.value.time, add.value.lead, add.value.alerts], ['Dentista', TOMORROW, '15:00', 60, undefined]);
+    const { tasks, log } = A.applyAuto([], [add], { now: NOW, said });
+    assertEqual(tasks[0].lead, 60);
+    assertEqual(A.describeDone(log[0], TODAY), 'Aggiunta: Dentista · Domani alle 15:00, avviso un\'ora prima');
+    assertEqual(A.recallDone(log[0], TODAY), 'Ho aggiunto «Dentista» per domani alle 15:00, avviso un\'ora prima.', 'così la dice anche a voce');
+    assertEqual([A.setsAlert(log[0]), A.setsAlert(add)], [true, true]);
+    assertEqual(A.sanitizeStore({ log }).log, log, 'la riga salvata tiene l\'avviso');
+    assertEqual(A.undoEntries(tasks, log).tasks, [], '«Annulla» la toglie');
+
+    const two = plan([], [DENTIST], { message: 'Dentista domani alle 15, avvisami due volte, un giorno prima e un\'ora prima', perms: {} }).ask[0];
+    assertEqual([two.value.lead, two.value.alerts], [1440, 2]);
+    assertEqual(A.askText(two, TODAY), 'Aggiungo «Dentista» · Domani alle 15:00, avvisi un giorno prima e un\'ora prima?');
+    assertEqual(plan([], [{ ...DENTIST, title: 'Dentista, avvisami un\'ora prima' }], { message: said }).auto[0].title, 'Dentista', 'il modello ha lasciato la richiesta nel titolo');
+    assertEqual(plan([], [{ ...DENTIST, title: 'Visita dal dentista' }], { message: said }).auto[0].title, 'Visita dal dentista', 'altrimenti il titolo è il suo');
+    const plain = plan([], [DENTIST], { message: 'Dentista domani alle 15' }).auto[0];
+    assert(!('lead' in plain.value) && !('alerts' in plain.value) && !A.setsAlert(plain), 'senza richiesta, gli avvisi di sempre');
+    assertEqual(plan([], [{ ...DENTIST, time: '14:00' }], { message: said }).ask[0].value.time, '15:00', 'l\'ora dell\'avviso non è quella dell\'attività');
+  });
+
+  test('assistente: spostando un\'attività l\'avviso si conta dalla sua ora, e chi non lo chiede tiene il suo', () => {
+    const task = make({ id: 'den', title: 'Dentista', date: TOMORROW, time: '15:00' });
+    const move = { type: 'update', task: 't1', date: '2026-11-16' };
+    const perms = { autoAdd: true, autoEdit: true };
+    const [entry] = plan([task], [move], { message: 'Sposta il dentista a lunedì e ricordamelo la sera prima', perms }).auto;
+    assertEqual([entry.value.date, entry.value.time, entry.value.lead], ['2026-11-16', '15:00', 1140], 'le 20:00 della domenica');
+    const { log } = A.applyAuto([task], [entry], { now: NOW });
+    assertEqual(A.describeDone(log[0], TODAY), 'Cambiata: Dentista · lun 16 nov alle 15:00, avviso 19 ore prima');
+    const own = { ...task, lead: 60, alerts: 2 };
+    const [moved] = plan([own], [move], { message: 'Sposta il dentista a lunedì', perms }).auto;
+    assertEqual([moved.value.lead, moved.value.alerts], [60, 2]);
+    assertEqual(A.describeDone({ type: 'update', title: 'Dentista', before: moved.before, after: moved.value }, TODAY), 'Spostata: Dentista · lun 16 nov alle 15:00');
+    assertEqual([A.setsAlert(moved), A.setsAlert(entry), A.setsAlert({ ...moved, value: { ...moved.value, lead: null, alerts: 1 } })], [false, true, false]);
+  });
+
+  test('assistente: «avvisami un\'ora prima del dentista» non ha bisogno del server', () => {
+    const task = make({ id: 'den', title: 'Visita dal dentista', date: TOMORROW, time: '15:00' });
+    const others = [make({ id: 'ieri', title: 'Dentista', date: '2026-11-11', time: '15:00' }), make({ id: 'dopo', title: 'Dentista', date: '2026-11-20', time: '9:00' }),
+      make({ id: 'senza', title: 'Chiamare il dentista', date: TODAY }), make({ id: 'fatta', title: 'Dentista', date: TODAY, time: '18:00', done: true }),
+      make({ id: 'riunione', title: 'Riunione', date: TODAY, time: '11:00' })];
+    const tasks = others.concat(task);
+    const ask = (message, options) => A.alertReply(message, { tasks, memory: [], now: NOW, ...options });
+    const local = ask('Avvisami un\'ora prima del dentista');
+    assertEqual(local, { data: { actions: [{ type: 'update', task: 't1' }] }, refs: { t1: 'den' } }, 'la prima che viene, da fare e con un\'ora');
+    const read = (message, reply, perms) => A.planReply(reply.data, { tasks, refs: reply.refs, perms, now: NOW, message, choice: CHOICE });
+    const auto = read('Avvisami un\'ora prima del dentista', local, { autoEdit: true }).auto[0];
+    assertEqual([auto.taskId, auto.value.time, auto.value.lead], ['den', '15:00', 60]);
+    assertEqual(A.describeDone({ type: 'update', title: auto.title, before: auto.before, after: auto.value }, TODAY), 'Cambiata: Visita dal dentista · avviso un\'ora prima');
+    const asked = read('Avvisami un\'ora prima del dentista', local, ON).ask[0];
+    assertEqual([A.askText(asked, TODAY), A.confirmLabel(asked)], ['Cambio «Visita dal dentista»: avviso un\'ora prima?', 'Cambia'], 'senza il permesso di cambiare, chiede');
+    assertEqual(ask('ricordami il dentista di venerdì prossimo, due avvisi').refs, { t1: 'dopo' }, 'il giorno detto');
+    const memory = [{ at: NOW - 60000, said: 'aggiungi la riunione', reply: 'Fatto.', did: [{ type: 'add', taskId: 'riunione' }] }];
+    ['e avvisami mezz\'ora prima', 'anzi, avvisami mezz\'ora prima', 'ok, allora avvisami mezz\'ora prima, grazie', 'Aura, mi avvisi mezz\'ora prima?', 'puoi avvisarmi mezz\'ora prima per favore']
+      .forEach(message => assertEqual((ask(message, { memory }) || {}).refs, { t1: 'riunione' }, 'senza nome, quella dell\'ultimo scambio: «' + message + '»'));
+    assertEqual(ask('avvisami un\'ora prima della TV', { memory }), null, 'un nome corto è un nome');
+    ['e avvisami mezz\'ora prima', 'avvisami un\'ora prima della palestra', 'dentista domani alle 15, avvisami un\'ora prima', 'avvisami due giorni prima del dentista', 'sposta il dentista a lunedì']
+      .forEach(message => assertEqual(ask(message), null, '«' + message + '»'));
+  });
+
   /* ---------- Proposta all'apertura ---------- */
 
   test('assistente: proposta all\'apertura riusata per 3 ore con la stessa lista e la stessa fascia; al massimo 8 al giorno', () => {

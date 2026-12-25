@@ -29,7 +29,7 @@
   // Campi di un'attività che si uniscono come uno solo, e i campi dell'orario (vedi mergeTask).
   const DONE_GROUP = ['done', 'completedAt', 'pointsAwarded'];
   const TASK_GROUPS = [DONE_GROUP];
-  const SCHEDULE = ['date', 'time', 'repeat', 'alerts', 'seriesId'];
+  const SCHEDULE = ['date', 'time', 'repeat', 'alerts', 'lead', 'seriesId'];
 
   const encoder = new TextEncoder();
   const isObject = value => Boolean(value) && typeof value === 'object' && !Array.isArray(value);
@@ -238,7 +238,7 @@
    * Un'attività: campo per campo, con completamento, istante e punti come un campo solo. I passi (P-009), se sono cambiati
    * da tutte e due le parti, si uniscono passo per passo (Aura.steps.merge). Poi l'orario (giorno, ora, ripetizione,
    * avvisi, serie): se Aura.storage.sanitizeTask ne cambierebbe un campo (un'ora o una ripetizione senza giorno, 2 o 3
-   * avvisi senza ora), vale tutto l'orario di qui, che è sempre valido.
+   * avvisi o un anticipo senza ora), vale tutto l'orario di qui, che è sempre valido.
    */
   function mergeTask(base, local, remote) {
     const merged = mergeFields(base, local, remote, TASK_GROUPS);

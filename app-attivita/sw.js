@@ -8,7 +8,7 @@
 
 // Quando aggiungi, togli o rinomini un file dell'app: aggiorna APP_FILES e aumenta la versione.
 // La stessa versione va in VERSION di js/update.js: la pagina la confronta con le cache (lo controlla la CI).
-const CACHE_VERSION = 'aura-tasks-v56';
+const CACHE_VERSION = 'aura-tasks-v57';
 const APP_FILES = [
   './',
   './index.html',
@@ -194,9 +194,15 @@ const FOCUS_BODY = 'Tocca per completarla o per aggiungere 5 minuti.';
 // js/reminders.js), quindi il tag della notifica è «aura-<id>--2», «aura-<id>--dopo5», «aura-<id>--fine»…
 // Con «All'ora» gli avvisi dopo l'inizio arrivano dal server con «Adesso, alle 10:00»: qui diventa «In programma dalle
 // 10:00», che resta giusto anche cinque o dieci minuti dopo. Se la riga non finisce con l'ora, resta quella del server.
-const NOTICE_NAME = /--(?:[23]|dopo\d{1,3}|fine)$/;
+const NOTICE_NAME = /--(?:[23]|[23]?g\d{8}|dopo\d{1,3}|fine)$/;
 const AFTER_NAME = /--dopo\d{1,3}$/;
 const AFTER_BODY = 'In programma dalle ';
+
+// Più di un'ora prima (P-011, passo 11.3) il server scrive solo «Alle 10:00». Il nome dell'avviso porta il giorno
+// dell'attività («aura-<id>--g20261230»), e qui la riga diventa «Domani alle 10:00», «Oggi alle 10:00» oppure, a ore
+// tonde e vicine, «Tra 2 ore, alle 10:00». Le righe con i minuti («Tra 40 minuti, alle 10:00») restano come sono.
+const FAR_NAME = /--[23]?g(\d{4})(\d{2})(\d{2})$/;
+const FAR_BODY = /^Alle (\d{2}):(\d{2})$/;
 
 // Numero sull'icona (P-002, passo 4): l'app salva in Cache Storage le attività da fare di oggi e dei giorni dopo
 // (syncBadge in js/app.js), solo con i promemoria attivi. Quando arriva un avviso si rimette il numero del giorno di
@@ -221,6 +227,8 @@ self.addEventListener('push', event => {
   } else if (typeof tag === 'string' && AFTER_NAME.test(tag)) {
     const time = /(\d{2}:\d{2})$/.exec(body);
     if (time) body = AFTER_BODY + time[1];
+  } else {
+    body = farBody(tag, body, new Date());
   }
   event.waitUntil(self.registration.showNotification(message.title || 'Aura', {
     body,
@@ -229,6 +237,21 @@ self.addEventListener('push', event => {
     data: { url: focusEnd ? './' : (message.url || './') }
   }).then(() => Promise.all([focusEnd ? null : closeEarlier(tag), refreshBadge()])));
 });
+
+/** La riga di un avviso di più di un'ora prima, da «Alle 10:00» e dal giorno nel tag; le altre restano come sono. */
+function farBody(tag, body, now) {
+  const day = typeof tag === 'string' ? FAR_NAME.exec(tag) : null;
+  const time = FAR_BODY.exec(body);
+  if (!day || !time) return body;
+  const start = new Date(Number(day[1]), Number(day[2]) - 1, Number(day[3]), Number(time[1]), Number(time[2]));
+  const minutes = Math.round((start - now) / 60000);
+  const hours = Math.round(minutes / 60);
+  const line = 'alle ' + time[1] + ':' + time[2];
+  if (hours >= 2 && hours <= 6 && Math.abs(minutes - hours * 60) <= 5) return 'Tra ' + hours + ' ore, ' + line;
+  const tomorrow = new Date(now.getFullYear(), now.getMonth(), now.getDate() + 1);
+  if (localDay(start) === localDay(now)) return 'Oggi ' + line;
+  return localDay(start) === localDay(tomorrow) ? 'Domani ' + line : body;
+}
 
 /** Il giorno di adesso, 'AAAA-MM-GG' in ora locale, come Aura.utils.todayISO(). */
 function localDay(date) {

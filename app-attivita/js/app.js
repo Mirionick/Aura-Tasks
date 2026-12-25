@@ -132,6 +132,9 @@
     alertsField: byId('alerts-field'),
     alertsChips: byId('alerts-chips'),
     alertsHint: byId('alerts-hint'),
+    leadField: byId('lead-field'),
+    leadChips: byId('lead-chips'),
+    leadOther: byId('lead-other'),
     inboxNote: byId('inbox-note'),
     inboxNoteText: byId('inbox-note-text'),
     inboxNoteIcon: byId('inbox-note-icon'),
@@ -1209,6 +1212,8 @@
   let repeatFollows = true; // true se la regola prende il giorno dalla data: cambiando data, cambia anche lei
   let repeatKept = false;   // una volta completata: il campo non si vede e la regola resta quella salvata
   let alertsCount = 1;      // «Quante volte avvisarti» (P-002, passo 4): 1, 2 o 3
+  let alertsLead = null;    // «Quanto prima avvisarti» (P-011, passo 11.3): minuti, null è «Come sempre»
+  let otherLead = null;     // un anticipo che non è tra le chip («la sera prima»): ne ha una sua, finché il foglio è aperto
   // «Nota» (P-010, passo 10.1): il campo sotto il titolo, chiuso finché non serve, con i suoi link (js/ui-note.js)
   const noteField = NoteUI.createField({
     button: els.noteOpen, field: els.noteField, input: els.noteInput, optional: els.noteOptional,
@@ -1290,6 +1295,8 @@
     repeatKept = false;
     els.repeatField.hidden = false;
     alertsCount = 1;
+    alertsLead = null;
+    otherLead = null;
     noteField.load('');
     els.stepsField.hidden = false;
     stepsEditor.load([], { checks: false });
@@ -1361,7 +1368,8 @@
       date: fields.date || '',
       time: fields.time || '',
       repeat: fields.repeat,
-      alerts: fields.alerts
+      alerts: fields.alerts,
+      lead: fields.lead
     });
     // Una volta completata tiene la sua regola, ma la regola vive in quella da fare: qui «Si ripete» non si vede.
     els.repeatField.hidden = task.done;
@@ -1472,6 +1480,7 @@
       // Una volta completata tiene la regola salvata; senza giorno, però, non si ripete (una regola vuole un giorno).
       repeat: repeatKept && !utils.isISODate(els.dateInput.value) ? null : repeatRule,
       alerts: alertsCount, // senza un'ora non vale: validateInput lo toglie
+      lead: alertsLead, // e così l'anticipo
       // Le righe vuote non si salvano (Aura.steps.fromSheet); senza il gruppo (un'attività completata) i passi restano
       steps: els.stepsField.hidden ? undefined : stepsEditor.read(),
       note: noteField.read() // la ripulisce Aura.note.clean; undefined se non è cambiata, o per una completata: resta com'è
@@ -1486,6 +1495,8 @@
     els.dateInput.value = values.date;
     els.timeInput.value = values.time;
     alertsCount = T.ALERTS.includes(values.alerts) ? values.alerts : 1;
+    alertsLead = Number.isInteger(values.lead) ? values.lead : null;
+    otherLead = alertsLead === null || els.leadChips.querySelector('[data-lead="' + alertsLead + '"]:not(#lead-other)') ? null : alertsLead;
     repeatRule = values.repeat || null;
     repeatFollows = followsDate(repeatRule, values.date);
     syncDuration();
@@ -1503,6 +1514,8 @@
     if (said.date) next.date = said.date;
     if (said.time) next.time = said.time;
     if (said.repeat) next.repeat = said.repeat;
+    if (said.alert && said.alert.lead !== null) next.lead = said.alert.lead;
+    if (said.alert && said.alert.alerts) next.alerts = said.alert.alerts;
     return next;
   }
 
@@ -1533,6 +1546,7 @@
     if (parsed.time) parts.push('alle ' + parsed.time);
     if (parsed.duration) parts.push(utils.formatDuration(parsed.duration));
     if (parsed.energy) parts.push('energia ' + T.ENERGY[parsed.energy].label.toLowerCase());
+    if (parsed.alert) parts.push(utils.isTime(els.timeInput.value) ? RM.alertText(parsed.alert) : 'per l\'avviso scegli l\'ora');
     if (parsed.whole && !parsed.left) parts.push('tutta la frase nella nota');
     else if (parsed.links) parts.push(parsed.links === 1 ? 'link nella nota' : parsed.links + ' link nella nota');
     return parts.length ? 'Capito: ' + parts.join(' · ') : 'Lo uso come titolo.';
@@ -1684,25 +1698,40 @@
     syncAlerts();
   }
 
-  /* ---------- Quante volte avvisare (P-002, passo 4) ---------- */
+  /* ---------- Quanto prima e quante volte avvisare (P-011, passo 11.3; P-002, passo 4) ---------- */
 
   /**
-   * «Quante volte avvisarti» c'è solo con un'ora. La riga sotto dice quando arrivano gli avvisi, con l'anticipo e
-   * l'avviso alla fine scelti nei promemoria e la durata scritta nel foglio; con i promemoria spenti, dove accenderli.
+   * «Quanto prima avvisarti» e «Quante volte avvisarti» ci sono solo con un'ora. La riga sotto dice quando arrivano gli
+   * avvisi (Aura.reminders.alertsHint), con l'anticipo e l'avviso alla fine scelti nei promemoria e la durata scritta nel
+   * foglio; con i promemoria spenti, dove accenderli.
    */
   function syncAlerts() {
     const withTime = !els.timeField.disabled && utils.isTime(els.timeInput.value);
+    els.leadField.hidden = !withTime;
     els.alertsField.hidden = !withTime;
+    els.leadOther.hidden = otherLead === null;
+    els.leadOther.dataset.lead = String(otherLead);
+    els.leadOther.textContent = otherLead === null ? '' : utils.capitalize(RM.leadLabel(otherLead));
+    els.leadChips.querySelectorAll('[data-lead]').forEach(chip => {
+      chip.setAttribute('aria-pressed', String(chip.dataset.lead === (alertsLead === null ? '' : String(alertsLead))));
+    });
     els.alertsChips.querySelectorAll('[data-alerts]').forEach(chip => {
       chip.setAttribute('aria-pressed', String(Number(chip.dataset.alerts) === alertsCount));
     });
     let hint = '';
     if (withTime && !remote.reminders.enabled) {
-      hint = 'I promemoria sono spenti: li accendi dalla campanella in alto.';
+      hint = RM.OFF_HINT;
     } else if (withTime) {
-      const duration = Math.round(Number(els.duration.value));
-      const plan = RM.alertPlan({ alerts: alertsCount, lead: remote.reminders.lead, duration, end: remote.reminders.end === true });
-      hint = 'Ti avviso ' + RM.planLabel(plan) + '.';
+      const saved = editingId ? state.tasks.find(task => task.id === editingId) : null;
+      const now = Date.now();
+      hint = RM.alertsHint({
+        date: els.dateInput.value,
+        time: els.timeInput.value,
+        duration: Math.round(Number(els.duration.value)),
+        alerts: alertsCount,
+        lead: alertsLead,
+        createdAt: saved ? saved.createdAt : now
+      }, { lead: remote.reminders.lead, end: remote.reminders.end === true, now, saved });
     }
     // Solo se cambia: la riga è una regione «live», e riscriverla uguale (a ogni lettera della frase) la ripeterebbe
     if (els.alertsHint.textContent !== hint) els.alertsHint.textContent = hint;
@@ -1712,6 +1741,13 @@
     if (!T.ALERTS.includes(count)) return;
     phraseBase = null; // una scelta fatta a mano: la frase non la riporta indietro
     alertsCount = count;
+    syncAlerts();
+  }
+
+  /** Una chip di «Quanto prima avvisarti»: i minuti, null per «Come sempre». */
+  function pickLead(lead) {
+    phraseBase = null;
+    alertsLead = lead;
     syncAlerts();
   }
 
@@ -1766,8 +1802,8 @@
     const visible = isVisibleIn(task, activeTab, today);
     const added = visible ? 'Attività aggiunta' : 'Attività aggiunta in ' + TABS[tab].name + (task.date ? ' · ' + utils.formatDateLabel(task.date, today) : '');
     // La prima volta si dice come correggerla; poi, con un'ora e i promemoria spenti, al massimo una volta al giorno
-    // l'avviso chiede «Vuoi un avviso?» (passo 4 di P-002), al posto di «Mostra».
-    if (!isFirst && offerReminder(task, added)) {
+    // l'avviso chiede «Vuoi un avviso?» (passo 4 di P-002), al posto di «Mostra». Se l'avviso l'ha chiesto lei, sempre.
+    if ((!isFirst || T.leadOf(task) !== null) && offerReminder(task, added)) {
       if (visible) revealTask(task.id);
       return;
     }
@@ -1781,16 +1817,17 @@
 
   /**
    * «Vuoi un avviso?» dopo aver aggiunto un'attività con giorno e ora (passo 4 di P-002, seconda parte), se i promemoria
-   * sono spenti e si possono accendere qui: al massimo una volta al giorno, mai dopo un «Disattiva» (Aura.reminders.
-   * shouldOffer). «Attiva» apre il foglio «Promemoria e Siri» e li accende: il permesso delle notifiche si chiede subito,
-   * dentro il tocco, come su «Attiva i promemoria». Restituisce true se l'avviso con la domanda è partito.
+   * sono spenti e si possono accendere qui: al massimo una volta al giorno, mai dopo un «Disattiva», ma sempre se
+   * l'attività ha un anticipo suo (Aura.reminders.shouldOffer). «Attiva» apre il foglio «Promemoria e Siri» e li accende:
+   * il permesso delle notifiche si chiede subito, dentro il tocco, come su «Attiva i promemoria». Restituisce true se
+   * l'avviso con la domanda è partito.
    */
   function offerReminder(task, added) {
     const canEnable = R.availability() === 'ok' && R.pushSupport().ok;
     if (!RM.shouldOffer(task, { reminders: remote.reminders, now: Date.now(), canEnable })) return false;
     remote.reminders.asked = utils.todayISO();
     saveRemote();
-    showToast(added + '. ' + RM.offerQuestion(remote.reminders.lead), {
+    showToast(added + '. ' + RM.offerQuestion(task, remote.reminders.lead), {
       action: 'Attiva',
       duration: 7000,
       onAction: () => {
@@ -2526,11 +2563,14 @@
   function showNextInboxItem() {
     if (inboxShowing || !remote.inbox.length || document.querySelector('dialog[open]')) return;
     if (assistantCtl && assistantCtl.takesSiri()) {
-      // Una frase con «ogni …» si apre nel foglio, dove la ripetizione si capisce: l'assistente non sa ancora crearle (P-005).
-      // E così una con un link, che va nella nota (P-010, passo 10.4): l'indirizzo non va all'IA.
+      // Una frase con «ogni …» si apre nel foglio, dove la ripetizione si capisce: l'assistente non sa ancora crearle
+      // (P-005). E così un'attività nuova con «avvisami un'ora prima» (P-011, passo 11.3): se quell'attività c'è già, l'avviso
+      // glielo dà lui. E una con un link, che va nella nota (P-010, passo 10.4): l'indirizzo non va all'IA.
       remote.inbox.forEach(item => {
         if (inboxForSheet.has(item.id)) return;
-        if (PH.hasLink(item.text) || nlp.parseTaskText(item.text, new Date()).repeat) inboxForSheet.add(item.id);
+        const said = nlp.parseTaskText(item.text, new Date());
+        const alertForNew = said.alert && said.title && !assistantCtl.knowsAlert(item);
+        if (PH.hasLink(item.text) || said.repeat || alertForNew) inboxForSheet.add(item.id);
       });
       const items = remote.inbox.filter(item => !inboxForSheet.has(item.id));
       if (items.length && document.readyState !== 'complete') {
@@ -2966,6 +3006,10 @@
   els.repeatDays.addEventListener('click', event => {
     const button = event.target.closest('[data-day]');
     if (button) toggleRepeatDay(Number(button.dataset.day));
+  });
+  els.leadChips.addEventListener('click', event => {
+    const chip = event.target.closest('[data-lead]');
+    if (chip) pickLead(chip.dataset.lead === '' ? null : Number(chip.dataset.lead));
   });
   els.alertsChips.addEventListener('click', event => {
     const chip = event.target.closest('[data-alerts]');

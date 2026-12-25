@@ -6,7 +6,7 @@ Le idee che non hanno ancora una proposta, e quelle che ne hanno avuta una o si 
 - Statistiche settimanali, ordinamento manuale con trascinamento.
 
 ## Passate a una proposta o scartate
-- **Anticipo diverso per ogni attività** («avvisami un'ora prima» detto nella frase): è il passo 11.3 di [P-011](../../docs/proposte/P-011.md). Quante volte avvisare si sceglie già in ogni attività (P-002, passo 4).
+- **Anticipo diverso per ogni attività** («avvisami un'ora prima» detto nella frase): fatto con il passo 11.3 di [P-011](../../docs/proposte/P-011.md) (vedi [promemoria-e-siri.md](promemoria-e-siri.md), «Quanto prima, attività per attività»).
 - **Condividere ad Aura da un'altra app** (Web Share Target) e **scorciatoie dell'icona**: fatti con il passo 10.4 di [P-010](../../docs/proposte/P-010.md), «Condividi ad Aura» (vedi [condividi.md](condividi.md)).
 - **Attività che si ripetono** e **scorrimento laterale per completare o eliminare**: sono in [P-005](../../docs/proposte/P-005.md), passi 5.1 e 5.2. Il 5.1 e il 5.2 sono fatti (vedi [ripetizioni.md](ripetizioni.md) e [scorrimento.md](scorrimento.md)).
 - **Promemoria nel calendario (`.ics`)**: non si fa. Il Product Owner, il 20 novembre 2026: «la d no perché tanto abbiamo già un calendario dentro l'app, voglio un sistema centralizzato non che faccia affidamento a cose esterne». Il calendario è l'Agenda; i promemoria sono le notifiche push di Aura.

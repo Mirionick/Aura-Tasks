@@ -121,6 +121,12 @@
     // Quante volte avvisare (P-002, passo 4): resta solo 2 o 3, con un'ora; altrimenti il campo sparisce e vale 1.
     // È facoltativo, quindi non cambia la versione dello schema.
     if ('alerts' in task && T.alertsOf(task) === 1) delete task.alerts;
+    // Quanto prima avvisare (P-011, passo 11.3): minuti, con un'ora. Un numero che non va, o senza un'ora, resta vuoto
+    // (null, «Come sempre»: vedi Aura.tasks.withLead); un valore che non è un numero sparisce. Anche questo è facoltativo.
+    if (Object.prototype.hasOwnProperty.call(task, 'lead') && T.leadOf(task) === null) {
+      if (task.lead === null || typeof task.lead === 'number') task.lead = null;
+      else delete task.lead;
+    }
     // I passi (P-009, passo 9.1): ripuliti da Aura.steps.sanitize. Un elenco vuoto resta (passi tolti a mano: vedi
     // Aura.steps.recover); un valore che non è un elenco sparisce. Sono facoltativi, quindi la versione dello schema resta 9.
     if (Object.prototype.hasOwnProperty.call(task, 'steps')) {
@@ -201,8 +207,9 @@
       seen.add(unique.id);
       return unique;
     });
-    // La volta dopo creata da una versione di prima riprende i suoi passi (P-009) e la sua nota (P-010)
-    state.tasks = NT.recover(ST.recover(tasks));
+    // La volta dopo creata da una versione di prima riprende i suoi passi (P-009), la sua nota (P-010) e quanto prima
+    // avvisare (P-011)
+    state.tasks = T.recoverLead(NT.recover(ST.recover(tasks)));
     // Premi (v5): elenco ripulito, vuoto se manca (dati di prima della v5) o se è illeggibile.
     state.rewards = RW.sanitizeRewards(state.rewards);
     // Registro mancante (dati appena portati dalla v1) o illeggibile: si ricostruisce dalle attività completate.

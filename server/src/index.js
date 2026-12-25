@@ -577,9 +577,16 @@ async function sendDueReminders(env, deps, vapid) {
   if (statements.length) await env.DB.batch(statements);
 }
 
-/** Per quanto il servizio push conserva il messaggio se il telefono è spento: fino a poco dopo l'ora dell'attività. */
+/**
+ * Per quanti secondi il servizio push conserva il messaggio se il telefono è spento: fino a poco dopo l'ora dell'attività,
+ * ma non oltre un'ora, perché la riga dice quanto manca («Tra 10 minuti»). Un avviso di più di un'ora prima invece aspetta
+ * fino all'attività («un giorno prima», con il telefono spento di notte): la sua riga dice solo l'ora (reminderBody), e il
+ * giorno lo aggiunge il telefono quando arriva (sw.js dell'app).
+ */
 function ttlFor(at, now) {
-  return Math.min(3600, Math.max(60, Math.round((at + LIMITS.late - now) / 1000)));
+  const left = at + LIMITS.late - now;
+  const far = Math.round((at - now) / MINUTE) > 60;
+  return Math.max(60, Math.round((far ? left : Math.min(60 * MINUTE, left)) / 1000));
 }
 
 /**
