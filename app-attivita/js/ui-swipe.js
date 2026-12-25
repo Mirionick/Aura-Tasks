@@ -1,12 +1,13 @@
 /*
- * Aura Tasks — scorrimento sulle card (P-005, passo 5.2; specifica in docs/scorrimento.md): la parte che tocca la pagina.
- * Sulle card da fare di Focus e Agenda, con il dito: verso destra si completa (come la spunta), verso sinistra si elimina
- * (come «Elimina» nel foglio dell'attività); tutti e due con «Annulla». Lo scorrimento è un modo in più: chi non lo usa ha
- * la spunta sulla card ed «Elimina» nel foglio (P-012, passo 12.3; con il mouse c'è anche il cestino sulla card).
+ * Aura Tasks — scorrimento sulle card (P-005, passo 5.2; P-014, passo 14.1; specifiche in docs/scorrimento.md e
+ * docs/rimandare.md): la parte che tocca la pagina. Sulle card da fare di Focus e Agenda, con il dito: verso destra si
+ * completa (come la spunta), verso sinistra si rimanda a domani e, andando fino in fondo, si elimina (come «Elimina» nel
+ * foglio dell'attività); sempre con «Annulla». Lo scorrimento è un modo in più: chi non lo usa ha la spunta sulla card, e
+ * nel foglio il giorno ed «Elimina» (P-012, passo 12.3; con il mouse ci sono anche due pulsanti sulla card).
  * Le liste si ridisegnano a ogni cambio, quindi gli ascoltatori stanno su #main, uno per tipo di evento per tutte le liste.
- * La card si muove solo con transform, con una scrittura per fotogramma; dietro, lo sfondo («Fatto» o «Elimina») viene
- * dal <template id="swipe-template">. Le regole (direzione, soglia, colpo veloce, bordi) stanno in js/swipe.js.
- * app.js passa ciò che serve con Aura.swipeUI.init().
+ * La card si muove solo con transform, con una scrittura per fotogramma; dietro, lo sfondo («Fatto», «Domani» o
+ * «Elimina») viene dal <template id="swipe-template">. Le regole (direzione, soglie, colpo veloce, bordi) stanno in
+ * js/swipe.js. app.js passa ciò che serve con Aura.swipeUI.init().
  */
 (function (Aura) {
   'use strict';
@@ -42,8 +43,9 @@
       track: S.track(event.clientX, event.clientY, event.timeStamp, card.offsetWidth),
       bg: null,
       side: null,
-      armed: false,
-      frame: 0
+      stage: null,
+      frame: 0,
+      still: 0
     };
   }
 
@@ -63,6 +65,21 @@
     if (state !== 'swipe') return;
     if (was !== 'swipe') begin(g);
     if (!g.frame) g.frame = requestAnimationFrame(() => paint(g));
+    waitForRest(g);
+  }
+
+  /**
+   * In fondo, ma ancora di corsa: «Elimina» compare solo quando il dito si ferma. Un dito fermo non manda altri movimenti,
+   * quindi lo dice questo timer, che ogni movimento fa ripartire.
+   */
+  function waitForRest(g) {
+    clearTimeout(g.still);
+    if (!g.track.rushing) return;
+    g.still = setTimeout(() => {
+      if (gesture !== g || !g.bg || !g.card.isConnected) return;
+      g.track.rest(S.LIMITS.window);
+      write(g);
+    }, S.LIMITS.window);
   }
 
   /** La card comincia a scorrere: lo sfondo dietro, al suo posto. Prima tutte le letture, poi solo scritture. */
@@ -74,7 +91,9 @@
     const top = cardRect.top - listRect.top - list.clientTop;
     const left = cardRect.left - listRect.left - list.clientLeft;
     const bg = template.content.firstElementChild.cloneNode(true);
-    bg.dataset.flip = 'swipe:' + card.dataset.id; // se la card viene eliminata, lo sfondo sfuma con lei (Aura.motion)
+    const day = ctx.laterLabel(card.dataset.id); // «Domani», o il giorno dopo il suo
+    bg.querySelectorAll('.swipe__day').forEach(label => { label.textContent = day; });
+    bg.dataset.flip = 'swipe:' + card.dataset.id; // se la card se ne va, lo sfondo sfuma con lei (Aura.motion)
     bg.style.top = top + 'px';
     bg.style.left = left + 'px';
     bg.style.width = cardRect.width + 'px';
@@ -92,7 +111,15 @@
     if (gesture === g && g.bg) write(g);
   }
 
-  /** Dove sta la card; lo sfondo cambia solo quando cambiano il lato o la soglia. */
+  /** Quanto si deve scoprire dal bordo destro per leggere tutta la scritta («Domani», «Mer 10 feb»): cresce con il testo. */
+  function labelSpace(bg) {
+    return bg.getBoundingClientRect().right - bg.querySelector('.swipe__action--later').getBoundingClientRect().left;
+  }
+
+  /**
+   * Dove sta la card; lo sfondo cambia solo quando cambia quello che succederebbe lasciandola. `data-side` è il lato
+   * scoperto ('done' o 'later'), `data-stage` che cosa succede: niente prima della soglia, poi 'done', 'later' o 'delete'.
+   */
   function write(g) {
     const x = g.track.x;
     g.card.style.transform = x ? 'translateX(' + x + 'px)' : '';
@@ -100,12 +127,15 @@
     if (side !== g.side) {
       g.side = side;
       g.bg.dataset.side = side;
+      if (side === 'later') g.track.reveal(labelSpace(g.bg)); // l'unica lettura del gesto, quando la scritta compare
     }
-    const armed = S.armed(x, g.track.width);
-    if (armed !== g.armed) {
-      g.armed = armed;
-      g.bg.classList.toggle('is-armed', armed);
-      if (armed) ctx.vibrate(8);
+    const stage = g.track.stage;
+    if (stage !== g.stage) {
+      const back = g.stage === 'delete'; // tornando da «Elimina» a «Domani» niente vibrazione: è già successo prima
+      g.stage = stage;
+      if (stage) g.bg.dataset.stage = stage;
+      else delete g.bg.dataset.stage;
+      if (stage && !back) ctx.vibrate(stage === 'delete' ? 16 : 8);
     }
   }
 
@@ -115,21 +145,21 @@
     gesture = null;
     if (g.track.state !== 'swipe') return; // un tocco: la spunta o la modifica, come sempre
     guardUntil = performance.now() + CLICK_GUARD;
-    if (g.frame) cancelAnimationFrame(g.frame);
-    g.frame = 0;
+    stopFrame(g);
     if (!g.card.isConnected) {
       abort(g);
       return;
     }
-    g.track.move(event.clientX, event.clientY, event.timeStamp); // anche il punto in cui si lascia conta per la velocità
-    const decision = g.track.release();
+    const decision = g.track.release(event.clientX, event.timeStamp); // anche il punto in cui si lascia conta per la velocità
     const id = g.card.dataset.id;
-    if (decision === 'delete') {
-      // Come «Elimina» nel foglio: la card continua verso sinistra mentre le altre salgono, poi «Attività eliminata» con «Annulla».
+    if (decision === 'later' || decision === 'delete') {
+      // La card continua verso sinistra (eliminata), o va dov'è finita (rimandata), mentre le altre salgono; poi l'avviso
+      // con «Annulla». `rest` sono i px che mancano per uscire.
       write(g); // l'ultima posizione: da lì parte il fantasma della card
-      const deleted = ctx.onDelete(id, -Math.round(Math.max(48, g.track.width - Math.abs(g.track.x))));
+      const rest = -Math.round(Math.max(48, g.track.width - Math.abs(g.track.x)));
+      const gone = decision === 'later' ? ctx.onLater(id, rest) : ctx.onDelete(id, rest);
       cleanup(g);
-      if (!deleted && g.card.isConnected) settle(g);
+      if (!gone && g.card.isConnected) settle(g);
       return;
     }
     // Verso destra come la spunta (punti, festa, «Annulla»; per una ripetizione arriva la prossima), dopo che la card è
@@ -142,12 +172,18 @@
     if (!g || event.pointerId !== g.pointerId) return;
     gesture = null;
     g.track.cancel();
-    if (g.frame) cancelAnimationFrame(g.frame);
-    g.frame = 0;
+    stopFrame(g);
     if (!g.bg) return;
     guardUntil = performance.now() + CLICK_GUARD;
     if (g.card.isConnected) settle(g);
     else abort(g);
+  }
+
+  /** Niente più scritture in attesa: né il fotogramma né il timer del dito fermo. */
+  function stopFrame(g) {
+    if (g.frame) cancelAnimationFrame(g.frame);
+    g.frame = 0;
+    clearTimeout(g.still);
   }
 
   /**
@@ -187,8 +223,7 @@
   function abort(g) {
     if (gesture === g) gesture = null;
     g.track.cancel();
-    if (g.frame) cancelAnimationFrame(g.frame);
-    g.frame = 0;
+    stopFrame(g);
     cleanup(g);
   }
 
@@ -203,8 +238,9 @@
   }
 
   /**
-   * `options`: root (#main), canSwipe(id), onDone(id, card) (come la spunta), onDelete(id, slideX) (come «Elimina» nel
-   * foglio; il fantasma della card continua di slideX px; restituisce true se l'ha eliminata), vibrate(ms).
+   * `options`: root (#main), canSwipe(id), onDone(id, card) (come la spunta), laterLabel(id) (il giorno in cui va
+   * rimandandola: «Domani»), onLater(id, slideX) (la rimanda) e onDelete(id, slideX) (come «Elimina» nel foglio): il
+   * fantasma della card, se esce, continua di slideX px, e restituiscono true se l'hanno fatto; vibrate(ms).
    */
   function init(options) {
     ctx = options;

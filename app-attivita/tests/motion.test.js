@@ -154,6 +154,31 @@
     }
   });
 
+  test('una card rimandata vola verso la scheda dov\'è finita, anche se era l\'ultima della sua sezione', () => {
+    const root = document.createElement('div');
+    root.setAttribute('style', 'position:fixed;left:0;top:0;width:200px');
+    const section = root.appendChild(document.createElement('div'));
+    section.dataset.flip = 'section:today';
+    const card = section.appendChild(document.createElement('div'));
+    card.dataset.flip = 'task:a';
+    card.setAttribute('style', 'height:40px');
+    document.body.appendChild(root);
+    try {
+      const before = M.snapshot(root);
+      if (!before) return; // «Riduci movimento»: non si anima niente
+      section.remove();
+      M.play(root, before, { fly: { key: 'task:a', rect: { left: 90, top: 300, width: 20, height: 20 } } });
+      const ghosts = Array.from(root.querySelectorAll('.motion-ghosts > .motion-ghost'));
+      assertEqual(ghosts.length, 2, 'la sezione e la card, ognuna con la sua uscita');
+      assert(ghosts.includes(section) && ghosts.includes(card) && !section.contains(card), 'la card non sta più nella sezione che sfuma');
+      const end = card.getAnimations()[0].effect.getKeyframes()[1];
+      assertEqual([end.transform, end.opacity], ['translate(0px, 290px) scale(0.4)', '0'], 'dal suo centro a quello della scheda');
+      assert(!/translate\(0px, 290px\)/.test(section.getAnimations()[0].effect.getKeyframes()[1].transform), 'la sezione sfuma dov\'era');
+    } finally {
+      root.remove();
+    }
+  });
+
   test('cambio di scheda: i blocchi entrano uno dopo l\'altro, al massimo cinque gradini', () => {
     assertEqual(M.staggerDelays(0), []);
     assertEqual(M.staggerDelays(1), [0]);

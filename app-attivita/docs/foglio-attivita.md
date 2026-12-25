@@ -22,13 +22,13 @@ Il giorno e l'ora stanno insieme, al posto di «Data» e «Ora»: «Senza data»
 - Un errore nella ripetizione apre la sua riga.
 
 ## In fondo al foglio
-- **«Elimina»** e «Inizia focus» stanno in una riga, sopra «Salva modifiche». «Elimina» fa quello che fa lo scorrimento verso sinistra: il foglio si chiude, poi la card se ne va, e l'avviso ha «Annulla». Per una ripetizione dice «Eliminata: non si ripete più». Quello che si era scritto nel foglio e non salvato non resta da nessuna parte.
+- **«Elimina»** e «Inizia focus» stanno in una riga, sopra «Salva modifiche». «Elimina» fa quello che fa lo scorrimento verso sinistra fino in fondo: il foglio si chiude, poi la card se ne va, e l'avviso ha «Annulla». Per una ripetizione dice «Eliminata: non si ripete più». Quello che si era scritto nel foglio e non salvato non resta da nessuna parte.
 - In un'attività completata «Elimina» è da solo.
 - Il fuoco passa alla card dopo, o a quella prima se era l'ultima.
 
 ## Il cestino sulle card
 - **Con il dito non c'è più**: si elimina scorrendo la card ([scorrimento.md](scorrimento.md)) o dal foglio. Il titolo ha 40 px in più: a 390 px con il testo a 23 px l'elenco di una giornata piena passa da 1.335 a 1.117 px, e a 320 px con il testo normale da 1.181 a 1.085.
-- **Con il mouse** compare passando sulla card, o arrivandoci con la tastiera. Il suo posto c'è sempre, così il titolo non si muove.
+- **Con il mouse** compare passando sulla card, o arrivandoci con la tastiera. Il suo posto c'è sempre, così il titolo non si muove. Accanto, dal passo 14.1 di P-014, c'è «Domani» ([rimandare.md](rimandare.md)). Eliminata una card con la tastiera, il fuoco passa al cestino di quella accanto.
 
 ## Quanto è più corto
 Altezza del contenuto a 390 × 844, con il testo normale; se ne vedono circa 690 px (630 in modifica):

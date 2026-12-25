@@ -20,7 +20,7 @@
 (function (Aura) {
   'use strict';
 
-  const { utils, repeat: RP, steps: ST, note: NT, lists: LS, tasks: T, nlp, phrase: PH, points: P, focus: F, motivation: Mo, rewards: RW, shop: SH, challenges: C, storage, sync: S, theme,
+  const { utils, repeat: RP, steps: ST, note: NT, lists: LS, tasks: T, nlp, phrase: PH, points: P, focus: F, motivation: Mo, rewards: RW, shop: SH, challenges: C, agenda: A, later: Later, storage, sync: S, theme,
     reminders: RM, morning: MO, remote: R, motion: M, settings: Settings, focusUI: FocusUI, assistantUI: AssistantUI, avatarUI: AvatarUI, settingsUI: SettingsUI,
     agendaUI: AgendaUI, motivationUI: MotivationUI, habitsUI: HabitsUI, weeksUI: WeeksUI, historyUI: HistoryUI, listsUI: ListsUI, listFilterUI: ListFilterUI, rewardsUI: RewardsUI, challengesUI: ChallengesUI, shopUI: ShopUI,
     musicUI: MusicUI, swipeUI: SwipeUI, soundUI: SoundUI, claudeUI: ClaudeUI, accountUI: AccountUI, syncUI: SyncUI,
@@ -468,8 +468,13 @@
       if (motivationCtl) motivationCtl.enter(); // le stelle della settimana si accendono una dopo l'altra
     }
     M.flash(els.tabPill, 'is-moving');
+    M.flash(tabIcon(tab), 'is-popping');
+  }
+
+  /** L'icona di una scheda nella barra: fa il suo gesto quando la scheda si apre, e quando ci arriva una card (onLater). */
+  function tabIcon(tab) {
     const button = els.tabButtons.find(item => item.dataset.tab === tab);
-    if (button) M.flash(button.querySelector('.icon'), 'is-popping');
+    return button ? button.querySelector('.icon') : null;
   }
 
   /* ---------- Disegno ---------- */
@@ -826,6 +831,13 @@
 
     listsCtl.fillCard(node, task, showList); // il colore e il nome della lista (P-013), solo se c'è
 
+    const laterButton = node.querySelector('.task__later'); // «Domani», o il giorno dopo il suo (P-014): solo con il mouse
+    if (task.done || pending) {
+      laterButton.remove();
+    } else {
+      laterButton.querySelector('.task__later-day').textContent = Later.dayLabel(task, today);
+      laterButton.setAttribute('aria-label', Later.actionLabel(task, today) + ': ' + task.title);
+    }
     node.querySelector('.task__delete').setAttribute('aria-label', 'Elimina: ' + task.title);
     return node;
   }
@@ -1136,6 +1148,48 @@
       onAction: () => commit(T.restoreTask(state.tasks, removed, index))
     });
     return true;
+  }
+
+  /**
+   * Rimanda un'attività a domani, o al giorno dopo il suo (P-014, passo 14.1; Aura.later): cambia solo il giorno, e l'avviso ha
+   * «Annulla». Da Focus la card vola verso la scheda «Agenda», dov'è adesso; nell'Agenda scivola al suo giorno nuovo, e si
+   * illumina. `slideX`: i px di uno scorrimento verso sinistra che restano (js/ui-swipe.js), se da qui non si vede dove va.
+   * Restituisce true se l'ha rimandata.
+   */
+  function onLater(id, slideX) {
+    if (busy.has(id) || pendingDone.has(id)) return false;
+    const today = utils.todayISO();
+    const { tasks: next, previous, changed, date } = Later.postpone(state.tasks, id, today);
+    if (!changed) return false;
+    const where = nowIn(previous, next.find(task => task.id === id), today);
+    const key = 'task:' + id;
+    const icon = activeTab === 'focus' && M.canAnimate() ? tabIcon('agenda') : null;
+    editedId = id;
+    if (!commit(next, undefined, icon ? { fly: { key, rect: icon.getBoundingClientRect() } } : { slide: key, slideX })) return false;
+    if (icon) setTimeout(() => M.flash(icon, 'is-popping'), M.ms('move'));
+    showToast(A.moveText(previous.date, date, today, previous.repeat) + where, {
+      action: 'Annulla',
+      onAction: () => {
+        const back = Later.undo(state.tasks, id, previous.date, date);
+        if (!back.changed) return;
+        editedId = id;
+        commit(back.tasks);
+      }
+    });
+    return true;
+  }
+
+  /**
+   * Il cestino e «Domani» premuti sulla card: fatto, il fuoco passa allo stesso pulsante della card accanto, così con la
+   * tastiera si va avanti invece di ricominciare dall'inizio della pagina. Se era sola, resta sulla pagina (render).
+   */
+  function fromCard(id, selector, act) {
+    const next = neighborOf(id);
+    const hadFocus = els.main.contains(document.activeElement);
+    if (!act(id) || !next || !hadFocus) return;
+    const card = cardOf(next);
+    const button = card ? card.querySelector(selector) : null;
+    if (button && button.getClientRects().length) button.focus({ preventScroll: true });
   }
 
   function onClearCompleted() {
@@ -3288,7 +3342,8 @@
     const button = event.target.closest('[data-action]');
     if (!button) return;
     const node = button.closest('.task');
-    if (button.dataset.action === 'delete') onDelete(node.dataset.id);
+    if (button.dataset.action === 'delete') fromCard(node.dataset.id, '.task__delete', onDelete);
+    else if (button.dataset.action === 'later') fromCard(node.dataset.id, '.task__later', onLater);
     else if (button.dataset.action === 'edit') openEditSheet(node.dataset.id);
     else if (button.dataset.action === 'steps') stepsCtl.open(node.dataset.id, { from: 'card' });
   });
@@ -3931,7 +3986,8 @@
     unlockAudio: () => focusCtl.unlockAudio()
   });
 
-  // Scorrimento sulle card da fare (P-005, passo 5.2): verso destra come la spunta, verso sinistra come «Elimina».
+  // Scorrimento sulle card da fare (P-005, passo 5.2; P-014, passo 14.1): verso destra come la spunta, verso sinistra a
+  // domani e, fino in fondo, come «Elimina».
   SwipeUI.init({
     root: els.main,
     canSwipe: id => {
@@ -3944,6 +4000,11 @@
       card.querySelector('.check__input').checked = true;
       onToggle(id, true, card);
     },
+    laterLabel: id => {
+      const task = state.tasks.find(t => t.id === id);
+      return task ? Later.dayLabel(task, utils.todayISO()) : '';
+    },
+    onLater,
     onDelete: (id, slideX) => onDelete(id, { slideX }),
     vibrate
   });

@@ -605,10 +605,13 @@
     return { time: task.time || '', late: overdue || passed, overdue, meta: joinTight(meta), repeat, label: spoken.join(', ') };
   }
 
-  /** L'avviso dopo uno spostamento: "Spostata a ven 11", "Pianificata per oggi" (da «Da pianificare»), "Ora è in «Da pianificare»". */
-  function moveText(from, to, today) {
+  /**
+   * L'avviso dopo uno spostamento: "Spostata a ven 11", "Pianificata per oggi" (da «Da pianificare»), "Ora è in «Da
+   * pianificare»". Per un'attività che si ripete dice che non cambia la regola: "Spostata a domani, solo questa volta".
+   */
+  function moveText(from, to, today, repeat = null) {
     if (!to) return 'Ora è in «Da pianificare»';
-    return (from ? 'Spostata a ' : 'Pianificata per ') + dayShort(to, today);
+    return (from ? 'Spostata a ' : 'Pianificata per ') + dayShort(to, today) + (repeat ? ', solo questa volta' : '');
   }
 
   /** L'avviso quando un'attività che si ripete arriva su «Da pianificare»: lì non resta (dropRefusal(), 'repeat'). */

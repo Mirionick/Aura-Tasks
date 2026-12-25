@@ -603,6 +603,8 @@
     assertEqual(A.moveText('2026-11-17', TODAY, TODAY), 'Spostata a oggi');
     assertEqual(A.moveText(null, '2026-11-24', TODAY), 'Pianificata per mar 24');
     assertEqual(A.moveText(TODAY, '2026-12-03', TODAY), 'Spostata a gio 3 dic');
+    assertEqual(A.moveText(TODAY, '2026-11-20', TODAY, { every: 'week', days: [4] }), 'Spostata a domani, solo questa volta', 'la regola resta quella');
+    assertEqual(A.moveText(TODAY, null, TODAY), 'Ora è in «Da pianificare»');
   });
 
   /* ---------- Preferenza della vista ---------- */

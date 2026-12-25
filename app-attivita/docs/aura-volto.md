@@ -45,7 +45,7 @@ Foglio «Ti mostro Aura», con il volto grande in alto. «Salta» sta sempre in 
 
 | Schermata | Titolo | Testo |
 |---|---|---|
-| 1 | Focus: quello che c'è da fare oggi | Qui trovi le attività di oggi, quelle in ritardo e quelle senza data. Scorri una card verso destra per completarla, verso sinistra per eliminarla: c'è sempre «Annulla». |
+| 1 | Focus: quello che c'è da fare oggi | Qui trovi le attività di oggi, in ritardo e senza data. Scorri una card a destra per completarla, a sinistra per rimandarla a domani, fino in fondo per eliminarla: c'è sempre «Annulla». |
 | 2 | Agenda: i prossimi giorni | Il calendario della settimana o del mese, il giorno scelto con le attività a orario e gli spazi liberi, e le attività ancora da pianificare. |
 | 3 | Motivazione: punti e serie | Ogni attività completata vale punti, e la serie cresce ogni giorno in cui ne completi almeno una. Qui trovi anche le sfide di oggi, i premi e il negozio. |
 | 4 | Io, Aura | Toccami e dimmi cosa devo ricordarti: ci penso io. Puoi anche parlarmi: se mi tieni premuta, ti ascolto subito. Tocca la striscia accanto a me per sapere cosa fare adesso. La campanella in alto attiva i promemoria, la rotella apre le Impostazioni: lì puoi rivedere questo tour. |

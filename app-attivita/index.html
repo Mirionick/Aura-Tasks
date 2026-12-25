@@ -40,6 +40,7 @@
   <script src="js/voice.js" defer></script>
   <script src="js/avatar.js" defer></script>
   <script src="js/agenda.js" defer></script>
+  <script src="js/later.js" defer></script>
   <script src="js/organize.js" defer></script>
   <script src="js/search.js" defer></script>
   <script src="js/motivation.js" defer></script>
@@ -109,6 +110,8 @@
     <symbol id="i-alarm" viewBox="0 0 24 24"><circle cx="12" cy="13" r="7.5"/><path d="M12 9.5V13l2.5 1.5M5 4.5L2.5 7M19 4.5L21.5 7"/></symbol>
     <symbol id="i-sparkle" viewBox="0 0 24 24"><path d="M12 3.5l1.9 5 5 1.9-5 1.9-1.9 5-1.9-5-5-1.9 5-1.9zM19 15.5l.8 2 2 .8-2 .8-.8 2-.8-2-2-.8 2-.8z"/></symbol>
     <symbol id="i-calendar" viewBox="0 0 24 24"><rect x="3.5" y="5" width="17" height="15.5" rx="3"/><path d="M3.5 10h17M8 3v4M16 3v4"/></symbol>
+    <!-- Rimandare a un altro giorno (P-014): il calendario, e la freccia che va avanti -->
+    <symbol id="i-later" viewBox="0 0 24 24"><path d="M20.5 11.5V8a3 3 0 0 0-3-3h-11a3 3 0 0 0-3 3v9.5a3 3 0 0 0 3 3h4M3.5 10h17M8 3v4M16 3v4"/><path d="M13.5 17h7.5M18 14l3 3-3 3"/></symbol>
     <symbol id="i-trash" viewBox="0 0 24 24"><path d="M4 7h16M10 11v6M14 11v6M6 7l1 12a2 2 0 0 0 2 2h6a2 2 0 0 0 2-2l1-12M9 7V4.5A1.5 1.5 0 0 1 10.5 3h3A1.5 1.5 0 0 1 15 4.5V7"/></symbol>
     <symbol id="i-search" viewBox="0 0 24 24"><circle cx="10.8" cy="10.8" r="6.3"/><path d="M15.4 15.4L20 20"/></symbol>
     <symbol id="i-chevron" viewBox="0 0 24 24"><path d="M6 9l6 6 6-6"/></symbol>
@@ -2362,7 +2365,7 @@
         <span class="avatar avatar--tour tour__face" id="tour-face" aria-hidden="true"></span>
         <section class="tour__step" data-step="focus" aria-labelledby="tour-focus-title" hidden>
           <h3 class="tour__title" id="tour-focus-title" tabindex="-1">Focus: quello che c'è da fare oggi</h3>
-          <p class="tour__text">Qui trovi le attività di oggi, quelle in ritardo e quelle senza data. Scorri una card verso destra per completarla, verso sinistra per eliminarla: c'è sempre «Annulla».</p>
+          <p class="tour__text">Qui trovi le attività di oggi, in ritardo e senza data. Scorri una card a destra per completarla, a sinistra per rimandarla a domani, fino in fondo per eliminarla: c'è sempre «Annulla».</p>
         </section>
         <section class="tour__step" data-step="agenda" aria-labelledby="tour-agenda-title" hidden>
           <h3 class="tour__title" id="tour-agenda-title" tabindex="-1">Agenda: i prossimi giorni</h3>
@@ -2672,6 +2675,14 @@
           <span class="meta meta--list list-mark"><span class="sr-only">Lista:</span> <span class="meta__list"></span></span>
         </div>
       </div>
+      <!-- Solo con il mouse, passando sulla card: rimandare a domani, o al giorno dopo il suo (P-014, passo 14.1; js/later.js),
+           e il cestino. Con il dito si scorre la card -->
+      <button class="task__later" type="button" data-action="later">
+        <span class="task__later-pill">
+          <svg class="icon" aria-hidden="true" focusable="false"><use href="#i-later"></use></svg>
+          <span class="task__later-day"></span>
+        </span>
+      </button>
       <button class="icon-btn task__delete" type="button" data-action="delete">
         <svg class="icon" aria-hidden="true" focusable="false"><use href="#i-trash"></use></svg>
       </button>
@@ -2739,18 +2750,21 @@
     </li>
   </template>
 
-  <!-- Dietro una card che scorre (js/ui-swipe.js): verso destra «Fatto», verso sinistra «Elimina». Solo per chi guarda:
-       per la tastiera e il lettore di schermo ci sono la spunta e «Elimina» nel foglio dell'attività. Lo strato pieno
-       appare oltre la soglia. -->
+  <!-- Dietro una card che scorre (js/ui-swipe.js): verso destra «Fatto»; verso sinistra «Domani» (o il giorno dopo il suo) e, in
+       fondo, «Elimina». Solo per chi guarda: per la tastiera e il lettore di schermo ci sono la spunta e, nel foglio
+       dell'attività, il giorno ed «Elimina». Lo strato pieno appare oltre la soglia, quello di «Elimina» sopra tutti. -->
   <template id="swipe-template">
     <li class="swipe" aria-hidden="true">
       <span class="swipe__layer">
         <span class="swipe__action swipe__action--done"><svg class="icon" focusable="false"><use href="#i-check"></use></svg>Fatto</span>
-        <span class="swipe__action swipe__action--delete">Elimina<svg class="icon" focusable="false"><use href="#i-trash"></use></svg></span>
+        <span class="swipe__action swipe__action--later"><svg class="icon" focusable="false"><use href="#i-later"></use></svg><span class="swipe__day"></span></span>
       </span>
       <span class="swipe__layer swipe__layer--full">
         <span class="swipe__action swipe__action--done"><svg class="icon" focusable="false"><use href="#i-check"></use></svg>Fatto</span>
-        <span class="swipe__action swipe__action--delete">Elimina<svg class="icon" focusable="false"><use href="#i-trash"></use></svg></span>
+        <span class="swipe__action swipe__action--later"><svg class="icon" focusable="false"><use href="#i-later"></use></svg><span class="swipe__day"></span></span>
+      </span>
+      <span class="swipe__layer swipe__layer--delete">
+        <span class="swipe__action swipe__action--delete"><svg class="icon" focusable="false"><use href="#i-trash"></use></svg>Elimina</span>
       </span>
     </li>
   </template>
