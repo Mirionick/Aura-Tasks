@@ -500,6 +500,7 @@ Note per i controlli automatici con Edge headless:
 - l'assistente, con un'IA finta al posto di Workers AI: limiti, conteggi, ciò che va al modello e ciò che ne torna. Non consuma quota;
 - il connettore per Claude (`test/claude.test.mjs`): accesso OAuth con il codice di Aura, le due epoche del protocollo MCP, lo strumento e i suoi limiti;
 - l'accesso con Google (`test/account.test.mjs`): il giro completo con un Google finto (chiavi RSA generate nella prova), ogni controllo dell'ID token, state, cookie e codice di passaggio monouso, sessioni, limiti e pulizie;
+- i promemoria dell'app (`test/reminders-app.test.mjs`): `js/reminders.js` caricato in Node e il server vero, che non deve mai rifiutare l'elenco, neppure con attività fra anni, titoli strani e tutte le impostazioni;
 - la sincronizzazione (`test/sync.test.mjs`): versioni, conflitti, `op` ripetuti, pagine, «da capo», limiti e pulizia;
 - più dispositivi (`test/sync-devices.test.mjs`): `js/sync.js` e i moduli che usa caricati in Node (con `vm`) e il server vero; casi scritti a mano e la prova di convergenza con 3 dispositivi, 500 azioni a caso e 20 semi, con invii che si incrociano, risposte perse e invii persi.
 

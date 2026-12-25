@@ -71,6 +71,7 @@ Non riceve mai le note e i passi delle attività (dei passi solo quelli appena p
   - il Cron, con un servizio push finto;
   - l'assistente, con un'IA finta al posto di Workers AI;
   - l'accesso con Google, con un Google finto che firma con chiavi generate nella prova;
+  - i promemoria che scrive `js/reminders.js` dell'app, che il server deve accettare sempre (`test/reminders-app.test.mjs`);
   - la sincronizzazione (`test/sync.test.mjs`), e due e tre dispositivi con `js/sync.js` dell'app e il server vero (`test/sync-devices.test.mjs`).
 - **In locale, col runtime vero di Cloudflare**:
   ```
