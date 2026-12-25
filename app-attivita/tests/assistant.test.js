@@ -39,7 +39,7 @@
     const list = [
       make({ id: 'senza', title: 'Senza data' }),
       make({ id: 'lontana', date: '2026-11-25' }),
-      make({ id: 'oggi10', date: TODAY, time: '10:00' }),
+      make({ id: 'oggi10', date: TODAY, time: '10:00', list: 'l-casa' }),
       make({ id: 'fatta', done: true, completedAt: 1 }),
       make({ id: 'ritardo', date: '2026-11-10' }),
       make({ id: 'oggi', date: TODAY }),
@@ -47,7 +47,7 @@
     ];
     const { payload, refs } = A.buildRequest(list, { kind: 'message', message: '  ho  mezz\'ora  ', now: NOW, context: CHOICE });
     assertEqual(payload.tasks.map(task => task.ref + '=' + refs[task.ref]), ['t1=ritardo', 't2=oggi10', 't3=oggi', 't4=senza', 't5=settimana']);
-    assertEqual(payload.tasks[1], { ref: 't2', title: 'Attività 3', duration: 30, energy: 'medium', date: TODAY, time: '10:00' });
+    assertEqual(payload.tasks[1], { ref: 't2', title: 'Attività 3', duration: 30, energy: 'medium', date: TODAY, time: '10:00' }, 'niente altro: nemmeno la lista (P-013)');
     assertEqual([payload.kind, payload.message, payload.now, payload.context], ['message', 'ho mezz\'ora', { date: TODAY, time: '09:00' }, CHOICE]);
     assert(!/id\d|senza"|ritardo"/.test(JSON.stringify(payload.tasks.map(({ ref, ...rest }) => rest))), 'gli id non partono mai');
   });

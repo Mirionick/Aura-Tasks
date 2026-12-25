@@ -554,9 +554,9 @@
    * diventa rossa). `meta`: "1 h 30 min ·
    * Alta", con "in ritardo" in un giorno passato; di una completata solo la durata. `repeat`: il simbolo ↻. `label`: quello
    * che dice il lettore di schermo, che apre la modifica: "Modifica: Palestra, alle 18:00, 1 h, energia alta, si ripete
-   * ogni lunedì e giovedì".
+   * ogni lunedì e giovedì", e in fondo la lista (P-013) se ne ha una: `list` è il suo nome.
    */
-  function weekCard(task, now) {
+  function weekCard(task, now, list = '') {
     const today = utils.toISODate(now);
     const overdue = !task.done && Boolean(task.date) && task.date < today;
     const passed = T.isTimePassed(task, now);
@@ -574,6 +574,7 @@
     }
     if (overdue) spoken.push('in ritardo');
     if (task.done) spoken.push('completata');
+    if (list) spoken.push('lista ' + list);
     return { time: task.time || '', late: overdue || passed, overdue, meta: joinTight(meta), repeat, label: spoken.join(', ') };
   }
 

@@ -8,7 +8,7 @@
 (function (Aura) {
   'use strict';
 
-  const { utils, repeat: RP, steps: ST, note: NT, tasks: T, points: P, focus: F, challenges: CH, suggest: S, assistant: A, avatar: AV, agenda: AG, organize: OR, motivation: MO, rewards: RW, shop: SH, music: MU } = Aura;
+  const { utils, repeat: RP, steps: ST, note: NT, lists: LS, tasks: T, points: P, focus: F, challenges: CH, suggest: S, assistant: A, avatar: AV, agenda: AG, organize: OR, motivation: MO, rewards: RW, shop: SH, music: MU } = Aura;
 
   const KEY = 'aura-tasks:data';
   const BACKUP_PREFIX = 'aura-tasks:backup-';
@@ -31,7 +31,7 @@
   const isCount = value => Number.isInteger(value) && value >= 0;
 
   function emptyState() {
-    return { version: SCHEMA_VERSION, tasks: [], rewards: [], stats: P.emptyStats(), look: SH.defaultLook() };
+    return { version: SCHEMA_VERSION, tasks: [], lists: [], rewards: [], stats: P.emptyStats(), look: SH.defaultLook() };
   }
 
   /** Porta i dati salvati da versioni precedenti a quella attuale, un passo alla volta. */
@@ -139,6 +139,9 @@
       if (typeof task.note === 'string') task.note = NT.clean(task.note);
       else delete task.note;
     }
+    // La lista (P-013, passo 13.1): il suo id, o null (tolta a mano: vedi Aura.lists.recover); un valore che non è un id
+    // sparisce. L'id di una lista che non c'è resta: può ancora arrivare da un altro dispositivo, o tornare con «Annulla».
+    if (LS.hasField(task) && LS.cleanField(task.list) === undefined) delete task.list;
     return task;
   }
 
@@ -207,9 +210,12 @@
       seen.add(unique.id);
       return unique;
     });
-    // La volta dopo creata da una versione di prima riprende i suoi passi (P-009), la sua nota (P-010) e quanto prima
-    // avvisare (P-011)
-    state.tasks = T.recoverLead(NT.recover(ST.recover(tasks)));
+    // La volta dopo creata da una versione di prima riprende i suoi passi (P-009), la sua nota (P-010), quanto prima
+    // avvisare (P-011) e la sua lista (P-013)
+    state.tasks = LS.recover(T.recoverLead(NT.recover(ST.recover(tasks))));
+    // Le liste (P-013, passo 13.1): elenco ripulito, vuoto se manca (dati di prima) o se è illeggibile. È un elenco
+    // facoltativo in più, quindi la versione dello schema resta 9.
+    state.lists = LS.sanitizeLists(state.lists);
     // Premi (v5): elenco ripulito, vuoto se manca (dati di prima della v5) o se è illeggibile.
     state.rewards = RW.sanitizeRewards(state.rewards);
     // Registro mancante (dati appena portati dalla v1) o illeggibile: si ricostruisce dalle attività completate.

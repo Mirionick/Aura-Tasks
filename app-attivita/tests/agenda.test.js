@@ -531,7 +531,7 @@
     assertEqual(A.addLabel('2026-11-20', TODAY), 'Aggiungi un\'attività per domani');
     assertEqual(A.addLabel('2026-11-21', TODAY), 'Aggiungi un\'attività per sabato 21 novembre');
     const now = new Date(2026, 10, 19, 15, 0);
-    const card = fields => A.weekCard(make({ title: 'Palestra', duration: 60, energy: 'high', ...fields }), now);
+    const card = (fields, list) => A.weekCard(make({ title: 'Palestra', duration: 60, energy: 'high', ...fields }), now, list);
     assertEqual(card({ date: TODAY, time: '18:00', repeat: { every: 'week', days: [1, 4] } }), {
       time: '18:00', late: false, overdue: false, meta: nb('1 h · Alta'), repeat: true,
       label: 'Modifica: Palestra, alle 18:00, 1 h, energia alta, si ripete ogni lunedì e giovedì'
@@ -546,6 +546,10 @@
       time: '19:00', late: false, overdue: false, meta: nb('1 h'), repeat: false, label: 'Modifica: Palestra, alle 19:00, 1 h, completata'
     }, 'completata: solo la durata');
     assertEqual(card({}).meta, nb('1 h · Alta'), 'senza giorno');
+    assertEqual(card({ date: TODAY, time: '18:00' }, 'Sport'), {
+      time: '18:00', late: false, overdue: false, meta: nb('1 h · Alta'), repeat: false, label: 'Modifica: Palestra, alle 18:00, 1 h, energia alta, lista Sport'
+    }, 'con una lista: detta per ultima');
+    assertEqual(card({ done: true, completedAt: 1 }, 'Sport').label, 'Modifica: Palestra, 1 h, completata, lista Sport');
     assertEqual(A.moveText(TODAY, '2026-11-20', TODAY), 'Spostata a domani');
     assertEqual(A.moveText('2026-11-17', TODAY, TODAY), 'Spostata a oggi');
     assertEqual(A.moveText(null, '2026-11-24', TODAY), 'Pianificata per mar 24');

@@ -16,7 +16,7 @@
 (function (Aura) {
   'use strict';
 
-  const { utils, tasks: T, agenda: A, motion: M, repeat: R, dragUI: D } = Aura;
+  const { utils, tasks: T, lists: L, agenda: A, motion: M, repeat: R, dragUI: D } = Aura;
 
   const byId = id => document.getElementById(id);
   const SVG = 'http://www.w3.org/2000/svg';
@@ -389,10 +389,11 @@
 
   /**
    * L'interno della card: l'ora (rossa se è passata o se il giorno è passato), il titolo e «1 h 30 min · Alta», con ↻ se si
-   * ripete. `tag` 'button' per la settimana, 'div' per la card che segue il mouse (js/ui-drag.js).
+   * ripete; sotto, la lista (P-013), con il suo colore. `tag` 'button' per la settimana, 'div' per la card che segue il mouse (js/ui-drag.js).
    */
   function weekCard(task, now, tag) {
-    const info = A.weekCard(task, now);
+    const list = L.ofTask(ctx.getState().lists, task);
+    const info = A.weekCard(task, now, list ? list.name : '');
     const card = document.createElement(tag);
     if (tag === 'button') {
       card.type = 'button';
@@ -413,6 +414,13 @@
     meta.textContent = info.meta;
     if (info.repeat) meta.appendChild(icon('i-repeat'));
     card.append(title, meta);
+    if (list) {
+      const mark = document.createElement('span');
+      mark.className = 'wk-card__list list-mark';
+      mark.dataset.color = L.colorOf(list);
+      mark.textContent = list.name;
+      card.appendChild(mark);
+    }
     return card;
   }
 

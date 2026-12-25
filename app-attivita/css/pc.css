@@ -384,6 +384,7 @@ dialog .toast { left: 50%; max-width: calc(100vw - 32px); }
 .wk-card.is-late .wk-card__time { color: var(--danger); }
 .wk-card.is-overdue { border-color: var(--danger); }
 .wk-card.is-overdue .wk-card__meta { color: var(--danger); }
+.wk-card__list { color: var(--text-2); font-size: calc(12.5 * var(--px)); font-weight: 600; line-height: 1.3; overflow-wrap: anywhere; }
 .wk-card.is-done { background: none; }
 .wk-card.is-done .wk-card__time { color: var(--text-3); }
 .wk-card.is-done .wk-card__title { color: var(--text-3); text-decoration: line-through; text-decoration-thickness: 1.5px; }
