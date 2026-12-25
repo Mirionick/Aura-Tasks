@@ -1896,7 +1896,7 @@
             <svg class="icon" aria-hidden="true" focusable="false"><use href="#i-bell"></use></svg>
             Promemoria
           </h3>
-          <p class="panel__text">Un avviso prima delle attività con giorno e ora (fino a tre, se lo scegli nell'attività) e quando finisce il tempo del focus, anche ad app chiusa.<span id="reminder-badge-note" hidden> Sull'icona di Aura, il numero delle attività di oggi.</span></p>
+          <p class="panel__text">Un avviso prima delle attività con giorno e ora (fino a tre, se lo scegli nell'attività) e quando finisce il tempo del focus o una sua pausa, anche ad app chiusa.<span id="reminder-badge-note" hidden> Sull'icona di Aura, il numero delle attività di oggi.</span></p>
           <p class="status" id="reminder-status" data-tone="off" role="status">Spenti</p>
           <fieldset class="field panel__field">
             <legend class="field__label">Quanto prima avvisarti</legend>
@@ -1944,7 +1944,7 @@
             <button class="btn btn--soft" id="reminder-test" type="button" hidden>Prova una notifica</button>
             <button class="btn btn--ghost" id="reminder-off" type="button" hidden>Disattiva</button>
           </div>
-          <p class="panel__note" data-privacy="reminders">Al server di Aura arrivano solo il titolo e l'ora delle attività con promemoria, l'ora dei loro avvisi (anche di quello alla fine, se lo scegli) e, durante un focus, il titolo dell'attività con l'ora in cui finisce il tempo. Del buongiorno arriva solo l'ora: le cose del giorno le scrive Aura sul tuo dispositivo. Si cancellano quando l'ora è passata.</p>
+          <p class="panel__note" data-privacy="reminders">Al server di Aura arrivano solo il titolo e l'ora delle attività con promemoria, l'ora dei loro avvisi (anche di quello alla fine, se lo scegli) e, durante un focus, il titolo dell'attività con l'ora in cui finisce il tempo o la pausa. Del buongiorno arriva solo l'ora: le cose del giorno le scrive Aura sul tuo dispositivo. Si cancellano quando l'ora è passata.</p>
         </section>
 
         <section class="panel" aria-labelledby="siri-title">
@@ -2490,7 +2490,10 @@
           Focus
         </p>
         <h2 class="focus__title" id="focus-title" tabindex="-1"></h2>
+        <!-- Dopo 25 minuti di focus di fila, se ne mancano almeno 15, per cinque minuti al posto dei dati c'è la proposta di una
+             pausa (P-013, passo 13.4): il tempo continua a contare, e la riga se ne va da sola -->
         <p class="focus__meta" id="focus-meta"></p>
+        <button class="focus__offer" id="focus-offer" type="button" hidden></button>
         <!-- La riga sotto il titolo (js/ui-focus.js): il passo da fare (P-009, passo 9.2), con il cerchio che lo segna fatto e
              fa comparire quello dopo, o la nota di un'attività senza passi (P-010, passo 10.3). L'icona dice che una nota c'è,
              anche accanto al passo. Il testo apre il foglio «Passi», con la nota intera e i passi; lì si toglie anche una
@@ -2517,7 +2520,15 @@
           <circle class="focus__arc" id="focus-arc" cx="60" cy="60" r="54"/>
         </svg>
         <div class="focus__readout">
+          <!-- In pausa (P-013, passo 13.4): «In pausa» e, al posto del tempo, le tre durate. Scelta una, il cerchio conta la
+               pausa; chi non sceglie resta in pausa finché vuole -->
+          <p class="focus__state focus__state--top" id="focus-paused" aria-live="polite"></p>
           <p class="focus__clock" id="focus-clock" role="timer">00:00</p>
+          <div class="focus__breaks" id="focus-breaks" role="group" aria-label="Quanto dura la pausa?" hidden>
+            <button class="focus__break" type="button" data-break="5" aria-label="Pausa di 5 minuti">5 <span class="focus__break-unit">min</span></button>
+            <button class="focus__break" type="button" data-break="10" aria-label="Pausa di 10 minuti">10 <span class="focus__break-unit">min</span></button>
+            <button class="focus__break" type="button" data-break="15" aria-label="Pausa di 15 minuti">15 <span class="focus__break-unit">min</span></button>
+          </div>
           <p class="focus__state" id="focus-state" aria-live="polite"></p>
         </div>
       </div>
@@ -2528,7 +2539,7 @@
           <span id="focus-toggle-text">Pausa</span>
         </button>
         <div class="focus__row">
-          <button class="focus__btn" id="focus-extend" type="button">+5 min</button>
+          <button class="focus__btn" id="focus-extend" type="button">+5 min<span class="sr-only" id="focus-extend-more"></span></button>
           <button class="focus__btn focus__btn--done" id="focus-complete" type="button">
             <svg class="icon" aria-hidden="true" focusable="false"><use href="#i-check"></use></svg>
             <span id="focus-complete-text">Completa</span>

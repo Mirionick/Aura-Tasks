@@ -37,7 +37,7 @@ Un giorno passato non ha niente da mettere in fila.
 |---|---|
 | La giornata | dalle 09:00 alle 20:00 all'inizio; si cambia in cima al foglio e resta sul dispositivo (`prefs.organize`); almeno 30 minuti |
 | Oggi | si comincia dopo adesso, alla prima ora tonda ai 5 minuti: alle 9:40 come alle 9:42 si parte dalle 9:45, alle 9:45 dalle 9:50 |
-| Il focus in corso | si comincia dopo la sua fine, allo stesso modo; un focus che finisce dopo mezzanotte chiude la giornata di oggi |
+| Il focus in corso | si comincia dopo la sua fine, allo stesso modo, contando anche la pausa scelta ([pausa.md](pausa.md)); un focus che finisce dopo mezzanotte chiude la giornata di oggi |
 | Gli impegni | le attività da fare del giorno con l'ora e le volte che tornano quel giorno con l'ora (le righe «Torna: …», `A.returnsByDay()`, calcolate fino al giorno del piano: anche oltre le 8 settimane che mostra l'Agenda); le completate non occupano tempo |
 | Le pause | 10 minuti prima e dopo ogni impegno, e 10 minuti dopo ogni attività del piano |
 | Un'attività | non si spezza: va dove ci sta intera, e comincia a un'ora tonda ai 5 minuti |

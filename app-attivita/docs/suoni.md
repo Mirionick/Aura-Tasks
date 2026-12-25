@@ -12,7 +12,7 @@ Calcoli in `js/sound.js` (`Aura.sound`, funzioni pure), fatti fuori dal thread p
 | Momento | Il suono |
 |---|---|
 | Il focus conta il tempo | quello in uso: parte 0,38 s dopo l'apertura (quando il foglio è fermo) ed entra piano, in 1,6 s |
-| «Pausa», tempo finito, «Esci», «Completa» | se ne va in 0,6 s |
+| «Pausa», tempo finito, «Esci», «Completa» | se ne va in 0,6 s; resta fermo anche mentre conta una pausa di cui si è scelta la durata ([pausa.md](pausa.md)) |
 | Aura in secondo piano, schermo bloccato | si ferma subito; tornando riparte piano |
 | Una scelta nel menu, con il tempo che conta | subito, con una dissolvenza incrociata di 0,8 s |
 | Una scelta nel menu in pausa o a tempo finito | si ascolta per circa 4 s, poi si ferma |

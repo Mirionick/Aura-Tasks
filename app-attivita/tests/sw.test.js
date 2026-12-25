@@ -204,6 +204,10 @@
   test('Service worker: la fine del focus, gli avvisi dopo l\'inizio e quelli che si tolgono', async () => {
     const focus = await push({ title: 'Tempo finito: Volo', body: 'Adesso, alle 10:25', tag: 'aura-focus-volo', url: './?task=x' }, on(30, 10, 25));
     assertEqual([focus.body, focus.data.url], ['Tocca per completarla o per aggiungere 5 minuti.', './']);
+    const rest = await push({ title: 'Pausa finita: Volo', body: 'Adesso, alle 10:25', tag: 'aura-focus-volo', url: './?task=x' }, on(30, 10, 25));
+    assertEqual([rest.title, rest.body, rest.data.url], ['Pausa finita: Volo', 'Tocca per riprendere.', './']);
+    const named = await push({ title: 'Tempo finito: Pausa finita: Volo', body: 'Adesso, alle 10:25', tag: 'aura-focus-volo' }, on(30, 10, 25));
+    assertEqual(named.body, 'Tocca per completarla o per aggiungere 5 minuti.', 'conta come comincia il titolo che scrive l\'app');
     const after = await push({ title: 'Volo', body: 'Adesso, alle 10:00', tag: 'aura-volo--dopo5', url: './?task=volo' }, on(30, 10, 5));
     assertEqual([after.title, after.body, after.data.url, after.tag], ['Volo', 'In programma dalle 10:00', './?task=volo', 'aura-volo--dopo5']);
     const shown = ['aura-volo--g20261230', 'aura-volo', 'aura-volo--2', 'aura-volo-2--g20261230', 'aura-voli', 'aura-focus-volo'];

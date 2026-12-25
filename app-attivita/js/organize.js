@@ -236,7 +236,7 @@
    * - `busy`: gli impegni che cadono nella giornata (commitments()), da mostrare tra le righe del piano;
    * - `repeats`: le attività del giorno senza ora che si ripetono, che restano fuori (repeating());
    * - `begin` e `end`: la giornata in minuti dalla mezzanotte. Oggi `begin` viene dopo adesso, o dopo la fine del focus in
-   *   corso, alla prima ora tonda ai 5 minuti: se arriva a `end`, oggi la giornata è finita.
+   *   corso (con la pausa scelta, se c'è), alla prima ora tonda ai 5 minuti: se arriva a `end`, oggi la giornata è finita.
    */
   function plan(tasks, { day, now = Date.now(), range = ORGANIZE.day, exclude = [], focus = null } = {}) {
     const today = utils.todayISO(now);
@@ -246,7 +246,7 @@
     if (day === today) {
       let at = minuteOf(new Date(now));
       if (focus) {
-        const until = new Date(now + F.remainingMs(focus, now));
+        const until = new Date(F.expectedEnd(focus, now)); // anche dopo la pausa scelta, se ce n'è una
         at = Math.max(at, utils.toISODate(until) === today ? minuteOf(until) : DAY_MINUTES);
       }
       begin = Math.max(begin, nextStep(at));

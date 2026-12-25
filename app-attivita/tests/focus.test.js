@@ -41,6 +41,92 @@
     assertEqual(F.extend(F.pause(s, T0 + MIN), T0 + 2 * MIN).durationMs, 30 * MIN, 'anche in pausa');
   });
 
+  /* ---------- La pausa che finisce (P-013, passo 13.4) ---------- */
+
+  const long = { id: 'studio', duration: 90 };
+
+  test('focus.startBreak: la pausa scelta conta da adesso, e il tempo del focus resta fermo', () => {
+    const paused = F.pause(F.start(task, T0), T0 + 5 * MIN);
+    assertEqual([F.breakEndsAt(paused), F.breakLeftMs(paused, T0 + 6 * MIN), F.isBreakOver(paused, T0 + 6 * MIN)], [null, 0, false], 'in pausa senza una durata');
+    const s = F.startBreak(paused, T0 + 7 * MIN, 10); // scelta due minuti dopo «Pausa»
+    assertEqual([F.breakEndsAt(s), F.breakLeftMs(s, T0 + 7 * MIN), F.breakLeftMs(s, T0 + 9 * MIN)], [T0 + 17 * MIN, 10 * MIN, 8 * MIN]);
+    assertEqual([F.isBreakOver(s, T0 + 17 * MIN - 1), F.isBreakOver(s, T0 + 17 * MIN), F.breakLeftMs(s, T0 + 60 * MIN)], [false, true, 0]);
+    assertEqual([F.remainingMs(s, T0 + 7 * MIN), F.remainingMs(s, T0 + 60 * MIN), F.endsAt(s)], [20 * MIN, 20 * MIN, null], 'il focus aspetta, anche a pausa finita');
+    assertEqual(F.breakLeftMs(s, T0), 10 * MIN, 'con l\'orologio spostato indietro, mai più della sua durata');
+    const running = F.start(task, T0);
+    assertEqual(F.startBreak(running, T0 + MIN, 5), running, 'solo in pausa');
+  });
+
+  test('focus.resume: «Riprendi» chiude la pausa scelta, prima o dopo la sua fine, e la pausa non conta nei minuti', () => {
+    const s = F.startBreak(F.pause(F.start(task, T0), T0 + 5 * MIN), T0 + 5 * MIN, 5);
+    const early = F.resume(s, T0 + 8 * MIN);
+    assertEqual([early.breakAt, early.breakMs, 'breakAt' in early, early.resumedAt], [undefined, undefined, false, T0 + 8 * MIN]);
+    assertEqual([F.breakEndsAt(early), F.remainingMs(early, T0 + 8 * MIN), F.endsAt(early)], [null, 20 * MIN, T0 + 28 * MIN]);
+    const late = F.resume(s, T0 + 45 * MIN); // la pausa è finita alle 10:10, e si riprende alle 10:45
+    assertEqual([F.remainingMs(late, T0 + 45 * MIN), F.sessionResult(late, T0 + 50 * MIN).minutes], [20 * MIN, 10]);
+    assertEqual(F.sessionResult(s, T0 + 45 * MIN).minutes, 5, '«Esci» a pausa finita: i minuti di prima');
+    const again = F.pause(early, T0 + 12 * MIN);
+    assertEqual([F.phase(again, T0 + 12 * MIN), F.breakEndsAt(again)], ['pause', null], 'la pausa dopo ricomincia senza una durata');
+  });
+
+  test('focus.extendBreak: +5 min allunga la pausa, non il focus; a pausa finita sono 5 minuti da adesso', () => {
+    const s = F.startBreak(F.pause(F.start(task, T0), T0 + 5 * MIN), T0 + 5 * MIN, 10);
+    const more = F.extendBreak(s, T0 + 9 * MIN);
+    assertEqual([F.breakEndsAt(more), F.breakLeftMs(more, T0 + 9 * MIN), more.durationMs], [T0 + 20 * MIN, 11 * MIN, 25 * MIN]);
+    const after = F.extendBreak(s, T0 + 40 * MIN);
+    assertEqual([F.breakEndsAt(after), after.breakMs, F.isBreakOver(after, T0 + 44 * MIN)], [T0 + 45 * MIN, 5 * MIN, false]);
+    const open = F.pause(F.start(task, T0), T0 + 5 * MIN);
+    assertEqual(F.extendBreak(open, T0 + 6 * MIN), open, 'senza una durata non c\'è niente da allungare');
+    let endless = s;
+    for (let i = 0; i < 400; i++) endless = F.extendBreak(endless, T0 + 6 * MIN);
+    assertEqual([endless.breakMs, F.sanitizeSession(endless)], [24 * 60 * MIN, endless], 'al massimo un giorno, e si rilegge');
+  });
+
+  test('focus.phase: conta, in pausa, nella pausa scelta, a pausa finita, a tempo finito', () => {
+    const s = F.start(task, T0);
+    const paused = F.pause(s, T0 + 5 * MIN);
+    const rest = F.startBreak(paused, T0 + 6 * MIN, 5);
+    assertEqual(
+      [F.phase(s, T0 + MIN), F.phase(paused, T0 + 60 * MIN), F.phase(rest, T0 + 10 * MIN), F.phase(rest, T0 + 11 * MIN), F.phase(s, T0 + 25 * MIN)],
+      ['run', 'pause', 'break', 'back', 'done']
+    );
+    assertEqual(F.phase(F.resume(rest, T0 + 11 * MIN), T0 + 11 * MIN), 'run');
+  });
+
+  test('focus.expectedEnd: adesso, più la pausa che manca, più il tempo che resta', () => {
+    const s = F.start(task, T0);
+    const paused = F.pause(s, T0 + 5 * MIN);
+    const rest = F.startBreak(paused, T0 + 6 * MIN, 10);
+    assertEqual(
+      [F.expectedEnd(s, T0 + 10 * MIN), F.expectedEnd(paused, T0 + 10 * MIN), F.expectedEnd(rest, T0 + 10 * MIN), F.expectedEnd(rest, T0 + 30 * MIN)],
+      [T0 + 25 * MIN, T0 + 30 * MIN, T0 + 36 * MIN, T0 + 50 * MIN]
+    );
+  });
+
+  test('focus.offerBreak: dopo 25 minuti di fila, per 5 minuti, se ne mancano almeno 15; poi a 50, 75…', () => {
+    const s = F.start(long, T0);
+    const at = minutes => F.offerBreak(s, T0 + minutes * MIN);
+    assertEqual([at(0), at(24.99), at(25), at(29.99), at(30), at(49.99), at(50), at(54), at(55), at(75), at(79), at(80), at(90)], [0, 0, 25, 25, 0, 0, 50, 50, 0, 75, 75, 0, 0]);
+    // Chi ha quasi finito finisce: si guarda quanto manca quando la riga compare, e non sparisce a metà
+    const offered = duration => [25, 29, 50].map(minutes => F.offerBreak(F.start({ id: 'x', duration }, T0), T0 + minutes * MIN));
+    assertEqual([offered(25), offered(30), offered(39), offered(40), offered(60)], [[0, 0, 0], [0, 0, 0], [0, 0, 0], [25, 25, 0], [25, 25, 0]]);
+  });
+
+  test('focus.offerBreak: «di fila» ricomincia con «Riprendi», e con «+5 min» a tempo finito', () => {
+    let s = F.pause(F.start(long, T0), T0 + 20 * MIN);
+    assertEqual([F.stretchMs(s, T0 + 30 * MIN), F.offerBreak(s, T0 + 30 * MIN)], [0, 0], 'in pausa niente');
+    s = F.resume(s, T0 + 30 * MIN);
+    assertEqual([F.stretchMs(s, T0 + 40 * MIN), F.offerBreak(s, T0 + 40 * MIN), F.offerBreak(s, T0 + 55 * MIN)], [10 * MIN, 0, 25]);
+    let over = F.start(task, T0);
+    [1, 2, 3, 4].forEach(() => { over = F.extend(over, T0 + 40 * MIN); }); // finito alle 10:25; alle 10:40 altri 20 minuti
+    assertEqual([F.remainingMs(over, T0 + 40 * MIN), F.stretchMs(over, T0 + 41 * MIN), F.offerBreak(over, T0 + 41 * MIN)], [20 * MIN, MIN, 0]);
+    const kept = F.extend(F.start(long, T0), T0 + 10 * MIN);
+    assertEqual([kept.resumedAt, F.offerBreak(kept, T0 + 25 * MIN)], [undefined, 25], '«+5 min» mentre il tempo conta non interrompe');
+    // Una sessione salvata dalla versione di prima, con una pausa già fatta: quando è ripresa non si sa, e non si propone
+    const old = { taskId: 'studio', startedAt: T0, durationMs: 90 * MIN, pausedAt: null, pausedTotalMs: 5 * MIN };
+    assertEqual([F.stretchMs(old, T0 + 60 * MIN), F.offerBreak(old, T0 + 57 * MIN)], [0, 0]);
+  });
+
   test('focus.sessionResult: minuti effettivi, pause escluse, al massimo la durata; sotto un minuto niente', () => {
     const s = F.start(task, T0);
     assertEqual(F.sessionResult(s, T0 + 12 * MIN + 20 * 1000), { minutes: 12, day: '2026-11-10' });
@@ -127,6 +213,17 @@
     [null, 'testo', {}, { ...good, taskId: '' }, { ...good, startedAt: 'ieri' }, { ...good, durationMs: 0 }, { ...good, durationMs: 1.5 }, { ...good, durationMs: 25 * 60 * MIN }]
       .forEach(raw => assertEqual(F.sanitizeSession(raw), null, JSON.stringify(raw)));
     assertEqual(F.sanitizeSession({ ...good, pausedAt: T0 - 1, pausedTotalMs: -5 }), good, 'pausa prima dell\'inizio e totale negativo');
+  });
+
+  test('focus.sanitizeSession: la pausa scelta e l\'ultimo «Riprendi» restano solo se valgono', () => {
+    const paused = F.pause(F.resume(F.pause(F.start(task, T0), T0 + MIN), T0 + 2 * MIN), T0 + 3 * MIN);
+    const rest = F.startBreak(paused, T0 + 4 * MIN, 5);
+    assertEqual(F.sanitizeSession(JSON.parse(JSON.stringify(rest))), rest, 'andata e ritorno');
+    [{ breakAt: 'dopo' }, { breakAt: T0 }, { breakAt: undefined }, { breakMs: 0 }, { breakMs: 5.5 * MIN + .5 }, { breakMs: 25 * 60 * MIN }, { breakMs: undefined }]
+      .forEach(wrong => assertEqual(F.sanitizeSession({ ...rest, ...wrong }), paused, JSON.stringify(wrong)));
+    const { resumedAt, ...unknown } = paused;
+    assertEqual([F.sanitizeSession({ ...paused, resumedAt: T0 - 1 }), F.sanitizeSession({ ...paused, resumedAt: null })], [unknown, unknown]);
+    assertEqual(F.sanitizeSession({ ...F.start(task, T0), breakAt: T0 + MIN, breakMs: 5 * MIN }), F.start(task, T0), 'senza pausa, niente pausa scelta');
   });
 
   test('focus.fitsWithoutScroll: la schermata è ferma solo se il contenuto ci sta', () => {

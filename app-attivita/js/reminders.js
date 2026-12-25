@@ -43,6 +43,8 @@
   const FOCUS_PREFIX = 'focus-';
   /** Comincia così anche il titolo dell'avviso alla fine del tempo previsto di un'attività (passo 4 di P-002). */
   const FOCUS_TITLE = 'Tempo finito: ';
+  /** In pausa, con una durata scelta (P-013, passo 13.4), lo stesso elemento dice quando finisce la pausa. Lo legge anche sw.js. */
+  const BREAK_TITLE = 'Pausa finita: ';
   /** Il buongiorno di Aura (P-011, passo 11.4): l'id dell'elemento è «giorno-20261226» (Aura.morning.notices). */
   const MORNING_PREFIX = 'giorno-';
   /** Gli id che il server accetta (ITEM_ID in server/src/index.js): con uno solo diverso rifiuta tutto l'elenco. */
@@ -345,7 +347,7 @@
    *   accetta (fitBody). Gli altri non si perdono: si mandano quando l'elenco si rifà, più avanti; `cut` dice quanti sono,
    *   e l'app lo scrive.
    * - `focus`: il focus in corso, se c'è. La sua fine è un elemento in più (focusReminder), oltre i limiti: il server ne
-   *   accetta 200. Durante il suo focus un'attività non ha l'avviso della fine prevista, che sarebbe un doppione.
+   *   accetta 200. Mentre il suo focus conta, un'attività non ha l'avviso della fine prevista, che sarebbe un doppione.
    * - `mornings`: i buongiorno che devono arrivare (Aura.morning.notices), al massimo quindici. Il loro posto lo lasciano gli
    *   avvisi più lontani.
    * `now` (Date o ms) è un parametro, così i test non dipendono dall'orologio.
@@ -358,7 +360,7 @@
     tasks.forEach(task => {
       const start = task.done || !serverTitle(task.title) ? null : taskMoment(task);
       if (start === null) return;
-      const withEnd = end === true && !(focusEnd && focus.taskId === task.id);
+      const withEnd = end === true && !(focusEnd && !F.isPaused(focus) && focus.taskId === task.id);
       const own = planOf(task, { lead: before, end: withEnd })
         .map(item => toNotice(task, start, item))
         .filter(notice => notice.at > nowMs);
@@ -395,19 +397,23 @@
   /**
    * Fine del focus (tre modalità, fase 2b): un avviso all'ora in cui finisce il tempo, così arriva anche a telefono
    * bloccato o con Aura chiusa. `at` e `fireAt` sono la fine: il server lo manda al primo giro del Cron dopo la fine e lo
-   * scarta 15 minuti dopo, come gli altri. Niente in pausa (il tempo è fermo e la fine non si sa), a tempo già finito, per
+   * scarta 15 minuti dopo, come gli altri. In pausa l'avviso è per la fine della pausa, se si è scelto quanto dura (P-013,
+   * passo 13.4); altrimenti niente, perché il tempo è fermo e la fine non si sa. Niente anche a tempo già finito, per
    * un'attività completata o che non c'è più, o con un id che il server non accetterebbe.
-   * Il titolo è «Tempo finito: …»; la riga sotto la cambia il service worker (sw.js), che lo riconosce dal tag.
+   * Il titolo è «Tempo finito: …» o «Pausa finita: …»; la riga sotto la cambia il service worker (sw.js), che riconosce
+   * l'avviso dal tag e la pausa dal titolo.
    */
   function focusReminder(session, tasks, now) {
     if (!session) return null;
     const nowMs = typeof now === 'number' ? now : now.getTime();
-    const end = F.endsAt(session);
+    const resting = F.isPaused(session);
+    const end = resting ? F.breakEndsAt(session) : F.endsAt(session);
     if (end === null || end <= nowMs) return null;
     const task = tasks.find(item => item.id === session.taskId);
     const id = task ? FOCUS_PREFIX + task.id : '';
     if (!task || task.done || !SERVER_ID.test(id)) return null;
-    return { id, at: end, fireAt: end, title: (FOCUS_TITLE + task.title).slice(0, TITLE_MAX), time: utils.formatTime(new Date(end)) };
+    const title = ((resting ? BREAK_TITLE : FOCUS_TITLE) + task.title).slice(0, TITLE_MAX);
+    return { id, at: end, fireAt: end, title, time: utils.formatTime(new Date(end)) };
   }
 
   /** Impronta breve di un elenco: se non cambia, non serve rimandarlo al server. */
@@ -478,7 +484,7 @@
   }
 
   Aura.reminders = {
-    LEADS, DEFAULT_LEAD, MAX_REMINDERS, MAX_NOTICES, MAX_BODY, MAX_AHEAD, FOCUS_PREFIX, MORNING_PREFIX, taskMoment, reminderId, noticeId, taskOfReminder,
+    LEADS, DEFAULT_LEAD, MAX_REMINDERS, MAX_NOTICES, MAX_BODY, MAX_AHEAD, FOCUS_PREFIX, BREAK_TITLE, MORNING_PREFIX, taskMoment, reminderId, noticeId, taskOfReminder,
     alertPlan, joined, planLabel, alertText, alertsHint, alertsLabel, hasOwnAlerts, planReminders, buildReminders, focusReminder, listKey, leadLabel, noticesLabel,
     OFF_HINT, shouldOffer, offerQuestion, badgeDays
   };

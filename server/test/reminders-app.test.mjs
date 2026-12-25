@@ -90,7 +90,8 @@ test('qualunque attività ci sia, il server accetta l\'elenco dell\'app: 60 elen
     const s = await server();
     const tasks = Array.from({ length: 1 + int(260) }, (_, n) => task(pick(IDS)(n), random() < .02 ? '9999-12-31' : utils.addDays(today, int(900) - 5),
       pad(int(24)) + ':' + pad(int(60)), { title: pick(TITLES), duration: 1 + int(600), alerts: 1 + int(3), done: random() < .1, ...own() }));
-    const focus = random() < .5 ? F.start(pick(tasks), NOW - MINUTE) : null;
+    let focus = random() < .5 ? F.start(pick(tasks), NOW - MINUTE) : null;
+    if (focus && random() < .3) focus = F.startBreak(F.pause(focus, NOW), NOW, pick(F.BREAK.minutes));
     // Con un'attività di ogni giorno i buongiorno sono quindici, il massimo
     if (random() < .5) tasks.push(task('ogni-giorno', today, null, { repeat: { every: 'day' }, seriesId: 'ogni-giorno' }));
     const good = random() < .5 ? MO.notices(tasks, { now: NOW, time: pad(int(24)) + ':' + pad(int(60)) }) : [];
@@ -197,6 +198,37 @@ test('dall\'attività alla notifica: un giorno prima, la sera prima, due ore pri
     '30 09:00 Volo: Tra un\'ora, alle 10:00',
     '30 10:00 Volo: Adesso, alle 10:00',
     '30 11:00 Medico: Oggi alle 12:30'
+  ]);
+});
+
+test('la pausa del focus: finita la pausa e finito il tempo arrivano due avvisi, uno per volta, ognuno con la sua riga', async () => {
+  const s = await phone(at(29, 9));
+  const tasks = [task('relazione', '2026-10-29', null, { title: 'Relazione', duration: 25 })];
+  const show = worker();
+  const seen = [];
+  /** L'app manda l'elenco con questo focus, poi il telefono resta bloccato: il Cron gira ogni minuto fino a `until`. */
+  const locked = async (focus, from, until) => {
+    assert.equal(await s.put(RM.planReminders(tasks, { lead: 10, now: from, focus }).list), 200);
+    for (let now = from; now <= until; now += MINUTE) {
+      for (const message of await s.arrived(now)) {
+        const notice = await show(message, now);
+        assert.equal(notice.data.url, './', 'il tocco apre Aura, dove il focus si vede già');
+        seen.push(seenAt(now, notice));
+      }
+    }
+  };
+  let focus = F.pause(F.start(tasks[0], at(29, 9)), at(29, 9, 10));
+  await locked(focus, at(29, 9, 10), at(29, 9, 12)); // in pausa, senza una durata: niente
+  focus = F.startBreak(focus, at(29, 9, 12), 5);
+  await locked(focus, at(29, 9, 12), at(29, 9, 30));
+  focus = F.extendBreak(focus, at(29, 9, 30)); // «+5 min» a pausa finita: lo stesso avviso, a un'altra ora
+  await locked(focus, at(29, 9, 30), at(29, 9, 40));
+  focus = F.resume(focus, at(29, 9, 40)); // restano 15 minuti
+  await locked(focus, at(29, 9, 40), at(29, 10, 10));
+  assert.deepEqual(seen, [
+    '29 09:17 Pausa finita: Relazione: Tocca per riprendere.',
+    '29 09:35 Pausa finita: Relazione: Tocca per riprendere.',
+    '29 09:55 Tempo finito: Relazione: Tocca per completarla o per aggiungere 5 minuti.'
   ]);
 });
 

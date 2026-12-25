@@ -18,6 +18,7 @@
   const LATE_CHIME_MS = 5000;    // se la fine è passata da più di così (pagina nascosta), niente suono al ritorno
   // Suono di fine: tre note brevi, generate con Web Audio (nessun file). [frequenza in Hz, partenza in secondi]
   const CHIME = { notes: [[660, 0], [880, 0.18], [1320, 0.36]], volume: 0.22, attack: 0.02, length: 0.6 };
+  const BREAK_CHIME = { ...CHIME, notes: CHIME.notes.slice(0, 2) }; // fine della pausa: le prime due, più corto
   const VIBRATION = [180, 90, 180]; // solo Android: su iPhone navigator.vibrate non esiste
   // Aurora dello sfondo (la classe si chiama ancora is-breathing): dopo l'apertura si guardano 24 fotogrammi; se più della
   // metà dura oltre 45 ms (meno di circa 22 al secondo), su questo dispositivo l'aurora pesa troppo e resta ferma.
@@ -318,13 +319,15 @@
 
   /* ---------- Focus a tutto schermo ---------- */
 
-  let session = null;   // focus in corso: { taskId, startedAt, durationMs, pausedAt, pausedTotalMs }
+  let session = null;   // focus in corso (Aura.focus): { taskId, startedAt, durationMs, pausedAt, pausedTotalMs… }
   let ticker = null;
   let wakeLock = null;
   let wakeRequest = null;
   let audio = null;
   let ended = false;    // la fine del tempo è già stata segnalata (suono, vibrazione)
+  let rested = false;   // e così la fine della pausa scelta (P-013, passo 13.4)
   const shown = {};     // testi già scritti nel foglio: si riscrive solo ciò che cambia
+  const pauseHint = document.createElement('span'); // dopo «In pausa», per il lettore dello schermo: le durate vengono prima di «Riprendi»
 
   const taskOf = current => (current ? ctx.getState().tasks.find(task => task.id === current.taskId) || null : null);
 
@@ -341,6 +344,7 @@
     if (session) recordMinutes(endSession());
     session = F.start(task, Date.now());
     ended = false;
+    rested = false;
     persist();
     openFocusSheet();
   }
@@ -363,7 +367,7 @@
     ctx.openSheet(els.focusSheet);
     syncStatic();
     syncRunning();
-    if (F.isFinished(session, Date.now())) onTimeUp(); // finito mentre Aura era chiusa: si mostra la fine
+    checkEnds(); // finito (il tempo o la pausa) mentre Aura era chiusa: si mostra la fine
   }
 
   /**
@@ -388,39 +392,85 @@
     if (!session) return;
     const now = Date.now();
     const task = taskOf(session);
-    const remaining = F.remainingMs(session, now);
-    const finished = remaining <= 0;
+    const phase = F.phase(session, now);
+    const finished = phase === 'done';
     const paused = F.isPaused(session);
 
     write('title', els.focusTitle, task ? task.title : '');
     write('meta', els.focusMeta, task ? utils.formatDuration(task.duration) + ' · energia ' + T.ENERGY[task.energy].label.toLowerCase() : '');
+    renderOffer(phase, now);
     renderStep(task);
-    const clock = F.clockLabel(remaining);
-    if (shown.clock !== clock) {
-      write('clock', els.focusClock, clock);
-      els.focusClock.classList.toggle('focus__clock--hours', F.clockHasHours(clock)); // «1:30:00» respira nel cerchio
-      // L'anello si accorcia a scatti, una volta al secondo, senza transizioni.
-      els.focusArc.style.strokeDashoffset = String(RING * (1 - remaining / session.durationMs));
-      // L'aurora sale con il tempo: passi di un decimo di punto percentuale, che a occhio non si vedono.
-      const rise = F.auroraRise(remaining, session.durationMs);
-      if (shown.rise !== rise) {
-        shown.rise = rise;
-        els.auroraRise.style.transform = 'translateY(' + rise + '%)';
-      }
-    }
-    let state = 'Fino alle ' + utils.formatTime(new Date(F.endsAt(session) || now));
-    if (finished) state = 'Tempo finito ✨';
-    else if (paused) state = 'In pausa';
-    write('state', els.focusState, state);
+    renderDial(phase, now);
     write('toggle', els.focusToggleText, paused ? 'Riprendi' : 'Pausa');
     write('complete', els.focusCompleteText, finished ? 'Completata' : 'Completa');
+    // Nella pausa scelta «+5 min» allunga la pausa: è lei che il cerchio conta. Lo dice il nome per il lettore dello schermo
+    write('extend', els.focusExtendMore, phase === 'break' || phase === 'back' ? ' di pausa' : '');
     if (shown.icon !== String(paused)) {
       shown.icon = String(paused);
       els.focusToggleIcon.setAttribute('href', paused ? '#i-play' : '#i-pause');
     }
     els.focusToggle.hidden = finished;
     els.focusSheet.classList.toggle('is-paused', paused && !finished);
+    els.focusSheet.classList.toggle('is-choosing', phase === 'pause');
+    els.focusSheet.classList.toggle('is-break', phase === 'break');
     els.focusSheet.classList.toggle('is-finished', finished);
+  }
+
+  /**
+   * Il cerchio: il tempo e le righe sopra e sotto. Mentre il focus va, e quando è finito, conta il focus. In pausa (P-013,
+   * passo 13.4) al posto del tempo ci sono le tre durate, e quello che manca sta nella riga sotto; scelta una durata, il
+   * cerchio conta la pausa, di un altro colore. Finita la pausa torna il tempo del focus, fermo finché non si tocca
+   * «Riprendi».
+   */
+  function renderDial(phase, now) {
+    const resting = phase === 'break';
+    const left = resting ? F.breakLeftMs(session, now) : F.remainingMs(session, now);
+    const clock = F.clockLabel(left);
+    if (shown.dial !== phase + clock) {
+      shown.dial = phase + clock;
+      write('clock', els.focusClock, clock);
+      els.focusClock.classList.toggle('focus__clock--hours', F.clockHasHours(clock)); // «1:30:00» respira nel cerchio
+      // L'anello si accorcia a scatti, una volta al secondo, senza transizioni.
+      els.focusArc.style.strokeDashoffset = String(RING * (1 - left / (resting ? session.breakMs : session.durationMs)));
+      // L'aurora sale con il tempo del focus: passi di un decimo di punto percentuale, che a occhio non si vedono.
+      const rise = F.auroraRise(F.remainingMs(session, now), session.durationMs);
+      if (shown.rise !== rise) {
+        shown.rise = rise;
+        els.auroraRise.style.transform = 'translateY(' + rise + '%)';
+      }
+    }
+    let state = 'Fino alle ' + utils.formatTime(new Date((resting ? F.breakEndsAt(session) : F.endsAt(session)) || now));
+    if (phase === 'done') state = 'Tempo finito ✨';
+    else if (phase === 'back') state = 'Pausa finita';
+    else if (phase === 'pause') state = 'Mancano ' + clock;
+    write('state', els.focusState, state);
+    if (shown.phase === phase) return;
+    const before = shown.phase;
+    shown.phase = phase;
+    const choosing = phase === 'pause';
+    els.focusPaused.textContent = choosing || resting ? 'In pausa' : '';
+    if (choosing) els.focusPaused.append(pauseHint);
+    els.focusClock.hidden = choosing;
+    els.focusBreaks.hidden = !choosing;
+    // Le durate e il tempo si danno il cambio con una dissolvenza (niente, con «Riduci movimento»)
+    if (before && (choosing || before === 'pause' || before === 'break')) M.slideIn(choosing ? els.focusBreaks : els.focusClock, 0);
+  }
+
+  /**
+   * La proposta di una pausa (Aura.focus.offerBreak), al posto dei dati sotto il titolo: non ferma niente e non fa rumore,
+   * e dopo cinque minuti se ne va da sola.
+   */
+  function renderOffer(phase, now) {
+    const minutes = phase === 'run' ? F.offerBreak(session, now) : 0;
+    if (shown.offer === minutes) return;
+    const changed = shown.offer !== undefined;
+    const hadFocus = document.activeElement === els.focusOffer;
+    shown.offer = minutes;
+    els.focusMeta.hidden = Boolean(minutes);
+    els.focusOffer.hidden = !minutes;
+    if (minutes) els.focusOffer.textContent = utils.formatDuration(minutes) + ' di fila: pausa?';
+    if (changed) M.slideIn(minutes ? els.focusOffer : els.focusMeta, 0);
+    if (hadFocus && !minutes) els.focusToggle.focus({ preventScroll: true });
   }
 
   /**
@@ -462,11 +512,15 @@
     if (hadFocus && els.focusStepCheck.hidden) els.focusStepOpen.focus({ preventScroll: true });
   }
 
-  /** Decide se il tempo va aggiornato, se lo schermo va tenuto acceso e se l'aurora scorre. */
+  /**
+   * Decide se il tempo va aggiornato, se lo schermo va tenuto acceso, se l'aurora scorre e se i suoni suonano. La pausa scelta
+   * conta con lo schermo acceso, altrimenti il suono alla fine non si sentirebbe mai; l'aurora e i suoni invece sono del focus.
+   */
   function syncRunning() {
     const visible = els.focusSheet.open && !els.focusSheet.classList.contains('is-closing') && !document.hidden;
-    const running = Boolean(session) && visible && !F.isPaused(session) && !F.isFinished(session, Date.now());
-    if (running) {
+    const phase = session && visible ? F.phase(session, Date.now()) : null;
+    const running = phase === 'run';
+    if (running || phase === 'break') {
       if (!ticker) ticker = setInterval(tick, TICK_MS);
       requestWakeLock();
     } else {
@@ -518,7 +572,14 @@
   function tick() {
     if (!session) return;
     renderFocus();
-    if (F.isFinished(session, Date.now())) onTimeUp();
+    checkEnds();
+  }
+
+  /** Se è finito il tempo del focus, o la pausa scelta, lo si segnala. */
+  function checkEnds() {
+    const phase = F.phase(session, Date.now());
+    if (phase === 'done') onTimeUp();
+    else if (phase === 'back') onBreakOver();
   }
 
   /** Fine del tempo: suono e vibrazione (una volta sola), poi «Completata» oppure «+5 min». */
@@ -541,6 +602,22 @@
     syncRunning();
   }
 
+  /** Fine della pausa scelta: due note e la vibrazione, una volta sola. Il tempo resta fermo: riparte solo con «Riprendi». */
+  function onBreakOver() {
+    renderFocus();
+    if (!rested) {
+      rested = true;
+      const late = Date.now() - F.breakEndsAt(session);
+      if (late < LATE_CHIME_MS && !document.hidden) {
+        chime(BREAK_CHIME);
+        ctx.vibrate(VIBRATION);
+      }
+      if (els.focusSheet.open) els.focusToggle.focus({ preventScroll: true });
+      ctx.onFocusChange(); // come alla fine del tempo: la notifica non serve più, e se è già arrivata si toglie
+    }
+    syncRunning();
+  }
+
   function togglePause() {
     if (!session) return;
     const now = Date.now();
@@ -551,11 +628,32 @@
     syncRunning();
   }
 
+  /** «5 min», in pausa: la pausa conta da adesso, e con i promemoria attivi la sua fine va al server. */
+  function chooseBreak(minutes) {
+    if (!session || F.phase(session, Date.now()) !== 'pause') return;
+    session = F.startBreak(session, Date.now(), minutes);
+    rested = false;
+    persist();
+    renderFocus();
+    els.focusToggle.focus({ preventScroll: true }); // le tre durate se ne vanno: il fuoco della tastiera va su «Riprendi»
+    syncRunning();
+  }
+
+  /** «25 min di fila: pausa?», toccata: come «Pausa», con il fuoco della tastiera sulla prima durata. */
+  function acceptOffer() {
+    if (!session || F.phase(session, Date.now()) !== 'run') return;
+    togglePause();
+    els.focusBreaks.querySelector('button').focus({ preventScroll: true });
+  }
+
+  /** «+5 min» allunga quello che il cerchio conta: il focus, oppure la pausa scelta (anche finita: altri 5 minuti da adesso). */
   function extendFocus() {
     if (!session) return;
     unlockAudio();
-    session = F.extend(session, Date.now());
+    const now = Date.now();
+    session = F.breakEndsAt(session) === null ? F.extend(session, now) : F.extendBreak(session, now);
     ended = false;
+    rested = false;
     persist(); // la fine si sposta di 5 minuti, e la notifica con lei
     renderFocus();
     syncRunning();
@@ -567,6 +665,7 @@
     const result = F.sessionResult(previous, Date.now());
     session = null;
     ended = false;
+    rested = false;
     persist(); // niente più notifica della fine
     syncRunning();
     return { ...result, previous };
@@ -618,6 +717,7 @@
     }
     session = previous;
     ended = false;
+    rested = false;
     persist();
     openFocusSheet();
   }
@@ -725,27 +825,28 @@
     if (audio.state !== 'running') audio.resume().catch(() => {});
   }
 
-  function chime() {
+  /** Il suono di fine (CHIME), o quello di fine pausa (BREAK_CHIME). */
+  function chime(sound = CHIME) {
     if (!audio) return;
     try {
       resumeAudio();
       const start = audio.currentTime + 0.05;
-      CHIME.notes.forEach(([frequency, offset]) => {
+      sound.notes.forEach(([frequency, offset]) => {
         const oscillator = audio.createOscillator();
         const gain = audio.createGain();
         const at = start + offset;
         oscillator.type = 'sine';
         oscillator.frequency.value = frequency;
         gain.gain.setValueAtTime(0.0001, at);
-        gain.gain.exponentialRampToValueAtTime(CHIME.volume, at + CHIME.attack);
-        gain.gain.exponentialRampToValueAtTime(0.0001, at + CHIME.length);
+        gain.gain.exponentialRampToValueAtTime(sound.volume, at + sound.attack);
+        gain.gain.exponentialRampToValueAtTime(0.0001, at + sound.length);
         oscillator.connect(gain);
         gain.connect(audio.destination);
         oscillator.start(at);
-        oscillator.stop(at + CHIME.length + 0.05);
+        oscillator.stop(at + sound.length + 0.05);
       });
     } catch (err) {
-      // Niente suono: resta la scritta «Tempo finito».
+      // Niente suono: resta la scritta nel cerchio, «Tempo finito» o «Pausa finita».
     }
   }
 
@@ -765,7 +866,8 @@
       'suggestNoneAction:suggest-none-action',
       'focusSheet:focus-sheet', 'focusTitle:focus-title', 'focusMeta:focus-meta', 'focusArc:focus-arc',
       'focusClock:focus-clock', 'focusState:focus-state', 'focusToggle:focus-toggle', 'focusToggleIcon:focus-toggle-icon',
-      'focusToggleText:focus-toggle-text', 'focusExtend:focus-extend', 'focusComplete:focus-complete',
+      'focusPaused:focus-paused', 'focusBreaks:focus-breaks', 'focusOffer:focus-offer',
+      'focusToggleText:focus-toggle-text', 'focusExtend:focus-extend', 'focusExtendMore:focus-extend-more', 'focusComplete:focus-complete',
       'focusCompleteText:focus-complete-text', 'focusExit:focus-exit', 'auroraRise:aurora-rise', 'auroraBloom:aurora-bloom',
       'focusStep:focus-step', 'focusStepCheck:focus-step-check', 'focusStepOpen:focus-step-open',
       'focusStepCount:focus-step-count', 'focusStepTitle:focus-step-title',
@@ -775,6 +877,8 @@
       els[key] = byId(id);
     });
     els.focusBox = els.focusSheet.querySelector('.focus'); // il contenitore che scorre quando lo schermo è troppo basso
+    pauseHint.className = 'sr-only';
+    pauseHint.textContent = '. Se vuoi, scegli quanto dura.';
 
     ctx.setupSheet(els.suggestSheet);
     // Il focus non si chiude toccando fuori (è a tutto schermo): Esc e «indietro» valgono «Esci». Con il menu «Suono»
@@ -810,6 +914,11 @@
     els.suggestNoneAction.addEventListener('click', () => { if (noneAction) noneAction(); });
 
     els.focusToggle.addEventListener('click', togglePause);
+    els.focusBreaks.addEventListener('click', event => {
+      const button = event.target.closest('[data-break]');
+      if (button) chooseBreak(Number(button.dataset.break));
+    });
+    els.focusOffer.addEventListener('click', acceptOffer);
     els.focusExtend.addEventListener('click', extendFocus);
     els.focusComplete.addEventListener('click', completeFocus);
     els.focusExit.addEventListener('click', exitFocus);
@@ -834,7 +943,7 @@
       if (!session) return;
       if (!document.hidden) {
         renderFocus();
-        if (F.isFinished(session, Date.now())) onTimeUp();
+        checkEnds();
       }
       syncRunning();
     });
