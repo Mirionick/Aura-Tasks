@@ -1987,8 +1987,15 @@ button {
   .shop-swatch { width: 20px; height: 20px; }
 }
 
-/* «Completate» in Motivazione: dentro la sezione aperta, «Svuota» in alto a destra */
+/* «Completate» in Motivazione (P-012, passo 12.1): dentro la sezione aperta, «Svuota» in alto a destra (o la sua
+   conferma), poi i giorni, ognuno con il suo titolo */
 .history__tools { display: flex; justify-content: flex-end; margin-bottom: 2px; }
+.history__confirm { margin: 6px 0 18px; }
+.history__confirm .btn { max-width: 240px; } /* su uno schermo largo restano due pulsanti, non due strisce */
+.history__day + .history__day { margin-top: 22px; }
+.history__day .section__title { margin: 0; }
+.history__newer { margin: 4px 0 16px; }
+.history__older { margin-top: 16px; }
 .btn.history__clear { min-height: var(--tap); } /* «Svuota»: area di tocco piena (più specifico di .btn--small, che viene dopo) */
 
 /* In fondo a Motivazione: dove stanno i dati, e il link al foglio "Backup dei dati" */
@@ -3515,19 +3522,25 @@ button.setting:not(:disabled):active { background: var(--hover); }
 .panel > .account-delete { margin-left: -12px; } /* il testo in riga con quello del riquadro */
 /* Le conferme dentro un foglio: «Scollega Claude» e «Elimina l'account e i dati dal server» */
 .claude-confirm,
-.account-confirm { display: grid; gap: 12px; padding: 12px 14px; border-radius: var(--radius-sm); background: var(--danger-soft); }
+.account-confirm,
+.history__confirm { display: grid; gap: 12px; padding: 12px 14px; border-radius: var(--radius-sm); background: var(--danger-soft); }
 .claude-confirm > *,
-.account-confirm > * { margin: 0; }
+.account-confirm > *,
+.history__confirm > * { margin: 0; }
 .claude-confirm b,
-.account-confirm b { color: var(--text); }
+.account-confirm b,
+.history__confirm b { color: var(--text); }
 .claude-confirm .btn,
-.account-confirm .btn { flex: 1 1 auto; } /* in riga si dividono lo spazio; su un telefono stretto, uno sotto l'altro */
+.account-confirm .btn,
+.history__confirm .btn { flex: 1 1 auto; } /* in riga si dividono lo spazio; su un telefono stretto, uno sotto l'altro */
 /* «Scollega» ed «Elimina», nella conferma: pieni, come «Elimina» dello scorrimento (--on-swipe è il testo sul rosso, nei due temi) */
 .claude-confirm .btn--danger,
-.account-confirm .btn--danger { color: var(--on-swipe); background: var(--danger); }
+.account-confirm .btn--danger,
+.history__confirm .btn--danger { color: var(--on-swipe); background: var(--danger); }
 @media (hover: hover) {
   .claude-confirm .btn--danger:hover,
-  .account-confirm .btn--danger:hover { color: var(--on-swipe); background: var(--danger); filter: brightness(1.06); }
+  .account-confirm .btn--danger:hover,
+  .history__confirm .btn--danger:hover { color: var(--on-swipe); background: var(--danger); filter: brightness(1.06); }
 }
 /* La sincronizzazione nel foglio «Account» (js/ui-sync.js): la riga di stato con «Sincronizza adesso», oppure la domanda
    per i dati di un altro account con «Unisci» ed «Esci» */

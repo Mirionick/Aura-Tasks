@@ -29,7 +29,7 @@ Regole pure in `js/search.js` (`Aura.search`), con i test in `tests/search.test.
 - **Senza risultati**: «Nessuna attività con «…»» e un consiglio (meno lettere; con più parole, una sola).
 
 ## Un tocco su un risultato
-Chiude il foglio e porta alla card nella sua scheda, illuminata, con la stessa strada di «Mostra» e della notifica di un promemoria (`showTask()` in `js/app.js`): lì si completa, si modifica, si elimina o si comincia il focus come sempre. In ritardo, oggi e senza giorno stanno in Focus, da domani in poi in Agenda, le completate in Motivazione, dove «Completate» si apre da sé. Se l'attività si vede già nella scheda aperta, resta lì.
+Chiude il foglio e porta alla card nella sua scheda, illuminata, con la stessa strada di «Mostra» e della notifica di un promemoria (`showTask()` in `js/app.js`): lì si completa, si modifica, si elimina o si comincia il focus come sempre. In ritardo, oggi e senza giorno stanno in Focus, da domani in poi in Agenda, le completate in Motivazione, dove «Completate» si apre da sé, sul giorno della card ([completate.md](completate.md)). Se l'attività si vede già nella scheda aperta, resta lì.
 
 **Sul computer, con «Settimana»**, l'Agenda va alla settimana del giorno dell'attività (`aimAt()` di `js/ui-agenda.js`). Prima di questo passo «Mostra» e la notifica restavano sulla settimana che si guardava, e la card non si vedeva: vale anche per loro.
 

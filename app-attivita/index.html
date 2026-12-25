@@ -43,6 +43,7 @@
   <script src="js/search.js" defer></script>
   <script src="js/motivation.js" defer></script>
   <script src="js/habits.js" defer></script>
+  <script src="js/history.js" defer></script>
   <script src="js/rewards.js" defer></script>
   <script src="js/shop.js" defer></script>
   <script src="js/music.js" defer></script>
@@ -74,6 +75,7 @@
   <script src="js/ui-agenda.js" defer></script>
   <script src="js/ui-motivation.js" defer></script>
   <script src="js/ui-habits.js" defer></script>
+  <script src="js/ui-history.js" defer></script>
   <script src="js/ui-rewards.js" defer></script>
   <script src="js/ui-challenges.js" defer></script>
   <script src="js/ui-shop.js" defer></script>
@@ -599,14 +601,25 @@
           <span class="badge" id="history-count">0</span>
           <svg class="icon completed__chevron" aria-hidden="true" focusable="false"><use href="#i-chevron"></use></svg>
         </summary>
+        <!-- I giorni con le loro card, un pezzo alla volta e solo a sezione aperta (P-012, passo 12.1; docs/completate.md):
+             li scrive js/ui-history.js. «Mostra le più recenti» c'è quando «Cerca» ha portato a un giorno lontano -->
         <div class="completed__body" data-flip="history-body">
-          <div class="history__tools">
+          <div class="history__tools" id="history-tools" data-flip="history-tools">
             <button class="btn btn--ghost btn--small history__clear" id="clear-completed" type="button">
               <svg class="icon" aria-hidden="true" focusable="false"><use href="#i-trash"></use></svg>
               Svuota
             </button>
           </div>
-          <ul class="task-list" id="history-list"></ul>
+          <div class="history__confirm" id="history-confirm" data-flip="history-confirm" hidden>
+            <p class="panel__text" id="history-confirm-text" tabindex="-1"><b></b> <span></span></p>
+            <div class="panel__actions">
+              <button class="btn btn--danger" id="history-confirm-ok" type="button">Elimina</button>
+              <button class="btn btn--ghost" id="history-confirm-cancel" type="button">Annulla</button>
+            </div>
+          </div>
+          <button class="btn btn--soft btn--block history__newer" id="history-newer" type="button" data-flip="history-newer" hidden>Mostra le più recenti</button>
+          <div id="history-list"></div>
+          <button class="btn btn--soft btn--block history__older" id="history-older" type="button" data-flip="history-older" hidden>Mostra altre</button>
         </div>
       </details>
 
