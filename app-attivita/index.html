@@ -53,6 +53,7 @@
   <script src="js/account.js" defer></script>
   <script src="js/sync.js" defer></script>
   <script src="js/motion.js" defer></script>
+  <script src="js/hold.js" defer></script>
   <script src="js/computer.js" defer></script>
   <script src="js/settings.js" defer></script>
   <script src="js/claude.js" defer></script>
@@ -826,8 +827,20 @@
           <div class="chips chips--grid chips--repeat" id="repeat-chips">
             <button class="chip" type="button" data-repeat="none" aria-pressed="true">Mai</button>
             <button class="chip" type="button" data-repeat="day" aria-pressed="false">Ogni giorno</button>
+            <button class="chip" type="button" data-repeat="workdays" aria-pressed="false" aria-label="Lun–ven, dal lunedì al venerdì">Lun–ven</button>
             <button class="chip" type="button" data-repeat="week" aria-pressed="false">Ogni settimana</button>
             <button class="chip" type="button" data-repeat="month" aria-pressed="false">Ogni mese</button>
+            <button class="chip" type="button" data-repeat="year" aria-pressed="false">Ogni anno</button>
+          </div>
+          <!-- Ogni quanti (P-011, passo 11.2): «Ogni 2 settimane». Tenendo premuto il numero corre (js/hold.js) -->
+          <div class="stepper repeat-pace" id="repeat-pace" role="group" aria-label="Ogni quanto" hidden>
+            <button class="stepper__btn" type="button" data-pace="-1" aria-disabled="true">
+              <svg class="icon" aria-hidden="true" focusable="false"><use href="#i-minus"></use></svg>
+            </button>
+            <span class="stepper__value" id="repeat-pace-text"></span>
+            <button class="stepper__btn" type="button" data-pace="1" aria-disabled="false">
+              <svg class="icon" aria-hidden="true" focusable="false"><use href="#i-plus"></use></svg>
+            </button>
           </div>
           <div class="weekdays" id="repeat-days" role="group" aria-label="Giorni della settimana" hidden>
             <button class="weekday" type="button" data-day="1" aria-pressed="false" aria-label="Lunedì">L</button>

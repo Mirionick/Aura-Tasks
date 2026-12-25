@@ -115,6 +115,8 @@
     timeClear: byId('time-clear'),
     repeatField: byId('repeat-field'),
     repeatChips: byId('repeat-chips'),
+    repeatPace: byId('repeat-pace'),
+    repeatPaceText: byId('repeat-pace-text'),
     repeatDays: byId('repeat-days'),
     repeatHint: byId('repeat-hint'),
     repeatSkip: byId('repeat-skip'),
@@ -1513,9 +1515,10 @@
 
   function applyPhrase() {
     if (!phraseBase) phraseBase = { fields: readFields(), note: noteBase() };
-    const said = PH.parse(els.phrase.value, new Date(phraseAt || Date.now()), { note: phraseBase.note.text, today: utils.todayISO() });
-    writeFields(withSaid(phraseBase.fields, said));
-    noteField.write(said.note, said.left || phraseBase.note.left);
+    const { fields, note } = phraseBase;
+    const said = PH.parse(els.phrase.value, new Date(phraseAt || Date.now()), { note: note.text, today: utils.todayISO(), chosen: fields.date });
+    writeFields(withSaid(fields, said));
+    noteField.write(said.note, said.left || note.left);
     phraseNote = said.added;
     setErrors({});
     els.phraseSummary.textContent = phraseSummary(said);
@@ -1580,7 +1583,7 @@
     } else if (!valid) {
       repeatRule = null;
     } else if (repeatRule && repeatFollows) {
-      const derived = RP.fromKind(repeatRule.every, value);
+      const derived = RP.fromKind(RP.kindOf(repeatRule), value, RP.countOf(repeatRule));
       if (!RP.same(derived, repeatRule)) repeatRule = derived; // uguale: resta quella di prima, con i suoi campi
     }
     syncRepeat();
@@ -1588,18 +1591,20 @@
 
   /* ---------- «Si ripete» (P-005, passo 5.1) ---------- */
 
-  /** true se la regola è quella che la data darebbe da sola (un solo giorno della settimana, o il giorno del mese). */
+  /** true se la regola è quella che la data darebbe da sola (un solo giorno della settimana, o il giorno del mese o dell'anno). */
   function followsDate(rule, date) {
     if (!rule || !utils.isISODate(date)) return true;
-    return rule.every === 'day' || RP.same(rule, RP.fromKind(rule.every, date));
+    return RP.same(rule, RP.fromKind(RP.kindOf(rule), date, RP.countOf(rule)));
   }
 
   function syncRepeat() {
-    const kind = repeatRule ? repeatRule.every : 'none';
+    const kind = RP.kindOf(repeatRule);
     els.repeatChips.querySelectorAll('[data-repeat]').forEach(chip => {
       chip.setAttribute('aria-pressed', String(chip.dataset.repeat === kind));
     });
-    const weekly = kind === 'week';
+    syncPace();
+    // Anche con «Lun–ven»: togliendo o aggiungendo un giorno la fila resta sotto il dito, e si accende «Ogni settimana»
+    const weekly = Boolean(repeatRule) && repeatRule.every === 'week';
     els.repeatDays.hidden = !weekly;
     els.repeatDays.querySelectorAll('[data-day]').forEach(button => {
       button.setAttribute('aria-pressed', String(weekly && repeatRule.days.includes(Number(button.dataset.day))));
@@ -1615,7 +1620,31 @@
     els.repeatSkip.hidden = !(task && !task.done && repeatRule);
   }
 
-  /** Una chip di «Si ripete». Senza un giorno, la data diventa il primo giorno giusto da oggi (oggi compreso). */
+  /** La riga − «Ogni 2 settimane» + (P-011, passo 11.2): c'è quando l'attività si ripete. */
+  function syncPace() {
+    els.repeatPace.hidden = !repeatRule;
+    if (!repeatRule) return;
+    els.repeatPaceText.textContent = RP.paceLabel(repeatRule);
+    const count = RP.countOf(repeatRule);
+    els.repeatPace.querySelectorAll('[data-pace]').forEach(button => {
+      const more = button.dataset.pace === '1';
+      button.setAttribute('aria-label', (more ? 'Aggiungi ' : 'Togli ') + RP.unitLabel(repeatRule));
+      button.setAttribute('aria-disabled', String(count === (more ? RP.countMax(repeatRule) : 1)));
+    });
+  }
+
+  /** − e +: ogni quanti giorni, settimane, mesi o anni. */
+  function stepPace(direction) {
+    if (!repeatRule) return;
+    phraseBase = null;
+    repeatRule = RP.withCount(repeatRule, RP.countOf(repeatRule) + direction);
+    syncRepeat();
+  }
+
+  /**
+   * Una chip di «Si ripete». Senza un giorno, la data diventa il primo giorno giusto da oggi (oggi compreso); con «Lun–ven»
+   * e un sabato o una domenica, il lunedì dopo.
+   */
   function pickRepeat(kind) {
     phraseBase = null; // una scelta fatta a mano: la frase non la riporta indietro
     setError('repeat', null);
@@ -1624,15 +1653,11 @@
       syncRepeat();
       return;
     }
-    if (repeatRule && repeatRule.every === kind) return;
+    if (RP.kindOf(repeatRule) === kind) return;
     const date = els.dateInput.value;
-    if (utils.isISODate(date)) {
-      repeatRule = RP.fromKind(kind, date);
-    } else {
-      const today = utils.todayISO();
-      repeatRule = RP.fromKind(kind, today);
-      els.dateInput.value = RP.onOrAfter(repeatRule, today);
-    }
+    const from = utils.isISODate(date) ? date : utils.todayISO();
+    repeatRule = RP.fromKind(kind, from);
+    if (from !== date || kind === 'workdays') els.dateInput.value = RP.onOrAfter(repeatRule, from);
     repeatFollows = true;
     syncDate();
   }
@@ -2937,6 +2962,7 @@
     const chip = event.target.closest('[data-repeat]');
     if (chip) pickRepeat(chip.dataset.repeat);
   });
+  Aura.hold.repeatOnHold(els.repeatPace, '[data-pace]', button => stepPace(Number(button.dataset.pace)));
   els.repeatDays.addEventListener('click', event => {
     const button = event.target.closest('[data-day]');
     if (button) toggleRepeatDay(Number(button.dataset.day));

@@ -6,6 +6,7 @@
 - In cima al foglio "Nuova attività" c'è il campo **"Scrivi in una frase"**. Mentre scrivi, i campi sotto si compilano e restano modificabili. Una riga dice cosa è stato capito: "Capito: Domani · alle 10:00 · 30 min".
 - Nel campo vuoto c'è un esempio, un altro a ogni apertura del foglio e ogni giorno («Es. tra un'ora lavatrice», «Es. venerdì sera cinema»): fa vedere che cosa si può dire (`Aura.phrase.example()`; P-011, passo 11.1).
 - La frase sovrascrive solo i campi di cui parla. Se modifichi un campo a mano, quella diventa la nuova base.
+- **Il giorno già scelto resta**, se la frase non ne dice un altro (P-011, passo 11.2): in Agenda, sul 24, «Nuova attività» propone il 24, e «cena alle 20» è il 24 alle 20:00. Così «ogni due settimane», «ogni mese» e «ogni anno» partono da quel giorno. Vale per un giorno dopo oggi; con oggi, o senza un giorno, un'ora già passata è di domani.
 - **I link e le frasi lunghe vanno nella nota** (P-010, passo 10.4; vedi [condividi.md](condividi.md)): un indirizzo web esce dal titolo, e un titolo oltre i 120 caratteri si accorcia mentre la frase intera va nella nota. La riga lo dice: "Capito: Domani · link nella nota".
 - **Campo "Ora"**: selettore nativo, più il chip "Nessuna". È spento finché non c'è un giorno, e togliere il giorno svuota l'ora.
 - L'orario compare sulla card con l'icona della sveglia.
@@ -28,7 +29,7 @@
 - Nelle regex niente lookbehind né gruppi con nome: Safari meno recente non li supporta.
 
 ## Che cosa riconosce
-Le frasi come si dicono sono del passo 11.1 di [P-011](../../docs/proposte/P-011.md) (25 dicembre 2026). Tre regole valgono dappertutto:
+Le frasi come si dicono sono dei passi 11.1 e 11.2 di [P-011](../../docs/proposte/P-011.md) (25 dicembre 2026). Tre regole valgono dappertutto:
 - **Quello che Aura non sa tenere resta scritto nel titolo, intero.** Niente sparisce.
 - **Nel dubbio non si tocca.** Se la frase non dice niente di riconoscibile, il titolo è quello che la persona ha scritto, con l'iniziale maiuscola.
 - **La riga «Capito: …» dice tutto prima di salvare**, anche l'ora o il giorno che ha scelto Aura.
@@ -43,7 +44,7 @@ Le frasi come si dicono sono del passo 11.1 di [P-011](../../docs/proposte/P-011
 - "Di mattina", "del pomeriggio", "di sera", "di notte" le precisano, e così "stasera", "venerdì sera", "ogni mattina": "venerdì sera alle 9" → 21:00.
 - Certe attività dicono da sole a che ora si fanno: "cena", "pizza", "aperitivo", "cinema", "teatro" e "concerto" all'inizio del titolo, e "a cena", "al cinema"… dove capitano, vogliono la sera ("cena alle 8" → 20:00); "sveglia", "svegliare" e "colazione" la mattina ("sveglia alle 7" → 7:00).
 - Con un orario ma senza giorno: oggi, oppure domani se a quell'ora siamo già passati (l'ora esatta di adesso conta come passata). "Oggi alle 9", detto alle 15, sono le 21:00.
-- **La mezzanotte** chiude il giorno di cui si parla: "sabato a mezzanotte" è la notte tra sabato e domenica, quindi domenica alle 0:00. "Sabato notte alle 2" è domenica alle 2:00, "sabato alle 2 di notte" è sabato alle 2:00.
+- **La mezzanotte** chiude il giorno di cui si parla: "sabato a mezzanotte" è la notte tra sabato e domenica, quindi domenica alle 0:00. "Sabato notte alle 2" è domenica alle 2:00, "sabato alle 2 di notte" è sabato alle 2:00. Solo quella di Capodanno apre il giorno: "a Capodanno a mezzanotte brindisi" è il 1° gennaio alle 0:00.
 - Un orario impossibile, come "alle 25", resta nel titolo.
 
 **Le parti del giorno, senza un'ora**: danno un orario, perché senza ora non arriva nessun avviso (P-011, decisione 1).
@@ -75,6 +76,10 @@ Le frasi come si dicono sono del passo 11.1 di [P-011](../../docs/proposte/P-011
 - "Ogni settimana", "una volta alla settimana", "ogni mese": nel giorno della data della frase, o di oggi.
 - "Il 15 di ogni mese", "ogni 15 del mese", "ogni fine mese", "l'ultimo giorno di ogni mese".
 - "Leggere mezz'ora al giorno", "yoga un'ora alla settimana": la durata e la ripetizione insieme.
+- **Ogni quanti** (passo 11.2): "ogni due settimane", "ogni 3 giorni", "ogni sei mesi", "una volta ogni 10 giorni", "ogni trimestre", "ogni semestre", fino a 99 giorni, settimane o mesi e a 10 anni. "Ogni 15 giorni" è ogni due settimane, com'è nell'uso, e "ogni 12 mesi" è ogni anno.
+- **Uno sì e uno no**: "un giorno sì e uno no", "una settimana sì e l'altra no", "un lunedì sì e uno no", "a settimane alterne", "a giorni alterni", "ogni altra settimana".
+- **Con i giorni**, detti prima o dopo: "ogni due lunedì", "ogni due settimane il lunedì e il giovedì", "riunione il lunedì ogni due settimane", "ogni due weekend"; e con il giorno del mese: "ogni tre mesi il 15", "ogni due mesi a fine mese".
+- **Ogni anno**: "ogni anno il 12 marzo", "ogni 12 marzo", "il 12 marzo di ogni anno", "una volta all'anno", "ogni due anni", "ogni Natale". Pasqua cambia giorno ogni anno, e "ogni Pasqua" resta nel titolo.
 - Il giorno diventa il primo della regola da quello della frase in poi (oggi, o domani se l'orario è già passato), compreso.
 
 **Energia**: "energia bassa/media/alta"; "facile", "leggera" e "veloce" → bassa; "impegnativa", "difficile", "pesante" e "concentrazione" → alta.
@@ -84,13 +89,13 @@ Le frasi come si dicono sono del passo 11.1 di [P-011](../../docs/proposte/P-011
 - Se ne vanno le preposizioni, le virgole e le parentesi rimaste sole.
 
 **Resta nel titolo, intero**
-- Quello che Aura non sa ancora tenere: "ogni 2 ore", "ogni due settimane", "ogni anno", "un giorno sì e uno no", "fino alle 18", "mezz'ora prima di cena", "avvisami un'ora prima".
+- Quello che Aura non sa ancora tenere: "ogni 2 ore", "ogni primo lunedì del mese", "ogni 2 giorni e mezzo", "due volte a settimana", "per due settimane", "fino alle 18", "mezz'ora prima di cena", "avvisami un'ora prima".
 - Quello che tiene solo in parte, e allora il titolo dice tutto: "ferie da lunedì a venerdì" e "dal 15 al 20 gennaio" (il primo giorno), "tutto il weekend al mare" (sabato), "pastiglia alle 8 e alle 20" (le 8), "dalle 8 alle 20 mercatino" (le 8).
 - Un'ora che fa parte del nome: "prendere il treno delle 8:30", "chiamare Anna prima delle 10".
 - I numeri che non sono un'ora né un giorno: "le 10 regole", "comprare 1/2 chilo di pane", "torta per 10-12 persone", "leggere 2 capitoli".
 
 ## Esempi
-Sono anche test, con adesso = giovedì 29/10/2026 alle 9:00. Tutte le frasi provate, quasi 400, sono in `tests/nlp-frasi.test.js`.
+Sono anche test, con adesso = giovedì 29/10/2026 alle 9:00. Tutte le frasi provate, quasi 500, sono in `tests/nlp-frasi.test.js`.
 
 | Testo | Titolo | Durata | Energia | Giorno | Ora |
 |---|---|---|---|---|---|
@@ -109,6 +114,8 @@ Sono anche test, con adesso = giovedì 29/10/2026 alle 9:00. Tutte le frasi prov
 | "palestra ogni lunedì e giovedì alle 18" | Palestra | — | — | 29/10 (giovedì; si ripete il lunedì e il giovedì) | 18:00 |
 | "ogni mattina alle 7 meditare" | Meditare | — | — | 30/10 (le 7 sono passate; ogni giorno) | 07:00 |
 | "il 15 di ogni mese affitto" | Affitto | — | — | 15/11 (ogni mese il 15) | — |
+| "ogni due settimane il lunedì alle 21 calcetto" | Calcetto | — | — | 02/11 (ogni 2 settimane, il lunedì) | 21:00 |
+| "ogni anno il 12 marzo compleanno di Luca" | Compleanno di Luca | — | — | 12/03/2027 (ogni anno) | — |
 | "comprare il pane" | Comprare il pane | — | — | — | — |
 
 **Test**

@@ -137,14 +137,14 @@
    * - gli indirizzi web escono dal titolo e vanno nella nota. Se non resta altro, il titolo è «Link di ilpost.it»;
    * - un titolo oltre i 120 caratteri si accorcia, e nella nota va la frase intera (`whole`).
    * `now` è quando la frase è stata detta: una di Siri può essere di ieri (P-011, passo 11.1), e allora `today`, il giorno di
-   * adesso, è quello da cui comincia una ripetizione. `note` è la nota che c'è già nel foglio.
+   * adesso, è quello da cui comincia una ripetizione. `note` è la nota che c'è già nel foglio, `chosen` il giorno già scelto.
    * Restituisce { title, duration, energy, date, time, repeat, whole, note, added, links, left }: le ultime quattro sono
    * quelle di intoNote.
    */
-  function parse(text, now, { note = '', today = null } = {}) {
+  function parse(text, now, { note = '', today = null, chosen = null } = {}) {
     const said = oneLine(read(text));
     const found = NT.addresses(said);
-    const parsed = nlp.parseTaskText(oneLine(without(said, found)), now);
+    const parsed = nlp.parseTaskText(oneLine(without(said, found)), now, { chosen });
     const title = found.length && !hasWords(parsed.title) ? 'Link di ' + found[0].site : parsed.title;
     const date = parsed.repeat && today && parsed.date < today ? RP.onOrAfter(parsed.repeat, today) : parsed.date;
     const whole = title.length > TITLE_MAX;

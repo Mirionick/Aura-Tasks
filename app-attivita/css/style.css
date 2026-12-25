@@ -2541,9 +2541,9 @@ button {
 }
 /* Righe di chip in colonne uguali, così nessun chip resta da solo su una riga. Le durate: 6 in una riga, 3 + 3 sotto
    i 360 px. I minuti di «Cosa faccio adesso?»: 4 + 3, tutti e 7 in una riga quando il foglio è largo. Gli anticipi
-   dei promemoria: 3 + 3, tutti e 6 in una riga quando il foglio è largo. «Si ripete»: sempre 2 + 2, perché nel
-   foglio largo del computer (520 px) «Ogni settimana» in quattro colonne andrebbe a capo. «Quante volte avvisarti»:
-   sempre 3 in una riga. */
+   dei promemoria: 3 + 3, tutti e 6 in una riga quando il foglio è largo. «Si ripete»: 2 + 2 + 2, e 3 + 3 quando il
+   foglio è largo (sul telefono «Ogni settimana» in tre colonne andrebbe a capo). «Quante volte avvisarti»: sempre 3 in
+   una riga. */
 .chips--grid { display: grid; grid-template-columns: repeat(var(--chip-cols), minmax(0, 1fr)); }
 .chips--grid .chip { min-width: 0; padding: 0 4px; font-size: calc(15 * var(--px-ui)); } /* colonne fisse: crescono meno */
 .chips--durations { --chip-cols: 6; }
@@ -2556,6 +2556,7 @@ button {
 }
 @media (min-width: 480px) {
   .chips--minutes { --chip-cols: 7; }
+  .chips--repeat { --chip-cols: 3; }
 }
 @media (min-width: 560px) {
   .chips--leads { --chip-cols: 6; }
@@ -2756,6 +2757,22 @@ button {
 @media (hover: hover) {
   .weekday:hover:not([aria-pressed="true"]) { border-color: var(--border-strong); }
 }
+/* Ogni quanti (P-011, passo 11.2): − [ Ogni 2 settimane ] +, con i pulsanti della durata. Il testo può andare su due righe;
+   non si seleziona, perché i pulsanti si tengono premuti */
+.repeat-pace { margin: 12px 0 0; -webkit-touch-callout: none; -webkit-user-select: none; user-select: none; }
+.repeat-pace .stepper__value {
+  height: auto;
+  min-height: 50px;
+  padding: 6px 10px;
+  cursor: default;
+  font-size: calc(16 * var(--px-ui));
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  text-align: center;
+  text-wrap: balance;
+}
+.repeat-pace [aria-disabled="true"] { opacity: .4; cursor: default; }
+.repeat-pace [aria-disabled="true"]:active { transform: none; }
 .repeat-hint:empty { margin: 0; } /* vuota quando non si ripete: resta nella pagina, senza occupare spazio */
 .repeat-skip { margin-top: 12px; }
 

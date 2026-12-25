@@ -520,8 +520,8 @@
       if (!day && !part && !/^(?:vigilia|lunedi)/.test(name) && !/(?:^| )(?:a|ad|al|alla|entro|verso|prima (?:di|del|della)|dopo(?: la)?) $|all' ?$/.test(lead)) return null;
       return utils.addDays(holiday(name.replace(/\s+/g, ' '), year, today), /nott/.test(part) ? -1 : 0); // «la notte di Natale» comincia la sera prima
     }],
-    // «il 15», «l'8», «dal 3», «la mattina del 23»
-    ['(\\d{1,2})[°º]?' + NOT_THINGS + '(?: (?:del|di) (' + NEXT_MONTH + ')| (?:di questo|del) mese| prossimo)?', ([day, nextMonth], today, { lead, part }) => {
+    // «il 15», «l'8», «dal 3», «la mattina del 23», «il giorno 15»
+    ['(?:giorno )?(\\d{1,2})[°º]?' + NOT_THINGS + '(?: (?:del|di) (' + NEXT_MONTH + ')| (?:di questo|del) mese| prossimo)?', ([day, nextMonth], today, { lead, part }) => {
       if (!/(?:^| )(?:il|al|dal|l'|all'|dall') ?$/.test(lead) && !((part || /^prima /.test(lead)) && /(?:^| )(?:del|dell') ?$/.test(lead))) return null;
       return nextDayOfMonth(Number(day), nextMonth ? addMonths(today.slice(0, 8) + '01', 1) : today);
     }],
@@ -689,13 +689,45 @@
 
   const daysIn = list => list.match(regexOf(DAY)).map(weekdayNumber);
   const EVERY_DAY = [1, 2, 3, 4, 5, 6, 7];
+
+  /** «Ogni due settimane», «ogni 3 giorni»: { kind, count }, o null se Aura non arriva a tanto. */
+  function everyCount(count, unit) {
+    const kind = { g: 'day', s: 'week', m: 'month', a: 'year' }[unit[0]];
+    if (kind === 'day' && count === 15) return { kind: 'week', count: 2 }; // «ogni 15 giorni» si dice per due settimane
+    if (kind === 'month' && count && count % 12 === 0) return everyCount(count / 12, 'anni');
+    return count >= 1 && count <= RP.COUNT_MAX[kind] ? { kind, count } : null;
+  }
+
+  /** «Lunedì», «sabati e domeniche», «weekend», «giorni», «sera», detti ogni `count`: { kind, days, count, part }. */
+  function everyFew(count, word) {
+    if (/^(?:week|fine)/.test(word)) return { kind: 'week', days: [6, 7], count };
+    if (regexOf('^' + DAY_LIST + '$').test(word)) return { kind: 'week', days: daysIn(word), count };
+    const part = partOf(word);
+    return part ? { kind: 'day', count, part } : everyCount(count, word);
+  }
+
+  const DAY_WORD = '(?:' + DAY_FULL + '|sabati|domeniche|' + WEEKEND + ')';
+  const TURN = '(?:giorno|settimana|mese|anno|mattina|pomeriggio|sera|notte|' + DAY_WORD + ')';
   const TIME_NEXT = '(?=\\s*(?:$|[,;:!?]|\\.(?!\\d))| (?:alle|all\'|dalle|dall\'|ore|h|a mezz|verso|(?:(?:di|la) )?' + PART + '|\\d{1,2}[:.]\\d\\d))';
 
   /**
-   * Le ripetizioni che Aura sa tenere, dette in tutti i modi: [schema, gruppi → { kind, days, day, part }]. Per «ogni settimana»
-   * e «ogni mese» il giorno viene dopo, dalla data della frase (o da oggi); il 31 è «l'ultimo giorno» del mese.
+   * Le ripetizioni che Aura sa tenere, dette in tutti i modi: [schema, gruppi → { kind, days, day, count, part, feast }]. Per
+   * «ogni settimana», «ogni mese» e «ogni anno» il giorno viene dopo, dalla data della frase (o da oggi); il 31 è «l'ultimo
+   * giorno» del mese. `count` è ogni quanti (P-011, passo 11.2).
    */
   const REPEAT_RULES = [
+    // «ogni due settimane», «una volta ogni 3 mesi», «ogni trimestre»
+    ['(?:(?:una|1) volta )?ogni (' + COUNT + ') (giorn[oi]|settiman[ae]|mes[ei]|ann[oi])(?! e mezz)', ([count, unit]) => everyCount(toNumber(count), unit)],
+    ['ogni (bi|tri|quadri|se)mestre', ([prefix]) => ({ kind: 'month', count: { bi: 2, tri: 3, quadri: 4, se: 6 }[prefix] })],
+    // «ogni due lunedì», «un giorno sì e uno no», «a settimane alterne», «ogni altro sabato»
+    ['ogni (' + COUNT + ') (' + DAY_WORD + ')', ([count, word]) => (toNumber(count) > 1 && toNumber(count) <= RP.COUNT_MAX.week ? everyFew(toNumber(count), word) : null)],
+    ['un[ao]? (' + TURN + ') si(?:\\s*,)?(?: e)? (?:un[ao]?(?: [a-z]+)?|l\'\\s*altr[ao]) no', ([word]) => everyFew(2, word)],
+    ['(?:(?:ad? |ogni )?(giorni|settimane|mesi|anni|mattine|sere|notti|' + DAY_WORD + '(?: e ' + DAY_WORD + ')?) altern[ie]|ogni altr[ao] (' + TURN + '))',
+      groups => everyFew(2, firstOf(groups))],
+    // «ogni anno», «il 12 marzo di ogni anno», «ogni 12 marzo», «ogni Natale»
+    ['(?:di )?(?:ogni anno|tutti gli anni|(?:una|1) volta (?:all\'\\s*|l\'\\s*|ogni )anno)', () => ({ kind: 'year' })],
+    ['ogni(?= (?:\\d{1,2}[°º]?|primo) ' + MONTH_FULL + ')', () => ({ kind: 'year' })],
+    ['ogni (' + Object.keys(HOLIDAYS).join('|') + ')', ([name]) => ({ kind: 'year', feast: name.replace(/\s+/g, ' ') })],
     // «dal lunedì al venerdì», «nei giorni feriali»
     ['dal(?:la)? (' + DAY + ') al(?:la)? (' + DAY + ')', ([from, to]) => {
       const first = weekdayNumber(from);
@@ -732,19 +764,26 @@
     ['(?:ogni mese|tutti i mesi|(?:una|1) volta al mese)', () => ({ kind: 'month' })]
   ];
 
-  /** La ripetizione della frase, oppure null. Va cercata prima del giorno e dell'ora: «lunedì» da solo è un giorno. */
-  function findRepeat(scan) {
-    // «mezz'ora al giorno», «un'ora alla settimana»: la durata resta alla sua regola
-    const each = scan.find('(?:' + AMOUNT + ') ((?:al giorno|a settimana|alla settimana|al mese))');
-    if (each) {
-      each.takeLast(each.groups[0].length);
-      return { kind: /giorno/.test(each.groups[0]) ? 'day' : /mese/.test(each.groups[0]) ? 'month' : 'week' };
-    }
+  const MONTHLY = '(?:ogni (?:' + COUNT + ' )?mes[ei]|tutti i mesi)';
+  const YEARLY = '(?:ogni anno|tutti gli anni)';
+  /** Le ripetizioni che Aura non sa tenere: restano intere nel titolo, e vanno cercate prima delle altre. */
+  const REPEAT_HELD = [
+    // «ogni primo lunedì del mese», «il secondo sabato di ogni mese», «ogni due mesi il primo lunedì»
+    '(?:' + MONTHLY + '(?:\\s*,)? )?(?:il |la |l\'\\s*|ogni )?(?:prim[oa]|second[oa]|terz[oa]|quart[oa]|ultim[oa]) ' + DAY_FULL +
+      ' (?:del mese|di ' + MONTHLY + '|' + MONTHLY + '|di ' + MONTH_FULL + ')',
+    MONTHLY + '(?:\\s*,)? (?:il |la |l\'\\s*)(?:prim[oa]|second[oa]|terz[oa]|quart[oa]|ultim[oa]) ' + DAY_FULL,
+    // Pasqua cambia giorno ogni anno: «ogni Pasqua», «ogni anno a Pasquetta»
+    '(?:ogni|' + YEARLY + '(?: a)?) (?:pasqua|pasquetta)',
+    '(?:a )?(?:pasqua|pasquetta) (?:di )?' + YEARLY
+  ];
+
+  /** La prima ripetizione della tabella che c'è nella frase e che va bene (`accept`), oppure null. */
+  function readRepeat(scan, accept) {
     for (const [pattern, read] of REPEAT_RULES) {
       let rule = null;
       const piece = scan.find(pattern, found => {
         rule = read(found.groups, found, scan.left(found));
-        return Boolean(rule);
+        return Boolean(rule) && (!accept || accept(rule, scan.left(found)));
       });
       if (piece) {
         piece.take();
@@ -754,6 +793,36 @@
     return null;
   }
 
+  /** La ripetizione della frase, oppure null. Va cercata prima del giorno e dell'ora: «lunedì» da solo è un giorno. */
+  function findRepeat(scan) {
+    REPEAT_HELD.forEach(pattern => {
+      const piece = scan.find(pattern);
+      if (piece) piece.keep();
+    });
+    // «mezz'ora al giorno», «un'ora alla settimana»: la durata resta alla sua regola
+    const each = scan.find('(?:' + AMOUNT + ') ((?:al giorno|a settimana|alla settimana|al mese))');
+    if (each) {
+      each.takeLast(each.groups[0].length);
+      return { kind: /giorno/.test(each.groups[0]) ? 'day' : /mese/.test(each.groups[0]) ? 'month' : 'week' };
+    }
+    const rule = readRepeat(scan);
+    if (!rule) return null;
+    if (rule.kind === 'month' && !rule.day) {
+      // «ogni due mesi a fine mese», «ogni mese l'ultimo giorno»; «il 15» lo legge la regola dei giorni
+      const last = scan.find('(?:(?:a|alla|la) fine(?: del)? mese|(?:(?:il|al) |l\'\\s*|all\'\\s*)?ultimo giorno(?: del mese)?)');
+      if (last) last.take();
+      return last ? { ...rule, day: 31 } : rule;
+    }
+    if (rule.kind !== 'week') return rule;
+    // Ogni quanto e in quali giorni in due pezzi: «ogni due settimane, il lunedì e il giovedì», «ogni lunedì a settimane alterne»
+    const other = readRepeat(scan, (found, left) => found.kind === 'week' && Boolean(found.days) !== Boolean(rule.days) && !(found.count && rule.count) &&
+      !/(?:^|\s)di\s+$/.test(left)); // «ogni lunedì, report di ogni settimana»
+    if (other) return { ...rule, days: rule.days || other.days, count: rule.count || other.count, part: rule.part || other.part };
+    const list = !rule.days && scan.find('(?:di )?(' + DAY_FULL + '(?:(?:\\s*,\\s*(?:e )?| e | )(?:di )?' + DAY_FULL + ')+)');
+    if (list) list.take();
+    return list ? { ...rule, days: daysIn(list.groups[0]) } : rule;
+  }
+
   /* ---------- Quello che resta nel titolo ---------- */
 
   const UNITS = '(?:chil[io]|kg|litr[io]|l|ett[io]|tazz[ae]|bicchier[ei]|cucchia[io]|pizz[ae]|tort[ae]|dose|porzion[ei]|confezion[ei]|' +
@@ -761,12 +830,11 @@
 
   /** Le cose che somigliano a un'ora, a una durata o a un giorno e non lo sono, o che Aura non sa tenere: restano intere. */
   const HELD = [
-    'ogni (?:' + COUNT + ' (?:or[ae]|minut[io]|giorn[io]|settiman[ae]|mes[ei]|ann[io]|' + DAY + ')|' + AMOUNT + '|ora)', // «ogni 2 ore», «ogni due settimane»
-    'una? ' + DAY_FULL + ' si e un[ao] no',
+    'ogni (?:' + COUNT + ' (?:or[ae]|minut[io]|giorn[io]|settiman[ae]|mes[ei]|ann[io])|' + AMOUNT + '|ora)', // «ogni 2 ore», «ogni 100 giorni»
+    'per (?:(?:i|le) (?:prossim[ie] )?)?' + COUNT + ' (?:giorn[io]|settiman[ae]|mes[ei]|ann[io])',               // «ogni giorno per 7 giorni»
     'fino (?:alle |all\'\\s*)' + CLOCK + ' di (?:domani|dopodomani|' + DAY_FULL + ')',
     '(?:avvisami |ricordamelo )?(?:circa )?' + AMOUNT + ' (?:prima|fa)',                                                 // «mezz'ora prima di cena»
     DAY_FULL + ' scors[oa]',
-    '(?:l\'\\s*)?(?:prim[oa]|second[oa]|terz[oa]|quart[oa]|ultim[oa]) ' + DAY_FULL + ' (?:del mese|di ogni mese|di ' + MONTH_FULL + ')',
     '\\d{1,2}/\\d{1,2} (?:(?:di|d\'\\s*) ?)?' + UNITS,                                                                    // «1/2 chilo»
     '(?:assistenza|supporto|servizio|apert[aeio]|attiv[aeio]|disponibil[ei]) 24/7'
   ];
@@ -909,7 +977,9 @@
       if (nightNow || (minutes <= current && started && !repeat)) return { date: today, minutes: null, length, shift: 0 };
     }
     if (minutes === null) return { date: day ? day.date : null, minutes, length, shift: 0 };
-    const shift = Math.floor(minutes / DAY_MINUTES);
+    // La mezzanotte di Capodanno apre l'anno: è la sola che non chiude il giorno di cui si parla
+    const newYear = Boolean(clock && clock.from.midnight && day && day.date.slice(5) === '01-01');
+    const shift = newYear ? 0 : Math.floor(minutes / DAY_MINUTES);
     // Solo l'ora: oggi, oppure domani se a quell'ora siamo già passati
     const start = day ? day.date : minutes > current ? today : utils.addDays(today, 1);
     return { date: repeat && repeat.days && !day ? start : utils.addDays(start, shift), minutes: minutes % DAY_MINUTES, length, shift };
@@ -921,8 +991,10 @@
    * («domani mattina» → 09:00, «la settimana prossima» → lunedì). Servono all'assistente (js/assistant.js).
    * Con una ripetizione il giorno è il primo della regola da quel giorno (o da oggi) in poi: «palestra ogni lunedì e
    * giovedì alle 18» è la prima volta il primo dei due giorni, oggi compreso se le 18 non sono passate.
+   * `chosen` è il giorno che nel foglio è già scelto: se viene dopo oggi vale per una frase che dice l'ora, una parte del
+   * giorno o una ripetizione, ma non il giorno («cena alle 20», scritto in Agenda sul 24, è il 24).
    */
-  function parseDetails(text, now) {
+  function parseDetails(text, now, { chosen = null } = {}) {
     const source = String(text == null ? '' : text).slice(0, 300).replace(/[\u0001\u0002]/g, ' ');
     const today = utils.todayISO(now);
     const scan = scanner(source);
@@ -935,9 +1007,12 @@
     const moment = range ? null : findMoment(scan, now);
     const clock = range || (moment ? null : findClock(scan));
     let duration = range ? null : findDuration(scan);
-    const day = span || findDay(scan, now);
+    const daySaid = span || findDay(scan, now) ||
+      (repeatSaid && repeatSaid.feast ? { date: holiday(repeatSaid.feast, null, today), vague: false, part: null } : null);
     const energy = findEnergy(scan);
-    const part = (clock && clock.part) || (day && day.part) || (repeatSaid && repeatSaid.part) || findPart(scan);
+    const part = (clock && clock.part) || (daySaid && daySaid.part) || (repeatSaid && repeatSaid.part) || findPart(scan);
+    const later = chosen && chosen > today && (clock || part || repeatSaid) ? { date: chosen, vague: true, part: null } : null;
+    const day = daySaid || later;
 
     const dated = Boolean(day || clock || moment || repeatSaid || part);
     const lean = clock && !part ? leanOf(cleanTitle(scan.rest(), scan.touched(), dated)) : null;
@@ -949,8 +1024,9 @@
     let repeat = null;
     if (repeatSaid) {
       const from = date || today;
-      if (repeatSaid.days) repeat = RP.clean({ every: 'week', days: repeatSaid.days.map(d => (when.shift ? d % 7 + 1 : d)) });
-      else repeat = repeatSaid.day ? { every: 'month', day: repeatSaid.day } : RP.fromKind(repeatSaid.kind, from);
+      const { days, day: monthDay, count = 1 } = repeatSaid;
+      if (days) repeat = RP.withCount(RP.clean({ every: 'week', days: days.map(d => (when.shift ? d % 7 + 1 : d)) }), count);
+      else repeat = monthDay ? RP.withCount({ every: 'month', day: monthDay }, count) : RP.fromKind(repeatSaid.kind, from, count);
       date = RP.onOrAfter(repeat, from);
     }
     return {
@@ -963,10 +1039,10 @@
   /**
    * Capisce una frase come "domani alle 10 dentista 30 min".
    * Restituisce { title, duration, energy, date, time, repeat }: un campo non riconosciuto vale null
-   * (il titolo vale '' se non resta niente).
+   * (il titolo vale '' se non resta niente). `options` come in parseDetails().
    */
-  function parseTaskText(text, now) {
-    const { title, duration, energy, date, time, repeat } = parseDetails(text, now);
+  function parseTaskText(text, now, options) {
+    const { title, duration, energy, date, time, repeat } = parseDetails(text, now, options);
     return { title, duration, energy, date, time, repeat };
   }
 

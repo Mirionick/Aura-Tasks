@@ -149,6 +149,18 @@
     assert(Object.keys(returns).every(day => day > TODAY), 'mai oggi né un giorno passato');
   });
 
+  test('agenda.returnsByDay: «ogni 2 settimane», «ogni 10 giorni» e «ogni anno» tornano solo nei loro giorni', () => {
+    const bins = make({ title: 'Vetro', date: '2026-11-17', repeat: { every: 'week', days: [2, 5], step: 2 }, seriesId: 's-bins' });
+    const grass = make({ title: 'Erba', date: '2026-11-21', repeat: { every: 'day', step: 10 }, seriesId: 's-grass' });
+    const eve = make({ title: 'Cenone', date: '2025-12-24', repeat: { every: 'month', day: 24, step: 12, month: 12 }, seriesId: 's-eve' });
+    const returns = A.returnsByDay([bins, grass, eve], TODAY);
+    assertEqual(datesOf(returns, bins.id), ['2026-11-20', '2026-12-01', '2026-12-04', '2026-12-15', '2026-12-18', '2026-12-29', '2027-01-01', '2027-01-12'],
+      'quella di martedì è in ritardo: venerdì, poi una settimana sì e una no');
+    assertEqual(datesOf(returns, grass.id), ['2026-12-01', '2026-12-11', '2026-12-21', '2026-12-31', '2027-01-10']);
+    assertEqual(datesOf(returns, eve.id), ['2026-12-24'], 'una volta sola, e quella dell\'anno dopo è lontana');
+    assertEqual(A.returnSpoken(bins), 'Torna: Vetro, ogni 2 settimane, il martedì e il venerdì. Apri quella da fare');
+  });
+
   test('agenda.returnsByDay: niente per le completate, quelle senza regola e le serie ferme; in ordine d\'ora', () => {
     const tasks = [
       make({ title: 'Fatta', date: TODAY, done: true, completedAt: 1, repeat: { every: 'day' }, seriesId: 's-done' }),
