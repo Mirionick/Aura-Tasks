@@ -24,6 +24,13 @@
   /** Byte del corpo di PUT /api/reminders che il server accetta (LIMITS.largeBody): oltre, rifiuta tutto. */
   const MAX_BODY = 64 * 1024;
   const TITLE_MAX = 120;
+  /**
+   * Fin dove un avviso va al server: 395 giorni da adesso. Ne accetta 400 (cleanReminder in server/src/index.js), e per uno
+   * più lontano rifiuterebbe tutto l'elenco; i 5 in meno bastano a un telefono con l'orologio avanti.
+   */
+  const MAX_AHEAD = 395 * 24 * 60 * MINUTE_MS;
+  /** Il titolo come lo pulisce il server (cleanText in server/src/http.js): se resta vuoto rifiuta tutto l'elenco. */
+  const serverTitle = title => title.replace(/[\u0000-\u001f\u007f]+/g, ' ').trim();
   /** Fine del focus (tre modalità, fase 2b): l'id dell'elemento è «focus-<id dell'attività>», il titolo comincia così. */
   const FOCUS_PREFIX = 'focus-';
   /** Comincia così anche il titolo dell'avviso alla fine del tempo previsto di un'attività (passo 4 di P-002). */
@@ -191,8 +198,9 @@
    *   ancora da venire.
    * - Se più avvisi di un'attività sono già passati (aggiunta o spostata a ridosso dell'ora), resta solo l'ultimo, che il
    *   server manda al primo giro: niente raffica.
-   * - Al massimo MAX_REMINDERS attività e MAX_NOTICES avvisi, i più vicini, e un corpo che il server accetta (fitBody).
-   *   Gli altri non si perdono: si mandano quando l'elenco si rifà, più avanti; `cut` dice quanti sono, e l'app lo scrive.
+   * - Al massimo MAX_REMINDERS attività e MAX_NOTICES avvisi, i più vicini, non oltre MAX_AHEAD, e un corpo che il server
+   *   accetta (fitBody). Gli altri non si perdono: si mandano quando l'elenco si rifà, più avanti; `cut` dice quanti sono,
+   *   e l'app lo scrive.
    * - `focus`: il focus in corso, se c'è. La sua fine è un elemento in più (focusReminder), oltre i limiti: il server ne
    *   accetta 200. Durante il suo focus un'attività non ha l'avviso della fine prevista, che sarebbe un doppione.
    * `now` (Date o ms) è un parametro, così i test non dipendono dall'orologio.
@@ -203,7 +211,7 @@
     const focusEnd = focusReminder(focus, tasks, nowMs);
     const notices = [];
     tasks.forEach(task => {
-      const start = task.done ? null : taskMoment(task);
+      const start = task.done || !serverTitle(task.title) ? null : taskMoment(task);
       if (start === null) return;
       const withEnd = end === true && !(focusEnd && focus.taskId === task.id);
       const own = alertPlan({ alerts: T.alertsOf(task), lead: before, duration: task.duration, end: withEnd })
@@ -219,7 +227,7 @@
     const list = [];
     let cut = 0;
     notices.forEach(({ notice, taskId }) => {
-      if (list.length >= MAX_NOTICES || (!chosen.has(taskId) && chosen.size >= MAX_REMINDERS)) {
+      if (notice.at > nowMs + MAX_AHEAD || list.length >= MAX_NOTICES || (!chosen.has(taskId) && chosen.size >= MAX_REMINDERS)) {
         cut++;
         return;
       }
@@ -315,7 +323,7 @@
   }
 
   Aura.reminders = {
-    LEADS, DEFAULT_LEAD, MAX_REMINDERS, MAX_NOTICES, MAX_BODY, FOCUS_PREFIX, taskMoment, reminderId, noticeId, taskOfReminder,
+    LEADS, DEFAULT_LEAD, MAX_REMINDERS, MAX_NOTICES, MAX_BODY, MAX_AHEAD, FOCUS_PREFIX, taskMoment, reminderId, noticeId, taskOfReminder,
     alertPlan, planLabel, planReminders, buildReminders, focusReminder, listKey, leadLabel, noticesLabel,
     shouldOffer, offerQuestion, badgeDays
   };

@@ -423,6 +423,22 @@
     assertEqual(RM.planReminders(plain.slice(0, 10), { lead: 10, now: NOW }).cut, 0);
   });
 
+  test('planReminders(): un\'attività lontana più di 395 giorni resta fuori, e gli altri avvisi partono', () => {
+    const far = [
+      task('vicina', { date: '2026-10-30', time: '10:00' }),
+      task('ultima', { date: '2027-11-28', time: '09:00' }),   // 395 giorni giusti
+      task('oltre', { date: '2027-11-28', time: '09:01' }),
+      task('anni', { date: '2028-10-29', time: '09:00', alerts: 3 })
+    ];
+    const { list, cut } = RM.planReminders(far, { lead: 10, now: NOW });
+    assertEqual([list.map(item => item.id), cut], [['vicina', 'ultima'], 4], 'gli altri sono nel conto');
+    assertEqual(RM.planReminders(far, { lead: 10, now: new Date(2027, 9, 1, 9, 0) }).list.map(item => item.id),
+      ['ultima', 'oltre', 'anni', 'anni--2', 'anni--3'], 'più avanti ci vanno da soli');
+    // Un titolo che per il server è vuoto (da un backup scritto a mano): senza quell'attività, l'elenco passa
+    const blank = [task('muta', { title: '\u0001\u001f \u007f' }), task('giusta', {})];
+    assertEqual(RM.planReminders(blank, { lead: 10, now: NOW }), RM.planReminders([blank[1]], { lead: 10, now: NOW }));
+  });
+
   test('limiti: il corpo per il server resta sotto i 64 KB anche con titoli lunghi non latini', () => {
     const tasks = [relazione];
     for (let i = 0; i < 70; i++) {
