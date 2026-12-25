@@ -254,34 +254,53 @@
   /** Gli id che i promemoria mandano al server così come sono (vedi Aura.reminders.reminderId). */
   const PLAIN_ID = /^[A-Za-z0-9_-]{1,64}$/;
 
+  /** Il testo da cui si ricava l'id della volta del giorno `date` di una serie: la serie, «_» e il giorno senza trattini. */
+  const plainId = (seriesId, date) => seriesId + '_' + String(date || '').replace(/-/g, '');
+
+  /** L'id di quella volta quando plainId() c'è già: dipende anche dalla volta completata da cui nasce (`completedId`). */
+  const secondId = (seriesId, date, completedId) => 'r-' + utils.fingerprint(plainId(seriesId, date) + '|' + completedId);
+
+  /**
+   * Il contrario di plainId(): la serie e il giorno scritti in un id, `{ seriesId, date }`, oppure null se l'id non è di
+   * quella forma. Serve alla storia delle abitudini (js/habits.js), che dopo «Svuota» ha solo gli id.
+   */
+  function partsOfId(id) {
+    const match = /^(.+)_(\d{4})(\d{2})(\d{2})$/.exec(id);
+    const date = match ? match.slice(2).join('-') : null;
+    return utils.isISODate(date) ? { seriesId: match[1], date } : null;
+  }
+
   /**
    * L'id della volta dopo di una ripetizione (passo 5b di P-002; vedi docs/sincronizzazione.md, «Ripetizioni»). Si ricava,
    * così due dispositivi che completano la stessa volta senza internet creano la stessa attività: la serie, «_» e il giorno
    * senza trattini (`3f2c…_20261211`), oppure, se così non è un id valido per i promemoria, «r-» e l'impronta di quel testo
    * (Aura.utils.fingerprint). Se l'id c'è già nell'elenco `tasks` (una volta spostata a mano sul giorno di quella dopo), «r-»
-   * e l'impronta di quel testo con l'id della volta completata; se c'è anche questo, un id nuovo.
+   * e l'impronta di quel testo con l'id della volta completata; se c'è anche questo, un id nuovo. Vale come se ci fosse
+   * anche l'id di un completamento (`events`, cioè stats.done): dopo «Svuota» l'attività non è più in elenco, ma il suo
+   * evento sì, e due volte con lo stesso id ne terrebbero uno solo, con i punti di una.
    */
-  function nextId(seriesId, date, completedId, tasks) {
-    const plain = seriesId + '_' + String(date || '').replace(/-/g, '');
+  function nextId(seriesId, date, completedId, tasks, events = {}) {
+    const plain = plainId(seriesId, date);
     const first = PLAIN_ID.test(plain) ? plain : 'r-' + utils.fingerprint(plain);
-    const taken = id => tasks.some(task => task.id === id);
+    const taken = id => tasks.some(task => task.id === id) || Object.prototype.hasOwnProperty.call(events, id);
     if (!taken(first)) return first;
-    const second = 'r-' + utils.fingerprint(plain + '|' + completedId);
+    const second = secondId(seriesId, date, completedId);
     return taken(second) ? utils.uid() : second;
   }
 
   /**
    * La prossima volta di una ripetizione completata adesso (P-005, passo 5.1): stesso titolo, durata, energia, ora,
    * regola e numero di avvisi, la stessa serie, il giorno di Aura.repeat.afterDone() e l'id che si ricava da serie e
-   * giorno (nextId). `tasks` è l'elenco in cui arriva, per non ripetere un id che c'è già. I passi (P-009) sono gli
-   * stessi, con gli stessi id, tutti da fare: così due dispositivi che creano la stessa volta dopo hanno gli stessi passi.
+   * giorno (nextId). `tasks` è l'elenco in cui arriva e `events` i completamenti (stats.done), per non ripetere un id che
+   * c'è già. I passi (P-009) sono gli stessi, con gli stessi id, tutti da fare: così due dispositivi che creano la stessa
+   * volta dopo hanno gli stessi passi.
    * Anche la nota (P-010) e quanto prima avvisare (P-011) sono gli stessi.
    */
-  function nextOccurrence(task, now, tasks = []) {
+  function nextOccurrence(task, now, tasks = [], events = {}) {
     const seriesId = task.seriesId || task.id;
     const date = RP.afterDone(task.repeat, task.date, utils.todayISO(now));
     let next = withAlerts({
-      id: nextId(seriesId, date, task.id, tasks),
+      id: nextId(seriesId, date, task.id, tasks, events),
       title: task.title,
       duration: task.duration,
       energy: task.energy,
@@ -306,8 +325,9 @@
    * - Togliendo la spunta a una volta completata con la sua regola: se la serie ha già la sua prossima da fare, questa
    *   torna da fare come attività normale, senza regola; altrimenti torna con la regola e la serie riparte da lei.
    *   «Annulla» subito dopo un completamento toglie prima la prossima (vedi js/app.js), così torna tutto com'era.
+   * `events` sono i completamenti di prima (stats.done), per l'id della prossima volta (nextId).
    */
-  function toggleDone(tasks, id, done, now, pointsAwarded = null) {
+  function toggleDone(tasks, id, done, now, pointsAwarded = null, events = {}) {
     const task = tasks.find(t => t.id === id);
     if (!task || task.done === done) return { tasks, next: null };
     const list = setDone(tasks, id, done, now, pointsAwarded);
@@ -316,7 +336,7 @@
     const other = openInSeries(list, seriesId, id);
     if (done) {
       if (other) return { tasks: list, next: null };
-      const next = nextOccurrence({ ...task, seriesId }, now, list);
+      const next = nextOccurrence({ ...task, seriesId }, now, list, events);
       return { tasks: list.concat(next), next };
     }
     return { tasks: other ? list.map(t => (t.id === id ? { ...t, repeat: null } : t)) : list, next: null };
@@ -481,6 +501,8 @@
     setDone,
     openInSeries,
     nextId,
+    secondId,
+    partsOfId,
     nextOccurrence,
     toggleDone,
     skipOccurrence,

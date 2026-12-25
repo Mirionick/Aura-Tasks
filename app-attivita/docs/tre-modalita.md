@@ -71,7 +71,7 @@ Le specifiche stanno nelle sezioni qui sotto ("Navigazione", "Focus: per fare").
   - le card sono 4 px più basse (84 → 80 px).
 - **Niente ▶ sulle card**: toglierebbe 48 px al titolo (il corpo della card ha 248 px a 390 di larghezza). «Inizia focus» sta nel foglio «Modifica attività», per le attività da fare, e nella proposta di «Cosa faccio adesso?». Dal foglio di modifica salva prima le modifiche: il timer parte con la durata appena scritta.
 - **Ora già passata in rosso** nelle card di oggi, come «Ieri» (`Aura.tasks.isTimePassed`). La lista si ridisegna da sola quando un'ora passa.
-- **Attività che finisce in un'altra scheda**: l'avviso lo dice («Attività aggiunta in Agenda · Domani», con «Mostra»; «Modifiche salvate · ora in Agenda», con «Annulla»).
+- **Attività che finisce in un'altra scheda**: l'avviso lo dice («Attività aggiunta in Agenda · Domani», con «Mostra»; «Modifiche salvate · ora in Agenda», con «Annulla», solo se ha cambiato scheda davvero).
 - **Uscita dal focus**: Esc, il gesto «indietro» ed «Esci» chiudono la sessione; l'avviso «Focus terminato · 12 min» ha «Annulla», che la riapre com'era.
 - **Suono di fine**: l'`AudioContext` si crea quando il dito tocca «Inizia focus» (`pointerdown`) e si sblocca nel tocco (`click`). Crearlo costa: a freddo, in Edge, circa 200 ms, cioè 9–14 fotogrammi persi all'apertura del focus; così ne perde 0.
 - **Illustrazioni**: sono entrate `suggest-none` ed `empty-focus`, al posto del disegno SVG dello stato vuoto.

@@ -22,7 +22,7 @@
 
   const { utils, repeat: RP, steps: ST, note: NT, tasks: T, nlp, phrase: PH, points: P, focus: F, rewards: RW, shop: SH, challenges: C, storage, sync: S, theme,
     reminders: RM, morning: MO, remote: R, motion: M, settings: Settings, focusUI: FocusUI, assistantUI: AssistantUI, avatarUI: AvatarUI, settingsUI: SettingsUI,
-    agendaUI: AgendaUI, motivationUI: MotivationUI, rewardsUI: RewardsUI, challengesUI: ChallengesUI, shopUI: ShopUI,
+    agendaUI: AgendaUI, motivationUI: MotivationUI, habitsUI: HabitsUI, rewardsUI: RewardsUI, challengesUI: ChallengesUI, shopUI: ShopUI,
     musicUI: MusicUI, swipeUI: SwipeUI, soundUI: SoundUI, claudeUI: ClaudeUI, accountUI: AccountUI, syncUI: SyncUI,
     computerUI: ComputerUI, organizeUI: OrganizeUI, stepsUI: StepsUI, noteUI: NoteUI, searchUI: SearchUI, update: U } = Aura;
 
@@ -228,6 +228,7 @@
   let searchCtl = null; // la lente e il foglio «Cerca» (js/ui-search.js, P-010 passo 10.2), pronti all'avvio
   let stepsToastId = null; // l'attività dell'avviso «Tutti i passi fatti», mentre si vede (vedi syncSteps)
   let motivationCtl = null; // livello, «La tua settimana» e «I tuoi numeri» (js/ui-motivation.js), pronti all'avvio
+  let habitsCtl = null;     // «Le tue abitudini», la card in Motivazione (js/ui-habits.js, P-011 passo 11.5), pronta all'avvio
   let rewardsCtl = null;    // «I tuoi premi» e il foglio del premio (js/ui-rewards.js), pronti all'avvio
   let challengesCtl = null; // «Sfide di oggi», la card in Motivazione (js/ui-challenges.js), pronta all'avvio
   let shopCtl = null;       // «Negozio»: la card e il foglio (js/ui-shop.js), pronti all'avvio
@@ -395,6 +396,7 @@
     const heroBefore = els.hero.offsetHeight;
     tabScroll[previous] = window.scrollY;
     activeTab = tab;
+    if (habitsCtl) habitsCtl.render(new Date()); // «Le tue abitudini» si disegna quando la scheda si vede
     syncTabs();
     fitStats(); // in Focus la riga dei numeri torna visibile: su due righe se serve, prima di misurare l'intestazione
     measureHero();
@@ -441,9 +443,10 @@
     renderEmpty(focusSections.length === 0, completed.length, agendaCount, today);
     // Agenda: calendario, giorno scelto, Prossimi giorni e Da pianificare (js/ui-agenda.js)
     if (agendaCtl) agendaCtl.render(now);
-    // Motivazione: livello, «La tua settimana» e «I tuoi numeri» (js/ui-motivation.js), «I tuoi premi» (js/ui-rewards.js),
-    // «Sfide di oggi» (js/ui-challenges.js), «Negozio» (js/ui-shop.js), poi «Completate»
+    // Motivazione: livello, «La tua settimana» e «I tuoi numeri» (js/ui-motivation.js), «Le tue abitudini» (js/ui-habits.js),
+    // «I tuoi premi» (js/ui-rewards.js), «Sfide di oggi» (js/ui-challenges.js), «Negozio» (js/ui-shop.js), poi «Completate»
     if (motivationCtl) motivationCtl.render(now);
+    if (habitsCtl) habitsCtl.render(now);
     if (rewardsCtl) rewardsCtl.render(now);
     if (challengesCtl) challengesCtl.render(now);
     if (shopCtl) shopCtl.render(now);
@@ -1478,8 +1481,7 @@
     closeSheet(els.addSheet);
     if (!saved) return;
     const previousDate = skipped.previous.date;
-    const moved = state.tasks.find(t => t.id === id);
-    const where = moved && !isVisibleIn(moved, activeTab, today) ? ' · ora in ' + TABS[T.tabOf(moved, today)].name : '';
+    const where = nowIn(skipped.previous, state.tasks.find(t => t.id === id), today);
     // «Annulla» rimette anche i passi di prima (P-009), se sono ancora tutti da fare come li ha lasciati il salto.
     const stepsBefore = ST.of(skipped.previous);
     const resetSteps = ST.reset(stepsBefore);
@@ -1916,10 +1918,7 @@
     closeSheet(els.addSheet);
     if (!saved) return;
     const before = T.editableFields(result.previous);
-    // Spostata in un'altra scheda (per esempio a domani, da Focus): l'avviso dice dove è finita.
-    const today = utils.todayISO();
     const edited = state.tasks.find(t => t.id === id);
-    const moved = edited && !isVisibleIn(edited, activeTab, today);
     // I passi di prima tornano solo se sono ancora come li ha lasciati il foglio (P-009): una spunta data dopo resta.
     // Un'attività che prima non aveva il campo dei passi torna senza (null), non con il campo vuoto.
     const stepsBefore = ST.hasField(result.previous) ? ST.of(result.previous) : null;
@@ -1927,7 +1926,7 @@
     // La nota di prima, con la stessa regola (P-010).
     const noteBefore = NT.hasField(result.previous) ? NT.of(result.previous) : null;
     const noteAfter = NT.of(edited);
-    showToast(moved ? 'Modifiche salvate · ora in ' + TABS[T.tabOf(edited, today)].name : 'Modifiche salvate', {
+    showToast('Modifiche salvate' + nowIn(result.previous, edited, utils.todayISO()), {
       action: 'Annulla',
       onAction: () => {
         const current = state.tasks.find(t => t.id === id);
@@ -1948,6 +1947,16 @@
   function isVisibleIn(task, tab, today) {
     if (tab === 'agenda' && agendaCtl) return agendaCtl.isVisible(task, today);
     return T.isInTab(task, tab, today);
+  }
+
+  /**
+   * « · ora in Agenda» per l'avviso di un'attività spostata (per esempio a domani, da Focus), quando è finita in un'altra
+   * scheda e da qui non si vede; altrimenti niente. Una rimasta nella sua scheda non si è spostata, anche se la modifica
+   * parte da un'altra («Le tue abitudini», «Torna: …» in Agenda).
+   */
+  function nowIn(previous, task, today) {
+    if (!task || isVisibleIn(task, activeTab, today) || T.tabOf(task, today) === T.tabOf(previous, today)) return '';
+    return ' · ora in ' + TABS[T.tabOf(task, today)].name;
   }
 
   /** La card di un'attività nella scheda attiva (la stessa attività può avere una card anche in un'altra scheda). */
@@ -2684,7 +2693,8 @@
 
   /**
    * Dopo la chiusura di un foglio: la frase mostrata è fatta (aggiunta o annullata), poi tocca alla prossima.
-   * Dopo una modifica, il focus torna sulla card (utile da tastiera e con il lettore di schermo).
+   * Dopo una modifica, il focus torna sulla card, o sulla riga dell'abitudine che l'aveva aperta (utile da tastiera e con
+   * il lettore di schermo).
    */
   function onSheetClosed(dialog) {
     if (els.toast.parentNode === dialog) document.body.appendChild(els.toast); // l'avviso resta, nella pagina
@@ -2694,7 +2704,7 @@
     if (avatarCtl && activeTab === 'focus') avatarCtl.shown(); // senza fogli sopra, la riga con il volto si vede
     if (dialog === els.addSheet && focusAfterEdit) {
       const card = cardOf(focusAfterEdit);
-      const button = card && card.querySelector('.task__edit');
+      const button = card ? card.querySelector('.task__edit') : habitsCtl && habitsCtl.rowOf(focusAfterEdit);
       focusAfterEdit = null;
       // Finita in un'altra scheda (per esempio saltata a lunedì, da Focus): il focus resta nella pagina, all'inizio,
       // invece di perdersi; l'avviso dice dove è andata
@@ -3615,6 +3625,13 @@
     getPrefs: () => prefs,
     setPrefs,
     isActive: () => activeTab === 'motivation'
+  });
+  // «Le tue abitudini» (P-011, passo 11.5): una riga per attività che si ripete, con le ultime volte; un tocco apre quella
+  // da fare.
+  habitsCtl = HabitsUI.init({
+    getState: () => state,
+    isActive: () => activeTab === 'motivation',
+    openEdit: openEditSheet
   });
   // «I tuoi premi»: la card in Motivazione e il foglio del premio. Premi e riscatti passano da commitState().
   rewardsCtl = RewardsUI.init({

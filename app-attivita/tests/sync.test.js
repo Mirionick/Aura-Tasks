@@ -9,7 +9,7 @@
   'use strict';
 
   const { test, assert, assertEqual } = window.AuraTest;
-  const { sync: S, storage, points: P, utils } = window.Aura;
+  const { sync: S, storage, points: P, habits: H, utils } = window.Aura;
 
   const NOW = new Date(2026, 11, 11, 10, 0).getTime();
   const HOUR = 60 * 60 * 1000;
@@ -933,6 +933,26 @@
       assertEqual([d.state.stats.totalPoints, d.state.stats.done.a.at], [POINTS, NOW - HOUR]);
       assertEqual(d.state.stats.legacy.days, {}, 'niente nei dati di prima');
     });
+  });
+
+  test('sync: il giorno per cui era una volta va sull\'altro dispositivo, e le abitudini sono uguali anche dopo «Svuota»', async () => {
+    const server = fakeServer();
+    const twoDaysAgo = utils.addDays(TODAY, -2);
+    const daily = { every: 'day' };
+    const one = device(make({ tasks: [task('a', 'Camminata', { date: twoDaysAgo, repeat: daily, seriesId: 'a' })] }), server);
+    await one.run();
+    const two = device(make(), server);
+    await two.run();
+    // La prima volta, fatta il giorno dopo: né l'id né il giorno in cui è stata fatta dicono per quando era
+    const done = P.setDone(one.state, 'a', true, NOW - DAY);
+    one.state = { ...one.state, tasks: done.tasks.filter(t => !t.done), stats: done.stats }; // poi «Svuota»
+    await one.run();
+    await two.run();
+    assertEqual(server.body('done:a').due, twoDaysAgo);
+    const [here, there] = [one, two].map(d => H.list(d.state.tasks, d.state.stats, TODAY));
+    assertEqual(there, here);
+    assertEqual(there[0].dots.map(dot => [dot.day, dot.state]),
+      [[twoDaysAgo, 'missed'], [utils.addDays(TODAY, -1), 'done'], [TODAY, 'open']]);
   });
 
   test('sync: un\'attività completata troppo grande resta qui con il suo completamento, poi partono insieme', async () => {

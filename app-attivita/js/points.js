@@ -134,6 +134,22 @@
     return best;
   }
 
+  /**
+   * L'evento di un'attività completata il giorno `day`: { day, points, at }. Per una volta di una ripetizione c'è anche
+   * `due`, il giorno per cui era, quando non si capirebbe dal suo id né da `day`: la prima volta fatta in ritardo o in
+   * anticipo, una volta saltata o spostata. Lo leggono le abitudini (js/habits.js), anche dopo «Svuota». Una versione di
+   * prima dell'app lo tiene com'è, e senza `due` la storia si ricava dal resto.
+   */
+  function eventOf(task, day, points, at) {
+    const event = { day, points, at };
+    if (task.seriesId && task.date) {
+      const parts = T.partsOfId(task.id);
+      const plain = parts && parts.seriesId === task.seriesId ? parts.date : day;
+      if (task.date !== plain) event.due = task.date;
+    }
+    return event;
+  }
+
   /* ---------- Numeri ricavati dagli eventi (dati v9) ---------- */
 
   /**
@@ -262,7 +278,7 @@
     missing
       .sort((a, b) => (a.day < b.day ? -1 : a.day > b.day ? 1 : a.task.completedAt - b.task.completedAt))
       .forEach(({ task }) => {
-        put(done, task.id, { day: placed.get(task.id), points: task.pointsAwarded, at: task.completedAt });
+        put(done, task.id, eventOf(task, placed.get(task.id), task.pointsAwarded, task.completedAt));
       });
 
     // Quello che i numeri salvati hanno in più degli eventi entra nei dati di prima, con il massimo.
@@ -338,7 +354,7 @@
 
   /**
    * Completa (done = true) o rimette da fare (done = false) un'attività, aggiornando punti e registro: completare crea il
-   * suo evento in stats.done ({ day, points, at }), rimetterla da fare lo toglie; poi i numeri si ricavano (derive).
+   * suo evento in stats.done (eventOf), rimetterla da fare lo toglie; poi i numeri si ricavano (derive).
    * Restituisce { tasks, stats, points, streak, reached, next }:
    * - points: i punti dati, o tolti, in questo passaggio;
    * - streak: la serie in corso dopo la modifica;
@@ -355,9 +371,9 @@
     }
     // Annullando esce il suo evento: esattamente quanto era stato dato, dal giorno in cui era stato dato.
     const points = done ? pointsFor(task) : task.pointsAwarded || 0;
-    const { tasks, next } = T.toggleDone(state.tasks, id, done, now, done ? points : null);
     const events = { ...doneOf(state.stats) };
-    if (done) put(events, id, { day: today, points, at: now });
+    const { tasks, next } = T.toggleDone(state.tasks, id, done, now, done ? points : null, events);
+    if (done) put(events, id, eventOf(task, today, points, now));
     else delete events[id];
 
     const changed = derive({ ...state.stats, done: events });
@@ -378,7 +394,7 @@
     const done = {};
     tasks.filter(task => task.done && Number.isFinite(task.completedAt)).forEach(task => {
       const points = Number.isInteger(task.pointsAwarded) ? task.pointsAwarded : pointsFor(task);
-      put(done, task.id, { day: utils.todayISO(task.completedAt), points, at: task.completedAt });
+      put(done, task.id, eventOf(task, utils.todayISO(task.completedAt), points, task.completedAt));
     });
     const empty = emptyStats();
     const spent = previous && Array.isArray(previous.spent) ? previous.spent : empty.spent;
