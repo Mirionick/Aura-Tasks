@@ -81,6 +81,7 @@ Scritte nel foglio «Aura», a voce o con «Ehi Siri, Aura» quando l'assistente
 ## Dati
 - **`lists`**, accanto a `rewards`: `{ id, name, color, createdAt }`. **`list`** nell'attività: l'id della sua lista. La versione resta la 9: chi non ha liste ha gli stessi dati di prima, e una versione di prima dell'app conserva tutte e due le cose senza capirle.
 - **Eliminare una lista non tocca le attività**, che tengono il suo id: senza la lista non dice più niente. Così «Annulla» è una modifica sola, e un altro dispositivo ne riceve una sola.
+- **`list` anche nel completamento** (P-013, passo 13.5): lo stesso id, scritto nel registro quando l'attività si completa e tenuto uguale se la lista cambia dopo. Serve a «Per lista» di [«Le tue settimane»](settimane.md), perché dopo «Svuota» l'attività non c'è più.
 - `list` c'è solo nelle attività che hanno avuto una lista. Tolta a mano resta vuoto (`null`), il segno per `Aura.lists.recover()` che non va rimessa quando la volta dopo di una ripetizione la crea una versione di prima, come per i passi e la nota.
 - **La stessa lista creata su due dispositivi è una sola**: l'id si ricava dal nome («l-» e la sua impronta). Se quell'id lo tiene ancora un'attività di una lista eliminata, la lista nuova ne ha uno a caso, così non se la riprende.
 - **La lista scelta** (`onlyList`: il suo id, o `null` per «Tutte») sta nelle preferenze del dispositivo, fuori dal backup e dalla sincronizzazione.

@@ -1,8 +1,8 @@
 /*
  * Aura Tasks — il volto di Aura: la parte che tocca la pagina (specifica in docs/aura-volto.md).
  * Il volto accanto alla striscia di Focus («Cosa devo ricordarti?»), la presentazione e il tour «Ti mostro Aura» con il
- * consenso, la domanda della sera, e gli stati del volto (saluta, pensa, ascolta, parla) nei tre posti dove c'è: la
- * riga di Focus, il foglio «Aura» accanto alla frase, il tour.
+ * consenso, la domanda della sera, la settimana scorsa proposta a inizio settimana, e gli stati del volto (saluta, pensa,
+ * ascolta, parla) nei tre posti dove c'è: la riga di Focus, il foglio «Aura» accanto alla frase, il tour.
  * La logica sta in js/avatar.js. La striscia e il foglio «Aura» restano di js/ui-assistant.js: questo modulo gli dice
  * che cosa scrivere nella striscia (stripOverride) e riceve da lui i momenti in cui Aura pensa, ascolta e parla (face).
  * Le preferenze (campo avatar) si leggono e si scrivono con ctx.getPrefs e ctx.setPrefs. Al server non va niente.
@@ -10,7 +10,7 @@
 (function (Aura) {
   'use strict';
 
-  const { utils, avatar: AV, remote: R, motion: M } = Aura;
+  const { utils, avatar: AV, suggest: SG, weeks: W, remote: R, motion: M } = Aura;
 
   const byId = id => document.getElementById(id);
   const els = {};
@@ -32,10 +32,11 @@
   const assistant = () => ctx.assistant();
   const active = () => assistant().isActive();
 
-  let current = null; // che cosa dice la striscia in questa apertura: 'intro', 'evening' o null
-  let pending = null; // il momento di questa apertura che non si è ancora visto: 'intro', 'evening', 'greet' o null
+  let current = null; // che cosa dice la striscia in questa apertura: 'intro', 'evening', 'week' o null
+  let pending = null; // il momento di questa apertura che non si è ancora visto: 'intro', 'evening', 'week', 'greet' o null
   let quiet = false;  // in questa apertura Aura si è presentata: la sera aspetta la prossima
   let since = null;   // il giorno in cui è cominciata la frase di `current` ('AAAA-MM-GG')
+  let seenAt = null;  // quando si è vista (ms), o null
 
   /* ---------- Il volto: stati a tempo ---------- */
 
@@ -92,27 +93,39 @@
     target.replaceChildren(...Array.from(els.face.children, child => child.cloneNode(true)));
   }
 
-  /* ---------- Aperture: presentazione, sera, saluto ---------- */
+  /* ---------- Aperture: presentazione, sera, settimana scorsa, saluto ---------- */
+
+  /** C'è un'attività al suo momento? Viene prima della settimana scorsa. */
+  const busy = now => SG.hasOnTime(ctx.getState().tasks, utils.todayISO(now), now);
 
   /** Un'apertura (l'avvio, o il ritorno in Aura dopo 30 minuti): che cosa farà Aura quando la riga si vedrà. */
   function onOpening() {
-    pending = AV.moment({ avatar: avatarPrefs(), active: active(), now: Date.now() });
-    current = pending === 'intro' || pending === 'evening' ? pending : null;
+    const now = Date.now();
+    const today = utils.todayISO(now);
+    const avatar = avatarPrefs();
+    pending = AV.moment({ avatar, active: active(), now, week: W.isDue(ctx.getState().stats, avatar.weekOn, today) && !busy(now) });
+    current = pending === 'greet' ? null : pending;
     quiet = pending === 'intro';
-    since = utils.todayISO();
+    since = today;
+    seenAt = null;
   }
 
-  /** Dopo mezzanotte, con l'app rimasta aperta, la domanda della sera di ieri non vale più (né quella non ancora vista). */
+  /**
+   * Dopo mezzanotte, con l'app rimasta aperta, la domanda della sera di ieri non vale più (né quella non ancora vista), e
+   * nemmeno la settimana scorsa, che lascia il posto già dopo qualche minuto, o a un'attività al suo momento. Se non si è
+   * ancora vista, torna all'apertura dopo.
+   */
   function expire(now) {
-    if (!AV.overrideStale(current, since, now)) return false;
+    if (!AV.overrideStale({ kind: current, since, seenAt, now, busy: current === 'week' && busy(now) })) return false;
+    if (pending === current) pending = null;
     current = null;
-    if (pending === 'evening') pending = null;
     return true;
   }
 
   /**
    * La riga di Focus potrebbe essersi appena vista (app.js la chiama a ogni disegno e alla chiusura di un foglio, questo
-   * modulo al ritorno nella pagina, e ogni minuto con Focus aperta: così la sera arriva anche alle 18 a pagina ferma). La prima volta che si vede davvero, il momento dell'apertura si salva e il volto
+   * modulo al ritorno nella pagina, e ogni minuto con Focus aperta: così la sera arriva anche alle 18 a pagina ferma, e la
+   * settimana scorsa se ne va da sola). La prima volta che si vede davvero, il momento dell'apertura si salva e il volto
    * saluta. Più tardi nella stessa apertura può arrivare la sera: la prima volta che la riga si vede dopo le 18.
    */
   function shown() {
@@ -128,18 +141,19 @@
     if (!pending) return;
     setAvatar(AV.markShown(avatarPrefs(), pending, now));
     pending = null;
+    seenAt = now;
     play('strip', 'greet');
   }
 
-  /** Che cosa dice la striscia invece della proposta: la presentazione, oppure la sera (se l'assistente e la sera sono accesi). */
+  /** Che cosa dice la striscia invece della proposta: la presentazione, la settimana scorsa, oppure la sera (se l'assistente e la sera sono accesi). */
   function stripOverride() {
     expire(Date.now());
-    if (current === 'intro') return { kind: 'intro', ...AV.STRIP.intro };
+    if (current === 'intro' || current === 'week') return { kind: current, ...AV.STRIP[current] };
     if (current === 'evening' && active() && avatarPrefs().evening) return { kind: 'evening', ...AV.STRIP.evening };
     return null;
   }
 
-  /** Tocco sulla striscia mentre dice una frase di Aura: il tour, oppure la domanda della sera. Poi torna la proposta. */
+  /** Tocco sulla striscia mentre dice una frase di Aura: il tour, «Le tue settimane» o la domanda della sera. Poi torna la proposta. */
   function onOverrideTap(kind) {
     if (pending) {
       setAvatar(AV.markShown(avatarPrefs(), pending, Date.now()));
@@ -147,6 +161,7 @@
     }
     current = null;
     if (kind === 'intro') openTour();
+    else if (kind === 'week') ctx.openWeeks();
     else openEvening();
     assistant().renderStrip();
   }

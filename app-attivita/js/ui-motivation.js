@@ -1,15 +1,15 @@
 /*
  * Aura Tasks — scheda Motivazione (P-003, passo 3.3; vedi docs/tre-modalita.md, «Motivazione»).
  * Nell'intestazione il livello: distintivo, nome, barra e quanto manca (serie e punti, sotto, restano di app.js).
- * Nella scheda «La tua settimana», con il cielo, l'obiettivo e la settimana scorsa, e «I tuoi numeri». «Completate» la
- * disegna app.js, come «Completate oggi» in Focus.
+ * Nella scheda «La tua settimana», con il cielo, l'obiettivo e la riga della settimana scorsa, che apre «Le tue settimane»
+ * (js/ui-weeks.js), e «I tuoi numeri». «Completate» la disegna app.js, come «Completate oggi» in Focus.
  * Tocca la pagina come app.js, che con init() gli passa quello che serve: stato e preferenze. La logica sta in
  * js/motivation.js; qui solo disegno, il pulsante dell'obiettivo e i movimenti (Aura.motion, solo transform e opacity).
  */
 (function (Aura) {
   'use strict';
 
-  const { utils, motivation: Mo, motion: M } = Aura;
+  const { utils, motivation: Mo, weeks: W, motion: M } = Aura;
 
   const byId = id => document.getElementById(id);
   const SVG = 'http://www.w3.org/2000/svg';
@@ -70,9 +70,12 @@
     els.skyNote.textContent = Mo.skyNote(week, goal);
     els.skyFrame.setAttribute('aria-label', Mo.skyLabel(week, goal));
     renderDays(week);
-    const recap = Mo.lastWeekText(Mo.lastWeek(stats, today));
+    const recap = W.entry(stats, today);
     els.recap.hidden = !recap;
-    els.recapText.textContent = recap;
+    if (recap) {
+      els.recapTag.textContent = recap.tag;
+      els.recapText.textContent = recap.text;
+    }
     renderSky(week, goal);
   }
 
@@ -227,6 +230,7 @@
       skyDays: byId('sky-days'),
       skyNote: byId('sky-note'),
       recap: byId('sky-recap'),
+      recapTag: byId('sky-recap-tag'),
       recapText: byId('sky-recap-text'),
       numsGrid: byId('nums-grid'),
       numsHint: byId('nums-hint')
@@ -247,6 +251,7 @@
     els.levelImg = img;
 
     els.goalButton.addEventListener('click', onGoal);
+    els.recap.addEventListener('click', () => ctx.openWeeks());
     return { render, enter, celebrate };
   }
 

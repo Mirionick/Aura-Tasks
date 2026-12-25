@@ -7,7 +7,7 @@ Le idee che non hanno ancora una proposta, e quelle che ne hanno avuta una o si 
 
 ## Passate a una proposta o scartate
 - **Modalità Pomodoro**: è il passo 13.4 di [P-013](../../docs/proposte/P-013.md), la pausa del focus che finisce (vedi [pausa.md](pausa.md)).
-- **Statistiche settimanali**: sono il passo 13.5 di [P-013](../../docs/proposte/P-013.md), «Le tue settimane».
+- **Statistiche settimanali**: fatte con il passo 13.5 di [P-013](../../docs/proposte/P-013.md), «Le tue settimane» (vedi [settimane.md](settimane.md)).
 - **Anticipo diverso per ogni attività** («avvisami un'ora prima» detto nella frase): fatto con il passo 11.3 di [P-011](../../docs/proposte/P-011.md) (vedi [promemoria-e-siri.md](promemoria-e-siri.md), «Quanto prima, attività per attività»).
 - **Condividere ad Aura da un'altra app** (Web Share Target) e **scorciatoie dell'icona**: fatti con il passo 10.4 di [P-010](../../docs/proposte/P-010.md), «Condividi ad Aura» (vedi [condividi.md](condividi.md)).
 - **Attività che si ripetono** e **scorrimento laterale per completare o eliminare**: sono in [P-005](../../docs/proposte/P-005.md), passi 5.1 e 5.2. Il 5.1 e il 5.2 sono fatti (vedi [ripetizioni.md](ripetizioni.md) e [scorrimento.md](scorrimento.md)).
