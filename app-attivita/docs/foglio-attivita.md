@@ -18,7 +18,7 @@ Il giorno e l'ora stanno insieme, al posto di «Data» e «Ora»: «Senza data»
 - **«Avviso»** c'è solo con l'ora, e dice gli avvisi che arriveranno davvero: «Un'ora prima e all'ora», «Subito e un'ora prima», «Già passato» ([promemoria-e-siri.md](promemoria-e-siri.md)). Con i promemoria spenti dice «Promemoria spenti», preceduto da quello che si è scelto per lei, se c'è.
 - **«Salta questa volta»** è in vista, sotto «Si ripete», quando si modifica una ripetizione da fare: è una riga che fa qualcosa invece di aprirsi, e dice quando torna («torna lun 21 dic»). Chi vuole saltare un giorno la trova prima di «Elimina», che invece ferma la serie.
 - **Un'attività completata** ha solo «Avviso», se ha l'ora.
-- **«Lista»** è la prima, e il suo valore ha anche il puntino del suo colore.
+- **«Lista»** è la prima, e il suo valore ha anche il puntino del suo colore. In un'attività nuova è già quella scelta in Focus o nell'Agenda, se ce n'è una.
 - Un errore nella ripetizione apre la sua riga.
 
 ## In fondo al foglio

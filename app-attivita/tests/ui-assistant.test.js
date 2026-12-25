@@ -62,7 +62,7 @@
         store: localStorage.getItem(Aura.storage.ASSISTANT_KEY)
       };
       localStorage.removeItem(Aura.storage.ASSISTANT_KEY); // niente memoria breve dei test di prima
-      const app = { organized: [], closed: [], chats: [], payloads: [], answer: null, heard: null, opened: [], syncs: 0, tasks: [], commits: 0, toasts: [], reminders: { enabled: true, lead: 10 } };
+      const app = { organized: [], closed: [], chats: [], payloads: [], answer: null, heard: null, opened: [], syncs: 0, tasks: [], list: null, commits: 0, toasts: [], reminders: { enabled: true, lead: 10 } };
       Aura.remote.availability = () => 'ok';
       Aura.remote.api.chat = async (code, payload) => {
         app.chats.push('chat');
@@ -88,6 +88,7 @@
             showSuggested() {}, setSessionChoice() {}, openSuggest() {}
           },
           getState: () => ({ tasks: app.tasks }),
+          shownList: () => app.list, // la lista scelta in Focus e nell'Agenda (P-013): di solito nessuna
           commit: tasks => {
             app.tasks = tasks;
             app.commits += 1;
@@ -345,5 +346,47 @@
     assertEqual(app.toasts[1].text, 'Da Siri: cambiata «Dentista» · avvisi un\'ora prima e all\'ora. ' + OFF);
     app.toasts[1].onAction();
     assertEqual([app.tasks[0].alerts, lead(app)], [2, null], '«Annulla» rimette com\'era');
+  });
+
+  /* ---------- Una lista alla volta (P-013, passo 13.2) ---------- */
+
+  const LAVORO = { id: 'lavoro', name: 'Lavoro', color: 'blue', createdAt: 1 };
+  const milk = () => ({ say: 'Fatto.', context: null, actions: [{ type: 'add', title: 'Latte', duration: 15, energy: 'low', date: null, time: null }], dropped: 0, left: 40 });
+
+  assistantTest('con una lista scelta, un\'aggiunta che lì non si vede lo dice', async ({ ui, app, prefs, el }) => {
+    prefs.assistant.autoAdd = true;
+    app.answer = milk;
+    const again = () => {
+      app.tasks = []; // due volte «Latte», Aura chiederebbe se aggiungerla lo stesso
+      return send(el, 'comprare il latte');
+    };
+    await again();
+    const plain = asks(el)[0].querySelector('.ask__text').textContent;
+    assert(!plain.includes('fuori'), plain);
+    app.list = LAVORO;
+    await again();
+    assertEqual(asks(el)[0].querySelector('.ask__text').textContent, plain + ', fuori da «Lavoro»');
+    // Con il tocco, e da Siri
+    prefs.assistant.autoAdd = false;
+    await again();
+    press(asks(el)[0], 'Aggiungi');
+    assertEqual(asks(el)[0].querySelector('.ask__done').textContent, 'Aggiunta, fuori da «Lavoro».');
+    prefs.assistant.autoAdd = true;
+    app.tasks = [];
+    await ui.handleSiri([siri('s1', 'comprare il latte')]);
+    assert(app.toasts[0].text.endsWith(', fuori da «Lavoro»'), app.toasts[0].text);
+    // Una modifica non è un'aggiunta
+    prefs.assistant.autoEdit = true;
+    app.tasks = [dentist()];
+    await send(el, 'avvisami un\'ora prima del dentista');
+    assertEqual(asks(el)[0].querySelector('.ask__text').textContent, 'Cambiata: Dentista · avviso un\'ora prima');
+  });
+
+  assistantTest('i nomi delle liste non vanno al server', async ({ app, el }) => {
+    app.list = LAVORO;
+    app.tasks = [{ ...presentation(), list: 'lavoro' }];
+    app.answer = milk;
+    await send(el, 'comprare il latte');
+    assert(!/lavoro/i.test(JSON.stringify(app.payloads)), JSON.stringify(app.payloads));
   });
 })();

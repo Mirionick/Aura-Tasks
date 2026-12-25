@@ -8,7 +8,7 @@
 (function (Aura) {
   'use strict';
 
-  const { utils, tasks: T } = Aura;
+  const { utils, lists: LS, tasks: T } = Aura;
 
   const SUGGEST = {
     minutes: [10, 15, 30, 45, 60, 90, null], // scelte di «Quanto tempo hai?», in ordine; null = «120+», senza limite
@@ -185,21 +185,28 @@
    * quando tempo ed energia sono stati appena scelti, valgono anche per lei.
    * Serve anche a controllare una proposta dell'IA: va accettata solo se è qui dentro, qualunque sia il suo punteggio.
    * `minutes` può essere anche un numero detto dall'utente (40) e non solo una delle scelte; null = senza limite.
+   * Con una lista scelta (`list`; P-013, passo 13.2) solo le sue, vedi inList.
    */
-  function candidates(tasks, { minutes = SUGGEST.defaults.minutes, energy = SUGGEST.defaults.energy, today, now = Date.now(), strict = false }) {
-    return tasks.filter(task => isNow(task, today, now) &&
+  function candidates(tasks, { minutes = SUGGEST.defaults.minutes, energy = SUGGEST.defaults.energy, today, now = Date.now(), strict = false, list = null }) {
+    return tasks.filter(task => isNow(task, today, now) && inList(task, list, today, now) &&
       ((fitsTime(task, minutes) && fitsEnergy(task, energy)) || (!strict && isOnTime(task, today, now))));
+  }
+
+  /** Con una lista scelta, un'attività sua; ma una al suo momento vale sempre: un impegno non aspetta, di qualunque lista sia. */
+  function inList(task, list, today, now) {
+    return LS.isShown(task, list) || isOnTime(task, today, now);
   }
 
   /**
    * L'attività di una proposta fatta prima (quella dell'IA nella striscia può essere di tre ore fa), se vale ancora: è tra
-   * le candidate, e intanto non è arrivato il momento di un'altra con l'ora. Altrimenti null: vale la proposta delle regole.
+   * le candidate (con una lista scelta, le sue), e intanto non è arrivato il momento di un'altra con l'ora. Altrimenti
+   * null: vale la proposta delle regole.
    */
-  function stillGood(tasks, id, { minutes, energy, today, now = Date.now() }) {
-    const list = candidates(tasks, { minutes, energy, today, now });
-    const task = list.find(item => item.id === id) || null;
+  function stillGood(tasks, id, { minutes, energy, today, now = Date.now(), list = null }) {
+    const fitting = candidates(tasks, { minutes, energy, today, now, list });
+    const task = fitting.find(item => item.id === id) || null;
     if (!task || isOnTime(task, today, now)) return task;
-    return list.some(item => isOnTime(item, today, now)) ? null : task;
+    return fitting.some(item => isOnTime(item, today, now)) ? null : task;
   }
 
   /**
@@ -212,6 +219,8 @@
    * - exclude: id già proposti in questa sessione;
    * - first: id di un'attività da proporre per prima (quella già scritta nella striscia, o un'alternativa toccata),
    *   se è tra le candidate e non è esclusa; le alternative sono le migliori delle altre;
+   * - list: la lista scelta (P-013, passo 13.2): si propongono le sue attività, e quelle al loro momento di qualunque lista.
+   *   La prossima con un orario, che accorcia il tempo, è di tutte;
    * - random: funzione come Math.random (nei test, () => 0.5 toglie il caso).
    * Restituisce { best, alternatives, fallback }: best e alternatives sono { task, score, reason }.
    * Se non c'è niente da proporre, best è null e fallback è uno di questi:
@@ -219,12 +228,12 @@
    * - { kind: 'more-time', task, minutes }: con più tempo ci sarebbe `task`; `minutes` è la scelta che basta;
    * - { kind: 'rest', task }: con questa energia non c'è niente; `task` è la più breve da fare adesso, oppure null.
    */
-  function suggest(tasks, { minutes = SUGGEST.defaults.minutes, energy = SUGGEST.defaults.energy, today, now = Date.now(), strict = false, exclude = [], first = null, random = Math.random }) {
+  function suggest(tasks, { minutes = SUGGEST.defaults.minutes, energy = SUGGEST.defaults.energy, today, now = Date.now(), strict = false, exclude = [], first = null, list = null, random = Math.random }) {
     const limit = limitFor(tasks, { minutes, today, now });
     const options = { minutes, energy, today, now, limit, random };
     const excluded = new Set(exclude);
-    const open = tasks.filter(task => isNow(task, today, now));
-    const fitting = candidates(tasks, { minutes, energy, today, now, strict });
+    const open = tasks.filter(task => isNow(task, today, now) && inList(task, list, today, now));
+    const fitting = candidates(tasks, { minutes, energy, today, now, strict, list });
     let ranked = fitting
       .filter(task => !excluded.has(task.id))
       .map(task => ({
@@ -246,5 +255,5 @@
     return tasks.filter(task => isNow(task, today, now)).length;
   }
 
-  Aura.suggest = { SUGGEST, suggest, candidates, stillGood, score, limitFor, reasonFor, aheadText, minutesLabel, countNow };
+  Aura.suggest = { SUGGEST, suggest, candidates, inList, stillGood, score, limitFor, reasonFor, aheadText, minutesLabel, countNow };
 })(window.Aura = window.Aura || {});

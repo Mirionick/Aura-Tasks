@@ -259,4 +259,37 @@
     assertEqual(S.noneText('  denx ', ['denx']), { title: 'Nessuna attività con «denx»', hint: 'Prova con meno lettere, o con un\'altra parola.' });
     assertEqual(S.noneText('a  b', ['a', 'b']).hint, 'Cerco le attività che hanno tutte le parole: prova con una sola.');
   });
+
+  /* ---------- Il nome di una lista (P-013, passo 13.2) ---------- */
+
+  const LISTS = [{ id: 'lavoro', name: 'Lavoro', color: 'blue', createdAt: 1 }, { id: 'casa', name: 'Casa mia', color: 'boh', createdAt: 2 }];
+
+  test('Cerca: il nome di una lista trova le sue attività, dopo quelle con la parola nel titolo', () => {
+    const tasks = [
+      task('preventivo', { list: 'lavoro', date: '2026-12-24' }), task('Lavoro a maglia', {}), task('email', { list: 'lavoro', done: true, completedAt: at(23, 9) }),
+      task('latte', { list: 'casa' }), task('orfana', { list: 'eliminata' })
+    ];
+    const seen = (query, lists = LISTS) => {
+      const { open, done } = S.find(tasks, query, lists);
+      return [open, done].map(list => list.map(item => item.id).join(', ')).join(' | ');
+    };
+    assertEqual(seen('LAVORÒ'), 'Lavoro a maglia, preventivo | email');
+    assertEqual(seen('lav prev'), 'preventivo | ', 'una parola nella lista e una nel titolo');
+    assertEqual(seen('casa mia'), 'latte | ');
+    assertEqual(seen('mia lavoro'), ' | ', 'due liste insieme non trovano niente');
+    assertEqual(seen('eliminata'), ' | ');
+    assertEqual(seen('lavoro', []), 'Lavoro a maglia | ', 'senza liste, come sempre');
+    assertEqual(seen('ufficio', [{ ...LISTS[0], name: 'Ufficio' }]), 'preventivo | email', 'una lista che ha cambiato nome');
+  });
+
+  test('Cerca: il risultato dice la lista solo se la parola sta lì', () => {
+    const item = task('Preventivo', { list: 'lavoro', note: 'Da mandare al capo del lavoro' });
+    const seen = (query, list = LISTS[0]) => S.pieces(item, S.wordsOf(query), list).map(piece => piece.kind + (piece.color ? ' ' + piece.color : '') + ': ' + show(piece.parts));
+    assertEqual(seen('preventivo'), []);
+    assertEqual(seen('lavoro'), ['note: Da mandare al capo del [lavoro]'], 'a pari parole viene prima la nota');
+    assertEqual(S.pieces({ ...item, note: undefined }, ['lav'], LISTS[0]), [{ kind: 'list', parts: [{ text: 'Lav', hit: true }, { text: 'oro', hit: false }], color: 'blue' }]);
+    assertEqual(S.pieces(task('Latte', { list: 'casa' }), ['casa'], LISTS[1])[0].color, 'blue', 'un colore di una versione più nuova');
+    const hit = S.describe({ ...item, note: undefined }, ['lavoro'], NOW, 1, LISTS[0]);
+    assertEqual(hit.label, 'Preventivo, senza data. Nella lista: Lavoro');
+  });
 })();

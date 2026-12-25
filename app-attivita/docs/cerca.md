@@ -1,6 +1,6 @@
 # «Cerca» (passo 10.2 realizzato, gratuito; da provare sull'iPhone)
 
-Passo 10.2 di [P-010](../../docs/proposte/P-010.md): una **lente** in cima all'app trova un'attività per una parola del titolo, della nota o di un passo, anche tra quelle completate. «Quando sono andato dal dentista?», «dov'era il codice del cancello?»: basta un pezzo di parola. Sono regole dell'app: funzionano senza internet, senza l'assistente e senza il server.
+Passo 10.2 di [P-010](../../docs/proposte/P-010.md): una **lente** in cima all'app trova un'attività per una parola del titolo, della nota o di un passo, o per il nome della sua lista (P-013, passo 13.2), anche tra quelle completate. «Quando sono andato dal dentista?», «dov'era il codice del cancello?»: basta un pezzo di parola. Sono regole dell'app: funzionano senza internet, senza l'assistente e senza il server.
 
 Regole pure in `js/search.js` (`Aura.search`), con i test in `tests/search.test.js`; la lente e il foglio in `js/ui-search.js` (`Aura.searchUI`), con i test in `tests/ui-search.test.js`. In `index.html` il pulsante `#search-button`, il foglio `#search-sheet` e l'icona `i-search`.
 
@@ -10,7 +10,7 @@ Regole pure in `js/search.js` (`Aura.search`), con i test in `tests/search.test.
 - **Dall'icona di Aura installata**, su Android e sul computer: «Cerca», tra le scorciatoie dell'icona, apre l'app con il foglio pronto (passo 10.4; [condividi.md](condividi.md)).
 
 ## Il foglio
-- In alto **il campo** («Titolo, nota o passo»), con il fuoco e la tastiera pronta, fino a 100 caratteri; sotto i risultati, che cambiano a ogni lettera. Prima di scrivere una riga dice dove cerca. La × piena in fondo al campo lo svuota.
+- In alto **il campo** («Titolo, nota o passo»; per chi ha delle liste «Titolo, nota, passo o lista»), con il fuoco e la tastiera pronta, fino a 100 caratteri; sotto i risultati, che cambiano a ogni lettera. Prima di scrivere una riga dice dove cerca. La × piena in fondo al campo lo svuota.
 - Sul telefono il foglio è alto quanto lo schermo e resta alto uguale: il campo sta fermo in alto, dove la tastiera non arriva, e l'ultimo risultato si scorre fin sopra di lei. Compare sfumando e non dal basso: su iPhone un campo che sta salendo, con la tastiera che si apre, farebbe spostare la pagina. Sul computer è una finestra al centro, alta al massimo 640 px.
 - **Chiuso e riaperto**, finché Aura resta aperta, ha ancora la ricerca di prima, selezionata: la si rilegge, o ci si scrive sopra.
 - **Se le attività cambiano** a foglio aperto (un'altra finestra, un altro dispositivo) i risultati si rifanno da soli, e il fuoco segue la sua riga.
@@ -18,7 +18,7 @@ Regole pure in `js/search.js` (`Aura.search`), con i test in `tests/search.test.
 ## Come cerca
 - Maiuscole, accenti e tipo di apostrofo non contano: «perche» trova «Perché», «l'aia» trova «L’Aia».
 - Anche a metà di una parola: «den» trova «Dentista» e «studente».
-- Con più parole le vuole **tutte**, in qualunque ordine, ognuna nel titolo, nella nota o in un passo: «preventivo riunione» trova «Riunione con Luca» con la nota «Portare il preventivo».
+- Con più parole le vuole **tutte**, in qualunque ordine, ognuna nel titolo, nella nota, in un passo o nel nome della sua lista: «preventivo riunione» trova «Riunione con Luca» con la nota «Portare il preventivo», «luca lavoro» la trova se è nella lista «Lavoro».
 
 ## I risultati
 - **Due gruppi**, ognuno con il suo numero:
@@ -28,7 +28,7 @@ Regole pure in `js/search.js` (`Aura.search`), con i test in `tests/search.test.
 - **Una completata, una riga sola** (passo 12.2 di [P-012](../../docs/proposte/P-012.md)): «Pastiglia», fatta ogni giorno per un anno, occupava trecento righe e nascondeva tutto il resto. Adesso la riga dice l'ultima volta e accanto ha «12 volte», che apre lì sotto le altre, dalla più recente, 20 alla volta con «Mostra altre volte»; un altro tocco le chiude. Un tocco sulla riga o su una delle altre volte va a quella card.
   - È la stessa attività se il titolo è lo stesso, senza guardare maiuscole e accenti: vale per una ripetizione e per chi riscrive «Spesa» ogni settimana. Se una parola cercata non è nel titolo ma nella nota o in un passo, devono essere uguali anche quelli, perché la riga ne mostra il pezzo: «Riunione» con due note diverse resta su due righe.
   - Il numero del gruppo conta le righe, non le volte. Le altre volte si richiudono quando si cambia la ricerca.
-- **Ogni riga**: il titolo, con le parti trovate in evidenza, e quando è («Oggi · 10:00», «lun 21 dic», «Senza data», «Completata ieri»; in rosso se il giorno o l'ora sono passati). Se una parola non è nel titolo, sotto c'è dove sta: il pezzo della nota intorno alla parola o il passo, con la sua icona, al massimo tre. Della nota si vedono circa 30 caratteri prima e 60 dopo, tagliati tra due parole.
+- **Ogni riga**: il titolo, con le parti trovate in evidenza, e quando è («Oggi · 10:00», «lun 21 dic», «Senza data», «Completata ieri»; in rosso se il giorno o l'ora sono passati). Se una parola non è nel titolo, sotto c'è dove sta: il pezzo della nota intorno alla parola o il passo, con la sua icona, o la lista, con il suo puntino, al massimo tre. Della nota si vedono circa 30 caratteri prima e 60 dopo, tagliati tra due parole.
 - **Senza risultati**: «Nessuna attività con «…»» e un consiglio (meno lettere; con più parole, una sola).
 
 ## Un tocco su un risultato
@@ -50,7 +50,7 @@ Chiude il foglio e porta alla card nella sua scheda, illuminata, con la stessa s
 Con 5.000 attività, una su cinque con la nota, una lettera costa meno di 15 ms, disegno compreso; la prima, che prepara i testi, circa 25. Con il processore rallentato quattro volte si arriva a 73, di cui meno di 30 di calcolo (misure in [decisioni.md](../../docs/decisioni.md), sezione 4). I testi pronti per il confronto si tengono in memoria per attività (`WeakMap`): quelli di un'attività modificata, che è un oggetto nuovo, si rifanno.
 
 ## Codice
-- `js/search.js`: `LIMITS` (`query` 100, `page` 20, `pieces` 3, `before` 30, `after` 60), `fold` (il testo per il confronto), `wordsOf`, `find(tasks, query)` (`{ words, open, done }`), `grouped(done, words)` (le completate, una riga per attività: `{ key, task, others }`), `ranges` e `parts` (che cosa mettere in evidenza: emoji e lettere accentate restano intere), `pieces(task, words)` (il pezzo di nota o il passo), `when`, `describe` (un risultato pronto da disegnare, con la frase per il lettore dello schermo), `timesText` (il pulsante «12 volte»), `countText`, `noneText`. Niente DOM, niente localStorage.
+- `js/search.js`: `LIMITS` (`query` 100, `page` 20, `pieces` 3, `before` 30, `after` 60), `fold` (il testo per il confronto), `wordsOf`, `find(tasks, query, lists)` (`{ words, open, done }`), `grouped(done, words)` (le completate, una riga per attività: `{ key, task, others }`), `ranges` e `parts` (che cosa mettere in evidenza: emoji e lettere accentate restano intere), `pieces(task, words, list)` (il pezzo di nota, il passo o la lista), `when`, `describe` (un risultato pronto da disegnare, con la frase per il lettore dello schermo), `timesText` (il pulsante «12 volte»), `countText`, `noneText`. Niente DOM, niente localStorage.
 - `js/ui-search.js`: `init(ctx)` restituisce `{ open, sync }`. Da un disegno all'altro le righe restano le stesse, una per attività e, aperte, una per ognuna delle altre volte, così il fuoco non si perde; `opened` ricorda quali sono aperte e quante se ne vedono. `--covered` è quanto la tastiera del telefono copre il foglio (`visualViewport`): su Android la pagina si accorcia da sola, quindi lì è 0.
 - `js/app.js`: `searchCtl`; `focusFound(id)`, il fuoco sulla card a foglio chiuso; `shownCard(id)`, la card della scheda aperta o quella piccola della settimana; `runShortcut('search')`; `render()` chiama `sync()`.
 - `js/ui-agenda.js`: `aimAt(task)` e `weekCardOf(id)`, per la settimana sul computer.

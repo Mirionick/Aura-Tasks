@@ -1,6 +1,7 @@
 /*
  * Aura Tasks — le liste nella pagina (P-013, passo 13.1; specifica in docs/liste.md): la riga «Lista» nel foglio di
- * un'attività, il colore e il nome sulla card, il foglio «Le tue liste» (dalle Impostazioni) e quello di una lista.
+ * un'attività, il colore e il nome sulla card, il foglio «Le tue liste» (dalle Impostazioni e, sul computer, dalla barra
+ * laterale) e quello di una lista. «Una lista alla volta» sta in js/ui-list-filter.js.
  * Tocca la pagina come app.js, che con init() gli passa quello che serve: stato, salvataggio (commitState), avvisi e fogli.
  * La logica sta in js/lists.js. Il colore è l'attributo data-color: quale sia lo dice css/style.css, e da solo non dice
  * mai niente, perché accanto c'è sempre il nome.
@@ -36,25 +37,28 @@
 
   /* ---------- Sulla card ---------- */
 
-  /** L'anello della spunta nel colore della lista e, in fondo ai dati, il puntino con il nome. Senza lista, la card di sempre. */
-  function fillCard(card, task) {
+  /**
+   * L'anello della spunta nel colore della lista e, in fondo ai dati, il puntino con il nome, se `named`: con una lista
+   * scelta (passo 13.2) le card sono tutte sue. Senza lista, la card di sempre.
+   */
+  function fillCard(card, task, named = true) {
     const list = L.ofTask(ctx.getState().lists, task);
     const meta = card.querySelector('.meta--list');
-    if (!list) {
+    if (list) paint(card, list);
+    if (!list || !named) {
       meta.remove();
       return;
     }
-    paint(card, list);
     paint(meta, list);
     meta.querySelector('.meta__list').textContent = list.name;
   }
 
   /* ---------- «Lista» nel foglio di un'attività ---------- */
 
-  /** Riparte dall'attività che si modifica; null per una nuova. */
-  function load(task) {
-    chosen = L.idOf(task);
-    touched = false;
+  /** Riparte dall'attività che si modifica; null per una nuova, che può avere già una lista proposta (`preset`). */
+  function load(task, preset = null) {
+    chosen = preset ? preset.id : L.idOf(task);
+    touched = Boolean(preset); // una lista proposta vale come scelta: si vede nella riga, e si salva
     fresh = null;
     renderPicker();
   }
@@ -169,6 +173,7 @@
       return row;
     }));
     els.rows.hidden = !lists.length;
+    els.drag.hidden = !lists.length;
     els.empty.hidden = lists.length > 0;
     const full = !L.canAdd(lists);
     els.add.hidden = full;
@@ -289,12 +294,16 @@
     });
   }
 
-  /** Chiuso il foglio, il fuoco va sulla lista appena creata o cambiata: il pulsante che l'aveva aperto è un altro. */
+  /**
+   * Chiuso il foglio, il fuoco va sulla lista appena creata o cambiata: il pulsante che l'aveva aperto è un altro. Senza un
+   * foglio sotto, quella creata è nella barra laterale del computer (ctx.onMade).
+   */
   function onSheetClose() {
     const target = focusAfterClose;
     focusAfterClose = null;
     if (!target) return;
     if (forTask) focusPick(target);
+    else if (!els.listsSheet.open) ctx.onMade(target);
     else if ((target === 'add' || !focusRow(target)) && !els.add.hidden) els.add.focus({ preventScroll: true });
   }
 
@@ -307,8 +316,8 @@
   }
 
   /**
-   * `context`: getState, commitState, showToast, openSheet, closeSheet, setupSheet, setAutofocus, showPart e `fold`, la riga
-   * «Lista» del foglio di un'attività (Aura.foldsUI.createFold).
+   * `context`: getState, commitState, showToast, openSheet, closeSheet, setupSheet, setAutofocus, showPart, `fold`, la riga
+   * «Lista» del foglio di un'attività (Aura.foldsUI.createFold), e onMade(id), dopo «Nuova lista» senza un foglio sotto.
    */
   function init(context) {
     ctx = context;
@@ -320,6 +329,7 @@
       listsHeading: byId('lists-sheet-title'),
       empty: byId('lists-empty'),
       rows: byId('lists-rows'),
+      drag: byId('lists-drag'),
       rowTemplate: byId('list-row-template'),
       add: byId('lists-add'),
       listsFull: byId('lists-full'),
@@ -374,7 +384,7 @@
     ctx.setupSheet(els.listsSheet);
     ctx.setupSheet(els.sheet);
     els.sheet.addEventListener('close', onSheetClose);
-    return { render, open, fillCard, picker: { load, read, withNew } };
+    return { render, open, openList, fillCard, picker: { load, read, withNew } };
   }
 
   Aura.listsUI = { init };

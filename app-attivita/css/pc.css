@@ -71,15 +71,81 @@ body { padding-left: var(--side-w); }
   font-size: calc(16 * var(--px-ui));
 }
 
-/* In fondo alla barra laterale: l'account con la sincronizzazione (js/ui-computer.js) */
-.side-foot {
+/* Il resto della barra laterale, sotto le tre schede (96 + 3 × 48 px): in alto le liste, in fondo l'account */
+.side-rest {
   position: fixed;
   z-index: 36;
+  top: 250px;
   bottom: 16px;
   left: 14px;
-  display: block;
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-end;
   width: calc(var(--side-w) - 28px);
 }
+.side-foot { flex: none; }
+
+/* Le liste (P-013, passo 13.2; js/ui-list-filter.js): un clic le mostra una alla volta, e sopra una si porta un'attività.
+   Il puntino, il nome e quante ne ha da fare; quella scelta ha l'anello del suo colore, la scheda attiva la sua pillola.
+   Se non ci stanno tutte scorrono qui, e in fondo sfumano: si vede che continuano. I 4 px intorno servono all'anello del
+   fuoco, che lo scorrimento taglierebbe; i 20 sotto sono lo spazio della sfumatura quando si vedono tutte */
+.side-lists {
+  flex: 0 1 auto;
+  min-height: 0;
+  margin: 0 -4px auto;
+  padding: 4px 4px 20px;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  -webkit-mask-image: linear-gradient(to top, transparent, #000 16px);
+  mask-image: linear-gradient(to top, transparent, #000 16px);
+}
+.side-lists__head { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 0 4px 2px 12px; }
+.side-lists__title { color: var(--text-2); font-size: calc(13 * var(--px)); font-weight: 700; letter-spacing: .07em; text-transform: uppercase; }
+.side-lists__edit {
+  min-height: 32px;
+  padding: 0 8px;
+  border: 0;
+  border-radius: 10px;
+  background: none;
+  color: var(--accent-text);
+  font-size: calc(13 * var(--px));
+  font-weight: 700;
+}
+.side-lists__rows { display: grid; gap: 2px; }
+.side-list {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  min-height: 38px;
+  padding: 6px 12px;
+  border: 0;
+  border-radius: 12px;
+  background: none;
+  color: var(--text-2);
+  font-size: calc(14.5 * var(--px));
+  font-weight: 650;
+  line-height: 1.25;
+  text-align: left;
+}
+.side-list__dot { flex: none; width: 10px; height: 10px; margin: 0 2px; border-radius: 50%; background: var(--list, var(--text-3)); }
+.side-list__name { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.side-list__count { flex: none; color: var(--text-3); font-size: calc(13 * var(--px)); font-variant-numeric: tabular-nums; }
+.side-list[aria-pressed="true"] { box-shadow: inset 0 0 0 2px var(--list, var(--border-strong)); color: var(--text); font-weight: 750; }
+.side-list--add { color: var(--accent-text); }
+.side-list--add .icon { flex: none; width: 16px; height: 16px; margin: 0 -1px; stroke-width: 2.4; }
+/* Con il dito, come nella settimana, 44 px */
+@media (any-pointer: coarse) {
+  .side-list,
+  .side-lists__edit { min-height: var(--tap); }
+}
+@media (hover: hover) {
+  .side-list:hover,
+  .side-lists__edit:hover { background: var(--hover); }
+  .side-list:not(.side-list--add):hover { color: var(--text); }
+}
+
+/* In fondo alla barra laterale: l'account con la sincronizzazione (js/ui-computer.js) */
 .side-account {
   display: flex;
   align-items: flex-start;
@@ -441,6 +507,7 @@ dialog .toast { left: 50%; max-width: calc(100vw - 32px); }
 #agenda-unplanned.is-drop { background: var(--accent-soft); outline: 2px dashed var(--accent); outline-offset: -2px; }
 #agenda-unplanned:not(.is-week).is-drop { border-radius: var(--radius); box-shadow: 0 0 0 8px var(--accent-soft); outline-offset: 6px; }
 .cal__day.is-drop .cal__num { background: var(--accent-soft); box-shadow: inset 0 0 0 2px var(--accent); color: var(--accent-text); }
+.side-list.is-drop { background: var(--accent-soft); outline: 2px dashed var(--accent); outline-offset: -2px; color: var(--text); }
 /* Mentre si trascina niente testo selezionato; il puntatore dice se lì la card resta */
 html.is-dragging,
 html.is-dragging * { cursor: grabbing !important; -webkit-user-select: none; user-select: none; }
@@ -463,3 +530,4 @@ html.is-dragging.is-refused * { cursor: no-drop !important; }
 /* ---------- Impostazioni ---------- */
 
 .settings__pc { display: block; } /* le righe «Aura sul computer» e «Scorciatoie da tastiera» */
+.lists-drag { display: block; margin: 0 2px 16px; } /* in «Le tue liste»: un'attività si porta su una lista con il mouse */

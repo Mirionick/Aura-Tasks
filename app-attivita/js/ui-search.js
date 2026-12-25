@@ -8,7 +8,7 @@
 (function (Aura) {
   'use strict';
 
-  const { search: S } = Aura;
+  const { search: S, lists: L } = Aura;
   const SVG = 'http://www.w3.org/2000/svg';
   // Il lettore dello schermo sente quanti risultati ci sono quando si smette di scrivere, non a ogni lettera
   const SPEAK_MS = 700;
@@ -53,8 +53,8 @@
   }
 
   /**
-   * Un risultato: il titolo, quando è e, se una parola non è nel titolo, il pezzo della nota o il passo dove sta. `again`:
-   * un'altra volta della riga sopra, che il titolo l'ha già; resta solo quando. `go`: la freccia in fondo.
+   * Un risultato: il titolo, quando è e, se una parola non è nel titolo, il pezzo della nota, il passo o la lista dove sta.
+   * `again`: un'altra volta della riga sopra, che il titolo l'ha già; resta solo quando. `go`: la freccia in fondo.
    */
   function fillHit(line, hit, { again = false, go = true } = {}) {
     const button = buttonIn(line, 'hit');
@@ -68,7 +68,13 @@
     (again ? [] : hit.pieces).forEach(piece => {
       const row = document.createElement('span');
       row.className = 'hit__piece';
-      row.append(icon(piece.kind === 'note' ? 'i-note' : 'i-steps'), span('hit__words', piece.parts));
+      if (piece.kind === 'list') {
+        row.classList.add('hit__piece--list', 'list-mark'); // il puntino con il colore della lista, al posto dell'icona
+        row.dataset.color = piece.color;
+      } else {
+        row.append(icon(piece.kind === 'note' ? 'i-note' : 'i-steps'));
+      }
+      row.append(span('hit__words', piece.parts));
       text.appendChild(row);
     });
     button.replaceChildren(text, ...(go ? [icon('i-arrow-right', 'hit__go')] : []));
@@ -90,7 +96,7 @@
   }
 
   /**
-   * `ctx` viene da app.js: getTasks(), le attività di adesso; showTask(id), che porta alla card nella sua scheda;
+   * `ctx` viene da app.js: getTasks() e getLists(), le attività e le liste di adesso; showTask(id), che porta alla card nella sua scheda;
    * focusCard(id), il fuoco della tastiera sulla card, a foglio chiuso; hasScreenKeyboard(), se si scrive con la tastiera
    * del telefono; openSheet, closeSheet, setupSheet e setAutofocus. Restituisce:
    * - open(): apre il foglio, con la ricerca di prima ancora scritta e selezionata;
@@ -115,8 +121,17 @@
       shown: S.LIMITS.page
     }));
     const opened = new Map(); // le righe aperte con «12 volte»: la loro `key` e quante altre volte si vedono
+    const plain = { hint: input.placeholder, label: input.getAttribute('aria-label'), intro: intro.textContent };
     let timer = null;
     let chosen = null; // l'attività toccata: a foglio chiuso il fuoco va sulla sua card
+
+    /** Il campo e la riga sotto dicono dove si cerca: anche nel nome della lista, per chi ne ha. */
+    function sayWhere() {
+      const where = ctx.getLists().length ? S.TEXTS.withLists : plain;
+      input.placeholder = where.hint;
+      input.setAttribute('aria-label', where.label);
+      intro.textContent = where.intro;
+    }
 
     /**
      * Le righe di un gruppo, nell'ordine in cui si vedono: { id, fill }. Una per attività e, se è aperta, una per ognuna
@@ -124,11 +139,12 @@
      */
     function linesOf({ key, task, others }, words, now) {
       const count = others.length + 1;
+      const list = L.ofTask(ctx.getLists(), task);
       const shown = opened.get(key) || 0;
       const lines = [{
         id: task.id,
         fill: line => {
-          fillHit(line, S.describe(task, words, now, count), { go: count === 1 }); // al posto della freccia c'è «12 volte»
+          fillHit(line, S.describe(task, words, now, count, list), { go: count === 1 }); // al posto della freccia c'è «12 volte»
           fillTimes(line, { key, count, title: task.title, open: shown > 0 });
         }
       }];
@@ -173,7 +189,7 @@
 
     /** I risultati di quello che c'è scritto adesso. Restituisce quanti sono, detto per il lettore dello schermo. */
     function draw() {
-      const result = S.find(ctx.getTasks(), input.value);
+      const result = S.find(ctx.getTasks(), input.value, ctx.getLists());
       const { words } = result;
       const todo = result.open.map(task => ({ key: task.id, task, others: [] }));
       const done = S.grouped(result.done, words);
@@ -218,6 +234,7 @@
     }
 
     function open() {
+      sayWhere();
       speak(draw());
       ctx.setAutofocus(sheet, heading);
       ctx.openSheet(sheet);

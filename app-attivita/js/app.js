@@ -22,7 +22,7 @@
 
   const { utils, repeat: RP, steps: ST, note: NT, lists: LS, tasks: T, nlp, phrase: PH, points: P, focus: F, motivation: Mo, rewards: RW, shop: SH, challenges: C, storage, sync: S, theme,
     reminders: RM, morning: MO, remote: R, motion: M, settings: Settings, focusUI: FocusUI, assistantUI: AssistantUI, avatarUI: AvatarUI, settingsUI: SettingsUI,
-    agendaUI: AgendaUI, motivationUI: MotivationUI, habitsUI: HabitsUI, historyUI: HistoryUI, listsUI: ListsUI, rewardsUI: RewardsUI, challengesUI: ChallengesUI, shopUI: ShopUI,
+    agendaUI: AgendaUI, motivationUI: MotivationUI, habitsUI: HabitsUI, historyUI: HistoryUI, listsUI: ListsUI, listFilterUI: ListFilterUI, rewardsUI: RewardsUI, challengesUI: ChallengesUI, shopUI: ShopUI,
     musicUI: MusicUI, swipeUI: SwipeUI, soundUI: SoundUI, claudeUI: ClaudeUI, accountUI: AccountUI, syncUI: SyncUI,
     computerUI: ComputerUI, organizeUI: OrganizeUI, stepsUI: StepsUI, foldsUI: FoldsUI, noteUI: NoteUI, searchUI: SearchUI, update: U } = Aura;
 
@@ -231,6 +231,7 @@
   let habitsCtl = null;     // «Le tue abitudini», la card in Motivazione (js/ui-habits.js, P-011 passo 11.5), pronta all'avvio
   let historyCtl = null;    // «Completate», in fondo a Motivazione (js/ui-history.js, P-012 passo 12.1), pronta all'avvio
   let listsCtl = null;      // le liste: la riga «Lista», «Le tue liste» e il foglio di una lista (js/ui-lists.js), pronte all'avvio
+  let filterCtl = null;     // una lista alla volta: i pulsanti in Focus, nell'Agenda e nella barra laterale (js/ui-list-filter.js)
   let rewardsCtl = null;    // «I tuoi premi» e il foglio del premio (js/ui-rewards.js), pronti all'avvio
   let challengesCtl = null; // «Sfide di oggi», la card in Motivazione (js/ui-challenges.js), pronta all'avvio
   let shopCtl = null;       // «Negozio»: la card e il foglio (js/ui-shop.js), pronti all'avvio
@@ -340,6 +341,47 @@
     if (syncCtl) syncCtl.changed();
   }
 
+  /* ---------- Una lista alla volta (P-013, passo 13.2) ---------- */
+
+  /**
+   * La lista scelta in Focus e nell'Agenda, che allora mostrano solo le sue attività; null, tutte. La scelta resta su questo
+   * dispositivo (prefs.onlyList). Quello che riguarda la giornata intera non cambia: i numeri in alto, «La tua giornata»,
+   * «Organizza», gli avvisi, il numero sull'icona, Motivazione.
+   */
+  const shownList = () => LS.find(state.lists, prefs.onlyList);
+
+  /**
+   * Un tocco su una lista, o su «Tutte» (`id` null): Focus e Agenda la mostrano, e le card scivolano al loro posto. La lista
+   * già scelta torna a «Tutte». Da Motivazione, che le mostra sempre tutte, la barra laterale porta a Focus con quella lista.
+   */
+  function chooseList(id) {
+    if (activeTab === 'motivation') {
+      setPrefs({ onlyList: id });
+      render(); // Focus e Agenda sono già disegnati, con la scelta di prima
+      showTab('focus');
+      window.scrollTo(0, 0);
+      return;
+    }
+    setPrefs({ onlyList: id === prefs.onlyList ? null : id });
+    // Sul computer le liste si vedono anche a pagina scorsa: l'elenco nuovo si guarda dall'inizio. Sul telefono il pulsante
+    // toccato sta nella pagina, e resta sotto il dito
+    if (computerCtl.isWide()) window.scrollTo(0, 0);
+    const before = M.snapshot(els.main);
+    render();
+    M.play(els.main, before);
+  }
+
+  /** «Mostra tutte», in fondo a Focus e all'Agenda: il pulsante sparisce, e il fuoco va su «Tutte». */
+  function showAllLists() {
+    chooseList(null);
+    filterCtl.focus(null);
+  }
+
+  /** Focus e Agenda di nuovo con tutte le liste, se in quella scelta l'attività non c'è: ci si arriva per vederla. */
+  function showListOf(task) {
+    if (!LS.isShown(task, shownList())) setPrefs({ onlyList: null });
+  }
+
   /* ---------- Schede ---------- */
 
   /** Barra, intestazione e sezioni secondo la scheda attiva. Quelle non attive hanno `hidden`. */
@@ -400,6 +442,7 @@
     activeTab = tab;
     if (habitsCtl) habitsCtl.render(new Date()); // «Le tue abitudini» si disegna quando la scheda si vede
     syncTabs();
+    if (filterCtl) filterCtl.enter(); // le liste nella barra laterale, e la riga del telefono sulla lista scelta
     fitStats(); // in Focus la riga dei numeri torna visibile: su due righe se serve, prima di misurare l'intestazione
     measureHero();
     window.scrollTo(0, tabScroll[tab]);
@@ -426,23 +469,35 @@
     const today = utils.toISODate(now);
     const hadFocus = els.main.contains(document.activeElement) && document.activeElement !== els.main;
     const { sections, completed } = T.groupTasks(state.tasks, today);
-    const focusSections = sections.filter(section => T.TAB_SECTIONS.focus.includes(section.key));
+    const inFocus = list => list.filter(section => T.TAB_SECTIONS.focus.includes(section.key));
+    if (prefs.onlyList && !shownList()) setPrefs({ onlyList: null }); // la lista scelta è stata eliminata, qui o altrove
+    // Con una lista scelta (P-013, passo 13.2) la lista di Focus ha solo le sue attività
+    const list = shownList();
+    const mine = LS.only(state.tasks, list);
+    const shownSections = list ? T.groupTasks(mine, today).sections : sections;
+    const focusSections = inFocus(shownSections);
     // Attività da domani in poi: Focus vuoto le cita, con il link all'Agenda.
-    const agendaCount = sections
+    const agendaCount = shownSections
       .filter(section => T.TAB_SECTIONS.agenda.includes(section.key))
       .reduce((sum, section) => sum + section.tasks.length, 0);
 
     renderHeader(now, today);
     // Focus: la striscia della proposta, In ritardo, Oggi, Senza data e «Completate oggi»
-    if (assistantCtl) assistantCtl.renderStrip({ focusCount: focusSections.length });
-    else els.suggestRow.hidden = focusSections.length === 0;
+    if (assistantCtl) assistantCtl.renderStrip({ focusCount: inFocus(sections).length });
+    else els.suggestRow.hidden = inFocus(sections).length === 0;
     syncHeroCta();
     // Sotto la striscia, l'avviso o il carosello della musica (js/ui-music.js): solo quando la striscia si vede
     if (musicCtl) musicCtl.render(!els.suggestRow.hidden);
-    renderSections(els.sections, focusSections, now);
+    if (filterCtl) filterCtl.render(); // «Tutte» e le liste, sotto la striscia e sotto il calendario, o nella barra laterale
+    renderSections(els.sections, focusSections, now, list);
     addOrganizeButton(focusSections, now);
-    renderCompletedToday(T.completedOn(state.tasks, today), now);
-    renderEmpty(focusSections.length === 0, completed.length, agendaCount, today);
+    const doneToday = T.completedOn(mine, today);
+    renderCompletedToday(doneToday, now, list);
+    renderEmpty(focusSections.length === 0, completed.length, agendaCount, today, list && { list, done: doneToday.length });
+    if (filterCtl) {
+      const others = list ? state.tasks.filter(task => !LS.isShown(task, list)) : [];
+      filterCtl.rest('focus', LS.restText(T.summarize(others, today).openCount, list, 'per oggi'));
+    }
     // Agenda: calendario, giorno scelto, Prossimi giorni e Da pianificare (js/ui-agenda.js)
     if (agendaCtl) agendaCtl.render(now);
     // Motivazione: livello, «La tua settimana» e «I tuoi numeri» (js/ui-motivation.js), «Le tue abitudini» (js/ui-habits.js),
@@ -616,8 +671,8 @@
     }, duration + M.ms('exit'));
   }
 
-  /** Sezioni della lista di una scheda. `now` (Date) dice qual è oggi e quali ore sono già passate. */
-  function renderSections(container, sections, now) {
+  /** Sezioni della lista di una scheda. `now` (Date) dice qual è oggi e quali ore sono già passate; `only` è la lista scelta. */
+  function renderSections(container, sections, now, only) {
     const fragment = document.createDocumentFragment();
     sections.forEach(section => {
       const el = document.createElement('section');
@@ -639,7 +694,7 @@
       const list = document.createElement('ul');
       list.className = 'task-list';
       const showDate = DATED_SECTIONS.includes(section.key);
-      section.tasks.forEach(task => list.appendChild(buildTask(task, now, { showDate })));
+      section.tasks.forEach(task => list.appendChild(buildTask(task, now, { showDate, showList: !only })));
 
       el.append(header, list);
       fragment.appendChild(el);
@@ -662,15 +717,23 @@
   }
 
   /** «Completate oggi», in fondo a Focus: chiusa, con le card che ci volano dentro. */
-  function renderCompletedToday(completed, now) {
+  function renderCompletedToday(completed, now, only) {
     els.completed.hidden = completed.length === 0;
     els.completedCount.textContent = completed.length;
-    els.completedList.replaceChildren(...completed.map(task => buildTask(task, now)));
+    els.completedList.replaceChildren(...completed.map(task => buildTask(task, now, { showList: !only })));
   }
 
-  function renderEmpty(isEmpty, completedCount, agendaCount, today) {
+  /** Focus vuoto. `only`: vuota è la lista scelta ({ list, done: quante delle sue attività completate oggi }), non la giornata. */
+  function renderEmpty(isEmpty, completedCount, agendaCount, today, only) {
     els.empty.hidden = !isEmpty;
     if (!isEmpty) return;
+    if (only) {
+      const words = LS.emptyText(only.list, { done: only.done, later: agendaCount });
+      els.emptyTitle.textContent = words.title;
+      els.emptyText.textContent = words.text;
+      els.emptyAgendaLink.hidden = agendaCount === 0;
+      return;
+    }
     const allDone = completedCount > 0;
     const streak = streakOf(state.stats, today);
     const lit = P.dayTotals(state.stats, today).done > 0;
@@ -691,9 +754,10 @@
 
   /**
    * Card di un'attività, copiata dal <template> e riempita con textContent. `now` (Date): oggi, e le ore già passate.
-   * Opzioni: `showDate` aggiunge il giorno; `showTime: false` toglie l'ora (in «Con orario» dell'Agenda sta a sinistra).
+   * Opzioni: `showDate` aggiunge il giorno; `showTime: false` toglie l'ora (in «Con orario» dell'Agenda sta a sinistra);
+   * `showList: false` toglie il nome della lista, dove le card sono tutte di quella scelta (il colore della spunta resta).
    */
-  function buildTask(task, now, { showDate = false, showTime = true } = {}) {
+  function buildTask(task, now, { showDate = false, showTime = true, showList = true } = {}) {
     const today = utils.toISODate(now);
     const node = els.taskTemplate.content.firstElementChild.cloneNode(true);
     const energy = T.ENERGY[task.energy];
@@ -749,7 +813,7 @@
       dateMeta.remove();
     }
 
-    listsCtl.fillCard(node, task); // il colore e il nome della lista (P-013), solo se c'è
+    listsCtl.fillCard(node, task, showList); // il colore e il nome della lista (P-013), solo se c'è
 
     node.querySelector('.task__delete').setAttribute('aria-label', 'Elimina: ' + task.title);
     return node;
@@ -1356,10 +1420,12 @@
    * dall'Agenda, il giorno scelto nel calendario e l'inizio di uno spazio libero. `shared` è un testo condiviso da un'altra
    * app che non è una frase sola (Aura.phrase.share): i suoi campi e la sua nota. `saidAt` (ms) è quando la frase è stata
    * detta, se non è adesso: «domani» e «tra un'ora» si contano da lì (P-011, passo 11.1).
+   * Da Focus e dall'Agenda, con una lista scelta (P-013, passo 13.2), la propone; non per quello che arriva da fuori.
    */
   function openAddSheet(phrase, note, preset, shared, saidAt) {
     resetAddSheet(false);
     editingId = null;
+    if (!phrase && !shared && activeTab !== 'motivation') listsCtl.picker.load(null, shownList());
     if (saidAt) {
       phraseAt = saidAt;
       els.dateInput.min = utils.todayISO(saidAt); // «domani», detto l'altro ieri, è ieri
@@ -1904,11 +1970,14 @@
     closeSheet(els.addSheet);
     if (!saved) return;
     if (isFirst) storage.requestPersistence();
-    // Finita dove non si vede (per esempio domani, vista da Focus): l'avviso dice dove, e «Mostra» la porta in vista.
+    // Finita dove non si vede (per esempio domani, vista da Focus, o in una lista che non è quella scelta): l'avviso dice
+    // dove, e «Mostra» la porta in vista.
     const today = utils.todayISO();
     const tab = T.tabOf(task, today);
-    const visible = isVisibleIn(task, activeTab, today);
-    const added = visible ? 'Attività aggiunta' : 'Attività aggiunta in ' + TABS[tab].name + (task.date ? ' · ' + utils.formatDateLabel(task.date, today) : '');
+    const visible = isShownIn(task, activeTab, today);
+    let added = 'Attività aggiunta';
+    if (!isVisibleIn(task, activeTab, today)) added += ' in ' + TABS[tab].name + (task.date ? ' · ' + utils.formatDateLabel(task.date, today) : '');
+    else if (!visible) added += (LS.ofTask(state.lists, task) ? ' ' : ', ') + LS.placeText(state.lists, task);
     // La prima volta si dice come correggerla; poi, con un'ora e i promemoria spenti, al massimo una volta al giorno
     // l'avviso chiede «Vuoi un avviso?» (passo 4 di P-002), al posto di «Mostra». Se l'avviso l'ha chiesto lei, sempre.
     if ((!isFirst || T.leadOf(task) !== null) && offerReminder(task, added)) {
@@ -2020,22 +2089,33 @@
   }
 
   /**
-   * true se l'attività si vede adesso nella scheda `tab`. Per l'Agenda dipende anche dal giorno scelto nel calendario:
-   * un'attività di oggi, per esempio, ci si vede solo con oggi scelto (vedi Aura.agenda.isInAgenda).
+   * true se il posto dell'attività adesso è nella scheda `tab`. Per l'Agenda dipende anche dal giorno scelto nel calendario:
+   * un'attività di oggi, per esempio, ci si vede solo con oggi scelto (vedi Aura.agenda.isInAgenda). La lista scelta la
+   * guarda isShownIn().
    */
   function isVisibleIn(task, tab, today) {
     if (tab === 'agenda' && agendaCtl) return agendaCtl.isVisible(task, today);
     return T.isInTab(task, tab, today);
   }
 
+  /** true se l'attività si vede davvero nella scheda `tab`: è lì, e in Focus e nell'Agenda è nella lista scelta. */
+  function isShownIn(task, tab, today) {
+    return isVisibleIn(task, tab, today) && (tab === 'motivation' || LS.isShown(task, shownList()));
+  }
+
   /**
    * « · ora in Agenda» per l'avviso di un'attività spostata (per esempio a domani, da Focus), quando è finita in un'altra
    * scheda e da qui non si vede; altrimenti niente. Una rimasta nella sua scheda non si è spostata, anche se la modifica
-   * parte da un'altra («Le tue abitudini», «Torna: …» in Agenda).
+   * parte da un'altra («Le tue abitudini», «Torna: …» in Agenda). Con una lista scelta, « · ora in «Casa»» o « · ora senza
+   * lista» se la modifica l'ha tolta da quella.
    */
   function nowIn(previous, task, today) {
-    if (!task || isVisibleIn(task, activeTab, today) || T.tabOf(task, today) === T.tabOf(previous, today)) return '';
-    return ' · ora in ' + TABS[T.tabOf(task, today)].name;
+    if (!task) return '';
+    if (!isVisibleIn(task, activeTab, today)) {
+      return T.tabOf(task, today) === T.tabOf(previous, today) ? '' : ' · ora in ' + TABS[T.tabOf(task, today)].name;
+    }
+    const left = isShownIn(previous, activeTab, today) && !isShownIn(task, activeTab, today);
+    return left ? ' · ora ' + LS.placeText(state.lists, task) : '';
   }
 
   /** La card di un'attività nella scheda attiva (la stessa attività può avere una card anche in un'altra scheda). */
@@ -2957,13 +3037,15 @@
   /**
    * Da «Mostra», da «Cerca» o dalla notifica (con showReminder): apre la scheda in cui l'attività si vede, la evidenzia e
    * la porta in vista. Se si vede già nella scheda aperta resta lì; altrimenti in ritardo, oggi e senza data → Focus;
-   * un giorno futuro → Agenda (sul computer, con «Settimana», alla sua settimana); completata → Motivazione.
+   * un giorno futuro → Agenda (sul computer, con «Settimana», alla sua settimana); completata → Motivazione. Se è scelta una
+   * lista in cui non c'è, Focus e Agenda tornano a «Tutte».
    */
   function showTask(id) {
     const task = id ? state.tasks.find(item => item.id === id) : null;
     if (!task) return;
     const today = utils.todayISO();
     if (!isVisibleIn(task, activeTab, today)) showTab(T.tabOf(task, today), { animate: false });
+    if (activeTab !== 'motivation') showListOf(task);
     if (activeTab === 'agenda' && agendaCtl) agendaCtl.aimAt(task);
     highlightId = task.id;
     if (activeTab === 'motivation' && historyCtl) historyCtl.openTo(task.id); // «Completate» si apre sul suo giorno
@@ -2980,8 +3062,15 @@
     if (task) showTask(task.id);
   }
 
-  /** Dalla notifica del buongiorno (`?open=today` o messaggio `open-day`): la giornata, cioè la scheda Focus dall'inizio. */
+  /**
+   * Dalla notifica del buongiorno (`?open=today` o messaggio `open-day`): la giornata, cioè la scheda Focus dall'inizio, con
+   * tutte le liste, perché la notifica le conta tutte.
+   */
   function showDay() {
+    if (shownList()) {
+      setPrefs({ onlyList: null });
+      render();
+    }
     showTab('focus');
     window.scrollTo(0, 0);
   }
@@ -3477,12 +3566,26 @@
     setupSheet,
     setAutofocus,
     showPart,
-    fold: listFold
+    fold: listFold,
+    onMade: id => filterCtl.focus(id) // «Nuova lista» della barra laterale: il fuoco va sulla sua riga
+  });
+  // Una lista alla volta (P-013, passo 13.2): «Tutte» e le liste sotto la striscia di Focus e sotto il calendario; sul
+  // computer nella barra laterale. La lista scelta la leggono anche l'Agenda, «Cosa faccio adesso?» e la striscia.
+  filterCtl = ListFilterUI.init({
+    getState: () => state,
+    shown: shownList,
+    filters: () => activeTab !== 'motivation',
+    isWide: () => computerCtl.isWide(),
+    choose: chooseList,
+    showAll: showAllLists,
+    newList: () => listsCtl.openList(null),
+    openLists: () => listsCtl.open()
   });
   // I fogli «Cosa faccio adesso?»/«Aura», Focus e «Assistente» si preparano prima del primo disegno: la striscia la
   // scrive js/ui-assistant.js. Nessuna richiesta di rete qui: la proposta dell'IA parte dopo il caricamento.
   focusCtl = FocusUI.init({
     getState: () => state,
+    shownList,
     commit,
     completeTask,
     openSheet,
@@ -3508,6 +3611,7 @@
   assistantCtl = AssistantUI.init({
     focusCtl,
     getState: () => state,
+    shownList,
     commit,
     completeTask,
     onDelete,
@@ -3627,8 +3731,11 @@
     }),
     onInstallChange: () => { if (settingsCtl) settingsCtl.sync(); }, // la riga «Aura sul computer»
     // «La tua giornata» compare o sparisce; l'Agenda passa dalla disposizione del telefono a quella del computer (con
-    // «Mese | Settimana») e viceversa
-    onWide: () => { if (agendaCtl) agendaCtl.render(new Date()); },
+    // «Mese | Settimana») e viceversa; le liste, dalla riga del telefono alla barra laterale e viceversa
+    onWide: () => {
+      if (agendaCtl) agendaCtl.render(new Date());
+      if (filterCtl) filterCtl.render();
+    },
     // Le scorciatoie da tastiera
     getPrefs: () => prefs,
     setPrefs,
@@ -3707,6 +3814,7 @@
   // card come «Mostra».
   searchCtl = SearchUI.init({
     getTasks: () => state.tasks,
+    getLists: () => state.lists,
     showTask,
     focusCard: focusFound,
     hasScreenKeyboard: () => !finePointer.matches,
@@ -3718,6 +3826,8 @@
 
   agendaCtl = AgendaUI.init({
     getState: () => state,
+    shownList,
+    showRest: text => filterCtl.rest('agenda', text),
     organizeButton: (day, now, options) => organizeCtl.button(day, now, options), // «Organizza» accanto a «In giornata» (P-008, passo 8.1)
     commit,
     buildTask,

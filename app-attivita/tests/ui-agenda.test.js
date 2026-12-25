@@ -1,8 +1,9 @@
 /*
- * Test dell'Agenda nella pagina (js/ui-agenda.js e js/ui-drag.js, P-007 passi 7.1 e 7.2, P-012 passo 12.4; specifica in
- * docs/tre-modalita.md e docs/computer.md): gli spazi liberi, «Prossimi giorni» diviso per giorno e «Da pianificare»; sul
- * computer «La tua giornata» accanto alla lista di Focus, con le ore di oggi disegnate come nell'Agenda, «Mese | Settimana»
- * e la settimana su sette colonne; trascinare una card con il mouse. Con una scheda Agenda finta che ha
+ * Test dell'Agenda nella pagina (js/ui-agenda.js e js/ui-drag.js, P-007 passi 7.1 e 7.2, P-012 passo 12.4, P-013 passo
+ * 13.2; specifica in docs/tre-modalita.md, docs/computer.md e docs/liste.md): gli spazi liberi, «Prossimi giorni» diviso per
+ * giorno e «Da pianificare»; sul computer «La tua giornata» accanto alla lista di Focus, con le ore di oggi disegnate come
+ * nell'Agenda, «Mese | Settimana» e la settimana su sette colonne; trascinare una card con il mouse, su un giorno o su una
+ * lista della barra laterale; una lista alla volta. Con una scheda Agenda finta che ha
  * gli stessi id di quella vera e con le card finte al posto di quelle di app.js. La finestra larga è finta anche lei
  * (`isWide`, `wideLayout`): la pagina dei test non è larga 1200 px. Per trascinare la scheda finta sta sullo schermo, con
  * qualche regola di stile sua al posto di css/pc.css, perché il mouse finto trovi le card e i giorni (elementFromPoint).
@@ -11,7 +12,10 @@
   'use strict';
 
   const { test, assert, assertEqual } = window.AuraTest;
-  const { agendaUI: UI, agenda: A, utils } = window.Aura;
+  const { agendaUI: UI, agenda: A, lists: L, utils } = window.Aura;
+
+  const CASA = { id: 'casa', name: 'Casa', color: 'orange', createdAt: 1 };
+  const LAVORO = { id: 'lavoro', name: 'Lavoro', color: 'blue', createdAt: 2 };
 
   const IDS = [
     'cal-month', 'cal-today', 'cal-prev', 'cal-next', 'cal-grid', 'cal-handle', 'cal-handle-text',
@@ -61,6 +65,9 @@
     const main = document.createElement('main');
     main.id = 'main';
     const focus = document.createElement('section');
+    const sections = document.createElement('div'); // la lista di Focus
+    sections.id = 'sections';
+    focus.appendChild(sections);
     const side = document.createElement('section');
     side.id = 'day-side';
     side.hidden = true;
@@ -103,16 +110,23 @@
     if (visible) focus.style.display = 'none'; // per trascinare basta l'Agenda, tutta sullo schermo
     tab.append(bar, week, left, day, upcoming, unplanned);
     main.append(focus, tab);
-    box.appendChild(main);
+    // Le liste della barra laterale, fuori da «main» come quelle vere: una riga per lista (js/ui-list-filter.js)
+    const lists = document.createElement('div');
+    lists.id = 'liste-finte';
+    box.append(main, lists);
     document.body.appendChild(box);
     return { box, side };
   }
 
-  /** Al posto di buildTask di app.js: una card con le stesse classi che ui-agenda.js cerca dentro. */
-  function buildTask(item) {
+  /**
+   * Al posto di buildTask di app.js: una card con le stesse classi che ui-agenda.js cerca dentro. `data-named` dice se il
+   * nome della lista si vedrebbe.
+   */
+  function buildTask(item, now, { showList = true } = {}) {
     const li = document.createElement('li');
     li.className = 'task';
     li.dataset.id = item.id;
+    li.dataset.named = String(showList);
     li.dataset.flip = 'task:' + item.id;
     const body = document.createElement('div');
     body.className = 'task__body';
@@ -132,9 +146,11 @@
    */
   function start({ visible = false, prefs = {} } = {}) {
     const { box, side } = fixture(visible);
-    const app = { tasks: [], wide: true, added: [], edited: [], toasts: [], commits: 0, saved: true, prefs: { agendaView: 'month', agendaWideView: 'month', ...prefs } };
+    const app = { tasks: [], lists: [], list: null, rest: null, wide: true, added: [], edited: [], toasts: [], commits: 0, saved: true, prefs: { agendaView: 'month', agendaWideView: 'month', ...prefs } };
     const ui = UI.init({
-      getState: () => ({ tasks: app.tasks, lists: app.lists || [] }),
+      getState: () => ({ tasks: app.tasks, lists: app.lists }),
+      shownList: () => app.list,                  // la lista scelta (P-013, passo 13.2)
+      showRest: text => { app.rest = text; },     // la riga che dice quante attività restano fuori
       commit: next => {
         if (!app.saved) return false;
         app.tasks = next;
@@ -869,4 +885,167 @@
     assertEqual(app.tasks[0].date, today);
     assertEqual(app.toasts.length, 1);
   }, { visible: true, prefs: { agendaWideView: 'month' } });
+
+  /* ---------- Una lista alla volta (P-013, passo 13.2) ---------- */
+
+  const cards = (el, id) => Array.from(el(id).querySelectorAll('.task'), card => card.dataset.id);
+
+  /** Oggi due attività con l'ora che si sovrappongono, di due liste, e una senza lista; domani e senza giorno, una per lista. */
+  function twoLists(today) {
+    const tomorrow = utils.addDays(today, 1);
+    return [
+      task('r', 'Riunione', { date: today, time: '09:00', duration: 90, list: 'lavoro' }),
+      task('b', 'Bucato', { date: today, time: '10:00', duration: 30, list: 'casa' }),
+      task('p', 'Palestra', { date: today, time: '18:00', duration: 60 }),
+      task('s', 'Spesa', { date: today }),
+      task('c', 'Cena', { date: tomorrow, list: 'casa' }),
+      task('v', 'Viaggio', { date: tomorrow, list: 'lavoro' }),
+      task('l', 'Lampadina', { list: 'casa' }),
+      task('o', 'Offerta', { list: 'lavoro' })
+    ];
+  }
+
+  monthTest('con una lista scelta si vedono solo le sue attività, e in fondo al giorno si dice quante restano fuori', false, async ({ ui, app, el }) => {
+    const now = todayAt(8);
+    const today = utils.toISODate(now);
+    const seen = () => ['agenda-day-body', 'agenda-upcoming-list', 'agenda-unplanned-list'].map(id => cards(el, id));
+    const dayLabel = () => el('cal-grid').querySelector('.cal__day.is-selected').getAttribute('aria-label');
+    app.lists = [CASA, LAVORO];
+    app.tasks = twoLists(today);
+    ui.render(now);
+    assertEqual(seen(), [['s', 'r', 'b', 'p'], ['c', 'v'], ['l', 'o']]);
+    assertEqual([app.rest, el('agenda-day-info').textContent], ['', '4 attività · 3 h 30 min']);
+    assert(el('agenda-day-body').querySelector('.sched__free') && el('agenda-day-body').querySelector('.task').dataset.named === 'true');
+    app.list = CASA;
+    ui.render(now);
+    assertEqual(seen(), [['b'], ['c'], ['l']]);
+    assertEqual([app.rest, el('agenda-day-info').textContent], ['Altre 3 attività di oggi non sono in «Casa»', '1 attività · 30 min']);
+    assert(dayLabel().endsWith('oggi, 1 attività'), dayLabel());
+    assert(!el('agenda-day-body').querySelector('.sched__free'), 'un\'ora occupata da un\'altra lista non è libera: nessuno spazio libero');
+    assertEqual(el('agenda-day-body').querySelector('.task__note').textContent, 'Si sovrappone a «Riunione»', 'che qui non si vede');
+    assert(Array.from(el('tab-agenda').querySelectorAll('.task')).every(card => card.dataset.named === 'false'), 'il nome della lista non si ripete su ogni card');
+    // Un giorno senza attività di questa lista: non si dice libero, e «Organizza» non c'è
+    app.organize = () => document.createElement('button');
+    app.tasks = app.tasks.filter(item => item.id !== 'b');
+    ui.render(now);
+    assertEqual(el('agenda-day-body').textContent, 'Niente in «Casa» per oggi.');
+    assertEqual(el('agenda-day-body').querySelectorAll('button').length, 0);
+    el('cal-grid').querySelector('.is-selected').focus();
+    ui.step(1);
+    assertEqual([cards(el, 'agenda-day-body'), app.rest], [['c'], 'Un\'altra attività di questo giorno non è in «Casa»']);
+  });
+
+  monthTest('con una lista scelta «La tua giornata» resta intera, e ogni minuto si aggiornano tutte e due', true, async ({ ui, app, el }) => {
+    const now = todayAt(9, 30);
+    app.lists = [CASA, LAVORO];
+    app.tasks = twoLists(utils.toISODate(now));
+    app.list = CASA;
+    ui.render(now);
+    assertEqual([cards(el, 'agenda-day-body'), cards(el, 'day-side-body')], [['b'], ['r', 'b', 'p']]);
+    assert(Array.from(el('day-side-body').querySelectorAll('.task')).every(card => card.dataset.named === 'true'), 'qui le liste ci sono tutte, con il nome');
+    const kinds = id => Array.from(el(id).querySelector('.sched').children, row => row.className.replace('sched__', ''));
+    const before = [kinds('agenda-day-body'), kinds('day-side-body')];
+    const nodes = [el('agenda-day-body').firstElementChild, el('day-side-body').firstElementChild];
+    ui.tick(todayAt(9, 31));
+    assert(el('agenda-day-body').firstElementChild === nodes[0] && el('day-side-body').firstElementChild === nodes[1], 'un minuto dopo si muove solo la linea dell\'ora');
+    ui.tick(todayAt(11));
+    assertEqual([before[0], kinds('agenda-day-body')], [['now', 'row'], ['row', 'now']], 'la linea dopo il bucato');
+    assertEqual([before[1].indexOf('now'), kinds('day-side-body').indexOf('now')], [1, 2], 'e dopo la riunione e il bucato');
+  });
+
+  weekTest('con una lista scelta le colonne hanno solo le sue attività, senza il nome, e un giorno senza non si dice libero', async ({ ui, app, el }) => {
+    const now = todayAt(8);
+    const today = utils.toISODate(now);
+    app.lists = [CASA, LAVORO];
+    app.tasks = twoLists(today).filter(item => item.date !== utils.addDays(today, 1));
+    const names = () => Array.from(el('tab-agenda').querySelectorAll('.wk-card__list'), node => node.textContent);
+    const info = () => Array.from(el('wk').querySelectorAll('.wk-col'), col => col.querySelector('.wk-col__info').textContent);
+    ui.render(now);
+    assertEqual([titlesIn(columnOf(el, today)), app.rest], [['Spesa', 'Riunione', 'Bucato', 'Palestra'], '']);
+    assertEqual(names(), ['Lavoro', 'Casa', 'Casa', 'Lavoro']);
+    assert(info().some(text => text === 'Libero') || today === utils.addDays(A.mondayOf(today), 6), info().join(' | '));
+    app.list = LAVORO;
+    ui.render(now);
+    assertEqual([titlesIn(columnOf(el, today)), titlesIn(el('agenda-unplanned')), names()], [['Riunione'], ['Offerta'], []]);
+    assert(!info().includes('Libero'), info().join(' | '));
+    assertEqual(app.rest, 'Altre 3 attività di questa settimana non sono in «Lavoro»');
+  });
+
+  /** Le liste della barra laterale, sotto la scheda finta: un clic non serve, ci si lascia solo una card. */
+  function sideLists(el, lists) {
+    el('liste-finte').replaceChildren(...lists.map(list => {
+      const row = document.createElement('button');
+      row.type = 'button';
+      row.dataset.dropList = list.id;
+      row.textContent = list.name;
+      row.style.cssText = 'width: 60px; height: 20px; padding: 0;';
+      return row;
+    }));
+    // In alto a destra, dove la settimana non arriva
+    el('liste-finte').style.cssText = 'position: absolute; top: 0; right: 0; width: 60px;';
+    el('tab-agenda').style.marginRight = '70px';
+    return id => Array.from(el('liste-finte').children).find(row => row.dataset.dropList === id);
+  }
+
+  weekTest('una card portata su una lista della barra laterale ci va, e «Annulla» la rimette dov\'era', async page => {
+    const { ui, app, el } = page;
+    const { monday } = nextWeek(page);
+    app.lists = [CASA, LAVORO];
+    app.tasks = app.tasks.map(item => (item.id === 'a' ? { ...item, list: 'casa' } : item));
+    ui.render(new Date());
+    const row = sideLists(el, app.lists);
+    const before = app.tasks.find(item => item.id === 'a');
+    const read = id => app.tasks.find(item => item.id === id);
+    let lit = null;
+    let aside = null;
+    dragTo(cardOf(columnOf(el, monday), 'a'), row('lavoro'), {
+      clickOn: row('lavoro'),
+      during: () => {
+        lit = row('lavoro').classList.contains('is-drop');
+        aside = document.querySelector('.drag-chip > div').style.transform;
+      }
+    });
+    assert(lit && !row('lavoro').classList.contains('is-drop'), 'la lista si accende solo mentre la card è sopra');
+    assert(/^translate\(/.test(aside), 'la card va di lato, e il nome della lista si legge: ' + aside);
+    assertEqual(read('a'), { ...before, list: 'lavoro' }, 'cambia solo la lista');
+    assertEqual([app.commits, app.toasts.map(toast => [toast.message, toast.action])], [1, [['Messa in «Lavoro»', 'Annulla']]]);
+    app.toasts[0].onAction();
+    assertEqual(read('a'), before);
+    // Senza lista, e una che si ripete: anche loro
+    dragTo(cardOf(columnOf(el, monday), 'r'), row('casa'));
+    dragTo(cardOf(el('agenda-unplanned-list'), 'p'), row('casa'));
+    assertEqual([read('r').list, read('p').list], ['casa', 'casa']);
+    app.toasts[2].onAction();
+    assert(!('list' in read('p')), '«Annulla» toglie il campo, com\'era');
+    // «Annulla» non tocca una lista cambiata dopo, da un'altra parte
+    app.tasks = app.tasks.map(item => (item.id === 'r' ? { ...item, list: 'lavoro' } : item));
+    const commits = app.commits;
+    app.toasts[1].onAction();
+    assertEqual([read('r').list, app.commits], ['lavoro', commits]);
+    // Sulla lista che ha già: torna al suo posto, senza un avviso
+    dragTo(cardOf(columnOf(el, monday), 'a'), row('casa'));
+    assertEqual([app.commits, app.toasts.length], [commits, 3]);
+  }, { visible: true });
+
+  weekTest('verso una lista si trascina anche da Focus e da «La tua giornata»; senza liste, da lì, niente', async page => {
+    const { ui, app, el } = page;
+    const now = new Date();
+    app.tasks = [task('s', 'Spesa', { date: utils.toISODate(now) })];
+    app.lists = [LAVORO];
+    ui.render(now);
+    const row = sideLists(el, app.lists);
+    const focus = el('sections').parentElement;
+    focus.style.cssText = 'display: block; width: 300px;';
+    el('sections').replaceChildren(buildTask(app.tasks[0], now));
+    const card = () => el('sections').querySelector('.task');
+    app.lists = [];
+    dragTo(card(), row('lavoro'));
+    assert(!document.querySelector('.drag-chip') && !('list' in app.tasks[0]), 'senza liste in Focus non si trascina');
+    app.lists = [LAVORO];
+    // Su un giorno della settimana da Focus non si può: quella scheda non si vede. Sulla lista sì
+    let found = null;
+    dragTo(card(), row('lavoro'), { during: () => { found = card().classList.contains('is-drag-source'); } });
+    assert(found, 'parte dalla card di Focus');
+    assertEqual([app.tasks[0].list, app.toasts[0].message], ['lavoro', 'Messa in «Lavoro»']);
+  }, { visible: true });
 })();

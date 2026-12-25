@@ -10,7 +10,7 @@
 (function (Aura) {
   'use strict';
 
-  const { utils, tasks: T, repeat: R } = Aura;
+  const { utils, tasks: T, lists: L, repeat: R } = Aura;
 
   /**
    * Scelte e soglie dell'Agenda. `views`: viste del calendario, salvate in prefs.agendaView (la prima è quella di partenza);
@@ -221,8 +221,11 @@
    * Orari in minuti dalla mezzanotte: un'attività può finire dopo la mezzanotte (end oltre 1440) e allora dopo di lei non
    * c'è spazio libero. Oggi gli spazi liberi contano da adesso, arrotondato ai 5 minuti dopo.
    * Un giorno passato ha solo le attività: niente spazi liberi, linea dell'ora o sovrapposizioni.
+   * Con una lista scelta (`list`; P-013, passo 13.2) `timed` ha sempre tutte le attività del giorno, ma le righe sono solo
+   * le sue, senza spazi liberi: un'ora occupata da un'altra lista non è libera. Una sovrapposizione con un'attività che non
+   * si vede si dice sempre, anche su quella delle due che comincia prima.
    */
-  function schedule(timed, day, now) {
+  function schedule(timed, day, now, list = null) {
     const today = utils.toISODate(now);
     const past = day < today;
     const isToday = day === today;
@@ -230,23 +233,28 @@
     const freeFrom = Math.ceil(nowAt / AGENDA.nowStep) * AGENDA.nowStep;
     const rows = [];
     let nowPlaced = !isToday;
-    let latest = null; // tra le attività già in elenco, quella che finisce più tardi: { end, title }
-    timed.forEach(task => {
+    let latest = null; // tra le attività già viste, quella che finisce più tardi: { end, title }
+    timed.forEach((task, index) => {
       const start = toMinutes(task.time);
       const end = start + task.duration;
+      const shown = L.isShown(task, list);
       if (past) {
-        rows.push({ kind: 'task', task, start, end, overlap: null });
+        if (shown) rows.push({ kind: 'task', task, start, end, overlap: null });
         return;
       }
       if (!nowPlaced && start > nowAt) {
         rows.push({ kind: 'now', at: nowAt });
         nowPlaced = true;
       }
-      if (latest) {
+      if (latest && !list) {
         const from = isToday ? Math.max(latest.end, freeFrom) : latest.end;
         if (start - from >= AGENDA.minFree) rows.push({ kind: 'free', from, to: start });
       }
-      rows.push({ kind: 'task', task, start, end, overlap: latest && start < latest.end ? latest.title : null });
+      if (shown) {
+        const before = latest && start < latest.end ? latest.title : null;
+        const hidden = before ? null : timed.slice(index + 1).find(other => !L.isShown(other, list) && toMinutes(other.time) < end);
+        rows.push({ kind: 'task', task, start, end, overlap: before || (hidden ? hidden.title : null) });
+      }
       if (!latest || end > latest.end) latest = { end, title: task.title };
     });
     if (!nowPlaced) rows.push({ kind: 'now', at: nowAt });
@@ -428,21 +436,26 @@
     return diff === 0 ? 'oggi' : diff === 1 ? 'domani' : longLabel(day, today);
   }
 
-  /** Un giorno vuoto: libero, con l'invito ad aggiungere qualcosa; un giorno passato non ha inviti. */
-  function emptyText(day, today) {
+  /**
+   * Un giorno vuoto: libero, con l'invito ad aggiungere qualcosa; un giorno passato non ha inviti. Con una lista scelta è
+   * vuota la lista, e il giorno può non essere libero: "Niente in «Lavoro» per domani."
+   */
+  function emptyText(day, today, list = null) {
+    if (list) return 'Niente in «' + list.name + '» ' + (day < today ? 'in questo giorno' : 'per ' + dayWords(day, today)) + '.';
     if (day < today) return 'Nessuna attività in questo giorno.';
     return 'Giornata libera. Con «Nuova\u00a0attività» aggiungi qualcosa per ' + dayWords(day, today) + '.'; // il nome del pulsante non va a capo
   }
 
   /**
    * Quello che il lettore di schermo dice di un giorno del calendario: "Giovedì 19 novembre, oggi, 3 attività", e
-   * "…, libero, torna un'attività che si ripete" nei giorni in cui ne torna qualcuna.
+   * "…, libero, torna un'attività che si ripete" nei giorni in cui ne torna qualcuna. Con una lista scelta (`list`) un giorno
+   * senza le sue attività non si dice libero.
    */
-  function cellLabel(cell, today) {
+  function cellLabel(cell, today, list = null) {
     const parts = [utils.capitalize(longLabel(cell.date, today))];
     if (cell.isToday) parts.push('oggi');
     if (cell.count) parts.push(cell.count + ' attività' + (cell.isPast ? ' in ritardo' : ''));
-    else parts.push(cell.isPast ? 'nessuna attività' : 'libero');
+    else parts.push(cell.isPast || list ? 'nessuna attività' : 'libero');
     if (cell.returns) parts.push(cell.returns === 1 ? 'torna un\'attività che si ripete' : 'tornano ' + cell.returns + ' attività che si ripetono');
     return parts.join(', ');
   }
@@ -477,13 +490,14 @@
 
   /**
    * Le attività di oggi senza ora, in cima a «La tua giornata» (P-012, passo 12.4): lì sono una riga sola, perché le card
-   * sono già nella lista accanto. { title: "5 attività senza ora", text: "3 h 40 min · qui accanto" }. Senza
-   * nessuna, ma con attività in ritardo che «Organizza» può mettere in fila oggi (`late`), dice quello; altrimenti null.
+   * sono già nella lista accanto. { title: "5 attività senza ora", text: "3 h 40 min · qui accanto" }. Con una lista scelta
+   * (`list`; P-013, passo 13.2) accanto ci sono solo le sue, e «qui accanto» non si dice. Senza nessuna, ma con attività in
+   * ritardo che «Organizza» può mettere in fila oggi (`late`), dice quello; altrimenti null.
    */
-  function looseText(day, late = false) {
+  function looseText(day, late = false, list = null) {
     const open = day.untimed.filter(task => !task.done);
     if (open.length) {
-      return { title: open.length + ' attività senza ora', text: utils.formatDuration(T.totalMinutes(open)) + ' · qui accanto' };
+      return { title: open.length + ' attività senza ora', text: utils.formatDuration(T.totalMinutes(open)) + (list ? '' : ' · qui accanto') };
     }
     return late ? { title: 'Qualcosa è in ritardo', text: 'Con «Organizza» trova posto oggi' } : null;
   }
@@ -537,10 +551,23 @@
    */
   const joinTight = parts => parts.map(part => part.replace(/ /g, '\u00a0')).join('\u00a0· ');
 
-  /** La riga sotto il nome del giorno: i numeri del giorno (dayInfo()), oppure "Libero" ("Nessuna attività" se è passato). */
-  function columnInfo(info, day, today) {
+  /**
+   * La riga sotto il nome del giorno: i numeri del giorno (dayInfo()), oppure "Libero" ("Nessuna attività" se è passato, o se
+   * con una lista scelta sono solo le sue a mancare).
+   */
+  function columnInfo(info, day, today, list = null) {
     const text = dayInfo(info);
-    return text ? joinTight(text.split(' · ')) : day < today ? 'Nessuna attività' : 'Libero';
+    return text ? joinTight(text.split(' · ')) : day < today || list ? 'Nessuna attività' : 'Libero';
+  }
+
+  /** Quante attività di questi giorni non si vedono, con una lista scelta: quelle di dayTasks() fuori da lei. */
+  function outside(tasks, days, today, list) {
+    if (!list) return 0;
+    const others = tasks.filter(task => !L.isShown(task, list));
+    return days.reduce((sum, day) => {
+      const { untimed, timed } = dayTasks(others, day, today);
+      return sum + untimed.length + timed.length;
+    }, 0);
   }
 
   /** «Aggiungi» in fondo a una colonna, per il lettore di schermo: "Aggiungi un'attività per venerdì 11 dicembre". */
@@ -636,6 +663,7 @@
     nextName,
     columnLabel,
     columnInfo,
+    outside,
     addLabel,
     weekCard,
     moveText,

@@ -253,4 +253,40 @@
     assertEqual(S.countNow(list, TODAY, MORNING), 2);
     assertEqual(S.countNow(list, TODAY, at(16, 30)), 3, 'all\'ora giusta conta anche quella con l\'orario');
   });
+
+  /* ---------- Con una lista scelta (P-013, passo 13.2) ---------- */
+
+  const LAVORO = { id: 'lavoro', name: 'Lavoro', color: 'blue', createdAt: 1 };
+
+  test('suggest con una lista scelta: propone le sue attività, e di un\'altra solo quella al suo momento', () => {
+    const list = [
+      make({ id: 'ritardo', date: '2026-11-09' }), make({ id: 'mio', list: 'lavoro' }), make({ id: 'mio2', list: 'lavoro', duration: 10 }),
+      make({ id: 'riunione', date: TODAY, time: '09:10', duration: 60, energy: 'high' })
+    ];
+    assertEqual(ids(run(list.slice(0, 3), { list: LAVORO })), ['mio', 'mio2'], 'quella in ritardo sta in un\'altra lista');
+    assertEqual(ids(run(list, { list: LAVORO })), ['riunione', 'mio2', 'mio'], 'un impegno che comincia tra 10 minuti non aspetta, e poi quella che ci sta prima');
+    assertEqual(ids(run(list.slice(0, 3))), ['ritardo', 'mio', 'mio2'], 'senza, come sempre');
+    assertEqual(S.candidates(list, { today: TODAY, now: MORNING, list: LAVORO }).map(task => task.id), ['mio', 'mio2', 'riunione']);
+  });
+
+  test('suggest con una lista scelta: il tempo lo accorcia un impegno di qualunque lista', () => {
+    const list = [make({ id: 'mio', list: 'lavoro', duration: 60 }), make({ id: 'corto', list: 'lavoro', duration: 15 }), make({ id: 'dentista', date: TODAY, time: '09:30' })];
+    const result = run(list, { minutes: 60, list: LAVORO });
+    assertEqual([ids(result), result.best.reason], [['corto', 'mio'], 'Non ha una data e ci sta prima delle 09:30']);
+    assertEqual(S.aheadText(list, TODAY, MORNING), 'Alle 09:30 hai «Prova»');
+  });
+
+  test('suggest con una lista scelta: senza proposte, il perché riguarda solo lei', () => {
+    const others = [make({ id: 'altra', duration: 10 })];
+    assertEqual(run(others, { list: LAVORO }), { best: null, alternatives: [], fallback: { kind: 'rest', task: null } }, 'in questa lista non c\'è niente');
+    const long = run(others.concat(make({ id: 'lunga', list: 'lavoro', duration: 90 })), { minutes: 30, list: LAVORO });
+    assertEqual([long.fallback.kind, long.fallback.task.id, long.fallback.minutes], ['more-time', 'lunga', 90]);
+    assertEqual(run(others.concat(make({ id: 'vista', list: 'lavoro' })), { list: LAVORO, exclude: ['vista'] }).fallback, { kind: 'exhausted' });
+  });
+
+  test('suggest.stillGood con una lista scelta: la proposta dell\'IA vale solo se è sua', () => {
+    const list = [make({ id: 'mia', list: 'lavoro' }), make({ id: 'altra' })];
+    const good = (id, options) => { const task = S.stillGood(list, id, { minutes: 30, energy: 'medium', today: TODAY, now: MORNING, ...options }); return task ? task.id : null; };
+    assertEqual([good('mia', { list: LAVORO }), good('altra', { list: LAVORO }), good('altra')], ['mia', null, 'altra']);
+  });
 })();

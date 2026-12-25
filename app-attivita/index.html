@@ -87,6 +87,7 @@
   <script src="js/ui-steps.js" defer></script>
   <script src="js/ui-folds.js" defer></script>
   <script src="js/ui-lists.js" defer></script>
+  <script src="js/ui-list-filter.js" defer></script>
   <script src="js/ui-search.js" defer></script>
   <script src="js/app.js" defer></script>
 </head>
@@ -356,6 +357,10 @@
         <ul class="music__list" id="music-list" data-flip="music-list"></ul>
       </section>
 
+      <!-- Una lista alla volta (P-013, passo 13.2; js/ui-list-filter.js, specifica in docs/liste.md): «Tutte» e le liste con
+           qualcosa da fare, da scorrere di lato. Sul computer stanno nella barra laterale (#side-lists). Senza liste non c'è -->
+      <div class="only-row" id="focus-lists" role="group" aria-label="Quale lista mostrare" data-flip="focus-lists" hidden></div>
+
       <div id="sections"></div>
 
       <section class="empty" id="empty-state" data-flip="empty" hidden>
@@ -365,6 +370,9 @@
         <p class="empty__text" id="empty-text">Apri «Nuova attività» e scrivi come parli: «dentista domani alle 15».</p>
         <button class="link-btn" id="empty-agenda-link" type="button" hidden>Apri l'Agenda</button>
       </section>
+
+      <!-- Con una lista scelta: quante attività di oggi restano fuori -->
+      <p class="only-rest" id="focus-rest" data-flip="focus-rest" hidden><span></span> <button class="link-btn" type="button">Mostra tutte</button></p>
 
       <details class="completed" id="completed" hidden>
         <summary class="completed__summary" data-flip="completed">
@@ -440,6 +448,9 @@
         </div>
       </div>
 
+      <!-- Una lista alla volta, come in Focus: qui conta anche per i puntini del calendario -->
+      <div class="only-row" id="agenda-lists" role="group" aria-label="Quale lista mostrare" data-flip="agenda-lists" hidden></div>
+
       <section class="section day" id="agenda-day" aria-labelledby="agenda-day-title" data-flip="agenda-day">
         <div class="section__header">
           <h2 class="section__title day__title" id="agenda-day-title"></h2>
@@ -447,6 +458,9 @@
         </div>
         <div id="agenda-day-body"></div>
       </section>
+
+      <!-- Con una lista scelta: quante attività di quel giorno (o della settimana, sul computer) restano fuori -->
+      <p class="only-rest" id="agenda-rest" data-flip="agenda-rest" hidden><span></span> <button class="link-btn" type="button">Mostra tutte</button></p>
 
       <section class="section" id="agenda-upcoming" aria-labelledby="agenda-upcoming-title" data-flip="agenda-upcoming" hidden>
         <div class="section__header">
@@ -669,23 +683,39 @@
     <span>Nuova attività</span>
   </button>
 
-  <!-- In fondo alla barra laterale, sul computer (P-007, passi 7.1 e 7.3): l'account con la sincronizzazione, che apre il
-       foglio «Account», e «Scorciatoie», che apre il foglio «Scorciatoie da tastiera» (js/ui-computer.js). Accanto, il «?»
-       che lo apre dalla tastiera, oppure «Spente». Sotto i 1200 px non si vede (css/style.css). -->
-  <div class="side-foot" id="side-foot">
-    <button class="side-account" id="side-account" type="button" aria-haspopup="dialog">
-      <span class="side-account__dot" id="side-account-dot" data-tone="off" aria-hidden="true"></span>
-      <span class="side-account__text">
-        <span class="side-account__name">Account</span>
-        <span class="side-account__state" id="side-account-state">Accedi per sincronizzare</span>
-      </span>
-    </button>
-    <button class="side-keys" id="side-keys" type="button" aria-haspopup="dialog">
-      <svg class="icon" aria-hidden="true" focusable="false"><use href="#i-keyboard"></use></svg>
-      <span class="side-keys__text">Scorciatoie</span>
-      <kbd class="key" id="side-keys-hint" aria-hidden="true">?</kbd>
-      <span class="side-keys__off" id="side-keys-off" hidden>Spente</span>
-    </button>
+  <!-- Il resto della barra laterale, sul computer. Sotto i 1200 px non si vede (css/style.css). -->
+  <div class="side-rest">
+    <!-- Le liste (P-013, passo 13.2; js/ui-list-filter.js): un clic mostra solo le sue attività, in Focus e nell'Agenda, e con il
+         mouse ci si porta un'attività (js/ui-drag.js). «Modifica» apre il foglio «Le tue liste». Senza liste non c'è. -->
+    <section class="side-lists" id="side-lists" aria-labelledby="side-lists-title" hidden>
+      <div class="side-lists__head">
+        <h2 class="side-lists__title" id="side-lists-title">Liste</h2>
+        <button class="side-lists__edit" id="side-lists-edit" type="button" aria-haspopup="dialog" aria-label="Modifica le tue liste">Modifica</button>
+      </div>
+      <div class="side-lists__rows" id="side-lists-rows" role="group" aria-label="Quale lista mostrare"></div>
+      <button class="side-list side-list--add" id="side-lists-add" type="button" aria-haspopup="dialog">
+        <svg class="icon" aria-hidden="true" focusable="false"><use href="#i-plus"></use></svg>
+        <span class="side-list__name">Nuova lista</span>
+      </button>
+    </section>
+    <!-- In fondo (P-007, passi 7.1 e 7.3): l'account con la sincronizzazione, che apre il foglio «Account», e «Scorciatoie»,
+         che apre il foglio «Scorciatoie da tastiera» (js/ui-computer.js). Accanto, il «?» che lo apre dalla tastiera, oppure
+         «Spente». -->
+    <div class="side-foot" id="side-foot">
+      <button class="side-account" id="side-account" type="button" aria-haspopup="dialog">
+        <span class="side-account__dot" id="side-account-dot" data-tone="off" aria-hidden="true"></span>
+        <span class="side-account__text">
+          <span class="side-account__name">Account</span>
+          <span class="side-account__state" id="side-account-state">Accedi per sincronizzare</span>
+        </span>
+      </button>
+      <button class="side-keys" id="side-keys" type="button" aria-haspopup="dialog">
+        <svg class="icon" aria-hidden="true" focusable="false"><use href="#i-keyboard"></use></svg>
+        <span class="side-keys__text">Scorciatoie</span>
+        <kbd class="key" id="side-keys-hint" aria-hidden="true">?</kbd>
+        <span class="side-keys__off" id="side-keys-off" hidden>Spente</span>
+      </button>
+    </div>
   </div>
 
   <div class="toast" id="toast" role="status">
@@ -1033,6 +1063,8 @@
       <div class="sheet__body">
         <p class="panel__text lists-intro" id="lists-empty">Con le liste dividi le attività: casa, lavoro, studio. Ognuna ha il suo colore, che vedi accanto alle sue attività.</p>
         <ul class="settings" id="lists-rows" aria-label="Le tue liste" hidden></ul>
+        <!-- Solo sul computer, dove le liste stanno nella barra laterale (css/pc.css) -->
+        <p class="field__hint lists-drag" id="lists-drag" hidden>Con il mouse porti un'attività su una lista, nella barra a sinistra.</p>
         <button class="btn btn--soft btn--block" id="lists-add" type="button">
           <svg class="icon" aria-hidden="true" focusable="false"><use href="#i-plus"></use></svg>
           Nuova lista
@@ -2149,6 +2181,11 @@
           </div>
         </fieldset>
 
+        <!-- Con una lista scelta in Focus o nell'Agenda (P-013, passo 13.2): le proposte vengono da lei, o da tutte -->
+        <div class="suggest-only" id="suggest-only" hidden>
+          <button class="chip list-mark" id="suggest-only-button" type="button" aria-pressed="true"></button>
+        </div>
+
         <!-- La proposta, con il motivo e due alternative -->
         <section class="proposal" id="suggest-result" aria-labelledby="suggest-title" aria-live="polite" hidden>
           <div class="proposal__card">
@@ -2170,6 +2207,7 @@
                 <span class="sr-only">Energia</span>
                 <span class="pill__text" id="suggest-energy-text"></span>
               </span>
+              <span class="meta meta--list list-mark" id="suggest-list" hidden><span class="sr-only">Lista</span><span class="meta__list" id="suggest-list-text"></span></span>
             </div>
           </div>
           <div class="proposal__actions">

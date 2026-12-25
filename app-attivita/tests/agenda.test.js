@@ -285,6 +285,54 @@
     assertEqual(kinds(A.schedule(list, day, new Date(2026, 10, 19, 11, 0))), ['A', 'B', 'C']);
   });
 
+  /* ---------- Con una lista scelta (P-013, passo 13.2) ---------- */
+
+  const LAVORO = { id: 'lavoro', name: 'Lavoro', color: 'blue', createdAt: 1 };
+  // Come timed(), con la lista: [ora, durata, titolo, è di «Lavoro»]
+  const mixed = (day, list) => list.map(([time, duration, title, mine]) => make({ date: day, time, duration, title, ...(mine ? { list: 'lavoro' } : {}) }));
+
+  test('agenda.schedule con una lista scelta: solo le sue righe e la linea dell\'ora, mai uno spazio libero', () => {
+    const list = mixed(TODAY, [['09:00', 60, 'A', true], ['11:30', 30, 'Dentista'], ['14:00', 30, 'B', true], ['16:00', 30, 'Treno']]);
+    const at = (h, m) => new Date(2026, 10, 19, h, m);
+    assertEqual(kinds(A.schedule(list, TODAY, at(8, 0), LAVORO)), ['now 08:00', 'A', 'B'], 'le 10:00 non sono libere: c\'è il dentista');
+    assertEqual(kinds(A.schedule(list, TODAY, at(11, 7), LAVORO)), ['A', 'now 11:07', 'B'], 'la linea sta al suo posto anche se dopo di lei viene il dentista');
+    assertEqual(kinds(A.schedule(list, TODAY, at(15, 0), LAVORO)), ['A', 'B', 'now 15:00']);
+    assertEqual(kinds(A.schedule(list, TODAY, at(8, 0))), ['now 08:00', 'A', 'free 10:00-11:30', 'Dentista', 'free 12:00-14:00', 'B', 'free 14:30-16:00', 'Treno'], 'senza, come sempre');
+    assertEqual(kinds(A.schedule(mixed('2026-11-17', [['09:00', 60, 'A', true], ['09:30', 30, 'Dentista']]), '2026-11-17', at(8, 0), LAVORO)), ['A'], 'un giorno passato');
+  });
+
+  test('agenda.schedule con una lista scelta: una sovrapposizione si dice anche se l\'altra attività non si vede', () => {
+    const day = '2026-11-21';
+    const now = new Date(2026, 10, 19, 8, 0);
+    const rows = (...list) => kinds(A.schedule(mixed(day, list), day, now, LAVORO));
+    assertEqual(rows(['09:00', 60, 'Dentista'], ['09:30', 30, 'Riunione', true]), ['Riunione ⟂ Dentista'], 'l\'altra comincia prima');
+    assertEqual(rows(['09:00', 60, 'Riunione', true], ['09:30', 30, 'Dentista']), ['Riunione ⟂ Dentista'], 'l\'altra comincia dopo');
+    assertEqual(rows(['09:00', 60, 'Riunione', true], ['10:00', 30, 'Dentista']), ['Riunione'], 'una finisce quando comincia l\'altra');
+    assertEqual(rows(['09:00', 60, 'Riunione', true], ['09:30', 30, 'Telefonata', true]), ['Riunione', 'Telefonata ⟂ Riunione'], 'se si vedono tutte e due, come sempre');
+  });
+
+  test('agenda: con una lista scelta un giorno senza le sue attività non si dice libero', () => {
+    assertEqual(A.emptyText(TODAY, TODAY, LAVORO), 'Niente in «Lavoro» per oggi.');
+    assertEqual(A.emptyText('2026-11-20', TODAY, LAVORO), 'Niente in «Lavoro» per domani.');
+    assertEqual(A.emptyText('2026-11-18', TODAY, LAVORO), 'Niente in «Lavoro» in questo giorno.');
+    const cell = { date: '2026-11-21', count: 0, isToday: false, isPast: false };
+    assertEqual([A.cellLabel(cell, TODAY, LAVORO), A.cellLabel(cell, TODAY)], ['Sabato 21 novembre, nessuna attività', 'Sabato 21 novembre, libero']);
+    const none = { openCount: 0, openMinutes: 0, doneCount: 0 };
+    assertEqual([A.columnInfo(none, '2026-11-21', TODAY, LAVORO), A.columnInfo(none, '2026-11-21', TODAY)], ['Nessuna attività', 'Libero']);
+  });
+
+  test('agenda.outside: quante attività di quei giorni restano fuori dalla lista scelta', () => {
+    const doneAt = new Date(2026, 10, 17, 18, 0).getTime();
+    const tasks = mixed(TODAY, [['09:00', 60, 'A', true], ['11:30', 30, 'Dentista']]).concat(
+      make({ date: TODAY }), make({ date: '2026-11-20' }), make({ date: '2026-11-17', done: true, completedAt: doneAt }), make({ date: null }),
+      make({ date: TODAY, done: true, completedAt: Date.now() })
+    );
+    assertEqual(A.outside(tasks, [TODAY], TODAY, LAVORO), 2, 'da fare quel giorno');
+    assertEqual(A.outside(tasks, ['2026-11-17'], TODAY, LAVORO), 1, 'in un giorno passato anche le completate, come nella lista');
+    assertEqual(A.outside(tasks, A.weekOf(TODAY), TODAY, LAVORO), 4, 'la settimana, da lunedì 16 a domenica 22');
+    assertEqual(A.outside(tasks, [TODAY], TODAY, null), 0, 'senza una lista scelta si vedono tutte');
+  });
+
   /* ---------- Sotto il giorno scelto ---------- */
 
   test('agenda.upcoming e unplanned: da domani in poi tranne il giorno scelto; senza giorno in ordine di creazione', () => {
@@ -333,6 +381,7 @@
     assertEqual(A.timedInfo(day(loose)), '', 'niente con l\'ora, niente numeri');
     assertEqual(A.looseText(day(timed.concat(loose))), { title: '2 attività senza ora', text: '2 h 15 min · qui accanto' });
     assertEqual(A.looseText(day(loose.slice(1)), true), { title: '1 attività senza ora', text: '45 min · qui accanto' }, 'quelle di oggi vengono prima di quelle in ritardo');
+    assertEqual(A.looseText(day(loose), false, { id: 'lavoro', name: 'Lavoro' }).text, '2 h 15 min', 'con una lista scelta (P-013) accanto non ci sono tutte');
     assertEqual(A.looseText(day(timed)), null, 'tutte con l\'ora: nessuna riga');
     assertEqual(A.looseText(day(timed), true), { title: 'Qualcosa è in ritardo', text: 'Con «Organizza» trova posto oggi' });
     assertEqual(A.noHoursText(false, false, TODAY), A.emptyText(TODAY, TODAY), 'giornata libera');

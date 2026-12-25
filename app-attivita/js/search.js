@@ -1,25 +1,31 @@
 /*
  * Aura Tasks — «Cerca» (P-010, passo 10.2; specifica in docs/cerca.md).
- * Solo funzioni pure, niente DOM: quali attività hanno le parole scritte (nel titolo, nella nota o in un passo), in che
- * ordine stanno, quando sono, che cosa mettere in evidenza e quale pezzo di nota o quale passo mostrare. Cerca nelle
- * attività che l'app ha già in memoria: niente rete, e la ricerca non si salva.
+ * Solo funzioni pure, niente DOM: quali attività hanno le parole scritte (nel titolo, nella nota, in un passo o nel nome
+ * della loro lista), in che ordine stanno, quando sono, che cosa mettere in evidenza e quale pezzo di nota, quale passo o
+ * quale lista mostrare. Cerca nelle attività che l'app ha già in memoria: niente rete, e la ricerca non si salva.
  */
 (function (Aura) {
   'use strict';
 
-  const { utils, tasks: T, note: N, steps: ST } = Aura;
+  const { utils, tasks: T, note: N, steps: ST, lists: L } = Aura;
 
   /**
    * - query: caratteri che si scrivono nel campo;
    * - page: risultati per gruppo, prima di «Mostra altre» e a ogni suo tocco; anche le altre volte di una completata;
-   * - pieces: pezzi (nota o passi) sotto il titolo di un risultato;
+   * - pieces: pezzi (nota, passi o lista) sotto il titolo di un risultato;
    * - before, after: caratteri della nota prima e dopo la parola trovata.
    */
   const LIMITS = { query: 100, page: 20, pieces: 3, before: 30, after: 60 };
 
   const TEXTS = {
     noneOne: 'Prova con meno lettere, o con un\'altra parola.',
-    noneMany: 'Cerco le attività che hanno tutte le parole: prova con una sola.'
+    noneMany: 'Cerco le attività che hanno tutte le parole: prova con una sola.',
+    // Dove si cerca, per chi ha delle liste (P-013, passo 13.2). Per gli altri valgono i testi di index.html
+    withLists: {
+      hint: 'Titolo, nota, passo o lista',
+      label: 'Cerca: titolo, nota, passo o lista',
+      intro: 'Cerca nel titolo, nella nota, nei passi e nel nome della lista, tra le attività da fare e quelle completate.'
+    }
   };
 
   /* ---------- Il testo da confrontare ---------- */
@@ -64,19 +70,22 @@
   }
 
   /**
-   * Le attività che hanno tutte le parole di `query`, ognuna nel titolo, nella nota o in un passo. Restituisce
-   * { words, open, done }: `open` sono quelle da fare, prima quelle con tutte le parole nel titolo e poi le altre, per
-   * giorno e ora; `done` le completate, dalla più recente. Senza parole non trova niente.
+   * Le attività che hanno tutte le parole di `query`, ognuna nel titolo, nella nota, in un passo o nel nome della loro
+   * lista, tra quelle in `lists` (P-013, passo 13.2). Restituisce { words, open, done }: `open` sono quelle da fare, prima
+   * quelle con tutte le parole nel titolo e poi le altre, per giorno e ora; `done` le completate, dalla più recente. Senza
+   * parole non trova niente.
    */
-  function find(tasks, query) {
+  function find(tasks, query, lists = []) {
     const words = wordsOf(query);
+    const names = new Map(lists.map(list => [list.id, fold(list.name)])); // non in `prepared`: il nome cambia senza l'attività
     const inTitle = [];
     const elsewhere = [];
     const done = [];
     if (words.length) {
       tasks.forEach(task => {
         const texts = textsOf(task);
-        if (!words.every(word => texts.all.includes(word))) return;
+        const name = names.get(L.idOf(task)) || '';
+        if (!words.every(word => texts.all.includes(word) || name.includes(word))) return;
         if (task.done) done.push(task);
         else (words.every(word => texts.title.includes(word)) ? inTitle : elsewhere).push(task);
       });
@@ -169,7 +178,7 @@
     return result;
   }
 
-  /* ---------- Il pezzo di nota, o il passo ---------- */
+  /* ---------- Il pezzo di nota, il passo, o la lista ---------- */
 
   /** La nota su una riga sola: un a capo diventa uno spazio dopo un segno di punteggiatura, altrimenti « · ». */
   function flat(note) {
@@ -220,16 +229,18 @@
   }
 
   /**
-   * Dove stanno le parole che nel titolo non ci sono: al massimo 3 pezzi { kind: 'note' | 'step', parts }. Prima il posto
-   * che ne ha di più; a pari parole la nota, poi i passi in ordine. Un elenco vuoto se le parole sono tutte nel titolo.
+   * Dove stanno le parole che nel titolo non ci sono: al massimo 3 pezzi { kind: 'note' | 'step' | 'list', parts }, con il
+   * colore della lista in `color`. Prima il posto che ne ha di più; a pari parole la nota, poi i passi in ordine, poi la
+   * lista (`list`, o null). Un elenco vuoto se le parole sono tutte nel titolo.
    */
-  function pieces(task, words) {
+  function pieces(task, words, list = null) {
     const { title } = textsOf(task);
     let missing = words.filter(word => !title.includes(word));
     if (!missing.length) return [];
     const note = N.of(task);
     const places = (note ? [{ kind: 'note', text: note }] : [])
       .concat(ST.of(task).map(step => ({ kind: 'step', text: step.title })))
+      .concat(list ? [{ kind: 'list', text: list.name }] : [])
       .map(place => {
         const folded = fold(place.text);
         return { ...place, has: word => folded.includes(word) };
@@ -240,7 +251,9 @@
       const best = places.reduce((top, place) => (count(place) > (top ? count(top) : 0) ? place : top), null);
       if (!best) break; // le parole ci sono tutte
       const wanted = missing.filter(best.has);
-      result.push({ kind: best.kind, parts: best.kind === 'note' ? excerpt(best.text, words, wanted) : parts(best.text, words) });
+      const piece = { kind: best.kind, parts: best.kind === 'note' ? excerpt(best.text, words, wanted) : parts(best.text, words) };
+      if (best.kind === 'list') piece.color = L.colorOf(list);
+      result.push(piece);
       missing = missing.filter(word => !wanted.includes(word));
     }
     return result;
@@ -267,17 +280,20 @@
     };
   }
 
+  const WHERE = { note: 'Nella nota: ', step: 'Nel passo: ', list: 'Nella lista: ' };
+
   /**
    * Un risultato, pronto da disegnare: { id, done, title, when, late, pieces, label }. `title` e i `parts` dei pezzi sono
-   * [{ text, hit }]; `label` è quello che dice il lettore dello schermo. `times`: quante volte è stata completata (grouped).
+   * [{ text, hit }]; `label` è quello che dice il lettore dello schermo. `times`: quante volte è stata completata (grouped);
+   * `list`: la sua lista, se ne ha una.
    */
-  function describe(task, words, now, times = 1) {
+  function describe(task, words, now, times = 1, list = null) {
     const { text, late } = when(task, now);
-    const found = pieces(task, words);
+    const found = pieces(task, words, list);
     // «Visita, in ritardo, ieri alle 10:00. Nella nota: Portare gli esami»
     const spoken = found.map(piece => {
       const plain = piece.parts.map(part => part.text).join('').replace(/\s*…\s*/g, ' ').replace(/[\s.,;:]+$/, '').trim();
-      return '. ' + (piece.kind === 'note' ? 'Nella nota: ' : 'Nel passo: ') + plain;
+      return '. ' + WHERE[piece.kind] + plain;
     });
     // «Oggi · 10:00» → «oggi alle 10:00»; «Completata ieri», più volte → «completata 12 volte, l'ultima ieri»
     const said = times > 1 ? text.replace(/^Completata/, 'completata ' + times + ' volte, l\'ultima') : lowerFirst(text.replace(' · ', ' alle '));
