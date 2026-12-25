@@ -135,6 +135,22 @@
     assertEqual(H.list(page.tasks, page.stats, '2026-12-16'), [], 'senza regola non è più un\'abitudine');
   });
 
+  test('habits.histories: tutta la storia anche oltre i pallini, nello stesso ordine della card', () => {
+    const page = life(DAILY, '2026-10-01');
+    for (let day = '2026-10-01'; day < '2026-12-17'; day = utils.addDays(day, 1)) {
+      if (day !== '2026-10-20' && day !== '2026-12-01') page.done(day);
+    }
+    const [short] = H.histories(page.tasks, page.stats, '2026-12-17');
+    const [whole] = H.histories(page.tasks, page.stats, '2026-12-17', true);
+    assertEqual([whole.series, whole.habit.id], ['serie', page.open().id]);
+    assertEqual([whole.history.length, whole.history[0]], [78, { day: '2026-10-01', state: 'done' }], 'dal primo giorno a oggi');
+    assertEqual(whole.history.filter(turn => turn.state === 'missed').map(turn => turn.day), ['2026-10-20', '2026-12-01']);
+    assert(short.history.length < whole.history.length, 'la card legge solo quello che le serve');
+    assertEqual(whole.history.slice(-short.history.length), short.history, 'e dice le stesse cose');
+    page.empty();
+    assertEqual(H.histories(page.tasks, page.stats, '2026-12-17', true)[0].history, whole.history, 'anche dopo «Svuota»');
+  });
+
   test('habits: ogni due settimane e ogni mese, con i giri contati dalla volta da fare', () => {
     const fortnight = life({ every: 'week', days: [1], step: 2 }, '2026-11-02').done('2026-11-02').done('2026-11-16').done('2026-12-15');
     same(fortnight, '2026-12-28', '2 x, 16 x, 30 o, 14 x, 28 ?', 1, 'ogni due lunedì');

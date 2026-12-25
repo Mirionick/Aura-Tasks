@@ -111,4 +111,4 @@
 - Cambio d'ora e capodanno: si usano `addDays` e `daysBetween`.
 - Cambio di fuso orario: i giorni restano quelli registrati quando si è completato. Dalla versione 9 il giorno sta nel completamento (`stats.done`) e non si ricalcola; la migrazione mette un completamento di un altro fuso nel giorno prima o dopo, dove i numeri della v8 l'avevano contato.
 
-**Idee per dopo**: bonus punti per il focus. Livelli e statistiche settimanali sono nella scheda Motivazione (vedi [tre-modalita.md](tre-modalita.md)).
+**Idee per dopo**: bonus punti per il focus. Livelli e statistiche settimanali sono nella scheda Motivazione (vedi [tre-modalita.md](tre-modalita.md) e [settimane.md](settimane.md)).

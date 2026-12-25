@@ -112,9 +112,9 @@
    * - Una volta saltata o spostata a mano non lascia traccia: lo ha deciso chi la usa.
    * - Le volte mancate si ricavano dalla regola di adesso. Se con questa la volta dopo sarebbe caduta in un altro giorno, la
    *   regola di allora era un'altra: non si inventa niente, e la volta fatta resta un pallino solo.
-   * Si ferma quando ci sono HABITS.dots pallini e si sa quante sono di fila.
+   * Si ferma quando ci sono HABITS.dots pallini e si sa quante sono di fila; con `whole` la legge tutta («Le tue settimane»).
    */
-  function historyOf(habit, times, today) {
+  function historyOf(habit, times, today, whole = false) {
     const rule = habit.repeat;
     const history = []; // dall'ultima alla prima
     let broken = false; // trovata una volta mancata: quelle di prima non sono più di fila
@@ -134,7 +134,7 @@
     }
     const parts = T.partsOfId(habit.id);
     let next = parts ? parts.date : habit.date; // il giorno con cui è nata la volta dopo di quella che si guarda
-    for (let i = times.length - 1; i >= 0 && !(broken && history.length > HABITS.dots); i--) {
+    for (let i = times.length - 1; i >= 0 && (whole || !(broken && history.length > HABITS.dots)); i--) {
       const time = times[i];
       const turns = turnsOf(time);
       history.push({ day: turns.pop(), state: 'done' });
@@ -170,12 +170,11 @@
   }
 
   /**
-   * Le abitudini, dalla più frequente; a pari ritmo per ora e per titolo, così completarne una non le sposta. Ognuna è
-   * { id, series, title, rule, streak, streakText, dots, text }: `id` è la volta da fare (cambia a ogni completamento, la
-   * serie no), `rule` ogni quanto e a che ora, `dots` le ultime HABITS.dots volte [{ day, state }], `text` quello che
-   * dicono; senza ancora niente da mostrare, quando si comincia.
+   * Le abitudini con la loro storia, dalla più frequente; a pari ritmo per ora e per titolo, così completarne una non le
+   * sposta: [{ habit, series, history }]. `habit` è la volta da fare (cambia a ogni completamento, la serie no). Con
+   * `whole` tutta la storia, altrimenti quella che serve ai pallini (historyOf).
    */
-  function list(tasks, stats, today) {
+  function histories(tasks, stats, today, whole = false) {
     const habits = tasks.filter(isHabit);
     if (!habits.length) return [];
     const times = timesOf(habits, tasks, stats);
@@ -185,12 +184,23 @@
       || a.title.localeCompare(b.title, 'it')
       || T.compareByCreation(a, b));
     return habits.map(habit => {
-      const history = historyOf(habit, times.get(seriesOf(habit)), today);
+      const series = seriesOf(habit);
+      return { habit, series, history: historyOf(habit, times.get(series), today, whole) };
+    });
+  }
+
+  /**
+   * Le abitudini per la card, nell'ordine di histories(): [{ id, series, title, rule, streak, streakText, dots, text }].
+   * `id` è la volta da fare, `rule` ogni quanto e a che ora, `dots` le ultime HABITS.dots volte [{ day, state }], `text`
+   * quello che dicono; senza ancora niente da mostrare, quando si comincia.
+   */
+  function list(tasks, stats, today) {
+    return histories(tasks, stats, today).map(({ habit, series, history }) => {
       const dots = history.slice(-HABITS.dots);
       const streak = streakOf(history);
       return {
         id: habit.id,
-        series: seriesOf(habit),
+        series,
         title: habit.title,
         rule: RP.label(habit.repeat) + (habit.time ? '\u00a0· ' + habit.time : ''), // il puntino non comincia mai una riga
         streak,
@@ -201,5 +211,5 @@
     });
   }
 
-  Aura.habits = { HABITS, paceOf, isHabit, timesOf, historyOf, streakOf, streakText, dotsText, list };
+  Aura.habits = { HABITS, paceOf, isHabit, timesOf, historyOf, streakOf, streakText, dotsText, histories, list };
 })(window.Aura = window.Aura || {});

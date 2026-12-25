@@ -10,7 +10,7 @@
 (function (Aura) {
   'use strict';
 
-  const { utils, tasks: T } = Aura;
+  const { utils, tasks: T, lists: LS } = Aura;
 
   const POINTS = {
     base: 10,            // punti per ogni attività completata…
@@ -137,8 +137,10 @@
   /**
    * L'evento di un'attività completata il giorno `day`: { day, points, at }. Per una volta di una ripetizione c'è anche
    * `due`, il giorno per cui era, quando non si capirebbe dal suo id né da `day`: la prima volta fatta in ritardo o in
-   * anticipo, una volta saltata o spostata. Lo leggono le abitudini (js/habits.js), anche dopo «Svuota». Una versione di
-   * prima dell'app lo tiene com'è, e senza `due` la storia si ricava dal resto.
+   * anticipo, una volta saltata o spostata. Lo leggono le abitudini (js/habits.js), anche dopo «Svuota». Un'attività in una
+   * lista lascia anche l'id della lista, `list` (P-013, passo 13.5): lo leggono «Le tue settimane» (js/weeks.js), perché
+   * dopo «Svuota» l'attività non c'è più. Una versione di prima dell'app tiene i due campi come sono, e senza `due` la
+   * storia si ricava dal resto.
    */
   function eventOf(task, day, points, at) {
     const event = { day, points, at };
@@ -147,7 +149,28 @@
       const plain = parts && parts.seriesId === task.seriesId ? parts.date : day;
       if (task.date !== plain) event.due = task.date;
     }
+    const list = LS.idOf(task);
+    if (list) event.list = list;
     return event;
+  }
+
+  /**
+   * Il registro con la lista di ogni attività completata scritta anche nel suo completamento: la lista si può cambiare
+   * dopo, e una versione di prima dell'app non la scrive. Lo stesso registro se sono già d'accordo.
+   */
+  function keepLists(stats, tasks) {
+    const events = doneOf(stats);
+    let done = null;
+    tasks.forEach(task => {
+      const event = task.done ? own(events, task.id) : null;
+      const list = LS.idOf(task);
+      if (!event || (event.list || null) === list) return;
+      const next = { ...event };
+      if (list) next.list = list;
+      else delete next.list;
+      done = put(done || { ...events }, task.id, next);
+    });
+    return done ? { ...stats, done } : stats;
   }
 
   /* ---------- Numeri ricavati dagli eventi (dati v9) ---------- */
@@ -223,7 +246,7 @@
    * 2. quello che i giorni, i minuti di focus e il totale salvati hanno in più di quanto si ricava entra nei dati di prima
    *    (`legacy`), con il massimo: i numeri di prima della versione 9, o scritti da una versione di prima dell'app, non si
    *    perdono;
-   * 3. giorni, minuti, totale e record si ricavano (derive).
+   * 3. giorni, minuti, totale e record si ricavano (derive), e ogni completamento ha la lista della sua attività (keepLists).
    * Con dati già d'accordo non cambia niente. `stats` è già ripulito (storage.sanitizeStats), come le attività.
    */
   const DAY_MINUTES = 24 * 60;
@@ -301,7 +324,7 @@
     const next = { ...stats, done, legacy: { ...legacy, days, focus } };
     const total = deriveTotal(next);
     const points = stats.totalPoints > total ? legacy.points + stats.totalPoints - total : legacy.points;
-    return derive({ ...next, legacy: { ...next.legacy, points } });
+    return keepLists(derive({ ...next, legacy: { ...next.legacy, points } }), tasks);
   }
 
   /* ---------- Pulizia dei dati letti (v9) ---------- */
@@ -418,6 +441,7 @@
     deriveFocus,
     deriveTotal,
     derive,
+    keepLists,
     settle,
     sanitizeDone,
     sanitizeLegacy,

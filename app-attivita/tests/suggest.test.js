@@ -258,6 +258,13 @@
 
   const LAVORO = { id: 'lavoro', name: 'Lavoro', color: 'blue', createdAt: 1 };
 
+  test('suggest.hasOnTime: da un quarto d\'ora prima a quando finisce, e non se è già fatta', () => {
+    const meeting = make({ date: TODAY, time: '11:00', duration: 60 });
+    const has = (now, task = meeting) => S.hasOnTime([make(), task], TODAY, now);
+    assertEqual([has(at(10, 44)), has(at(10, 45)), has(at(11, 59)), has(at(12, 0))], [false, true, true, false]);
+    assertEqual([has(at(11), { ...meeting, done: true }), has(at(11), { ...meeting, date: '2026-11-11' }), S.hasOnTime([], TODAY, at(11))], [false, false, false]);
+  });
+
   test('suggest con una lista scelta: propone le sue attività, e di un\'altra solo quella al suo momento', () => {
     const list = [
       make({ id: 'ritardo', date: '2026-11-09' }), make({ id: 'mio', list: 'lavoro' }), make({ id: 'mio2', list: 'lavoro', duration: 10 }),

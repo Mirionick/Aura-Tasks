@@ -1,14 +1,14 @@
 # Aura con un volto (realizzata, gratuita; da provare sull'iPhone)
 
-Passo 2 di [P-002](../../docs/proposte/P-002.md): Aura ha un volto accanto alla striscia di Focus, si presenta alla prima apertura con un tour breve e il consenso, e la sera chiede com'è andata. La logica sta in `js/avatar.js`, la parte che tocca la pagina in `js/ui-avatar.js`; la striscia e il foglio «Aura» restano di `js/ui-assistant.js` ([assistente.md](assistente.md)).
+Passo 2 di [P-002](../../docs/proposte/P-002.md): Aura ha un volto accanto alla striscia di Focus, si presenta alla prima apertura con un tour breve e il consenso, e la sera chiede com'è andata. A inizio settimana propone di rivedere quella passata (P-013, passo 13.5). La logica sta in `js/avatar.js`, la parte che tocca la pagina in `js/ui-avatar.js`; la striscia e il foglio «Aura» restano di `js/ui-assistant.js` ([assistente.md](assistente.md)).
 
 ## Dove
 - In cima a Focus c'è una riga alta quanto la striscia (48 px, di più con il testo grande): a sinistra **il volto di Aura**, un pulsante rotondo da 56 px che prende il posto della bussola; a destra **la striscia**, che resta di 48 px e perde solo la bussola. Il volto sporge di 4 px sopra e sotto la riga, che non cresce: l'intestazione e le card non si spostano.
 - **Due tocchi diversi** (decisione 3 di P-002), con 8 px tra le due aree, che non si sovrappongono:
   - **il volto** apre il foglio «Aura» con la frase «Cosa devo ricordarti?» e il campo pronto. Se l'assistente non è acceso, al posto della tastiera compare il consenso, come al primo tocco sul campo. Senza il server (file aperto dal computer, server non configurato) il volto apre «Nuova attività»;
   - **tenendo premuto il volto** per circa mezzo secondo (dal passo 3 di P-002) si apre lo stesso foglio e Aura ascolta subito, senza tastiera: al rilascio manda quello che hai detto (vedi [assistente.md](assistente.md), «Scrivere o parlare»). Se il dito si alza appena Aura comincia ad ascoltare, Aura continua ad ascoltare e si invia con un tocco. Solo con l'assistente acceso, il server, internet e un browser che sa registrare; altrimenti tenerlo premuto vale come un tocco. Se il dito si sposta prima del mezzo secondo (si sta scorrendo la pagina), Aura non ascolta. Il volto non apre il menu di iOS (`-webkit-touch-callout: none`) e il clic che segue il rilascio non lo riapre;
-  - **il testo** fa ciò che dice: la proposta, come oggi; il tour, mentre Aura si presenta; la domanda della sera, la sera.
-- La riga si vede quando oggi si vedeva la striscia (assistente acceso, oppure qualcosa in Focus), e in più mentre Aura si presenta. I nomi per i lettori di schermo: «Aura: dimmi cosa devo ricordarti» (senza il server «Aura: aggiungi un'attività»); la striscia tiene il suo testo.
+  - **il testo** fa ciò che dice: la proposta, come oggi; il tour, mentre Aura si presenta; la domanda della sera, la sera; la settimana scorsa, quando la propone.
+- La riga si vede quando oggi si vedeva la striscia (assistente acceso, oppure qualcosa in Focus), e in più mentre Aura si presenta o propone la settimana scorsa. I nomi per i lettori di schermo: «Aura: dimmi cosa devo ricordarti» (senza il server «Aura: aggiungi un'attività»); la striscia tiene il suo testo.
 
 ## Il volto
 - **Segnaposto**: finché non arrivano le immagini, un cerchio con il gradiente dell'accento (la stessa cornice della bussola) e un viso disegnato in SVG: occhi, guance, sorriso. Gli stati cambiano occhi e bocca: occhi felici mentre saluta, sguardo in alto mentre pensa, bocca che si apre e si chiude mentre parla.
@@ -20,7 +20,7 @@ Aura è **un livello CSS dietro il volto** (un alone ciano e rosa) che si muove 
 
 | Stato | Quando | Che cosa si muove | Al massimo |
 |---|---|---|---|
-| saluta | alla prima apertura del giorno, quando si presenta, con la domanda della sera, all'apertura del tour | la testa oscilla, occhi felici, l'alone pulsa | 2 gesti (2,4 s) |
+| saluta | alla prima apertura del giorno, quando si presenta, con la domanda della sera, quando propone la settimana scorsa, all'apertura del tour | la testa oscilla, occhi felici, l'alone pulsa | 2 gesti (2,4 s) |
 | pensa | mentre aspetta il server: la proposta all'apertura (nella riga), una risposta (nel foglio) | l'alone respira, sguardo in alto | 12 s |
 | ascolta | nel foglio «Aura», quando cominci a scrivere nel campo o mentre Aura ti ascolta al microfono | l'alone respira piano | 24 s, poi si ferma anche se scrivi ancora; riparte dopo un invio o tornando nel campo |
 | parla | quando Aura dice qualcosa: una frase nuova nella striscia o nel foglio, una schermata del tour | la bocca si apre e si chiude, l'alone pulsa | da 4 a 10 sillabe (da 1,2 a 3 s), secondo la frase |
@@ -63,11 +63,18 @@ Foglio «Ti mostro Aura», con il volto grande in alto. «Salta» sta sempre in 
 - La risposta non va al server e non si salva: resta solo il giorno della domanda.
 - **Si spegne** dalle Impostazioni: «Assistente e permessi» apre il foglio «Assistente», con l'interruttore «La sera, chiedimi com'è andata» (acceso all'inizio).
 
+## La settimana scorsa
+Dal passo 13.5 di [P-013](../../docs/proposte/P-013.md). Alla prima apertura della settimana la striscia dice «La settimana scorsa» e «Vuoi rivederla?»; un tocco apre [«Le tue settimane»](settimane.md).
+- **Una volta sola per settimana**, di qualunque giorno sia la prima apertura, e solo se nella settimana scorsa c'è qualcosa. Vale anche senza l'assistente.
+- **Vengono prima** la presentazione, la domanda della sera e un'attività al suo momento: allora la proposta aspetta l'apertura dopo. Se l'attività arriva dopo, la striscia passa a lei.
+- **Se ne va da sola** dopo 10 minuti (`AVATAR.weekMinutes`), a mezzanotte, o toccandola. Conta come vista appena si vede: se la riga non si vede mai, torna all'apertura dopo.
+
 ## Dati
 - In `aura-tasks:prefs`, campo `avatar` (`Aura.avatar.sanitize`, nessuna migrazione: un valore che manca vale quello di partenza):
   - `introAt`: quando Aura si è presentata (ms, oppure `null`);
   - `greetOn`: il giorno dell'ultimo saluto (`AAAA-MM-GG`);
   - `eveningOn`: il giorno dell'ultima domanda della sera;
+  - `weekOn`: il giorno in cui ha proposto la settimana scorsa l'ultima volta;
   - `evening`: l'interruttore della sera (`true` all'inizio).
 - Come tutte le preferenze, non vanno nel backup. Al server non va niente di nuovo.
 
@@ -77,7 +84,7 @@ Foglio «Ti mostro Aura», con il volto grande in alto. «Salta» sta sempre in 
 - Il saluto e il parlare non hanno suono: la frase è scritta, e nel foglio «Aura» la legge il lettore di schermo (`role="status"`).
 
 ## Prove
-- Test della logica e delle preferenze in `tests/avatar.test.js` (quando si presenta, il saluto del giorno, la sera e la sua scadenza a mezzanotte, il tour, le risposte della sera, le sillabe, le durate e le precedenze degli stati, il campo `avatar` di `aura-tasks:prefs`); i valori di partenza di tutte le preferenze in `tests/core.test.js`.
+- Test della logica e delle preferenze in `tests/avatar.test.js` (quando si presenta, il saluto del giorno, la sera e la sua scadenza a mezzanotte, la settimana scorsa e quando lascia il posto, il tour, le risposte della sera, le sillabe, le durate e le precedenze degli stati, il campo `avatar` di `aura-tasks:prefs`); i valori di partenza di tutte le preferenze in `tests/core.test.js`.
 - Nel browser, come su un iPhone 13 (390×664 e 320 px, temi chiaro e scuro, testo a 28 px): l'intestazione di Focus resta sotto i 220 px con 4 card visibili; le due aree di tocco non si sovrappongono; ogni animazione finisce da sola; con «Riduci movimento» niente si muove; da `file://` nessun messaggio della CSP; i fotogrammi persi prima e dopo.
 - Gli esiti delle prove del 7 dicembre 2026 sono in [decisioni.md](../../docs/decisioni.md), sezione 4.
 - **Da verificare sull'iPhone**: il volto e il saluto alla prima apertura; il tour fino al consenso; la domanda della sera dopo le 18; che le animazioni si fermino da sole; «Riduci movimento».

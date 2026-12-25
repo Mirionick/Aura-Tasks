@@ -22,7 +22,7 @@
 
   const { utils, repeat: RP, steps: ST, note: NT, lists: LS, tasks: T, nlp, phrase: PH, points: P, focus: F, motivation: Mo, rewards: RW, shop: SH, challenges: C, storage, sync: S, theme,
     reminders: RM, morning: MO, remote: R, motion: M, settings: Settings, focusUI: FocusUI, assistantUI: AssistantUI, avatarUI: AvatarUI, settingsUI: SettingsUI,
-    agendaUI: AgendaUI, motivationUI: MotivationUI, habitsUI: HabitsUI, historyUI: HistoryUI, listsUI: ListsUI, listFilterUI: ListFilterUI, rewardsUI: RewardsUI, challengesUI: ChallengesUI, shopUI: ShopUI,
+    agendaUI: AgendaUI, motivationUI: MotivationUI, habitsUI: HabitsUI, weeksUI: WeeksUI, historyUI: HistoryUI, listsUI: ListsUI, listFilterUI: ListFilterUI, rewardsUI: RewardsUI, challengesUI: ChallengesUI, shopUI: ShopUI,
     musicUI: MusicUI, swipeUI: SwipeUI, soundUI: SoundUI, claudeUI: ClaudeUI, accountUI: AccountUI, syncUI: SyncUI,
     computerUI: ComputerUI, organizeUI: OrganizeUI, stepsUI: StepsUI, foldsUI: FoldsUI, noteUI: NoteUI, searchUI: SearchUI, update: U } = Aura;
 
@@ -229,6 +229,7 @@
   let stepsToastId = null; // l'attività dell'avviso «Tutti i passi fatti», mentre si vede (vedi syncSteps)
   let motivationCtl = null; // livello, «La tua settimana» e «I tuoi numeri» (js/ui-motivation.js), pronti all'avvio
   let habitsCtl = null;     // «Le tue abitudini», la card in Motivazione (js/ui-habits.js, P-011 passo 11.5), pronta all'avvio
+  let weeksCtl = null;      // il foglio «Le tue settimane» (js/ui-weeks.js, P-013 passo 13.5), pronto all'avvio
   let historyCtl = null;    // «Completate», in fondo a Motivazione (js/ui-history.js, P-012 passo 12.1), pronta all'avvio
   let listsCtl = null;      // le liste: la riga «Lista», «Le tue liste» e il foglio di una lista (js/ui-lists.js), pronte all'avvio
   let filterCtl = null;     // una lista alla volta: i pulsanti in Focus, nell'Agenda e nella barra laterale (js/ui-list-filter.js)
@@ -265,11 +266,13 @@
 
   /**
    * Come commit(), ma `change` dice quali parti dello stato cambiano: per esempio { rewards } o { stats } dai premi
-   * (js/ui-rewards.js). Le altre restano com'erano. Le sfide di oggi seguono ogni modifica (withChallenges).
+   * (js/ui-rewards.js). Le altre restano com'erano. Le sfide di oggi seguono ogni modifica (withChallenges), e così la
+   * lista scritta nei completamenti, che si può cambiare anche dopo (Aura.points.keepLists).
    */
   function commitState(change, motion = {}) {
     const before = M.snapshot(els.main);
-    state = withChallenges({ ...state, ...change });
+    const next = { ...state, ...change };
+    state = withChallenges({ ...next, stats: P.keepLists(next.stats, next.tasks) });
     const saved = storage.save(state);
     render();
     const plan = M.play(els.main, before, motion);
@@ -511,6 +514,7 @@
     // «I tuoi premi» (js/ui-rewards.js), «Sfide di oggi» (js/ui-challenges.js), «Negozio» (js/ui-shop.js), poi «Completate»
     if (motivationCtl) motivationCtl.render(now);
     if (habitsCtl) habitsCtl.render(now);
+    if (weeksCtl) weeksCtl.render(now); // il foglio «Le tue settimane», se è aperto
     if (rewardsCtl) rewardsCtl.render(now);
     if (challengesCtl) challengesCtl.render(now);
     if (shopCtl) shopCtl.render(now);
@@ -3646,12 +3650,15 @@
     openOrganize: date => { if (organizeCtl) organizeCtl.open(date); }
   });
   // Il volto di Aura accanto alla striscia (P-002, passo 2): «Cosa devo ricordarti?», la presentazione con il tour e il
-  // consenso, la domanda della sera. Le preferenze stanno in prefs.avatar, fuori dal backup; al server non va niente.
+  // consenso, la domanda della sera, la settimana scorsa proposta a inizio settimana (P-013, passo 13.5). Le preferenze
+  // stanno in prefs.avatar, fuori dal backup; al server non va niente.
   avatarCtl = AvatarUI.init({
     assistant: () => assistantCtl,
+    getState: () => state,
     getPrefs: () => prefs,
     setPrefs,
     openAddSheet,
+    openWeeks: () => weeksCtl.open(),
     openSheet,
     closeSheet,
     setupSheet,
@@ -3854,8 +3861,11 @@
     getState: () => state,
     getPrefs: () => prefs,
     setPrefs,
-    isActive: () => activeTab === 'motivation'
+    isActive: () => activeTab === 'motivation',
+    openWeeks: () => weeksCtl.open()
   });
+  // «Le tue settimane» (P-013, passo 13.5): il foglio che si apre da lì e dalla striscia di Focus. Si guarda e basta.
+  weeksCtl = WeeksUI.init({ getState: () => state, openSheet, setupSheet, setAutofocus });
   // «Le tue abitudini» (P-011, passo 11.5): una riga per attività che si ripete, con le ultime volte; un tocco apre quella
   // da fare.
   habitsCtl = HabitsUI.init({

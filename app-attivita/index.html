@@ -44,6 +44,7 @@
   <script src="js/search.js" defer></script>
   <script src="js/motivation.js" defer></script>
   <script src="js/habits.js" defer></script>
+  <script src="js/weeks.js" defer></script>
   <script src="js/history.js" defer></script>
   <script src="js/rewards.js" defer></script>
   <script src="js/shop.js" defer></script>
@@ -76,6 +77,7 @@
   <script src="js/ui-agenda.js" defer></script>
   <script src="js/ui-motivation.js" defer></script>
   <script src="js/ui-habits.js" defer></script>
+  <script src="js/ui-weeks.js" defer></script>
   <script src="js/ui-history.js" defer></script>
   <script src="js/ui-rewards.js" defer></script>
   <script src="js/ui-challenges.js" defer></script>
@@ -508,7 +510,11 @@
         </div>
         <div class="sky__days" id="sky-days" aria-hidden="true"></div>
         <p class="block__note" id="sky-note"></p>
-        <p class="sky__recap" id="sky-recap" hidden><span class="sky__tag">Settimana scorsa</span> <span id="sky-recap-text"></span></p>
+        <!-- Apre «Le tue settimane» (P-013, passo 13.5); nascosta finché prima di questa settimana non c'è niente -->
+        <button class="sky__recap" id="sky-recap" type="button" aria-haspopup="dialog" hidden>
+          <span><span class="sky__tag" id="sky-recap-tag">Settimana scorsa</span> <span id="sky-recap-text"></span></span>
+          <svg class="icon" aria-hidden="true" focusable="false"><use href="#i-arrow-right"></use></svg>
+        </button>
         <p class="sr-only" id="goal-live" aria-live="polite"></p>
       </section>
 
@@ -1115,6 +1121,58 @@
         </button>
       </footer>
     </form>
+  </dialog>
+
+  <!-- «Le tue settimane» (P-013, passo 13.5; docs/settimane.md): com'è andata una settimana, la scorsa o una di prima. Si
+       apre dalla riga in fondo a «La tua settimana» e dalla striscia di Focus, a inizio settimana. Le parti le scrive
+       js/ui-weeks.js, con la logica di js/weeks.js: quelle che non hanno niente da dire restano nascoste. -->
+  <dialog class="sheet sheet--small weeks-sheet" id="weeks-sheet" aria-labelledby="weeks-sheet-title">
+    <div class="sheet__panel">
+      <header class="sheet__header">
+        <h2 class="sheet__title" id="weeks-sheet-title" tabindex="-1">Le tue settimane</h2>
+        <button class="icon-btn" type="button" data-close aria-label="Chiudi">
+          <svg class="icon" aria-hidden="true" focusable="false"><use href="#i-close"></use></svg>
+        </button>
+      </header>
+      <div class="weeks-nav">
+        <button class="icon-btn weeks-nav__btn" id="weeks-prev" type="button" aria-label="Settimana prima">
+          <svg class="icon cal__back" aria-hidden="true" focusable="false"><use href="#i-arrow-right"></use></svg>
+        </button>
+        <p class="weeks-nav__text"><span class="weeks-nav__when" id="weeks-when"></span> <span class="weeks-nav__range" id="weeks-range"></span></p>
+        <button class="icon-btn weeks-nav__btn" id="weeks-next" type="button" aria-label="Settimana dopo">
+          <svg class="icon" aria-hidden="true" focusable="false"><use href="#i-arrow-right"></use></svg>
+        </button>
+      </div>
+      <!-- Con una freccia, il lettore di schermo dice la settimana a cui si arriva e i suoi numeri -->
+      <p class="sr-only" id="weeks-live" aria-live="polite"></p>
+      <!-- Dentro non c'è niente da toccare: scorre anche con le frecce della tastiera -->
+      <div class="sheet__body" id="weeks-body" tabindex="0" role="region" aria-labelledby="weeks-sheet-title">
+        <div class="weeks" id="weeks">
+          <div class="weeks-empty" id="weeks-empty" hidden>
+            <p class="weeks-empty__title" id="weeks-empty-title"></p>
+            <p class="weeks-empty__text" id="weeks-empty-text"></p>
+          </div>
+          <ul class="week-tiles" id="week-tiles"></ul>
+          <p class="week-record" id="week-record" hidden>
+            <svg class="prizes__star" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+              <path d="M12 2.6l2.83 5.73 6.32.92-4.57 4.46 1.08 6.29L12 17.03l-5.66 2.97 1.08-6.29-4.57-4.46 6.32-.92z"/>
+            </svg>
+            <span id="week-record-text"></span>
+          </p>
+          <p class="week-notes" id="week-notes"></p>
+          <div class="week-charts" id="week-charts"></div>
+          <section class="week-part" id="week-habits" aria-labelledby="week-habits-title">
+            <h3 class="week-part__title" id="week-habits-title">Abitudini</h3>
+            <p class="week-habits__days" aria-hidden="true"><span>L</span><span>M</span><span>M</span><span>G</span><span>V</span><span>S</span><span>D</span></p>
+            <ul class="week-habits" id="week-habits-list"></ul>
+          </section>
+          <section class="week-part" id="week-lists" aria-labelledby="week-lists-title">
+            <h3 class="week-part__title" id="week-lists-title">Per lista</h3>
+            <ul class="week-lists" id="week-lists-list"></ul>
+          </section>
+        </div>
+      </div>
+    </div>
   </dialog>
 
   <!-- Foglio del premio (P-003, passo 3.4): nome, emoji da un elenco fisso, prezzo in punti; modificando, anche «Elimina».

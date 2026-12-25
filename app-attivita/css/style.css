@@ -70,6 +70,7 @@
   --list-blue: #2288e8;
   --list-violet: #8f6ce0;
   --list-pink: #cd5394;
+  --measure-focus: #0a8f98; /* le barre dei minuti di focus in «Le tue settimane»; quelle delle attività sono --accent */
 
   /* Intestazione "aura". --hero-top = colore della barra di stato (BAR_COLORS in theme.js) */
   --hero-top: #4b2fd0;
@@ -247,6 +248,7 @@
   --list-blue: #74b5fe;
   --list-violet: #b89eff;
   --list-pink: #f588be;
+  --measure-focus: #2cc4cf;
 
   --hero-top: #15102e;
   --hero-bottom: #2b1f7a;
@@ -1635,7 +1637,31 @@ button {
 .sky__days b { display: block; color: var(--text); font-size: calc(14 * var(--px)); font-variant-numeric: tabular-nums; }
 .sky__day.is-today,
 .sky__day.is-today b { color: var(--accent-text); }
-.sky__recap { margin-top: 10px; padding-top: 10px; border-top: 1px solid var(--border); color: var(--text-2); font-size: calc(13 * var(--px)); line-height: 1.5; }
+/* La settimana scorsa, che apre «Le tue settimane» (P-013, passo 13.5): larga quanto il riquadro, fino al suo bordo in basso */
+.sky__recap {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: calc(100% + 28px);
+  min-height: var(--tap);
+  margin: 10px -14px -12px;
+  padding: 10px 10px 12px 14px;
+  border: 0;
+  border-top: 1px solid var(--border);
+  border-radius: 0 0 19px 19px;
+  background: none;
+  color: var(--text-2);
+  font-size: calc(13 * var(--px));
+  line-height: 1.5;
+  text-align: left;
+  transition: background-color var(--dur-color) var(--ease-out);
+}
+.sky__recap > span { flex: 1; min-width: 0; }
+.sky__recap .icon { flex: none; width: 18px; height: 18px; color: var(--text-3); }
+.sky__recap:active { background: var(--hover); }
+@media (hover: hover) {
+  .sky__recap:hover { background: var(--hover); }
+}
 .sky__tag {
   display: inline-block;
   margin-right: 4px;
@@ -1912,6 +1938,104 @@ button {
 }
 @media (max-width: 359px) {
   .habit { padding: 10px 12px 12px; }
+}
+
+/* «Le tue settimane» (P-013, passo 13.5; js/ui-weeks.js): il foglio con una settimana alla volta. Sempre alto uguale: da una
+   settimana all'altra le frecce restano sotto il dito */
+.sheet.weeks-sheet { height: calc(100vh - env(safe-area-inset-top, 0px) - 16px); height: calc(100dvh - env(safe-area-inset-top, 0px) - 16px); }
+.weeks-nav { display: flex; align-items: flex-start; gap: 4px; padding: 0 12px 8px; }
+.weeks-nav .weeks-nav__btn { background: var(--field-bg); } /* più preciso di .icon-btn, che viene dopo */
+.weeks-nav__btn[aria-disabled="true"] { opacity: .35; cursor: default; }
+.weeks-nav__btn[aria-disabled="true"]:active { transform: none; }
+.weeks-nav__text { display: grid; flex: 1; align-content: center; min-width: 0; min-height: var(--tap); text-align: center; line-height: 1.25; }
+.weeks-nav__when { color: var(--accent-text); font-size: calc(13 * var(--px-ui)); font-weight: 700; }
+.weeks-nav__range { font-size: calc(17 * var(--px-ui)); font-weight: 800; letter-spacing: -.01em; font-variant-numeric: tabular-nums; }
+.weeks-sheet .sheet__body { touch-action: pan-y; } /* di lato si cambia settimana, anche sotto le ultime righe */
+
+.weeks-empty { padding: calc(56 * var(--px)) 12px; text-align: center; }
+.weeks-empty__title { font-size: calc(18 * var(--px)); font-weight: 800; letter-spacing: -.01em; text-wrap: balance; }
+.weeks-empty__text { margin-top: 6px; color: var(--text-2); font-size: calc(15 * var(--px)); line-height: 1.45; text-wrap: balance; }
+
+/* I numeri: due riquadri accanto, uno sotto l'altro quando non ci stanno. Il puntino è il colore delle loro barre */
+.week-tiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, calc(130 * var(--px))), 1fr)); gap: 8px; margin: 0; padding: 0; list-style: none; }
+.week-tile { padding: 12px 14px; border-radius: 16px; background: var(--field-bg); }
+.week-tile__value { display: block; font-size: calc(22 * var(--px)); font-weight: 800; letter-spacing: -.02em; line-height: 1.2; font-variant-numeric: tabular-nums; }
+.week-tile__label { display: block; font-size: calc(14 * var(--px)); font-weight: 700; line-height: 1.35; }
+.week-tile__label::before {
+  content: '';
+  display: inline-block;
+  width: .6em;
+  height: .6em;
+  margin-right: .4em;
+  border-radius: 3px;
+  background: var(--measure);
+}
+.week-tile__note { display: block; margin-top: 4px; color: var(--text-2); font-size: calc(13 * var(--px)); line-height: 1.35; font-variant-numeric: tabular-nums; }
+[data-measure="done"] { --measure: var(--accent); }
+[data-measure="focus"] { --measure: var(--measure-focus); }
+/* «La tua settimana migliore»: la pillola d'oro del saldo da spendere */
+.week-record {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  width: fit-content;
+  margin-top: 12px;
+  padding: 6px 14px 6px 11px;
+  border-radius: 999px;
+  background: var(--medium-soft);
+  color: var(--medium);
+  font-size: calc(14 * var(--px));
+  font-weight: 800;
+  line-height: 1.3;
+}
+.week-notes { margin-top: 12px; padding: 0 2px; color: var(--text-2); font-size: calc(14 * var(--px)); line-height: 1.45; text-wrap: pretty; }
+
+/* I grafici: una colonna per giorno, con il numero sopra la barra e la lettera sotto. Le barre partono tutte dalla stessa riga */
+.week-chart,
+.week-part { margin-top: 20px; }
+.week-part__title { margin: 0 0 8px; padding: 0 2px; font-size: calc(15 * var(--px)); font-weight: 800; letter-spacing: -.01em; }
+.week-chart__plot,
+.week-habits__days,
+.week-habit__days { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); }
+.week-col { display: flex; flex-direction: column; text-align: center; }
+.week-col__stack { display: flex; flex-direction: column; align-items: center; justify-content: flex-end; height: calc(68px + 17 * var(--px-ui)); border-bottom: 1px solid var(--border-strong); }
+.has-star .week-col__stack { height: calc(82px + 17 * var(--px-ui)); }
+.week-col__star { width: 14px; height: 14px; fill: var(--list-gold); }
+.week-col__value { margin-bottom: 3px; font-size: calc(13 * var(--px-ui)); font-weight: 700; line-height: 1.3; font-variant-numeric: tabular-nums; }
+.week-col__value.is-none { color: var(--text-3); font-weight: 600; }
+.week-col__bar { flex: none; width: min(24px, 60%); height: max(4px, calc(64px * var(--share))); border-radius: 5px 5px 0 0; background: var(--measure); }
+.week-col__day,
+.week-habits__days { color: var(--text-3); font-size: calc(12 * var(--px-ui)); font-weight: 700; line-height: 1.3; }
+.week-col__day { padding-top: 5px; }
+.week-habits__days { margin: -2px 0 6px; text-align: center; }
+.week-col.is-today .week-col__day { color: var(--accent-text); }
+
+/* Le abitudini: gli stessi pallini di «Le tue abitudini», ognuno sotto il suo giorno */
+.week-habits,
+.week-lists { display: grid; gap: 12px; margin: 0; padding: 0; list-style: none; }
+.week-habit__head { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 0 12px; padding: 0 2px; }
+.week-habit__title { flex: 1 1 calc(110 * var(--px)); min-width: 0; font-size: calc(15 * var(--px)); font-weight: 650; line-height: 1.35; overflow-wrap: anywhere; text-wrap: pretty; }
+.week-habit__count { flex: none; color: var(--text-2); font-size: calc(14 * var(--px)); font-weight: 700; font-variant-numeric: tabular-nums; }
+.week-habit__count.is-kept { color: var(--accent-text); font-weight: 800; }
+.week-habit__days { margin-top: 6px; }
+.week-habit__day { justify-self: center; width: calc(14 * var(--px-ui)); height: calc(14 * var(--px-ui)); }
+.week-habit__none { fill: var(--border-strong); }
+
+/* Le liste: nome e numero, e sotto la barra nel colore della lista */
+.week-list { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: baseline; gap: 5px 12px; padding: 0 2px; }
+.week-list__name { min-width: 0; font-size: calc(15 * var(--px)); font-weight: 650; line-height: 1.35; overflow-wrap: anywhere; }
+.week-list__name::before { content: ''; display: inline-block; width: .7em; height: .7em; margin-right: .5em; border-radius: 50%; background: var(--list, var(--text-3)); }
+.week-list__count { font-size: calc(15 * var(--px)); font-weight: 800; font-variant-numeric: tabular-nums; }
+.week-list__bar { grid-column: 1 / -1; height: 6px; border-radius: 3px; background: var(--field-bg); }
+.week-list__fill { display: block; width: calc(100% * var(--share)); min-width: 6px; height: 100%; border-radius: 3px; background: var(--list, var(--text-3)); }
+/* Con i colori forzati (contrasto elevato di Windows) gli sfondi spariscono: barre e puntini tengono il loro colore */
+.week-tile__label::before,
+.week-col__bar,
+.week-list__name::before,
+.week-list__fill { forced-color-adjust: none; }
+@media (max-width: 359px) {
+  .week-tile { padding: 12px; }
+  .week-tile__value { font-size: calc(19 * var(--px)); } /* «4 h 10 min» su una riga */
 }
 
 /* «Negozio» (P-004, passo 4.1): la card in Motivazione e il foglio. La pillola del saldo è quella dei premi. */
@@ -4815,6 +4939,7 @@ button.setting:not(:disabled):active { background: var(--hover); }
   .sheet[open] { animation-name: dialog-in; }
   .sheet.is-closing { animation-name: dialog-out; }
   .sheet.search-sheet { height: min(640px, calc(100vh - 48px)); }
+  .sheet.weeks-sheet { height: min(760px, calc(100vh - 48px)); }
   .sheet__footer { padding-bottom: 18px; }
   .sheet--small .sheet__body { padding-bottom: 22px; }
   .hero__date { font-size: calc(34 * var(--px)); }

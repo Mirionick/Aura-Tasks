@@ -71,7 +71,8 @@
    * una (P-013, passo 13.2) la striscia non sparisce; la proposta invece viene da quella.
    * Spenta o senza consenso: la proposta delle regole, e solo se c'è qualcosa in Focus.
    * Accesa: sempre visibile; a lista vuota invita a scrivere; con una proposta dell'IA ancora valida mostra quella.
-   * Mentre Aura si presenta, e la sera, la striscia dice la frase di Aura (js/ui-avatar.js) e si vede sempre.
+   * Mentre Aura si presenta, la sera e quando propone la settimana scorsa, la striscia dice la frase di Aura
+   * (js/ui-avatar.js) e si vede sempre.
    * Si mostra o si nasconde tutta la riga, con il volto.
    */
   function renderStrip({ focusCount = lastFocusCount, animate = false } = {}) {
@@ -139,7 +140,8 @@
     stripTouched = true;
     const override = ctx.stripOverride ? ctx.stripOverride() : null;
     if (override) {
-      // Aura si presenta (il tour) oppure chiede com'è andata (la domanda della sera): li apre js/ui-avatar.js.
+      // Aura si presenta (il tour), chiede com'è andata (la domanda della sera) o propone la settimana scorsa: li apre
+      // js/ui-avatar.js.
       ctx.onOverrideTap(override.kind);
       return;
     }

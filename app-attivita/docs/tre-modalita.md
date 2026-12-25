@@ -211,7 +211,7 @@ Fotogrammi persi, mediana di 20 prove (10 in tema chiaro e 10 in tema scuro), a 
 - Intestazione di Focus a 390×664: 188 px prima e dopo, con 4 card intere.
 
 ### P-003, passo 3.3: Motivazione
-La scheda Motivazione diventa quella del passo 3.3 di [P-003](../../docs/proposte/P-003.md): il livello nell'intestazione, «La tua settimana», «I tuoi numeri» e «Completate» chiusa. Vale la proposta; il piano di prima, in «Motivazione: per vedere i progressi», resta per memoria. L'ha scritto Claude Project, come prevede la tabella «Ordine» della proposta.
+La scheda Motivazione diventa quella del passo 3.3 di [P-003](../../docs/proposte/P-003.md): il livello nell'intestazione, «La tua settimana», «I tuoi numeri» e «Completate» chiusa. Vale la proposta; il piano di prima, in «Motivazione: per vedere i progressi», resta per memoria. L'ha scritto Claude Project, come prevede la tabella «Ordine» della proposta. Dal passo 13.5 di [P-013](../../docs/proposte/P-013.md) la riga della settimana scorsa, in fondo a «La tua settimana», apre [«Le tue settimane»](settimane.md).
 
 #### Risultati del passo 3.3 (19 novembre 2026)
 Fotogrammi persi, mediana di 20 prove (10 in tema chiaro e 10 in tema scuro), a 390×844 in Chromium 153 headless, con una settimana piena: 30 completate, minuti di focus, obiettivo 30. «Prima» è la versione pubblicata (v16), «dopo» quella nuova (v17); l'obiettivo e «Completate» chiusa prima non c'erano. WebKit non è stato eseguito: in questo ambiente non c'è.

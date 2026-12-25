@@ -125,15 +125,18 @@
   }
 
   /**
-   * La settimana prima di quella di `today`: { start, done, focus, activeDays, best }.
+   * La settimana che comincia il lunedì `monday`: { start, days, done, focus, activeDays, best }.
    * `best` è il giorno con più attività completate (a parità, quello con più punti, poi il primo), oppure null.
    */
-  function lastWeek(stats, today) {
-    const days = daysFrom(stats, utils.addDays(AG.mondayOf(today), -7));
+  function weekFrom(stats, monday) {
+    const days = daysFrom(stats, monday);
     const active = days.filter(entry => entry.done > 0);
     const best = active.reduce((top, entry) => (!top || entry.done > top.done || (entry.done === top.done && entry.points > top.points) ? entry : top), null);
-    return { start: days[0].day, done: sum(days, 'done'), focus: sum(days, 'focus'), activeDays: active.length, best: best ? best.day : null };
+    return { start: monday, days, done: sum(days, 'done'), focus: sum(days, 'focus'), activeDays: active.length, best: best ? best.day : null };
   }
+
+  /** La settimana prima di quella di `today`. */
+  const lastWeek = (stats, today) => weekFrom(stats, utils.addDays(AG.mondayOf(today), -7));
 
   /**
    * La riga sulla settimana scorsa, solo con le cose positive: «23 attività · 4 h 10 min di focus · il giorno migliore è
@@ -362,11 +365,13 @@
   Aura.motivation = {
     MOTIVATION,
     LEVELS,
+    dayName,
     levelOf,
     levelStep,
     levelNote,
     levelUp,
     weekOf,
+    weekFrom,
     lastWeek,
     lastWeekText,
     sanitizeGoal,

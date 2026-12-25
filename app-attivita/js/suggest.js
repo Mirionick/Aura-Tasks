@@ -255,5 +255,10 @@
     return tasks.filter(task => isNow(task, today, now)).length;
   }
 
-  Aura.suggest = { SUGGEST, suggest, candidates, inList, stillGood, score, limitFor, reasonFor, aheadText, minutesLabel, countNow };
+  /** C'è un'attività al suo momento adesso? Allora la striscia dice quella, e non altro. */
+  function hasOnTime(tasks, today, now) {
+    return tasks.some(task => isOnTime(task, today, now));
+  }
+
+  Aura.suggest = { SUGGEST, suggest, candidates, inList, hasOnTime, stillGood, score, limitFor, reasonFor, aheadText, minutesLabel, countNow };
 })(window.Aura = window.Aura || {});

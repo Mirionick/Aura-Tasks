@@ -9,7 +9,7 @@
   'use strict';
 
   const { test, assert, assertEqual } = window.AuraTest;
-  const { sync: S, storage, points: P, habits: H, utils } = window.Aura;
+  const { sync: S, storage, points: P, agenda: AG, habits: H, weeks: W, utils } = window.Aura;
 
   const NOW = new Date(2026, 11, 11, 10, 0).getTime();
   const HOUR = 60 * 60 * 1000;
@@ -953,6 +953,39 @@
     assertEqual(there, here);
     assertEqual(there[0].dots.map(dot => [dot.day, dot.state]),
       [[twoDaysAgo, 'missed'], [utils.addDays(TODAY, -1), 'done'], [TODAY, 'open']]);
+  });
+
+  test('sync: la lista di una completata va sull\'altro dispositivo, e «Le tue settimane» sono uguali anche dopo «Svuota»', async () => {
+    const server = fakeServer();
+    const lists = [{ id: 'l-casa', name: 'Casa', color: 'orange', createdAt: 1 }, { id: 'l-lavoro', name: 'Lavoro', color: 'blue', createdAt: 2 }];
+    const one = device({ ...make({ tasks: [task('a', 'Piatti', { list: 'l-casa' }), task('b', 'Relazione', { list: 'l-lavoro' })] }), lists }, server);
+    await one.run();
+    const two = device(make(), server);
+    await two.run();
+    ['a', 'b'].forEach(id => {
+      const done = P.setDone(one.state, id, true, NOW - HOUR);
+      one.state = { ...one.state, tasks: done.tasks, stats: done.stats };
+    });
+    await one.run();
+    await two.run();
+    // Sul secondo, con una versione di prima dell'app, «Piatti» passa a Lavoro: il completamento non lo sa ancora
+    two.state = { ...two.state, tasks: two.state.tasks.map(t => (t.id === 'a' ? { ...t, list: 'l-lavoro' } : t)) };
+    await two.run();
+    await one.run();
+    await two.run();
+    const { posts } = server;
+    await one.run();
+    await two.run();
+    assertEqual(server.posts, posts, 'tutto d\'accordo: nessuno manda più niente');
+    assertEqual([server.body('done:a').list, server.body('done:b').list], ['l-lavoro', 'l-lavoro']);
+    const monday = AG.mondayOf(utils.todayISO(NOW - HOUR));
+    const show = d => W.describe(d.state, monday, TODAY, H.histories(d.state.tasks, d.state.stats, TODAY, true));
+    const before = show(one);
+    assertEqual(before.lists.map(row => [row.name, row.count]), [['Lavoro', 2]]);
+    one.state = { ...one.state, tasks: one.state.tasks.filter(t => !t.done) }; // «Svuota»
+    await one.run();
+    await two.run();
+    assertEqual([two.state.tasks, show(one), show(two)], [[], before, before]);
   });
 
   test('sync: un\'attività completata troppo grande resta qui con il suo completamento, poi partono insieme', async () => {

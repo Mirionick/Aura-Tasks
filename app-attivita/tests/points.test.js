@@ -330,6 +330,41 @@
     assertEqual(P.settle(undone.stats, removed), undone.stats, 'eliminata: il suo completamento resta nella storia');
   });
 
+  test('setDone: la lista dell\'attività resta nel suo completamento, e chi non ha liste non ha un campo in più', () => {
+    const before = state([task({ id: 'a', list: 'casa' }), task({ id: 'b', list: null }), task({ id: 'c' })]);
+    const done = ['a', 'b', 'c'].reduce((now, id) => {
+      const next = P.setDone(now, id, true, at(29, 10));
+      return { tasks: next.tasks, stats: next.stats };
+    }, before);
+    assertEqual(done.stats.done, {
+      a: { day: '2026-10-29', points: 24, at: at(29, 10), list: 'casa' },
+      b: { day: '2026-10-29', points: 24, at: at(29, 10) },
+      c: { day: '2026-10-29', points: 24, at: at(29, 10) }
+    });
+    const again = storage.parse(storage.serialize({ version: 9, ...done }));
+    assertEqual(again.stats, done.stats, 'rileggendo, lo stesso registro');
+    assertEqual(P.rebuildStats(done.tasks).done.a.list, 'casa', 'e anche ricostruendolo dalle attività');
+    const undone = P.setDone(done, 'a', false, at(29, 11));
+    assertEqual(Object.keys(undone.stats.done), ['b', 'c']);
+  });
+
+  test('keepLists: la lista cambiata dopo, tolta o eliminata; con dati già d\'accordo è lo stesso registro', () => {
+    const open = state([task({ id: 'a', list: 'casa' }), task({ id: 'b' })]);
+    const one = P.setDone(open, 'a', true, at(29, 10));
+    const { tasks, stats } = P.setDone({ tasks: one.tasks, stats: one.stats }, 'b', true, at(29, 11));
+    assert(P.keepLists(stats, tasks) === stats, 'già d\'accordo');
+    const moved = tasks.map(t => ({ ...t, list: t.id === 'a' ? 'lavoro' : 'casa' }));
+    const next = P.keepLists(stats, moved);
+    assertEqual([next.done.a.list, next.done.b.list, stats.done.a.list], ['lavoro', 'casa', 'casa'], 'il registro di prima non cambia');
+    assertEqual([next.days, next.totalPoints], [stats.days, stats.totalPoints], 'e nemmeno i numeri');
+    assertEqual(P.keepLists(next, tasks), stats, '«Annulla»: tutto come prima');
+    assertEqual(P.keepLists(stats, tasks.map(t => ({ ...t, list: null }))).done.a, { day: '2026-10-29', points: 24, at: at(29, 10) }, '«Nessuna»');
+    assert(P.keepLists(next, []) === next, 'dopo «Svuota» la lista resta quella di allora');
+    // Scritto da una versione di prima dell'app, che non mette la lista: rientra d'accordo alla prima lettura
+    const old = { ...stats, done: { ...stats.done, a: { day: '2026-10-29', points: 24, at: at(29, 10) } } };
+    assertEqual(P.settle(old, tasks), stats);
+  });
+
   test('settle: dalla v8 giorni, minuti, totale, record e traguardi restano identici (20 storie a caso)', () => {
     for (let seed = 1; seed <= 20; seed++) {
       const v8 = v8Data(seed);

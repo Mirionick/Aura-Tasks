@@ -10,6 +10,7 @@ Regole pure in `js/habits.js` (`Aura.habits`), con i test in `tests/habits.test.
 - Dalla più frequente; a pari ritmo per ora e per titolo. Così completarne una non sposta le righe.
 - Fino a cinque si vedono tutte; da sei in poi le prime quattro e «Mostra tutte (N)», che poi diventa «Mostra meno».
 - Un'abitudine appena creata non ha ancora pallini: dice «Si comincia domani.», o quando.
+- Settimana per settimana, con i pallini sotto i loro giorni, sono in [«Le tue settimane»](settimane.md) (P-013, passo 13.5).
 
 ## Che cosa è un'abitudine
 Un'attività che si ripete **almeno una volta al mese** e ha la sua volta da fare: ogni giorno, dal lunedì al venerdì, ogni settimana, ogni due settimane, ogni mese. «Ogni tre mesi» e «Ogni anno» sono scadenze: restano in Agenda, perché quattordici pallini racconterebbero anni.
@@ -50,7 +51,7 @@ Nessun numero si tiene a mano: si ricava tutto ogni volta, quando la scheda si a
 Il calcolo costa 2,5 ms con 950 completamenti, 16 con 10.300 (quasi cinque anni a sei al giorno), 201 con 93.000. Le volte mancate si contano fino a 480 giorni indietro (`REACH`).
 
 ## Codice
-- `js/habits.js`: `HABITS` (`dots` 14, `shown` 4, `streak` 2), `paceOf` e `isHabit` (quali), `timesOf` (le volte completate di ogni serie), `historyOf` (fatte, mancate e da fare), `streakOf`, `streakText`, `dotsText`, `list(tasks, stats, today)` (le righe pronte da disegnare). Niente DOM, niente localStorage.
+- `js/habits.js`: `HABITS` (`dots` 14, `shown` 4, `streak` 2), `paceOf` e `isHabit` (quali), `timesOf` (le volte completate di ogni serie), `historyOf` (fatte, mancate e da fare), `streakOf`, `streakText`, `dotsText`, `histories(tasks, stats, today, whole)` (le abitudini con la loro storia; con `whole` tutta, per «Le tue settimane»), `list(tasks, stats, today)` (le righe pronte da disegnare). Niente DOM, niente localStorage.
 - `js/ui-habits.js`: `init({ getState, isActive, openEdit })` restituisce `{ render(now), rowOf(id) }`. I pallini sono un SVG largo sempre quanto 14, così pochi e tanti hanno la stessa misura.
 - `js/tasks.js`: `plainId`, `secondId`, `partsOfId`; `nextId`, `nextOccurrence` e `toggleDone` guardano anche i completamenti.
 - `js/points.js`: `eventOf()`, il completamento con `due` quando serve, per `setDone`, `settle` e `rebuildStats`.
