@@ -60,12 +60,6 @@
     return 'evening';
   }
 
-  /** Solo l'ora, senza giorno: oggi, oppure domani se a quell'ora siamo già passati (come l'aggiunta rapida). */
-  function dayForTime(time, at) {
-    const today = utils.todayISO(at);
-    return time > utils.formatTime(new Date(at)) ? today : utils.addDays(today, 1);
-  }
-
   /** Impronta breve di un testo (djb2), per riconoscere la stessa lista senza salvarla. */
   function hash(text) {
     let value = 5381;
@@ -426,7 +420,7 @@
         brake = 'words';
       }
     }
-    if (time && !date) date = dayForTime(time, at);
+    if (time && !date) date = utils.dayForTime(time, at);
     const { value, errors } = T.validateInput({
       title: titleOf(action.title, words),
       duration: action.duration || T.DEFAULTS.duration,
@@ -493,7 +487,7 @@
     }
     if (action.duration) next.duration = action.duration;
     if (action.energy) next.energy = action.energy;
-    if (next.time && !next.date) next.date = dayForTime(next.time, at);
+    if (next.time && !next.date) next.date = utils.dayForTime(next.time, at);
     if (words) {
       if (words.dateSaid && 'date' in action && next.date !== words.date) brake = 'words';
       if (otherTime) brake = 'words';
@@ -978,7 +972,6 @@
     ASSISTANT,
     TEXTS,
     partOfDay,
-    dayForTime,
     recentExchanges,
     addExchange,
     selectTasks,

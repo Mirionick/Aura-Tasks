@@ -31,13 +31,13 @@ Logica pura in `js/repeat.js` (`Aura.repeat`): le regole, il giorno della prossi
 - Si ripete solo un'attività **con un giorno**. Toccando una scelta senza giorno, il giorno diventa il primo giusto da oggi in poi, oggi compreso. Togliendo il giorno, «Si ripete» torna «Mai».
 
 ## Nel foglio «Nuova attività» e «Modifica attività»
-- Dopo «Ora», il campo **«Si ripete»**: sei chip in colonne uguali, alte 44 px come le altre: due per riga, tre quando la finestra è larga almeno 480 px.
+- Sotto «Quando», la riga **«Si ripete»** dice la regola di adesso («Mai», «Ogni 2 settimane, il lunedì»); un tocco la apre (P-012, passo 12.3; [foglio-attivita.md](foglio-attivita.md)). Dentro, sei chip in colonne uguali, alte 44 px come le altre: due per riga, tre quando la finestra è larga almeno 480 px.
 - **Ogni quanti**: sotto le chip, quando l'attività si ripete, la riga − «Ogni 2 settimane» +. Comincia da uno, e da uno riparte cambiando scelta. Tenendo premuto − o + il numero corre (`js/hold.js`), così a «Ogni 45 giorni» si arriva in pochi secondi; scorrendo il foglio con il dito sul pulsante resta fermo. Il lettore di schermo legge «Aggiungi una settimana» e «Togli una settimana»; al limite il pulsante è spento ma si raggiunge ancora (`aria-disabled`), così il focus non si perde.
 - **«Lun–ven»** mostra le stesse righe di «Ogni settimana»: togliendo un giorno si accende «Ogni settimana», rimettendolo torna «Lun–ven», e niente si sposta sotto il dito. Con un sabato o una domenica il giorno diventa il lunedì dopo.
 - **Ogni settimana** mostra sotto i sette giorni, L M M G V S D, cerchi da 44 px allineati ai bordi del campo (sotto i 375 px di larghezza si stringono: 37 px a 320). Il lettore di schermo legge il nome intero («Lunedì»). All'inizio è acceso il giorno della data; almeno uno resta acceso.
 - **I giorni seguono la data** finché ce n'è uno solo acceso: cambiando la data da mercoledì a giovedì, il giorno acceso diventa giovedì. Con due o più giorni scelti a mano, cambiare la data non li cambia. «Ogni mese» segue il giorno del mese della data e «Ogni anno» quello dell'anno, allo stesso modo. Il numero di «ogni quanti» resta.
 - Sotto, una riga dice la regola e il giorno dopo questa: «Ogni lunedì e giovedì · dopo questa, giovedì 26 novembre». È una regione «live» (`aria-live="polite"`), sempre nella pagina e vuota con «Mai», così il lettore di schermo la annuncia quando cambia; si riscrive solo se il testo cambia.
-- **«Salta questa volta»** c'è solo nel foglio di modifica di una ripetizione da fare.
+- **«Salta questa volta»** c'è solo nel foglio di modifica di una ripetizione da fare: una riga sotto «Si ripete», sempre in vista, che dice quando torna («torna lun 21 dic»).
 - Per un'attività completata il campo non si vede: salvandola, anche con un altro giorno, la sua regola resta quella di prima (le serve se torna da fare). Senza giorno, invece, non si ripete più, perché una regola vuole un giorno.
 
 ## Completare
@@ -55,7 +55,7 @@ Logica pura in `js/repeat.js` (`Aura.repeat`): le regole, il giorno della prossi
 - **«Salta questa volta»**: questa volta non si fa e non dà punti. Va al primo giorno della regola dopo il suo, ma **non prima di oggi** (oggi compreso, perché quella di oggi è ancora da fare). Prima salva le modifiche del foglio, se ce ne sono. Avviso «Spostata a giovedì 26 novembre» o «Spostata a oggi», con «· ora in Agenda» se finisce in un'altra scheda, e «Annulla», che la rimette nel suo giorno se è ancora lì. Se la card esce dalla scheda, il focus resta nella pagina (`#main`).
 - **Una volta mancata** resta «In ritardo», come ogni attività di un giorno passato, finché non la completi o la salti. Non se ne accumulano altre.
 - **Modificare** la ripetizione da fare cambia lei e le prossime: la regola vive in quella da fare. Le volte completate non cambiano.
-- **Eliminare** la ripetizione da fare ferma la serie, con il solito «Annulla». Per fermarla senza eliminarla: «Si ripete: Mai».
+- **Eliminare** la ripetizione da fare ferma la serie, e l'avviso lo dice: «Eliminata: non si ripete più», con «Annulla». Per fermarla senza eliminarla: «Si ripete: Mai».
 
 ## Sulla card
 - Dopo l'ora, una piccola icona ↻ del colore dell'accento (`.meta--repeat`). Il lettore di schermo legge la regola: «Si ripete ogni lunedì e giovedì».

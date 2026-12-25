@@ -213,9 +213,9 @@
     return { el, end, duration, easing };
   }
 
-  function startGhost({ el, end, duration, easing }) {
-    // "forwards": finita l'uscita il fantasma resta invisibile finché non viene tolto.
-    const animation = el.animate([{ opacity: 1, transform: 'none' }, { opacity: 0, transform: end }], { duration, easing, fill: 'forwards' });
+  function startGhost({ el, end, duration, easing }, delay) {
+    // "forwards": finita l'uscita il fantasma resta invisibile finché non viene tolto. Prima di partire resta dov'era.
+    const animation = el.animate([{ opacity: 1, transform: 'none' }, { opacity: 0, transform: end }], { duration, easing, delay, fill: 'forwards' });
     const remove = () => el.remove();
     animation.finished.then(remove, remove);
     return animation;
@@ -271,7 +271,7 @@
       const fragment = document.createDocumentFragment();
       ghosts.forEach(item => fragment.appendChild(item.el));
       layer.appendChild(fragment); // tutti insieme: un solo inserimento
-      ghosts.forEach(item => animations.push(startGhost(item)));
+      ghosts.forEach(item => animations.push(startGhost(item, delay)));
     }
 
     // Rete di sicurezza: se i fotogrammi si fermano (pagina nascosta, tempo virtuale), tutto arriva comunque alla fine.

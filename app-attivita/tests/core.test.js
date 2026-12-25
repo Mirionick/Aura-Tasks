@@ -77,6 +77,24 @@
     assertEqual(utils.formatDateLabel('2027-01-04', today), 'lun 4 gen 2027');
   });
 
+  test('formatShortDate: il giorno in breve, anche per oggi e domani; con l\'anno se è un altro', () => {
+    const today = '2026-10-29';
+    assertEqual(['2026-10-29', '2026-10-30', '2026-11-03'].map(iso => utils.formatShortDate(iso, today)), ['gio 29 ott', 'ven 30 ott', 'mar 3 nov']);
+    assertEqual(utils.formatShortDate('2027-01-04', today), 'lun 4 gen 2027');
+    assertEqual(utils.formatShortDate('2026-10-29', '2027-01-04'), 'gio 29 ott 2026');
+  });
+
+  test('dayForTime: un\'ora senza un giorno è di oggi, o di domani se è già passata', () => {
+    const at = (h, min, day = 29, month = 10) => new Date(2026, month - 1, day, h, min).getTime();
+    assertEqual(utils.dayForTime('18:30', at(9, 40)), '2026-10-29');
+    assertEqual(utils.dayForTime('09:41', at(9, 40)), '2026-10-29');
+    assertEqual(utils.dayForTime('09:40', at(9, 40)), '2026-10-30', 'questo minuto è già cominciato');
+    assertEqual(utils.dayForTime('08:00', at(9, 40)), '2026-10-30');
+    assertEqual(utils.dayForTime('00:00', at(23, 59)), '2026-10-30');
+    assertEqual(utils.dayForTime('00:10', at(0, 5)), '2026-10-29');
+    assertEqual(utils.dayForTime('08:00', at(20, 0, 31, 12)), '2027-01-01', 'l\'ultimo giorno dell\'anno');
+  });
+
   test('formatNumber usa il separatore delle migliaia italiano', () => {
     // Con 4 cifre l'italiano di solito non separa ("1240"): si controllano solo i casi certi.
     assertEqual(utils.formatNumber(0), '0');

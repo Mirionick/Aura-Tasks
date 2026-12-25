@@ -1,7 +1,8 @@
 /*
  * Aura Tasks — scorrimento sulle card (P-005, passo 5.2; specifica in docs/scorrimento.md): la parte che tocca la pagina.
  * Sulle card da fare di Focus e Agenda, con il dito: verso destra si completa (come la spunta), verso sinistra si elimina
- * (come il cestino); tutti e due con «Annulla». Spunta e cestino restano: lo scorrimento è un modo in più.
+ * (come «Elimina» nel foglio dell'attività); tutti e due con «Annulla». Lo scorrimento è un modo in più: chi non lo usa ha
+ * la spunta sulla card ed «Elimina» nel foglio (P-012, passo 12.3; con il mouse c'è anche il cestino sulla card).
  * Le liste si ridisegnano a ogni cambio, quindi gli ascoltatori stanno su #main, uno per tipo di evento per tutte le liste.
  * La card si muove solo con transform, con una scrittura per fotogramma; dietro, lo sfondo («Fatto» o «Elimina») viene
  * dal <template id="swipe-template">. Le regole (direzione, soglia, colpo veloce, bordi) stanno in js/swipe.js.
@@ -112,7 +113,7 @@
     const g = gesture;
     if (!g || event.pointerId !== g.pointerId) return;
     gesture = null;
-    if (g.track.state !== 'swipe') return; // un tocco: la spunta, la modifica o il cestino, come sempre
+    if (g.track.state !== 'swipe') return; // un tocco: la spunta o la modifica, come sempre
     guardUntil = performance.now() + CLICK_GUARD;
     if (g.frame) cancelAnimationFrame(g.frame);
     g.frame = 0;
@@ -124,7 +125,7 @@
     const decision = g.track.release();
     const id = g.card.dataset.id;
     if (decision === 'delete') {
-      // Come il cestino: la card continua verso sinistra mentre le altre salgono, poi «Attività eliminata» con «Annulla».
+      // Come «Elimina» nel foglio: la card continua verso sinistra mentre le altre salgono, poi «Attività eliminata» con «Annulla».
       write(g); // l'ultima posizione: da lì parte il fantasma della card
       const deleted = ctx.onDelete(id, -Math.round(Math.max(48, g.track.width - Math.abs(g.track.x))));
       cleanup(g);
@@ -202,8 +203,8 @@
   }
 
   /**
-   * `options`: root (#main), canSwipe(id), onDone(id, card) (come la spunta), onDelete(id, slideX) (come il cestino; il
-   * fantasma della card continua di slideX px; restituisce true se l'ha eliminata), vibrate(ms).
+   * `options`: root (#main), canSwipe(id), onDone(id, card) (come la spunta), onDelete(id, slideX) (come «Elimina» nel
+   * foglio; il fantasma della card continua di slideX px; restituisce true se l'ha eliminata), vibrate(ms).
    */
   function init(options) {
     ctx = options;

@@ -24,7 +24,7 @@
     reminders: RM, morning: MO, remote: R, motion: M, settings: Settings, focusUI: FocusUI, assistantUI: AssistantUI, avatarUI: AvatarUI, settingsUI: SettingsUI,
     agendaUI: AgendaUI, motivationUI: MotivationUI, habitsUI: HabitsUI, historyUI: HistoryUI, rewardsUI: RewardsUI, challengesUI: ChallengesUI, shopUI: ShopUI,
     musicUI: MusicUI, swipeUI: SwipeUI, soundUI: SoundUI, claudeUI: ClaudeUI, accountUI: AccountUI, syncUI: SyncUI,
-    computerUI: ComputerUI, organizeUI: OrganizeUI, stepsUI: StepsUI, noteUI: NoteUI, searchUI: SearchUI, update: U } = Aura;
+    computerUI: ComputerUI, organizeUI: OrganizeUI, stepsUI: StepsUI, foldsUI: FoldsUI, noteUI: NoteUI, searchUI: SearchUI, update: U } = Aura;
 
   const byId = id => document.getElementById(id);
   const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
@@ -83,6 +83,8 @@
     form: byId('add-form'),
     submitIcon: byId('add-submit-icon'),
     submitText: byId('add-submit-text'),
+    editActions: byId('edit-actions'),
+    editDelete: byId('edit-delete'),
     editFocus: byId('edit-focus'),
     editNote: byId('edit-note'),
     editNoteText: byId('edit-note-text'),
@@ -105,31 +107,31 @@
     datePicker: byId('date-picker'),
     dateInput: byId('task-date'),
     dateLabel: byId('date-label'),
-    timeField: byId('time-field'),
     timePicker: byId('time-picker'),
     timeInput: byId('task-time'),
     timeLabel: byId('time-label'),
     timeClear: byId('time-clear'),
-    repeatField: byId('repeat-field'),
+    whenHint: byId('when-hint'),
+    folds: byId('sheet-folds'),
+    alertsFold: byId('alerts-fold'),
+    repeatFold: byId('repeat-fold'),
+    stepsFold: byId('steps-fold'),
     repeatChips: byId('repeat-chips'),
     repeatPace: byId('repeat-pace'),
     repeatPaceText: byId('repeat-pace-text'),
     repeatDays: byId('repeat-days'),
     repeatHint: byId('repeat-hint'),
+    skipFold: byId('skip-fold'),
     repeatSkip: byId('repeat-skip'),
-    stepsField: byId('steps-field'),
-    stepsLegend: byId('steps-legend'),
+    repeatSkipDate: byId('repeat-skip-date'),
     stepRows: byId('step-rows'),
     stepsAdd: byId('steps-add'),
     stepsNote: byId('steps-note'),
     stepsSplit: byId('steps-split'),
     stepsSplitNote: byId('steps-split-note'),
     stepTemplate: byId('step-row-template'),
-    timeHint: byId('time-hint'),
-    alertsField: byId('alerts-field'),
     alertsChips: byId('alerts-chips'),
     alertsHint: byId('alerts-hint'),
-    leadField: byId('lead-field'),
     leadChips: byId('lead-chips'),
     leadOther: byId('lead-other'),
     inboxNote: byId('inbox-note'),
@@ -1039,14 +1041,16 @@
 
   /**
    * Elimina subito: la card esce scivolando a destra mentre le altre salgono al suo posto (Aura.motion, in commit()).
-   * `slideX`: px dello scivolamento, quando la card è stata fatta scorrere verso sinistra (js/ui-swipe.js), così continua
-   * il gesto. Restituisce true se l'ha eliminata.
+   * `motion`: { slideX } sono i px dello scivolamento, quando la card è stata fatta scorrere verso sinistra
+   * (js/ui-swipe.js), così continua il gesto; { delay } è quanto aspettare, mentre si chiude un foglio. Restituisce true se
+   * l'ha eliminata.
    */
-  function onDelete(id, slideX) {
+  function onDelete(id, motion = {}) {
     if (busy.has(id)) return false; // sta finendo di completarsi
     const { tasks: next, removed, index } = T.removeTask(state.tasks, id);
-    if (!removed || !commit(next, undefined, { slide: 'task:' + id, slideX })) return false;
-    showToast('Attività eliminata', {
+    if (!removed || !commit(next, undefined, { ...motion, slide: 'task:' + id })) return false;
+    // La volta da fare porta con sé la ripetizione (docs/ripetizioni.md): chi voleva togliere solo questa può tornare indietro
+    showToast(removed.repeat && !removed.done ? 'Eliminata: non si ripete più' : 'Attività eliminata', {
       action: 'Annulla',
       onAction: () => commit(T.restoreTask(state.tasks, removed, index))
     });
@@ -1239,6 +1243,11 @@
   let alertsCount = 1;      // «Quante volte avvisarti» (P-002, passo 4): 1, 2 o 3
   let alertsLead = null;    // «Quanto prima avvisarti» (P-011, passo 11.3): minuti, null è «Come sempre»
   let otherLead = null;     // un anticipo che non è tra le chip («la sera prima»): ne ha una sua, finché il foglio è aperto
+  let dayFromTime = false;  // il giorno l'ha messo l'ora, scritta senza un giorno (onTimeInput): se cambia lei, cambia anche lui
+  // «Avviso», «Si ripete» e «Passi» (P-012, passo 12.3): righe che dicono il loro valore e si aprono con un tocco
+  const alertsFold = FoldsUI.createFold(els.alertsFold);
+  const repeatFold = FoldsUI.createFold(els.repeatFold);
+  const stepsFold = FoldsUI.createFold(els.stepsFold);
   // «Nota» (P-010, passo 10.1): il campo sotto il titolo, chiuso finché non serve, con i suoi link (js/ui-note.js)
   const noteField = NoteUI.createField({
     button: els.noteOpen, field: els.noteField, input: els.noteInput, optional: els.noteOptional,
@@ -1250,6 +1259,7 @@
     list: els.stepRows, add: els.stepsAdd, note: els.stepsNote, template: els.stepTemplate,
     onChange: () => {
       if (stepsSplit) stepsSplit.sync();
+      stepsFold.show(StepsUI.countText(stepsEditor.read()), stepsEditor.filled() > 0);
       noteField.check(); // togliendo un passo l'attività può tornare sotto i 4 KB
     }
   });
@@ -1272,14 +1282,14 @@
     button: els.stepsSplit,
     note: els.stepsSplitNote,
     editor: stepsEditor,
-    canUse: () => Boolean(assistantCtl && assistantCtl.isActive()) && !els.stepsField.hidden,
+    canUse: () => Boolean(assistantCtl && assistantCtl.isActive()) && !els.stepsFold.hidden,
     fields: splitFields,
     request: fields => assistantCtl.splitSteps(fields),
     // La prima riga proposta in vista, se intanto il foglio è scorso via; non mentre si scrive in un altro campo, che
     // finirebbe fuori vista (sul telefono, con la tastiera aperta)
     reveal: row => {
       const active = document.activeElement;
-      if (active && active.matches('input, textarea, select') && !els.stepsField.contains(active)) return;
+      if (active && active.matches('input, textarea, select') && !els.stepsFold.contains(active)) return;
       row.scrollIntoView({ block: 'nearest' });
     }
   });
@@ -1304,7 +1314,7 @@
     setErrors({});
     els.inboxNote.hidden = true;
     els.editNote.hidden = true;
-    els.editFocus.hidden = true;
+    els.editActions.hidden = !editing;
     els.phraseField.hidden = editing;
     els.addHeading.textContent = editing ? 'Modifica attività' : 'Nuova attività';
     els.submitText.textContent = editing ? 'Salva modifiche' : 'Aggiungi attività';
@@ -1318,13 +1328,15 @@
     repeatRule = null;
     repeatFollows = true;
     repeatKept = false;
-    els.repeatField.hidden = false;
+    els.repeatFold.hidden = false;
     alertsCount = 1;
     alertsLead = null;
     otherLead = null;
+    dayFromTime = false;
     noteField.load('');
-    els.stepsField.hidden = false;
+    els.stepsFold.hidden = false;
     stepsEditor.load([], { checks: false });
+    [alertsFold, repeatFold, stepsFold].forEach(fold => fold.close()); // quello che è scelto lo dicono le righe, anche chiuse
     stepsSplit.reset(); // niente nota, e una risposta chiesta prima non tocca il foglio nuovo
   }
 
@@ -1365,6 +1377,7 @@
     setAutofocus(els.addSheet, finePointer.matches && !phrase && !shared ? els.title : els.addHeading);
     openSheet(els.addSheet);
     noteField.fit(); // l'altezza della nota si misura con il foglio aperto
+    showPart(els.addSheet, null);
   }
 
   /**
@@ -1397,12 +1410,12 @@
       lead: fields.lead
     });
     // Una volta completata tiene la sua regola, ma la regola vive in quella da fare: qui «Si ripete» non si vede.
-    els.repeatField.hidden = task.done;
+    els.repeatFold.hidden = task.done;
     syncRepeat();
     // I passi (P-009) si scrivono e si spuntano nelle attività da fare. Una completata tiene quelli che ha, e la card li
-    // mostra; qui il gruppo non c'è, come «Si ripete»: così una volta completata di una ripetizione non riceve passi nuovi
+    // mostra; qui la riga non c'è, come «Si ripete»: così una volta completata di una ripetizione non riceve passi nuovi
     // che poi passerebbero alla volta da fare con Aura.steps.recover() (P-009 v3).
-    els.stepsField.hidden = task.done;
+    els.stepsFold.hidden = task.done;
     stepsEditor.load(task.done ? [] : ST.of(task), { checks: true });
     // La nota (P-010): in una completata si legge e basta, per la stessa ragione dei passi
     noteField.load(NT.of(task), { locked: task.done });
@@ -1412,12 +1425,14 @@
       els.editNote.hidden = false;
     }
     els.editFocus.hidden = task.done; // «Inizia focus» solo per le attività da fare
-    // «Modifica passi» nel foglio «Passi» (P-009, passo 9.2): il foglio si apre sul gruppo «Passi», con il fuoco sul suo nome
+    syncFolds();
+    // «Modifica passi» nel foglio «Passi» (P-009, passo 9.2): il foglio si apre su «Passi», già aperta, con il fuoco sulla riga
     const onSteps = part === 'steps' && !task.done;
-    setAutofocus(els.addSheet, onSteps ? els.stepsLegend : finePointer.matches ? els.title : els.addHeading);
+    if (onSteps) stepsFold.open();
+    setAutofocus(els.addSheet, onSteps ? stepsFold.button : finePointer.matches ? els.title : els.addHeading);
     openSheet(els.addSheet);
     noteField.fit(); // l'altezza della nota si misura con il foglio aperto
-    if (onSteps) showPart(els.addSheet, els.stepsField);
+    showPart(els.addSheet, onSteps ? els.stepsFold : null);
   }
 
   /**
@@ -1428,12 +1443,7 @@
     const id = editingId;
     if (!id) return;
     const { value, errors } = T.validateInput(readFields());
-    setErrors(errors);
-    const firstError = ERROR_FIELDS.find(field => errors[field]);
-    if (firstError) {
-      if (FIELD_INPUTS[firstError]) FIELD_INPUTS[firstError].focus();
-      return;
-    }
+    if (showErrors(errors)) return;
     const result = T.updateTask(state.tasks, id, value);
     if (result.changed) {
       editedId = id;
@@ -1451,12 +1461,7 @@
     const id = editingId;
     if (!id) return;
     const { value, errors } = T.validateInput(readFields());
-    setErrors(errors);
-    const firstError = ERROR_FIELDS.find(field => errors[field]);
-    if (firstError) {
-      if (FIELD_INPUTS[firstError]) FIELD_INPUTS[firstError].focus();
-      return;
-    }
+    if (showErrors(errors)) return;
     const today = utils.todayISO();
     const edited = T.updateTask(state.tasks, id, value);
     const skipped = T.skipOccurrence(edited.tasks, id, today);
@@ -1486,6 +1491,19 @@
     revealTask(id);
   }
 
+  /**
+   * «Elimina» nel foglio di modifica (P-012, passo 12.3): come il cestino della card, con «Annulla». La card esce quando il
+   * foglio se n'è andato, e il fuoco passa a quella accanto.
+   */
+  function onDeleteFromEdit() {
+    const id = editingId;
+    if (!id) return;
+    const next = neighborOf(id);
+    if (onDelete(id, { delay: M.ms('exit') })) focusAfterEdit = next || id; // sola: onSheetClosed() non la trova, e va all'inizio
+    else if (!state.tasks.some(task => task.id === id)) showToast('Questa attività non c\'è più'); // eliminata in un'altra scheda
+    closeSheet(els.addSheet);
+  }
+
   /* ---------- Frase libera ---------- */
 
   const PHRASE_HINT = 'Giorno, ora, durata ed energia: i campi sotto si compilano da soli.';
@@ -1505,8 +1523,8 @@
       repeat: repeatKept && !utils.isISODate(els.dateInput.value) ? null : repeatRule,
       alerts: alertsCount, // senza un'ora non vale: validateInput lo toglie
       lead: alertsLead, // e così l'anticipo
-      // Le righe vuote non si salvano (Aura.steps.fromSheet); senza il gruppo (un'attività completata) i passi restano
-      steps: els.stepsField.hidden ? undefined : stepsEditor.read(),
+      // Le righe vuote non si salvano (Aura.steps.fromSheet); senza «Passi» (un'attività completata) i passi restano
+      steps: els.stepsFold.hidden ? undefined : stepsEditor.read(),
       note: noteField.read() // la ripulisce Aura.note.clean; undefined se non è cambiata, o per una completata: resta com'è
     };
   }
@@ -1518,6 +1536,7 @@
     if (radio) radio.checked = true;
     els.dateInput.value = values.date;
     els.timeInput.value = values.time;
+    dayFromTime = false;
     alertsCount = T.ALERTS.includes(values.alerts) ? values.alerts : 1;
     alertsLead = Number.isInteger(values.lead) ? values.lead : null;
     otherLead = alertsLead === null || els.leadChips.querySelector('[data-lead="' + alertsLead + '"]:not(#lead-other)') ? null : alertsLead;
@@ -1525,7 +1544,7 @@
     repeatFollows = followsDate(repeatRule, values.date);
     syncDuration();
     syncEnergyHint();
-    syncDate(); // abilita l'ora solo se c'è un giorno; senza giorno «Si ripete» torna «Mai»
+    syncDate(); // l'ora resta solo con un giorno; senza giorno «Si ripete» torna «Mai»
     stepsSplit.sync(); // un titolo dalla frase o dall'attività da modificare: «Dividi in passi» può comparire
   }
 
@@ -1608,10 +1627,10 @@
     });
     const valid = utils.isISODate(value);
     els.datePicker.classList.toggle('is-custom', valid && preset === null);
-    els.dateLabel.textContent = valid ? utils.formatLongDate(utils.parseISODate(value)) : 'Scegli un altro giorno';
-    // L'ora ha senso solo con un giorno: senza, il campo è spento e vuoto.
-    els.timeField.disabled = !valid;
-    if (!valid) els.timeInput.value = '';
+    els.dateLabel.textContent = valid ? utils.formatShortDate(value, today) : 'Altro giorno';
+    // L'ora ha senso solo con un giorno: togliendo lui se ne va anche lei. Già vuota non si tocca: può essere a metà
+    // scrittura («18:--»), e svuotarla cancellerebbe anche la metà scritta.
+    if (!valid && els.timeInput.value) els.timeInput.value = '';
     syncTime();
     // Anche la ripetizione: senza giorno torna «Mai»; cambiando giorno, una regola che lo segue si sposta con lui. Non
     // per una volta completata (repeatKept): la sua regola, che il foglio non mostra, resta quella salvata, così se torna
@@ -1654,8 +1673,12 @@
       : '';
     // Solo se cambia: la riga è una regione «live», e riscriverla uguale (a ogni lettera della frase) la ripeterebbe
     if (els.repeatHint.textContent !== hint) els.repeatHint.textContent = hint;
+    repeatFold.show(repeatRule ? RP.label(repeatRule) : 'Mai', Boolean(repeatRule));
     const task = editingId ? state.tasks.find(t => t.id === editingId) : null;
-    els.repeatSkip.hidden = !(task && !task.done && repeatRule);
+    els.skipFold.hidden = !(task && !task.done && repeatRule);
+    if (!els.skipFold.hidden) {
+      els.repeatSkipDate.textContent = 'torna ' + utils.formatDateLabel(RP.afterSkip(repeatRule, date, today), today).toLowerCase();
+    }
   }
 
   /** La riga − «Ogni 2 settimane» + (P-011, passo 11.2): c'è quando l'attività si ripete. */
@@ -1696,6 +1719,7 @@
     const from = utils.isISODate(date) ? date : utils.todayISO();
     repeatRule = RP.fromKind(kind, from);
     if (from !== date || kind === 'workdays') els.dateInput.value = RP.onOrAfter(repeatRule, from);
+    dayFromTime = false; // adesso il giorno è della ripetizione
     repeatFollows = true;
     syncDate();
   }
@@ -1716,23 +1740,45 @@
     const value = els.timeInput.value;
     const valid = utils.isTime(value);
     els.timePicker.classList.toggle('is-custom', valid);
-    els.timeLabel.textContent = valid ? 'Alle ' + value : 'Scegli un orario';
-    els.timeClear.setAttribute('aria-pressed', String(!valid));
-    els.timeHint.hidden = !els.timeField.disabled;
+    els.timeLabel.textContent = valid ? value : 'Ora';
+    els.timeClear.hidden = !valid;
+    // Il giorno messo dall'ora: «Oggi» si accende qui sopra e basta dirlo a chi non lo vede; «Domani» si spiega a tutti
+    const tomorrow = dayFromTime && els.dateInput.value !== utils.todayISO();
+    const hint = !dayFromTime ? '' : tomorrow ? 'Oggi quest\'ora è già passata: l\'attività è per domani.' : 'L\'attività è per oggi.';
+    if (els.whenHint.textContent !== hint) els.whenHint.textContent = hint;
+    els.whenHint.classList.toggle('sr-only', !tomorrow);
     syncAlerts();
+  }
+
+  /**
+   * L'ora scritta a mano. Senza un giorno se lo mette da sola: oggi, o domani se è già passata (P-012, passo 12.3). Finché
+   * il giorno viene da lei la segue, perché la rotella dell'iPhone passa da molte ore prima di fermarsi, e togliendola se
+   * ne va con lei.
+   */
+  function onTimeInput() {
+    const valid = utils.isTime(els.timeInput.value);
+    if (valid && !utils.isISODate(els.dateInput.value)) dayFromTime = true;
+    if (dayFromTime) {
+      els.dateInput.value = valid ? utils.dayForTime(els.timeInput.value, Date.now()) : '';
+      dayFromTime = valid;
+      syncDate();
+    } else {
+      syncTime();
+    }
+    setError('time', null);
   }
 
   /* ---------- Quanto prima e quante volte avvisare (P-011, passo 11.3; P-002, passo 4) ---------- */
 
   /**
-   * «Quanto prima avvisarti» e «Quante volte avvisarti» ci sono solo con un'ora. La riga sotto dice quando arrivano gli
-   * avvisi (Aura.reminders.alertsHint), con l'anticipo e l'avviso alla fine scelti nei promemoria e la durata scritta nel
-   * foglio; con i promemoria spenti, dove accenderli.
+   * «Avviso» c'è solo con un'ora. La riga dice in breve quando arrivano gli avvisi (Aura.reminders.alertsLabel); aperta, lo
+   * dice per intero sotto le scelte (alertsHint), con l'anticipo e l'avviso alla fine scelti nei promemoria e la durata
+   * scritta nel foglio; con i promemoria spenti, dove accenderli.
    */
   function syncAlerts() {
-    const withTime = !els.timeField.disabled && utils.isTime(els.timeInput.value);
-    els.leadField.hidden = !withTime;
-    els.alertsField.hidden = !withTime;
+    const withTime = utils.isISODate(els.dateInput.value) && utils.isTime(els.timeInput.value);
+    els.alertsFold.hidden = !withTime;
+    syncFolds();
     els.leadOther.hidden = otherLead === null;
     els.leadOther.dataset.lead = String(otherLead);
     els.leadOther.textContent = otherLead === null ? '' : utils.capitalize(RM.leadLabel(otherLead));
@@ -1743,22 +1789,29 @@
       chip.setAttribute('aria-pressed', String(Number(chip.dataset.alerts) === alertsCount));
     });
     let hint = '';
-    if (withTime && !remote.reminders.enabled) {
-      hint = RM.OFF_HINT;
-    } else if (withTime) {
+    if (withTime) {
+      const { enabled, lead, end } = remote.reminders;
       const saved = editingId ? state.tasks.find(task => task.id === editingId) : null;
       const now = Date.now();
-      hint = RM.alertsHint({
+      const task = {
         date: els.dateInput.value,
         time: els.timeInput.value,
         duration: Math.round(Number(els.duration.value)),
         alerts: alertsCount,
         lead: alertsLead,
         createdAt: saved ? saved.createdAt : now
-      }, { lead: remote.reminders.lead, end: remote.reminders.end === true, now, saved });
+      };
+      const options = { lead, end: end === true, now, saved };
+      hint = enabled ? RM.alertsHint(task, options) : RM.OFF_HINT;
+      alertsFold.show(RM.alertsLabel(task, { ...options, enabled }), RM.hasOwnAlerts(task));
     }
     // Solo se cambia: la riga è una regione «live», e riscriverla uguale (a ogni lettera della frase) la ripeterebbe
     if (els.alertsHint.textContent !== hint) els.alertsHint.textContent = hint;
+  }
+
+  /** Il riquadro delle righe che si aprono: senza righe (un'attività completata senza ora) non c'è. */
+  function syncFolds() {
+    els.folds.hidden = els.alertsFold.hidden && els.repeatFold.hidden && els.stepsFold.hidden;
   }
 
   function pickAlerts(count) {
@@ -1778,6 +1831,7 @@
   function pickDatePreset(preset) {
     const today = utils.todayISO();
     els.dateInput.value = preset === 'today' ? today : preset === 'tomorrow' ? utils.addDays(today, 1) : '';
+    dayFromTime = false;
     syncDate();
     setError('date', null);
   }
@@ -1798,15 +1852,24 @@
     ERROR_FIELDS.forEach(field => setError(field, errors[field]));
   }
 
+  /** Scrive gli errori e porta il fuoco al primo; se sta in una riga chiusa («Si ripete»), la apre. true se ce n'è uno. */
+  function showErrors(errors) {
+    setErrors(errors);
+    const first = ERROR_FIELDS.find(field => errors[field]);
+    if (!first) return false;
+    if (first === 'repeat') {
+      repeatFold.open();
+      repeatFold.button.focus();
+    } else if (FIELD_INPUTS[first]) {
+      FIELD_INPUTS[first].focus();
+    }
+    return true;
+  }
+
   function onSubmit(event) {
     event.preventDefault();
     const { value, errors } = T.validateInput(readFields());
-    setErrors(errors);
-    const firstError = ERROR_FIELDS.find(field => errors[field]);
-    if (firstError) {
-      if (FIELD_INPUTS[firstError]) FIELD_INPUTS[firstError].focus();
-      return;
-    }
+    if (showErrors(errors)) return;
     if (editingId) {
       saveEdit(editingId, value);
       return;
@@ -1951,6 +2014,16 @@
   /** La card di un'attività nella scheda attiva (la stessa attività può avere una card anche in un'altra scheda). */
   function cardOf(id) {
     return TABS[activeTab].section.querySelector('.task[data-id="' + CSS.escape(id) + '"]');
+  }
+
+  /** L'id dell'attività nella card dopo questa, nella scheda attiva, o in quella prima; null se non c'è. */
+  function neighborOf(id) {
+    const ids = Array.from(TABS[activeTab].section.querySelectorAll('.task[data-id]'))
+      .filter(card => card.getClientRects().length) // non quelle di una sezione chiusa
+      .map(card => card.dataset.id);
+    const index = ids.indexOf(id);
+    if (index < 0) return null;
+    return ids.slice(index).concat(ids.slice(0, index).reverse()).find(other => other !== id) || null;
   }
 
   /** La stessa card, oppure, con la settimana dell'Agenda sul computer, quella piccola nella colonna del suo giorno. */
@@ -3094,6 +3167,7 @@
   });
   els.editFocus.addEventListener('pointerdown', () => focusCtl.prepareAudio()); // l'audio si prepara mentre il dito è ancora giù
   els.editFocus.addEventListener('click', onFocusFromEdit);
+  els.editDelete.addEventListener('click', onDeleteFromEdit);
   els.repeatSkip.addEventListener('click', onSkipFromEdit);
   els.repeatChips.addEventListener('click', event => {
     const chip = event.target.closest('[data-repeat]');
@@ -3167,19 +3241,18 @@
     if (chip) pickDatePreset(chip.dataset.date);
   });
   els.dateInput.addEventListener('input', () => {
+    dayFromTime = false; // da qui in poi il giorno è quello scelto
     syncDate();
     setError('date', null);
   });
   els.dateInput.addEventListener('change', syncDate);
-  els.timeInput.addEventListener('input', () => {
-    syncTime();
-    setError('time', null);
-  });
-  els.timeInput.addEventListener('change', syncTime);
-  els.timeClear.addEventListener('click', () => {
+  els.timeInput.addEventListener('input', onTimeInput);
+  els.timeInput.addEventListener('change', onTimeInput);
+  els.timeClear.addEventListener('click', event => {
     els.timeInput.value = '';
-    syncTime();
-    setError('time', null);
+    onTimeInput();
+    // La × sparisce: con la tastiera (detail 0) il fuoco passa all'ora. Con un tocco no: l'iPhone aprirebbe la rotella
+    if (event.detail === 0) els.timeInput.focus();
   });
 
   els.phrase.addEventListener('input', applyPhrase);
@@ -3190,7 +3263,8 @@
   els.form.addEventListener('input', forgetPhraseBase);
   els.form.addEventListener('change', forgetPhraseBase);
   els.form.addEventListener('click', event => {
-    if (event.target.closest('button')) phraseBase = null;
+    const button = event.target.closest('button');
+    if (button && !button.matches('.fold__button')) phraseBase = null; // aprire una riga per guardarla non è una modifica
   });
   // Il titolo, i passi, il giorno, l'ora, la ripetizione e gli avvisi pesano con la nota: l'avviso «troppo grande» li segue
   ['input', 'change', 'click'].forEach(type => els.form.addEventListener(type, event => {
@@ -3683,7 +3757,7 @@
     unlockAudio: () => focusCtl.unlockAudio()
   });
 
-  // Scorrimento sulle card da fare (P-005, passo 5.2): verso destra come la spunta, verso sinistra come il cestino.
+  // Scorrimento sulle card da fare (P-005, passo 5.2): verso destra come la spunta, verso sinistra come «Elimina».
   SwipeUI.init({
     root: els.main,
     canSwipe: id => {
@@ -3696,7 +3770,7 @@
       card.querySelector('.check__input').checked = true;
       onToggle(id, true, card);
     },
-    onDelete,
+    onDelete: (id, slideX) => onDelete(id, { slideX }),
     vibrate
   });
 

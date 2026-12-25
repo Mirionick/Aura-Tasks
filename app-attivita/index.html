@@ -84,6 +84,7 @@
   <script src="js/ui-swipe.js" defer></script>
   <script src="js/ui-note.js" defer></script>
   <script src="js/ui-steps.js" defer></script>
+  <script src="js/ui-folds.js" defer></script>
   <script src="js/ui-search.js" defer></script>
   <script src="js/app.js" defer></script>
 </head>
@@ -593,8 +594,8 @@
         <p class="nums__hint" id="nums-hint" hidden>I minuti di focus arrivano da «Inizia focus», in «Cosa faccio adesso?» o nel foglio di un'attività.</p>
       </section>
 
-      <!-- Tutte le completate, dalla più recente: chiusa, con il numero, come «Completate oggi» in Focus. Dentro, spunta,
-           modifica e cestino delle card e «Svuota». -->
+      <!-- Tutte le completate, dalla più recente: chiusa, con il numero, come «Completate oggi» in Focus. Dentro, le
+           card con la spunta e la modifica, come nelle altre liste, e «Svuota». -->
       <details class="completed history" id="history" hidden>
         <summary class="completed__summary" data-flip="history">
           <span>Completate</span>
@@ -806,134 +807,180 @@
           <p class="field__error" id="err-energy" hidden></p>
         </fieldset>
 
+        <!-- «Quando» (P-012, passo 12.3): giorno e ora in un gruppo solo. Un'ora scritta senza un giorno se lo mette da sola
+             (oggi, o domani se è già passata), e la riga sotto lo dice -->
         <fieldset class="field">
-          <legend class="field__label">Data <span class="field__optional">· facoltativa</span></legend>
+          <legend class="field__label">Quando <span class="field__optional">· facoltativo</span></legend>
           <div class="chips" id="date-chips">
-            <button class="chip" type="button" data-date="none" aria-pressed="true">Nessuna</button>
+            <button class="chip" type="button" data-date="none" aria-pressed="true">Senza data</button>
             <button class="chip" type="button" data-date="today" aria-pressed="false">Oggi</button>
             <button class="chip" type="button" data-date="tomorrow" aria-pressed="false">Domani</button>
           </div>
-          <div class="date-picker" id="date-picker">
-            <svg class="icon" aria-hidden="true" focusable="false"><use href="#i-calendar"></use></svg>
-            <span class="date-picker__label" id="date-label" aria-hidden="true">Scegli un altro giorno</span>
-            <input class="date-picker__input" id="task-date" name="date" type="date"
-                   aria-label="Scegli un giorno" aria-describedby="err-date">
-          </div>
-          <p class="field__error" id="err-date" hidden></p>
-        </fieldset>
-
-        <fieldset class="field field--time" id="time-field" disabled>
-          <legend class="field__label">Ora <span class="field__optional">· facoltativa</span></legend>
-          <div class="time-row">
-            <div class="date-picker" id="time-picker">
-              <svg class="icon" aria-hidden="true" focusable="false"><use href="#i-alarm"></use></svg>
-              <span class="date-picker__label" id="time-label" aria-hidden="true">Scegli un orario</span>
-              <input class="date-picker__input" id="task-time" name="time" type="time"
-                     aria-label="Scegli un orario" aria-describedby="err-time">
+          <div class="when">
+            <div class="when__part">
+              <div class="date-picker" id="date-picker">
+                <svg class="icon" aria-hidden="true" focusable="false"><use href="#i-calendar"></use></svg>
+                <span class="date-picker__label" id="date-label" aria-hidden="true">Altro giorno</span>
+                <input class="date-picker__input" id="task-date" name="date" type="date"
+                       aria-label="Scegli un giorno" aria-describedby="err-date">
+              </div>
             </div>
-            <button class="chip" type="button" id="time-clear" aria-pressed="true">Nessuna</button>
+            <div class="when__part" id="time-part">
+              <div class="date-picker" id="time-picker">
+                <svg class="icon" aria-hidden="true" focusable="false"><use href="#i-alarm"></use></svg>
+                <span class="date-picker__label" id="time-label" aria-hidden="true">Ora</span>
+                <input class="date-picker__input" id="task-time" name="time" type="time"
+                       aria-label="Scegli un orario" aria-describedby="when-hint err-time">
+              </div>
+              <button class="icon-btn when__clear" id="time-clear" type="button" aria-label="Togli l'ora" hidden>
+                <svg class="icon" aria-hidden="true" focusable="false"><use href="#i-close"></use></svg>
+              </button>
+            </div>
           </div>
-          <p class="field__hint" id="time-hint">Prima scegli un giorno.</p>
+          <p class="field__hint when__hint" id="when-hint" aria-live="polite"></p>
+          <p class="field__error" id="err-date" hidden></p>
           <p class="field__error" id="err-time" hidden></p>
         </fieldset>
 
-        <!-- Quanto prima avvisare (P-011, passo 11.3): solo con un'ora. «Come sempre» è l'anticipo di tutte, nel foglio dei
-             promemoria; l'ultima chip c'è quando una frase ne dice un altro («la sera prima»: «13 ore prima») -->
-        <fieldset class="field" id="lead-field" hidden>
-          <legend class="field__label">Quanto prima avvisarti</legend>
-          <div class="lead-box">
-            <div class="chips chips--grid chips--lead" id="lead-chips">
-              <button class="chip" type="button" data-lead="" aria-pressed="true">Come sempre</button>
-              <button class="chip" type="button" data-lead="0" aria-pressed="false" aria-label="All'ora esatta">All'ora</button>
-              <button class="chip" type="button" data-lead="10" aria-pressed="false" aria-label="10 minuti prima">10 min</button>
-              <button class="chip" type="button" data-lead="30" aria-pressed="false" aria-label="30 minuti prima">30 min</button>
-              <button class="chip" type="button" data-lead="60" aria-pressed="false" aria-label="1 ora prima">1 ora</button>
-              <button class="chip" type="button" data-lead="120" aria-pressed="false" aria-label="2 ore prima">2 ore</button>
-              <button class="chip" type="button" data-lead="1440" aria-pressed="false" aria-label="1 giorno prima">1 giorno</button>
-              <button class="chip" type="button" id="lead-other" aria-pressed="false" hidden></button>
+        <!-- Le altre scelte (P-012, passo 12.3; js/ui-folds.js): una riga l'una, che dice il suo valore di adesso; un tocco la
+             apre lì sotto. «Avviso» c'è solo con un'ora; «Si ripete» e «Passi» non ci sono in un'attività completata -->
+        <div class="folds" id="sheet-folds">
+          <div class="fold" id="alerts-fold" hidden>
+            <button class="fold__button" type="button" aria-expanded="false" aria-controls="alerts-fold-body">
+              <svg class="icon fold__icon" aria-hidden="true" focusable="false"><use href="#i-bell"></use></svg>
+              <span class="fold__text"><span class="fold__name">Avviso</span> <span class="fold__value"></span></span>
+              <svg class="icon fold__chevron" aria-hidden="true" focusable="false"><use href="#i-chevron"></use></svg>
+            </button>
+            <div class="fold__body" id="alerts-fold-body" hidden>
+              <!-- Quanto prima avvisare (P-011, passo 11.3). «Come sempre» è l'anticipo di tutte, nel foglio dei promemoria;
+                   l'ultima chip c'è quando una frase ne dice un altro («la sera prima»: «13 ore prima») -->
+              <fieldset class="field" id="lead-field">
+                <legend class="field__label">Quanto prima avvisarti</legend>
+                <div class="lead-box">
+                  <div class="chips chips--grid chips--lead" id="lead-chips">
+                    <button class="chip" type="button" data-lead="" aria-pressed="true">Come sempre</button>
+                    <button class="chip" type="button" data-lead="0" aria-pressed="false" aria-label="All'ora esatta">All'ora</button>
+                    <button class="chip" type="button" data-lead="10" aria-pressed="false" aria-label="10 minuti prima">10 min</button>
+                    <button class="chip" type="button" data-lead="30" aria-pressed="false" aria-label="30 minuti prima">30 min</button>
+                    <button class="chip" type="button" data-lead="60" aria-pressed="false" aria-label="1 ora prima">1 ora</button>
+                    <button class="chip" type="button" data-lead="120" aria-pressed="false" aria-label="2 ore prima">2 ore</button>
+                    <button class="chip" type="button" data-lead="1440" aria-pressed="false" aria-label="1 giorno prima">1 giorno</button>
+                    <button class="chip" type="button" id="lead-other" aria-pressed="false" hidden></button>
+                  </div>
+                </div>
+              </fieldset>
+
+              <!-- Quante volte avvisare (P-002, passo 4) -->
+              <fieldset class="field" id="alerts-field">
+                <legend class="field__label">Quante volte avvisarti</legend>
+                <div class="chips chips--grid chips--alerts" id="alerts-chips">
+                  <button class="chip" type="button" data-alerts="1" aria-pressed="true">1 volta</button>
+                  <button class="chip" type="button" data-alerts="2" aria-pressed="false">2 volte</button>
+                  <button class="chip" type="button" data-alerts="3" aria-pressed="false">3 volte</button>
+                </div>
+                <p class="field__hint" id="alerts-hint" aria-live="polite"></p>
+              </fieldset>
             </div>
           </div>
-        </fieldset>
 
-        <!-- Quante volte avvisare (P-002, passo 4): solo con un'ora -->
-        <fieldset class="field" id="alerts-field" hidden>
-          <legend class="field__label">Quante volte avvisarti</legend>
-          <div class="chips chips--grid chips--alerts" id="alerts-chips">
-            <button class="chip" type="button" data-alerts="1" aria-pressed="true">1 volta</button>
-            <button class="chip" type="button" data-alerts="2" aria-pressed="false">2 volte</button>
-            <button class="chip" type="button" data-alerts="3" aria-pressed="false">3 volte</button>
+          <div class="fold" id="repeat-fold">
+            <button class="fold__button" type="button" aria-expanded="false" aria-controls="repeat-fold-body">
+              <svg class="icon fold__icon" aria-hidden="true" focusable="false"><use href="#i-repeat"></use></svg>
+              <span class="fold__text"><span class="fold__name">Si ripete</span> <span class="fold__value">Mai</span></span>
+              <svg class="icon fold__chevron" aria-hidden="true" focusable="false"><use href="#i-chevron"></use></svg>
+            </button>
+            <div class="fold__body" id="repeat-fold-body" hidden>
+              <!-- «Si ripete» (P-005, passo 5.1): senza un giorno, sceglierla mette il primo giorno giusto da oggi -->
+              <fieldset class="field field--repeat" id="repeat-field">
+                <legend class="sr-only">Si ripete</legend>
+                <div class="chips chips--grid chips--repeat" id="repeat-chips">
+                  <button class="chip" type="button" data-repeat="none" aria-pressed="true">Mai</button>
+                  <button class="chip" type="button" data-repeat="day" aria-pressed="false">Ogni giorno</button>
+                  <button class="chip" type="button" data-repeat="workdays" aria-pressed="false" aria-label="Lun–ven, dal lunedì al venerdì">Lun–ven</button>
+                  <button class="chip" type="button" data-repeat="week" aria-pressed="false">Ogni settimana</button>
+                  <button class="chip" type="button" data-repeat="month" aria-pressed="false">Ogni mese</button>
+                  <button class="chip" type="button" data-repeat="year" aria-pressed="false">Ogni anno</button>
+                </div>
+                <!-- Ogni quanti (P-011, passo 11.2): «Ogni 2 settimane». Tenendo premuto il numero corre (js/hold.js) -->
+                <div class="stepper repeat-pace" id="repeat-pace" role="group" aria-label="Ogni quanto" hidden>
+                  <button class="stepper__btn" type="button" data-pace="-1" aria-disabled="true">
+                    <svg class="icon" aria-hidden="true" focusable="false"><use href="#i-minus"></use></svg>
+                  </button>
+                  <span class="stepper__value" id="repeat-pace-text"></span>
+                  <button class="stepper__btn" type="button" data-pace="1" aria-disabled="false">
+                    <svg class="icon" aria-hidden="true" focusable="false"><use href="#i-plus"></use></svg>
+                  </button>
+                </div>
+                <div class="weekdays" id="repeat-days" role="group" aria-label="Giorni della settimana" hidden>
+                  <button class="weekday" type="button" data-day="1" aria-pressed="false" aria-label="Lunedì">L</button>
+                  <button class="weekday" type="button" data-day="2" aria-pressed="false" aria-label="Martedì">M</button>
+                  <button class="weekday" type="button" data-day="3" aria-pressed="false" aria-label="Mercoledì">M</button>
+                  <button class="weekday" type="button" data-day="4" aria-pressed="false" aria-label="Giovedì">G</button>
+                  <button class="weekday" type="button" data-day="5" aria-pressed="false" aria-label="Venerdì">V</button>
+                  <button class="weekday" type="button" data-day="6" aria-pressed="false" aria-label="Sabato">S</button>
+                  <button class="weekday" type="button" data-day="7" aria-pressed="false" aria-label="Domenica">D</button>
+                </div>
+                <!-- Sempre presente e vuota quando non si ripete: così il lettore di schermo annuncia anche il primo testo -->
+                <p class="field__hint repeat-hint" id="repeat-hint" aria-live="polite"></p>
+                <p class="field__error" id="err-repeat" hidden></p>
+              </fieldset>
+            </div>
           </div>
-          <p class="field__hint" id="alerts-hint" aria-live="polite"></p>
-        </fieldset>
 
-        <!-- «Si ripete» (P-005, passo 5.1): senza un giorno, sceglierla mette il primo giorno giusto da oggi -->
-        <fieldset class="field field--repeat" id="repeat-field">
-          <legend class="field__label">Si ripete</legend>
-          <div class="chips chips--grid chips--repeat" id="repeat-chips">
-            <button class="chip" type="button" data-repeat="none" aria-pressed="true">Mai</button>
-            <button class="chip" type="button" data-repeat="day" aria-pressed="false">Ogni giorno</button>
-            <button class="chip" type="button" data-repeat="workdays" aria-pressed="false" aria-label="Lun–ven, dal lunedì al venerdì">Lun–ven</button>
-            <button class="chip" type="button" data-repeat="week" aria-pressed="false">Ogni settimana</button>
-            <button class="chip" type="button" data-repeat="month" aria-pressed="false">Ogni mese</button>
-            <button class="chip" type="button" data-repeat="year" aria-pressed="false">Ogni anno</button>
-          </div>
-          <!-- Ogni quanti (P-011, passo 11.2): «Ogni 2 settimane». Tenendo premuto il numero corre (js/hold.js) -->
-          <div class="stepper repeat-pace" id="repeat-pace" role="group" aria-label="Ogni quanto" hidden>
-            <button class="stepper__btn" type="button" data-pace="-1" aria-disabled="true">
-              <svg class="icon" aria-hidden="true" focusable="false"><use href="#i-minus"></use></svg>
-            </button>
-            <span class="stepper__value" id="repeat-pace-text"></span>
-            <button class="stepper__btn" type="button" data-pace="1" aria-disabled="false">
-              <svg class="icon" aria-hidden="true" focusable="false"><use href="#i-plus"></use></svg>
+          <!-- Solo modificando una ripetizione da fare: questa volta non si fa, senza punti (P-005, passo 5.1). Sta fuori da «Si
+               ripete», in vista, perché chi vuole saltare un giorno non arrivi a «Elimina», che ferma la serie -->
+          <div class="fold" id="skip-fold" hidden>
+            <button class="fold__button fold__button--action" id="repeat-skip" type="button">
+              <svg class="icon fold__icon" aria-hidden="true" focusable="false"><use href="#i-skip"></use></svg>
+              <span class="fold__text"><span class="fold__name">Salta questa volta</span> <span class="fold__value" id="repeat-skip-date"></span></span>
             </button>
           </div>
-          <div class="weekdays" id="repeat-days" role="group" aria-label="Giorni della settimana" hidden>
-            <button class="weekday" type="button" data-day="1" aria-pressed="false" aria-label="Lunedì">L</button>
-            <button class="weekday" type="button" data-day="2" aria-pressed="false" aria-label="Martedì">M</button>
-            <button class="weekday" type="button" data-day="3" aria-pressed="false" aria-label="Mercoledì">M</button>
-            <button class="weekday" type="button" data-day="4" aria-pressed="false" aria-label="Giovedì">G</button>
-            <button class="weekday" type="button" data-day="5" aria-pressed="false" aria-label="Venerdì">V</button>
-            <button class="weekday" type="button" data-day="6" aria-pressed="false" aria-label="Sabato">S</button>
-            <button class="weekday" type="button" data-day="7" aria-pressed="false" aria-label="Domenica">D</button>
-          </div>
-          <!-- Sempre presente e vuota quando non si ripete: così il lettore di schermo annuncia anche il primo testo -->
-          <p class="field__hint repeat-hint" id="repeat-hint" aria-live="polite"></p>
-          <p class="field__error" id="err-repeat" hidden></p>
-          <!-- Solo modificando una ripetizione da fare: questa volta non si fa, senza punti -->
-          <button class="btn btn--soft repeat-skip" id="repeat-skip" type="button" hidden>
-            <svg class="icon" aria-hidden="true" focusable="false"><use href="#i-skip"></use></svg>
-            Salta questa volta
-          </button>
-        </fieldset>
 
-        <!-- «Passi» (P-009, passo 9.1): una riga per passo, dal modello #step-row-template (js/ui-steps.js). Senza passi
-             resta solo «Aggiungi un passo»; al decimo si spegne, e la nota dice perché. -->
-        <fieldset class="field field--steps" id="steps-field">
-          <legend class="field__label" id="steps-legend" tabindex="-1">Passi <span class="field__optional">· facoltativi</span></legend>
-          <ol class="step-rows" id="step-rows"></ol>
-          <div class="steps-actions">
-            <button class="btn btn--soft btn--small steps-add" id="steps-add" type="button">
-              <svg class="icon" aria-hidden="true" focusable="false"><use href="#i-plus"></use></svg>
-              Aggiungi un passo
+          <div class="fold" id="steps-fold">
+            <button class="fold__button" type="button" aria-expanded="false" aria-controls="steps-fold-body">
+              <svg class="icon fold__icon" aria-hidden="true" focusable="false"><use href="#i-steps"></use></svg>
+              <span class="fold__text"><span class="fold__name">Passi</span> <span class="fold__value">Nessuno</span></span>
+              <svg class="icon fold__chevron" aria-hidden="true" focusable="false"><use href="#i-chevron"></use></svg>
             </button>
-            <!-- «Dividi in passi» (P-009, passo 9.4): solo con l'assistente acceso e un titolo scritto. I passi che Aura
-                 propone diventano righe «Proposto», che si salvano con il foglio -->
-            <button class="btn btn--soft btn--small steps-split" id="steps-split" type="button" hidden>
-              <svg class="icon" aria-hidden="true" focusable="false"><use href="#i-sparkle"></use></svg>
-              Dividi in passi
-            </button>
+            <div class="fold__body" id="steps-fold-body" hidden>
+              <!-- «Passi» (P-009, passo 9.1): una riga per passo, dal modello #step-row-template (js/ui-steps.js). Senza passi
+                   resta solo «Aggiungi un passo»; al decimo si spegne, e la nota dice perché. -->
+              <fieldset class="field field--steps" id="steps-field">
+                <legend class="sr-only">Passi</legend>
+                <ol class="step-rows" id="step-rows"></ol>
+                <div class="steps-actions">
+                  <button class="btn btn--soft btn--small steps-add" id="steps-add" type="button">
+                    <svg class="icon" aria-hidden="true" focusable="false"><use href="#i-plus"></use></svg>
+                    Aggiungi un passo
+                  </button>
+                  <!-- «Dividi in passi» (P-009, passo 9.4): solo con l'assistente acceso e un titolo scritto. I passi che Aura
+                       propone diventano righe «Proposto», che si salvano con il foglio -->
+                  <button class="btn btn--soft btn--small steps-split" id="steps-split" type="button" hidden>
+                    <svg class="icon" aria-hidden="true" focusable="false"><use href="#i-sparkle"></use></svg>
+                    Dividi in passi
+                  </button>
+                </div>
+                <p class="field__hint" id="steps-note" aria-live="polite" hidden></p>
+                <p class="field__hint" id="steps-split-note" aria-live="polite" hidden></p>
+              </fieldset>
+            </div>
           </div>
-          <p class="field__hint" id="steps-note" aria-live="polite" hidden></p>
-          <p class="field__hint" id="steps-split-note" aria-live="polite" hidden></p>
-        </fieldset>
+        </div>
       </div>
 
       <footer class="sheet__footer">
-        <!-- Solo modificando un'attività da fare: salva le modifiche e apre il focus a tutto schermo -->
-        <button class="btn btn--soft btn--block" id="edit-focus" type="button" hidden>
-          <svg class="icon" aria-hidden="true" focusable="false"><use href="#i-play"></use></svg>
-          Inizia focus
-        </button>
+        <!-- Solo modificando: «Elimina» (P-012, passo 12.3) e, per un'attività da fare, «Inizia focus», che salva le modifiche
+             e apre il focus a tutto schermo -->
+        <div class="edit-actions" id="edit-actions" hidden>
+          <button class="btn btn--ghost btn--danger edit-actions__delete" id="edit-delete" type="button">
+            <svg class="icon" aria-hidden="true" focusable="false"><use href="#i-trash"></use></svg>
+            <span class="edit-actions__word">Elimina</span>
+          </button>
+          <button class="btn btn--soft edit-actions__focus" id="edit-focus" type="button">
+            <svg class="icon" aria-hidden="true" focusable="false"><use href="#i-play"></use></svg>
+            Inizia focus
+          </button>
+        </div>
         <button class="btn btn--primary btn--block" type="submit">
           <svg class="icon" aria-hidden="true" focusable="false"><use id="add-submit-icon" href="#i-plus"></use></svg>
           <span id="add-submit-text">Aggiungi attività</span>
@@ -2463,7 +2510,8 @@
   </template>
 
   <!-- Dietro una card che scorre (js/ui-swipe.js): verso destra «Fatto», verso sinistra «Elimina». Solo per chi guarda:
-       per la tastiera e il lettore di schermo ci sono la spunta e il cestino. Lo strato pieno appare oltre la soglia. -->
+       per la tastiera e il lettore di schermo ci sono la spunta e «Elimina» nel foglio dell'attività. Lo strato pieno
+       appare oltre la soglia. -->
   <template id="swipe-template">
     <li class="swipe" aria-hidden="true">
       <span class="swipe__layer">

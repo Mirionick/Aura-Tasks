@@ -236,32 +236,66 @@
   }
 
   /**
-   * La riga del foglio che dice quando avviserà un'attività con giorno e ora: «Ti avviso 10 minuti prima.» Se ha scelto più
-   * di un'ora prima (P-011, passo 11.3) dice anche il momento: «Ti avviso un giorno prima (domani alle 10:00).», e se quel
-   * momento è già passato che cosa fa planReminders: «Un giorno prima è già passato: ti avviso un'ora prima.», oppure
-   * «… ti avviso subito.» `saved` è l'attività salvata che si sta modificando: con lo stesso giorno, ora e anticipo gli
-   * avvisi già passati sono già arrivati, e «subito» non vale.
+   * Gli avvisi che arriveranno a un'attività com'è scritta nel foglio, per alertsHint() e alertsLabel(): { items (gli avvisi
+   * di alertPlan(), nell'ordine), far, missed, atOnce }. `far`: l'attività ha un anticipo tutto suo di più di un'ora (P-011,
+   * passo 11.3), e deve ancora cominciare. Allora il suo momento può essere già passato: `missed`. Quello che è passato non
+   * arriva, e al suo posto ne parte uno subito (`atOnce`); ma non se era già arrivato: `saved` è l'attività salvata che si
+   * sta modificando, con lo stesso giorno, ora e anticipo.
    */
-  function alertsHint(task, { lead, end = false, now, saved = null }) {
+  function arriving(task, { lead, end = false, now, saved = null }) {
     const nowMs = typeof now === 'number' ? now : now.getTime();
     const start = taskMoment(task);
     const own = T.leadOf(task);
     if (start === null || start <= nowMs || own === null || own <= NEAR_LEAD) {
-      return 'Ti avviso ' + planLabel(planOf({ ...task, createdAt: null }, { lead, end })) + '.';
+      return { items: planOf({ ...task, createdAt: null }, { lead, end }), far: false, missed: false, atOnce: false };
     }
     const plan = planOf(task, { lead, end });
     const isPast = item => !item.end && noticeMoment(start, item.minutes) <= nowMs;
     const past = plan.some(isPast);
     const arrived = Boolean(saved) && saved.date === task.date && saved.time === task.time && T.leadOf(saved) === own;
-    const today = utils.todayISO(nowMs);
-    const parts = plan.filter(item => !isPast(item)).map(item => {
-      if (item.end || item.minutes >= -NEAR_LEAD) return noticeLabel(item);
+    // «subito»: di quelli già passati parte solo l'ultimo, al primo giro del server
+    return { items: plan.filter(item => !isPast(item)), far: true, missed: past || plan[0].minutes !== -own, atOnce: past && !arrived };
+  }
+
+  /**
+   * La riga del foglio che dice quando avviserà un'attività con giorno e ora: «Ti avviso 10 minuti prima.» Se ha scelto più
+   * di un'ora prima (P-011, passo 11.3) dice anche il momento: «Ti avviso un giorno prima (domani alle 10:00).», e se quel
+   * momento è già passato che cosa fa planReminders: «Un giorno prima è già passato: ti avviso un'ora prima.», oppure
+   * «… ti avviso subito.» Le opzioni sono quelle di arriving().
+   */
+  function alertsHint(task, options) {
+    const { items, far, missed, atOnce } = arriving(task, options);
+    const start = taskMoment(task);
+    const today = utils.todayISO(options.now);
+    const parts = items.map(item => {
+      if (!far || item.end || item.minutes >= -NEAR_LEAD) return noticeLabel(item);
       const moment = new Date(noticeMoment(start, item.minutes));
       return noticeLabel(item) + ' (' + RP.dayLabel(utils.toISODate(moment), today) + ' alle ' + utils.formatTime(moment) + ')';
     });
-    if (past && !arrived) parts.unshift('subito'); // di quelli già passati parte solo l'ultimo, al primo giro del server
-    if (!past && plan[0].minutes === -own) return 'Ti avviso ' + joined(parts) + '.';
-    return utils.capitalize(amountLabel(own)) + ' prima è già passato' + (parts.length ? ': ti avviso ' + joined(parts) : '') + '.';
+    if (atOnce) parts.unshift('subito');
+    if (!missed) return 'Ti avviso ' + joined(parts) + '.';
+    return utils.capitalize(amountLabel(T.leadOf(task))) + ' prima è già passato' + (parts.length ? ': ti avviso ' + joined(parts) : '') + '.';
+  }
+
+  /**
+   * Gli stessi avvisi in poche parole, per la riga «Avviso» del foglio (P-012, passo 12.3): «10 minuti prima e all'ora»,
+   * «Subito e un'ora prima», «Già passato». Con i promemoria spenti (`enabled` false) non arriva niente: dice quello che si
+   * è scelto per questa attività, se c'è, e che sono spenti («Un'ora prima · promemoria spenti»).
+   */
+  function alertsLabel(task, { enabled, ...options }) {
+    if (!enabled) {
+      if (!hasOwnAlerts(task)) return 'Promemoria spenti';
+      return utils.capitalize(planLabel(planOf({ ...task, createdAt: null }, { lead: options.lead }))) + ' · promemoria spenti';
+    }
+    const { items, atOnce } = arriving(task, options);
+    const parts = items.map(noticeLabel);
+    if (atOnce) parts.unshift('subito');
+    return parts.length ? utils.capitalize(joined(parts)) : 'Già passato';
+  }
+
+  /** true se gli avvisi di un'attività li si è scelti per lei: un anticipo suo, o più di un avviso. */
+  function hasOwnAlerts(task) {
+    return T.leadOf(task) !== null || T.alertsOf(task) > 1;
   }
 
   /**
@@ -445,7 +479,7 @@
 
   Aura.reminders = {
     LEADS, DEFAULT_LEAD, MAX_REMINDERS, MAX_NOTICES, MAX_BODY, MAX_AHEAD, FOCUS_PREFIX, MORNING_PREFIX, taskMoment, reminderId, noticeId, taskOfReminder,
-    alertPlan, joined, planLabel, alertText, alertsHint, planReminders, buildReminders, focusReminder, listKey, leadLabel, noticesLabel,
+    alertPlan, joined, planLabel, alertText, alertsHint, alertsLabel, hasOwnAlerts, planReminders, buildReminders, focusReminder, listKey, leadLabel, noticesLabel,
     OFF_HINT, shouldOffer, offerQuestion, badgeDays
   };
 })(window.Aura = window.Aura || {});

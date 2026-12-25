@@ -94,6 +94,34 @@
 
   /* ---------- Il gruppo «Passi» del foglio ---------- */
 
+  test('Passi nella pagina: quello che dice la riga «Passi» del foglio (P-012, passo 12.3)', () => {
+    const row = (title, done = false) => ({ title, done });
+    assertEqual(UI.countText([]), 'Nessuno');
+    assertEqual(UI.countText([row(''), row('   ')]), 'Nessuno', 'le righe vuote non si salvano');
+    assertEqual(UI.countText([row('Cucina'), row('')]), '1 passo');
+    assertEqual(UI.countText([row('Cucina'), row('Bagno'), row('Camera')]), '3 passi');
+    assertEqual(UI.countText([row('Cucina', true), row('Bagno'), row('', true)]), '1 fatto su 2');
+    assertEqual(UI.countText([row('Cucina', true), row('Bagno', true)]), '2 fatti su 2');
+  });
+
+  test('Passi nella pagina: onChange anche a ogni lettera e a ogni spunta, per la riga del foglio', () => {
+    const told = [];
+    const group = makeGroup({ onChange: () => told.push(UI.countText(group.editor.read())) });
+    try {
+      group.editor.load(three(), { checks: true });
+      assertEqual(told.pop(), '1 fatto su 3');
+      rows(group)[1].querySelector('.check__input').click();
+      assertEqual(told.pop(), '2 fatti su 3');
+      group.add.click();
+      assertEqual(told.pop(), '2 fatti su 3', 'la riga nuova è ancora vuota');
+      inputs(group)[3].value = 'Terrazzo';
+      inputs(group)[3].dispatchEvent(new Event('input', { bubbles: true }));
+      assertEqual(told.pop(), '2 fatti su 4');
+    } finally {
+      group.done();
+    }
+  });
+
   test('Passi nella pagina: le righe dei passi, con i nomi per il lettore di schermo', () => {
     const group = makeGroup();
     try {
