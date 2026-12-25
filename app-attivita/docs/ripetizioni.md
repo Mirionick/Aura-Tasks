@@ -42,7 +42,7 @@ Logica pura in `js/repeat.js` (`Aura.repeat`): le regole, il giorno della prossi
 
 ## Completare
 - Punti, serie, festa e «Annulla» sono quelli di sempre: ogni volta completata è un'attività completata e resta in «Completate» con i suoi punti.
-- La prossima arriva da sola: stesso titolo, durata, energia e ora, la stessa serie (`seriesId`), nel **primo giorno della regola dopo il più tardi tra il suo giorno e oggi**. Completata in anticipo (quella di lunedì, il sabato prima) non cade lo stesso lunedì; completata in ritardo, la prossima non va nel passato.
+- La prossima arriva da sola: stesso titolo, durata, energia, ora e avvisi (quante volte e quanto prima), la stessa serie (`seriesId`), nel **primo giorno della regola dopo il più tardi tra il suo giorno e oggi**. Completata in anticipo (quella di lunedì, il sabato prima) non cade lo stesso lunedì; completata in ritardo, la prossima non va nel passato.
 - **Con «ogni 2», «ogni 3»…** si va avanti di quanti giri servono, sempre dello stesso passo: «ogni 3 giorni» dal 4, completata il 5, torna il 7; completata l'8, torna il 10.
 - **Una volta rimandata o anticipata a mano resta quella del suo giorno** (`ownDay()`): «ogni 2 settimane, il lunedì», anticipata alla domenica prima, torna il lunedì di due settimane dopo il suo; un compleanno festeggiato una settimana prima torna l'anno dopo, non dopo sette giorni. Conta il giorno della regola più vicino; uno che deve venire conta il doppio, perché si rimanda più spesso di quanto si anticipi. Con «ogni 3 giorni», dove ogni giorno va bene, si riparte dal giorno scelto.
 - L'avviso dice quando torna: «Completata · +24 punti · torna domani», «… · torna giovedì» (entro una settimana), «… · torna lunedì 7 dicembre» (più in là; con l'anno, se è un altro).

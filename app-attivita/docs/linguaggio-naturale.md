@@ -20,16 +20,16 @@
 
 **Parser**: `Aura.nlp.parseTaskText(testo, adesso)` in `js/nlp.js`. È a regole, offline e senza API.
 - Il foglio la usa attraverso `Aura.phrase.parse()`, che prima toglie i link e poi, se serve, accorcia il titolo: `Aura.nlp` di link e di note non sa niente.
-- Restituisce `{ title, duration, energy, date, time, repeat }`. Un campo non riconosciuto vale `null`, e il titolo vale `''`. `repeat` è la regola delle attività che si ripetono (P-005, passo 5.1; vedi [ripetizioni.md](ripetizioni.md)).
+- Restituisce `{ title, duration, energy, date, time, repeat, alert }`. Un campo non riconosciuto vale `null`, e il titolo vale `''`. `repeat` è la regola delle attività che si ripetono (P-005, passo 5.1; vedi [ripetizioni.md](ripetizioni.md)); `alert` è l'avviso chiesto, `{ lead, alerts }`: quanti minuti prima e quante volte, `null` per quello che la frase non dice.
 - `adesso` è **sempre un parametro**: serve per "oggi o domani?". Nei test si usa un adesso fisso: **giovedì 29/10/2026 alle 9:00**. Per una frase di Siri o di Claude è **quando è stata detta** (`Aura.remote.saidAt()`): «domani», detto ieri sera e aperto stamattina, è oggi. Una ripetizione comincia comunque da oggi.
 - Le parole si riconoscono su una copia minuscola e senza accenti, lunga quanto il testo, così il titolo conserva gli accenti originali.
-- Ordine di lettura: ripetizione, «dalle… alle…», quello che resta nel titolo, più giorni, «tra un'ora», ora, durata, giorno, energia, parte del giorno da sola. Ogni regola cancella dalla copia il suo pezzo, così quelle dopo non lo leggono più: il «lunedì» di «ogni lunedì» non diventa una data, e «alle 10» non diventa una durata.
-- Gli schemi sono tabelle (`DAY_RULES`, `REPEAT_RULES`, `HELD`, `OPENERS`), con un esempio accanto a ogni riga: per una frase nuova si aggiunge una riga lì e una in `tests/nlp-frasi.test.js`.
-- `Aura.nlp.parseDetails()` dà anche `dateSaid` e `timeSaid`: falsi quando il giorno o l'ora non li ha detti la frase ma li hanno scelti le regole («domani mattina» → 9:00). Servono all'assistente ([assistente.md](assistente.md)).
+- Ordine di lettura: avviso, ripetizione, «dalle… alle…», quello che resta nel titolo, più giorni, «tra un'ora», ora, durata, giorno, energia, parte del giorno da sola. Ogni regola cancella dalla copia il suo pezzo, così quelle dopo non lo leggono più: il «lunedì» di «ogni lunedì» non diventa una data, «alle 10» non diventa una durata, e nemmeno l'ora di «avvisami un'ora prima».
+- Gli schemi sono tabelle (`DAY_RULES`, `REPEAT_RULES`, `ALERTS`, `HELD`, `OPENERS`), con un esempio accanto a ogni riga: per una frase nuova si aggiunge una riga lì e una in `tests/nlp-frasi.test.js`.
+- `Aura.nlp.parseDetails()` dà anche `dateSaid` e `timeSaid`: falsi quando il giorno o l'ora non li ha detti la frase ma li hanno scelti le regole («domani mattina» → 9:00). Servono all'assistente ([assistente.md](assistente.md)), come `alertIntent()` («avvisami un'ora prima del dentista»: di quale attività si parla) e `alertFor()` (l'avviso, contato dal giorno e dall'ora di quell'attività).
 - Nelle regex niente lookbehind né gruppi con nome: Safari meno recente non li supporta.
 
 ## Che cosa riconosce
-Le frasi come si dicono sono dei passi 11.1 e 11.2 di [P-011](../../docs/proposte/P-011.md) (25 dicembre 2026). Tre regole valgono dappertutto:
+Le frasi come si dicono sono dei passi 11.1, 11.2 e 11.3 di [P-011](../../docs/proposte/P-011.md) (25 dicembre 2026). Tre regole valgono dappertutto:
 - **Quello che Aura non sa tenere resta scritto nel titolo, intero.** Niente sparisce.
 - **Nel dubbio non si tocca.** Se la frase non dice niente di riconoscibile, il titolo è quello che la persona ha scritto, con l'iniziale maiuscola.
 - **La riga «Capito: …» dice tutto prima di salvare**, anche l'ora o il giorno che ha scelto Aura.
@@ -82,6 +82,15 @@ Le frasi come si dicono sono dei passi 11.1 e 11.2 di [P-011](../../docs/propost
 - **Ogni anno**: "ogni anno il 12 marzo", "ogni 12 marzo", "il 12 marzo di ogni anno", "una volta all'anno", "ogni due anni", "ogni Natale". Pasqua cambia giorno ogni anno, e "ogni Pasqua" resta nel titolo.
 - Il giorno diventa il primo della regola da quello della frase in poi (oggi, o domani se l'orario è già passato), compreso.
 
+**Avviso** (P-011, passo 11.3; vedi [promemoria-e-siri.md](promemoria-e-siri.md), «Quanto prima, attività per attività»)
+- **Quanto prima**: "avvisami un'ora prima", "ricordamelo mezz'ora prima", "avvisami il giorno prima", "con 10 minuti di anticipo", "quando mancano 20 minuti", "un promemoria all'ora esatta". Da qualche minuto a un giorno.
+- **La sera prima** è alle 20:00; "il giorno prima alle 18", "la sera prima alle 9" all'ora detta.
+- **Quante volte**: "avvisami due volte", "due avvisi", "tre promemoria"; insieme, "avvisami un giorno prima e un'ora prima".
+- **A un'ora o in un giorno**: "riunione domani alle 15, avvisami alle 14", "… ricordamelo stasera". Se prima non c'è un'ora, il momento è quello dell'attività: "chiamare Luca, ricordamelo domani alle 9".
+- **Da sola alla fine** la richiesta se ne va e basta: "dentista domani alle 15, ricordamelo" avvisa come sempre.
+- **Serve un'ora**: se la frase dice solo il giorno, "il giorno prima" e "la sera prima" mettono l'attività alle 9:00; con "un'ora prima" la riga dice «per l'avviso scegli l'ora».
+- **"La riunione delle 15"** dà l'ora solo se la frase chiede un avviso.
+
 **Energia**: "energia bassa/media/alta"; "facile", "leggera" e "veloce" → bassa; "impegnativa", "difficile", "pesante" e "concentrazione" → alta.
 
 **Titolo**: quello che resta.
@@ -89,13 +98,14 @@ Le frasi come si dicono sono dei passi 11.1 e 11.2 di [P-011](../../docs/propost
 - Se ne vanno le preposizioni, le virgole e le parentesi rimaste sole.
 
 **Resta nel titolo, intero**
-- Quello che Aura non sa ancora tenere: "ogni 2 ore", "ogni primo lunedì del mese", "ogni 2 giorni e mezzo", "due volte a settimana", "per due settimane", "fino alle 18", "mezz'ora prima di cena", "avvisami un'ora prima".
+- Quello che Aura non sa ancora tenere: "ogni 2 ore", "ogni primo lunedì del mese", "ogni 2 giorni e mezzo", "due volte a settimana", "per due settimane", "fino alle 18", "mezz'ora prima di cena".
+- Un avviso che Aura non sa dare: "avvisami due giorni prima", "ricordamelo una settimana prima", "avvisami 5 minuti dopo". E quando l'avviso è la cosa da fare: "mandare un avviso ai condomini", "dire a Marco di avvisarmi", "avvisare la scuola il giorno prima".
 - Quello che tiene solo in parte, e allora il titolo dice tutto: "ferie da lunedì a venerdì" e "dal 15 al 20 gennaio" (il primo giorno), "tutto il weekend al mare" (sabato), "pastiglia alle 8 e alle 20" (le 8), "dalle 8 alle 20 mercatino" (le 8).
 - Un'ora che fa parte del nome: "prendere il treno delle 8:30", "chiamare Anna prima delle 10".
 - I numeri che non sono un'ora né un giorno: "le 10 regole", "comprare 1/2 chilo di pane", "torta per 10-12 persone", "leggere 2 capitoli".
 
 ## Esempi
-Sono anche test, con adesso = giovedì 29/10/2026 alle 9:00. Tutte le frasi provate, quasi 500, sono in `tests/nlp-frasi.test.js`.
+Sono anche test, con adesso = giovedì 29/10/2026 alle 9:00. Tutte le frasi provate, più di 600, sono in `tests/nlp-frasi.test.js`.
 
 | Testo | Titolo | Durata | Energia | Giorno | Ora |
 |---|---|---|---|---|---|
@@ -116,6 +126,8 @@ Sono anche test, con adesso = giovedì 29/10/2026 alle 9:00. Tutte le frasi prov
 | "il 15 di ogni mese affitto" | Affitto | — | — | 15/11 (ogni mese il 15) | — |
 | "ogni due settimane il lunedì alle 21 calcetto" | Calcetto | — | — | 02/11 (ogni 2 settimane, il lunedì) | 21:00 |
 | "ogni anno il 12 marzo compleanno di Luca" | Compleanno di Luca | — | — | 12/03/2027 (ogni anno) | — |
+| "dentista domani alle 15, avvisami un'ora prima" | Dentista | — | — | 30/10 | 15:00 (avviso un'ora prima) |
+| "volo sabato alle 9, ricordamelo la sera prima" | Volo | — | — | 31/10 | 09:00 (avviso 13 ore prima, alle 20:00) |
 | "comprare il pane" | Comprare il pane | — | — | — | — |
 
 **Test**
@@ -127,6 +139,7 @@ Sono anche test, con adesso = giovedì 29/10/2026 alle 9:00. Tutte le frasi prov
 - "Domani il treno delle 8", senza i minuti, tiene le 8 solo nel titolo.
 - "Andare a dormire alle 11" sono le 11 di mattina: la sera bisogna dirla.
 - "Il venerdì santo" e i giorni di Carnevale non sono tra le feste.
+- "Avvisami un'ora prima del dentista", scritto nel foglio «Nuova attività», resta nel titolo: lì si aggiunge un'attività. Detto ad Aura cambia quella che c'è già ([assistente.md](assistente.md), «Avvisi»).
 
 **«Organizza la giornata» detto ad Aura** (P-008, passo 8.2; vedi [organizza-giornata.md](organizza-giornata.md)): `Aura.nlp.organizeIntent(testo, adesso)` restituisce `{ date }` oppure `null`.
 - Il comando all'inizio della frase, al più dopo «Aura», «per favore», «puoi», «potresti», «riesci a», «vuoi» e «mi»: «organizza», «organizzami», «organizzare», «riorganizza», «pianifica», «sistema», «metti in fila», «metti in ordine», nelle forme che si dicono a qualcuno («organizzi», «organizziamo»…).

@@ -30,6 +30,19 @@
     return task && task.time && (task.alerts === 2 || task.alerts === 3) ? task.alerts : 1;
   }
 
+  /**
+   * Quanto prima avvisare per una sola attività (P-011, passo 11.3): il campo `lead`, minuti interi da 0 («All'ora») a un
+   * giorno, il massimo che il server accetta. C'è solo con l'ora; senza vale l'anticipo scelto in «Promemoria e Siri»
+   * («Come sempre»), come prima.
+   */
+  const LEAD_MAX = 24 * 60;
+  const hasLead = task => Object.prototype.hasOwnProperty.call(task, 'lead');
+
+  /** Quanto prima avvisare per questa attività, in minuti; null è «Come sempre». */
+  function leadOf(task) {
+    return task && task.time && Number.isInteger(task.lead) && task.lead >= 0 && task.lead <= LEAD_MAX ? task.lead : null;
+  }
+
   /** Sezioni della lista, nell'ordine in cui compaiono. */
   const SECTIONS = [
     { key: 'overdue', title: 'In ritardo' },
@@ -79,6 +92,9 @@
     // Quante volte avvisare: c'è solo con 2 o 3 e con un'ora valida (alertsOf); un valore diverso vale 1, senza errori.
     const alerts = alertsOf({ time: time && !errors.time ? time : null, alerts: Number(input.alerts) });
     if (alerts > 1) value.alerts = alerts;
+    // Quanto prima avvisare (P-011, passo 11.3), solo quando lo manda chi chiama: null è «Come sempre», e anche un valore
+    // che non va o senza un'ora valida, senza errori.
+    if (hasLead(input)) value.lead = leadOf({ time: time && !errors.time ? time : null, lead: input.lead });
     // I passi (P-009, passo 9.1), solo quando li manda il foglio: le righe vuote non contano, le nuove prendono un id.
     if (Array.isArray(input.steps)) value.steps = ST.fromSheet(input.steps);
     // La nota (P-010, passo 10.1), solo quando la manda il foglio: ripulita, anche vuota (cancellata a mano).
@@ -107,7 +123,7 @@
       repeat,
       seriesId: repeat ? id : null
     };
-    return NT.withNote(ST.withSteps(withAlerts(task, value.alerts), value.steps), value.note);
+    return NT.withNote(ST.withSteps(withLead(withAlerts(task, value.alerts), value.lead), value.steps), value.note);
   }
 
   /** L'attività con `alerts` solo se vale 2 o 3 e ha un'ora (alertsOf); altrimenti senza il campo. Non cambia l'originale. */
@@ -121,16 +137,44 @@
   }
 
   /**
+   * L'attività con quanto prima avvisare (P-011, passo 11.3). Non cambia l'originale.
+   * - `lead` in minuti, con un'ora: il campo `lead`.
+   * - null («Come sempre» scelto a mano, o l'ora tolta): il campo resta vuoto (null) se c'era, e così la volta dopo di una
+   *   ripetizione non riprende quello di prima (recoverLead); se non c'era, l'attività resta com'è.
+   * - undefined: senza il campo, per l'«Annulla» di una modifica a un'attività che non l'aveva.
+   */
+  function withLead(task, lead) {
+    const minutes = leadOf({ time: task.time, lead });
+    if (minutes === null && !hasLead(task)) return task;
+    const next = { ...task, lead: minutes };
+    if (lead === undefined) delete next.lead;
+    return next;
+  }
+
+  /**
+   * La volta dopo creata da una versione dell'app di prima, che non conosce `lead`: riprende quello della volta da cui è
+   * nata (Aura.repeat.inheritField, la regola dei passi e della nota), se ha un'ora. Restituisce lo stesso elenco se non
+   * cambia niente.
+   */
+  function recoverLead(tasks) {
+    return RP.inheritField(tasks, 'lead', (lead, task) => {
+      const minutes = leadOf({ time: task.time, lead });
+      return minutes === null ? undefined : minutes;
+    });
+  }
+
+  /**
    * Campi che il foglio "Modifica attività" può cambiare. Tutto il resto (completamento e punti compresi) resta com'è.
    * I passi (P-009) e la nota (P-010) li cambia anche il foglio, ma non sono qui: updateTask() li tocca solo quando
    * `value.steps` o `value.note` ci sono, così le modifiche dell'assistente, di «Organizza» e dell'Agenda, e i loro
    * «Annulla», li lasciano come sono.
    */
-  const EDITABLE_FIELDS = ['title', 'duration', 'energy', 'date', 'time', 'repeat', 'alerts'];
+  const EDITABLE_FIELDS = ['title', 'duration', 'energy', 'date', 'time', 'repeat', 'alerts', 'lead'];
 
   /**
    * I campi modificabili di un'attività, nella stessa forma di validateInput().value. L'ora e la ripetizione ci sono solo
-   * con un giorno; quante volte avvisare (`alerts`) solo con un'ora, e solo quando vale 2 o 3.
+   * con un giorno; quante volte avvisare (`alerts`) solo con un'ora, e solo quando vale 2 o 3; quanto prima (`lead`) quando
+   * l'attività ha il campo, null se è «Come sempre» (withLead).
    */
   function editableFields(task) {
     const date = task.date || null;
@@ -144,17 +188,19 @@
     };
     const alerts = alertsOf({ time: fields.time, alerts: task.alerts });
     if (alerts > 1) fields.alerts = alerts;
+    if (hasLead(task)) fields.lead = leadOf({ time: fields.time, lead: task.lead });
     return fields;
   }
 
   /**
    * true se due insiemi di campi modificabili sono uguali: un campo assente vale null, e le regole delle ripetizioni si
-   * confrontano con Aura.repeat.same() (sono oggetti); `alerts` assente vale 1. Lo usano anche l'assistente e il suo
-   * «Annulla».
+   * confrontano con Aura.repeat.same() (sono oggetti); `alerts` assente vale 1, `lead` assente «Come sempre». Lo usano
+   * anche l'assistente e il suo «Annulla».
    */
   function sameFields(a, b) {
     return Boolean(a && b) && EDITABLE_FIELDS.every(field => {
       if (field === 'alerts') return alertsOf(a) === alertsOf(b);
+      if (field === 'lead') return leadOf(a) === leadOf(b);
       const x = a[field] == null ? null : a[field];
       const y = b[field] == null ? null : b[field];
       return field === 'repeat' ? RP.same(x, y) : x === y;
@@ -162,9 +208,9 @@
   }
 
   /**
-   * Modifica un'attività con dati già controllati da validateInput(). Cambiano solo titolo, durata, energia, giorno, ora
-   * e ripetizione, e i passi e la nota se `value.steps` e `value.note` ci sono (il foglio): id, creazione, completamento,
-   * punti già assegnati e campi sconosciuti restano com'erano.
+   * Modifica un'attività con dati già controllati da validateInput(). Cambiano solo titolo, durata, energia, giorno, ora,
+   * ripetizione e avvisi, e i passi e la nota se `value.steps` e `value.note` ci sono (il foglio): id, creazione,
+   * completamento, punti già assegnati e campi sconosciuti restano com'erano.
    * Una ripetizione nuova ha bisogno di una serie: la sua, se non ce n'è un'altra da fare nella stessa serie, altrimenti
    * una nuova (ce n'è sempre una sola da fare per serie).
    * Restituisce { tasks, previous, changed }: `previous` è l'attività prima della modifica (null se non c'è).
@@ -175,7 +221,9 @@
     if (index === -1) return { tasks, previous: null, changed: false };
     const previous = tasks[index];
     const fields = editableFields(value);
-    let next = withAlerts({ ...previous, ...fields }, fields.alerts);
+    const { lead } = fields;
+    delete fields.lead; // lo scrive withLead(), che guarda se l'attività aveva già il campo
+    let next = withLead(withAlerts({ ...previous, ...fields }, fields.alerts), lead);
     if (Array.isArray(value.steps) || value.steps === null) next = ST.withSteps(next, value.steps);
     if (typeof value.note === 'string' || value.note === null) next = NT.withNote(next, value.note);
     if (sameFields(next, previous) && ST.same(ST.of(next), ST.of(previous)) && NT.of(next) === NT.of(previous)) {
@@ -227,7 +275,7 @@
    * regola e numero di avvisi, la stessa serie, il giorno di Aura.repeat.afterDone() e l'id che si ricava da serie e
    * giorno (nextId). `tasks` è l'elenco in cui arriva, per non ripetere un id che c'è già. I passi (P-009) sono gli
    * stessi, con gli stessi id, tutti da fare: così due dispositivi che creano la stessa volta dopo hanno gli stessi passi.
-   * Anche la nota (P-010) è la stessa.
+   * Anche la nota (P-010) e quanto prima avvisare (P-011) sono gli stessi.
    */
   function nextOccurrence(task, now, tasks = []) {
     const seriesId = task.seriesId || task.id;
@@ -246,6 +294,7 @@
       repeat: task.repeat,
       seriesId
     }, alertsOf(task));
+    if (hasLead(task)) next = { ...next, lead: leadOf(task) };
     if (ST.hasField(task)) next = { ...next, steps: ST.reset(task.steps) };
     return NT.hasField(task) ? { ...next, note: NT.of(task) } : next;
   }
@@ -421,6 +470,9 @@
     EDITABLE_FIELDS,
     ALERTS,
     alertsOf,
+    LEAD_MAX,
+    leadOf,
+    recoverLead,
     validateInput,
     createTask,
     editableFields,

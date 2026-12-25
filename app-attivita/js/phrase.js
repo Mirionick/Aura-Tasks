@@ -138,8 +138,8 @@
    * - un titolo oltre i 120 caratteri si accorcia, e nella nota va la frase intera (`whole`).
    * `now` è quando la frase è stata detta: una di Siri può essere di ieri (P-011, passo 11.1), e allora `today`, il giorno di
    * adesso, è quello da cui comincia una ripetizione. `note` è la nota che c'è già nel foglio, `chosen` il giorno già scelto.
-   * Restituisce { title, duration, energy, date, time, repeat, whole, note, added, links, left }: le ultime quattro sono
-   * quelle di intoNote.
+   * Restituisce { title, duration, energy, date, time, repeat, alert, whole, note, added, links, left }: le ultime quattro
+   * sono quelle di intoNote.
    */
   function parse(text, now, { note = '', today = null, chosen = null } = {}) {
     const said = oneLine(read(text));
@@ -167,7 +167,8 @@
    *   frase».
    * - Senza titolo e di più righe, la prima si legge come una frase, insieme a quelle accanto che dicono solo il giorno,
    *   l'ora o la durata («Cena di classe», poi «venerdì alle 20:30»). Le altre vanno nella nota, con i loro a capo.
-   * Quando non è una frase restituisce { phrase: '', title, duration, energy, date, time, repeat, note, added, links, left }.
+   * Quando non è una frase restituisce { phrase: '', title, duration, energy, date, time, repeat, alert, note, added, links,
+   * left }.
    */
   function share({ title, text, url } = {}, now) {
     const heading = oneLine(read(title));
@@ -184,7 +185,7 @@
       // Molte app ripetono il titolo nel testo, prima del link
       const lines = same(wordsOf(body), name) ? textsOf(inBody) : [body];
       return {
-        phrase: '', title: shorten(name), duration: null, energy: null, date: null, time: null, repeat: null,
+        phrase: '', title: shorten(name), duration: null, energy: null, date: null, time: null, repeat: null, alert: null,
         ...intoNote('', [long && name].concat(lines, textsOf(others)), all)
       };
     }

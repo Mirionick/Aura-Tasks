@@ -8,12 +8,20 @@
 (function (Aura) {
   'use strict';
 
-  const { utils, focus: F, tasks: T } = Aura;
+  const { utils, repeat: RP, focus: F, tasks: T } = Aura;
 
   const MINUTE_MS = 60 * 1000;
-  /** Anticipi possibili, in minuti. 0 = all'ora esatta dell'attività. */
+  /**
+   * Anticipi possibili per tutte le attività, in minuti (nel foglio «Promemoria e Siri»). 0 = all'ora esatta. Una sola
+   * attività può averne un altro, fino a un giorno (Aura.tasks.leadOf).
+   */
   const LEADS = [0, 5, 10, 15, 30, 60];
   const DEFAULT_LEAD = 10;
+  /**
+   * Oltre un'ora prima (P-011, passo 11.3) gli avvisi in più non si dividono a distanze uguali (alertPlan), e il nome
+   * dell'avviso porta il giorno dell'attività (toNotice): lì il server scrive solo «Alle 10:00».
+   */
+  const NEAR_LEAD = 60;
   /** Attività con promemoria nell'elenco: le 100 più vicine, come prima del passo 4 di P-002. */
   const MAX_REMINDERS = 100;
   /**
@@ -43,12 +51,15 @@
    * Gli avvisi in più di un'attività (passo 4 di P-002) hanno l'id del promemoria, «--» e il loro nome (noticeId):
    * - «2» e «3»: il secondo e il terzo avviso, prima dell'inizio o all'inizio;
    * - «dopo5» e «dopo10»: con «All'ora», quelli dopo l'inizio (il service worker ne cambia la riga sotto il titolo);
-   * - «fine»: l'avviso alla fine del tempo previsto.
+   * - «fine»: l'avviso alla fine del tempo previsto;
+   * - «g20261230», «2g20261230»: un avviso più di un'ora prima, con il giorno dell'attività (P-011, passo 11.3): il service
+   *   worker ne fa «Domani alle 10:00».
    * L'id del promemoria di un'attività non contiene mai «--» (reminderId), quindi l'id di un avviso si legge sempre
-   * all'indietro (taskOfReminder). Il primo avviso ha l'id del promemoria di sempre: il server lo riconosce.
+   * all'indietro (taskOfReminder). Il primo avviso, fino a un'ora prima, ha l'id del promemoria di sempre: il server lo
+   * riconosce.
    */
   const NOTICE_SEP = '--';
-  const NOTICE_NAME = /^(?:[23]|dopo\d{1,3}|fine)$/;
+  const NOTICE_NAME = /^(?:[23]|[23]?g\d{8}|dopo\d{1,3}|fine)$/; // come in sw.js
   /** Con «All'ora» (anticipo 0) gli avvisi in più vengono dopo l'inizio, ogni 5 minuti. */
   const AFTER_STEP = 5;
 
@@ -115,45 +126,139 @@
     return moment.getTime();
   }
 
+  /** Un anticipo che si può usare: minuti interi, da 0 a un giorno. */
+  const isLead = lead => Number.isInteger(lead) && lead >= 0 && lead <= T.LEAD_MAX;
+
   const byFireAt = (a, b) => a.fireAt - b.fireAt || (a.id < b.id ? -1 : a.id > b.id ? 1 : 0);
 
   /**
    * Quando avvisare per un'attività (passo 4 di P-002), in minuti dal suo inizio: negativi prima, 0 all'inizio.
    * - `alerts` avvisi (1, 2 o 3) dall'anticipo all'inizio, a distanze uguali arrotondate al minuto, l'ultimo all'inizio:
    *   con 10 minuti e 3 volte a −10, −5 e 0; con 2 volte a −10 e 0; con 1 solo, all'anticipo, come prima.
+   * - Con un anticipo di più di un'ora (P-011, passo 11.3) quello in mezzo cadrebbe di notte: il secondo è un'ora prima, il
+   *   terzo all'inizio. `ahead` sono i minuti che mancavano all'inizio quando l'attività è nata: se l'anticipo era già
+   *   passato, i primi avvisi ancora possibili («domani alle 10», aggiunta alle 15 con «1 giorno prima»: un'ora prima).
    * - Con l'anticipo 0 («All'ora») quelli in più vengono dopo l'inizio, ogni 5 minuti, dentro la durata prevista.
    * - Con `end`, anche alla fine della durata prevista; un avviso in più che cadrebbe lì lascia il posto a questo.
    * Due avvisi non cadono mai nello stesso minuto. Restituisce [{ name, minutes, end }] in ordine di tempo: `name` è il
    * nome dell'avviso nel suo id (noticeId), vuoto per il primo.
    */
-  function alertPlan({ alerts = 1, lead = DEFAULT_LEAD, duration = T.DEFAULTS.duration, end = false } = {}) {
+  function alertPlan({ alerts = 1, lead = DEFAULT_LEAD, duration = T.DEFAULTS.duration, end = false, ahead = Infinity } = {}) {
     const count = T.ALERTS.includes(alerts) ? alerts : 1;
-    const before = LEADS.includes(lead) ? lead : DEFAULT_LEAD;
+    const before = isLead(lead) ? lead : DEFAULT_LEAD;
     const length = Number.isInteger(duration) && duration >= T.LIMITS.durationMin && duration <= T.LIMITS.durationMax
       ? duration : T.DEFAULTS.duration;
     const plan = [];
-    for (let k = 0; k < count; k++) {
-      if (before > 0) {
-        const ahead = count === 1 ? before : Math.round(before * (count - 1 - k) / (count - 1));
-        plan.push({ name: k === 0 ? '' : String(k + 1), minutes: ahead === 0 ? 0 : -ahead, end: false });
-      } else {
-        const minutes = k * AFTER_STEP;
-        if (minutes < length || (minutes === length && !end)) plan.push({ name: k === 0 ? '' : 'dopo' + minutes, minutes, end: false });
+    if (before > NEAR_LEAD) {
+      [before, NEAR_LEAD, 0].filter(minutes => minutes === 0 || minutes <= ahead).slice(0, count).forEach((minutes, k) => {
+        plan.push({ name: k === 0 ? '' : String(k + 1), minutes: minutes === 0 ? 0 : -minutes, end: false });
+      });
+    } else {
+      for (let k = 0; k < count; k++) {
+        if (before > 0) {
+          const minutes = count === 1 ? before : Math.round(before * (count - 1 - k) / (count - 1));
+          plan.push({ name: k === 0 ? '' : String(k + 1), minutes: minutes === 0 ? 0 : -minutes, end: false });
+        } else {
+          const minutes = k * AFTER_STEP;
+          if (minutes < length || (minutes === length && !end)) plan.push({ name: k === 0 ? '' : 'dopo' + minutes, minutes, end: false });
+        }
       }
     }
     if (end) plan.push({ name: 'fine', minutes: length, end: true });
     return plan;
   }
 
+  /**
+   * Il piano degli avvisi di un'attività con giorno e ora: il suo anticipo se l'ha scelto (Aura.tasks.leadOf), altrimenti
+   * `lead`, quello di tutte; i suoi avvisi (`alerts`), la sua durata e quanto mancava quando è nata (`createdAt`).
+   */
+  function planOf(task, { lead, end = false }) {
+    const own = T.leadOf(task);
+    const start = taskMoment(task);
+    return alertPlan({
+      alerts: T.alertsOf(task),
+      lead: own === null ? lead : own,
+      duration: task.duration,
+      end,
+      ahead: start !== null && Number.isFinite(task.createdAt) ? (start - task.createdAt) / MINUTE_MS : Infinity
+    });
+  }
+
+  /**
+   * L'istante di un avviso, `minutes` dopo l'inizio (negativi: prima). «Un giorno prima» è alla stessa ora del giorno
+   * prima, anche quando in mezzo cambia l'ora legale; mai però più di 24 ore prima, che il server rifiuterebbe insieme a
+   * tutto l'elenco: la notte in cui l'orologio torna indietro l'avviso arriva un'ora più tardi.
+   */
+  function noticeMoment(start, minutes) {
+    const moment = start + minutes * MINUTE_MS;
+    if (minutes !== -T.LEAD_MAX) return moment;
+    const dayBefore = new Date(start);
+    dayBefore.setDate(dayBefore.getDate() - 1);
+    return Math.max(moment, dayBefore.getTime());
+  }
+
+  /** Un tempo a parole: «10 minuti», «un'ora», «un'ora e mezza», «2 ore», «3 ore e 20 minuti», «un giorno». */
+  function amountLabel(minutes) {
+    if (minutes === T.LEAD_MAX) return 'un giorno';
+    const hours = Math.floor(minutes / 60);
+    const rest = minutes % 60;
+    const restText = rest === 1 ? 'un minuto' : rest + ' minuti';
+    if (!hours) return restText;
+    return (hours === 1 ? 'un\'ora' : hours + ' ore') + (rest === 30 ? ' e mezza' : rest ? ' e ' + restText : '');
+  }
+
+  /** Un avviso del piano a parole: «10 minuti prima», «all'ora», «5 minuti dopo», «alla fine». */
+  function noticeLabel(item) {
+    if (item.end) return 'alla fine';
+    if (item.minutes === 0) return 'all\'ora';
+    return amountLabel(Math.abs(item.minutes)) + (item.minutes < 0 ? ' prima' : ' dopo');
+  }
+
+  /** «a», «a e b», «a, b e c». */
+  const joined = parts => (parts.length > 1 ? parts.slice(0, -1).join(', ') + ' e ' + parts[parts.length - 1] : parts.join(''));
+
   /** «10 minuti prima, 5 minuti prima e all'ora», «all'ora e 5 minuti dopo», «… e alla fine»: un piano di alertPlan a parole. */
   function planLabel(plan) {
-    const parts = plan.map(item => {
-      if (item.end) return 'alla fine';
-      if (item.minutes === 0) return 'all\'ora';
-      const amount = Math.abs(item.minutes);
-      return (amount === 60 ? 'un\'ora' : amount + ' minuti') + (item.minutes < 0 ? ' prima' : ' dopo');
+    return joined(plan.map(noticeLabel));
+  }
+
+  /**
+   * L'avviso chiesto da una frase o scelto per un'attività, a parole: «avviso un'ora prima», «avvisi un giorno prima e un'ora
+   * prima», «2 avvisi». `lead` null è «Come sempre», `alerts` null una volta.
+   */
+  function alertText({ lead, alerts }) {
+    if (lead === null) return alerts > 1 ? alerts + ' avvisi' : '1 avviso';
+    const plan = alertPlan({ lead, alerts });
+    return (plan.length > 1 ? 'avvisi ' : 'avviso ') + planLabel(plan);
+  }
+
+  /**
+   * La riga del foglio che dice quando avviserà un'attività con giorno e ora: «Ti avviso 10 minuti prima.» Se ha scelto più
+   * di un'ora prima (P-011, passo 11.3) dice anche il momento: «Ti avviso un giorno prima (domani alle 10:00).», e se quel
+   * momento è già passato che cosa fa planReminders: «Un giorno prima è già passato: ti avviso un'ora prima.», oppure
+   * «… ti avviso subito.» `saved` è l'attività salvata che si sta modificando: con lo stesso giorno, ora e anticipo gli
+   * avvisi già passati sono già arrivati, e «subito» non vale.
+   */
+  function alertsHint(task, { lead, end = false, now, saved = null }) {
+    const nowMs = typeof now === 'number' ? now : now.getTime();
+    const start = taskMoment(task);
+    const own = T.leadOf(task);
+    if (start === null || start <= nowMs || own === null || own <= NEAR_LEAD) {
+      return 'Ti avviso ' + planLabel(planOf({ ...task, createdAt: null }, { lead, end })) + '.';
+    }
+    const plan = planOf(task, { lead, end });
+    const isPast = item => !item.end && noticeMoment(start, item.minutes) <= nowMs;
+    const past = plan.some(isPast);
+    const arrived = Boolean(saved) && saved.date === task.date && saved.time === task.time && T.leadOf(saved) === own;
+    const today = utils.todayISO(nowMs);
+    const parts = plan.filter(item => !isPast(item)).map(item => {
+      if (item.end || item.minutes >= -NEAR_LEAD) return noticeLabel(item);
+      const moment = new Date(noticeMoment(start, item.minutes));
+      return noticeLabel(item) + ' (' + RP.dayLabel(utils.toISODate(moment), today) + ' alle ' + utils.formatTime(moment) + ')';
     });
-    return parts.length > 1 ? parts.slice(0, -1).join(', ') + ' e ' + parts[parts.length - 1] : parts.join('');
+    if (past && !arrived) parts.unshift('subito'); // di quelli già passati parte solo l'ultimo, al primo giro del server
+    if (!past && plan[0].minutes === -own) return 'Ti avviso ' + joined(parts) + '.';
+    return utils.capitalize(amountLabel(own)) + ' prima è già passato' + (parts.length ? ': ti avviso ' + joined(parts) : '') + '.';
   }
 
   /**
@@ -163,10 +268,12 @@
    *   dopo il suo `at`. `time` resta l'ora dell'attività: la riga sotto il titolo la dice.
    * - Alla fine: `at`, `fireAt` e `time` sono la fine, con l'ora presa dall'istante in ora locale; il titolo comincia con
    *   «Tempo finito: ».
+   * - Più di un'ora prima il nome dell'avviso porta il giorno dell'attività: «g20261230» (NOTICE_SEP).
    */
   function toNotice(task, start, item) {
-    const moment = start + item.minutes * MINUTE_MS;
-    const id = noticeId(task.id, item.name);
+    const moment = noticeMoment(start, item.minutes);
+    const far = start - moment > NEAR_LEAD * MINUTE_MS;
+    const id = noticeId(task.id, far ? item.name + 'g' + task.date.replace(/-/g, '') : item.name);
     if (item.end) {
       return { id, at: moment, fireAt: moment, title: (FOCUS_TITLE + task.title).slice(0, TITLE_MAX), time: utils.formatTime(new Date(moment)) };
     }
@@ -193,9 +300,8 @@
 
   /**
    * Elenco per il server e quanti avvisi restano fuori per i limiti: { list, cut }.
-   * - Attività non completate, con giorno e ora. Per ognuna gli avvisi di alertPlan, con l'anticipo `lead`, il numero di
-   *   avvisi scelto nell'attività (`alerts`, Aura.tasks.alertsOf) e, con `end`, l'avviso alla fine. Solo quelli con `at`
-   *   ancora da venire.
+   * - Attività non completate, con giorno e ora. Per ognuna gli avvisi di planOf, con l'anticipo suo o `lead`, il numero di
+   *   avvisi scelto nell'attività e, con `end`, l'avviso alla fine. Solo quelli con `at` ancora da venire.
    * - Se più avvisi di un'attività sono già passati (aggiunta o spostata a ridosso dell'ora), resta solo l'ultimo, che il
    *   server manda al primo giro: niente raffica.
    * - Al massimo MAX_REMINDERS attività e MAX_NOTICES avvisi, i più vicini, non oltre MAX_AHEAD, e un corpo che il server
@@ -214,7 +320,7 @@
       const start = task.done || !serverTitle(task.title) ? null : taskMoment(task);
       if (start === null) return;
       const withEnd = end === true && !(focusEnd && focus.taskId === task.id);
-      const own = alertPlan({ alerts: T.alertsOf(task), lead: before, duration: task.duration, end: withEnd })
+      const own = planOf(task, { lead: before, end: withEnd })
         .map(item => toNotice(task, start, item))
         .filter(notice => notice.at > nowMs);
       const past = own.filter(notice => notice.fireAt <= nowMs);
@@ -268,11 +374,9 @@
     return list.length + ':' + utils.fnv1a(JSON.stringify(list), 0x811c9dc5).toString(16);
   }
 
-  /** 0 → "all'ora esatta", 10 → "10 minuti prima", 60 → "un'ora prima". */
+  /** 0 → "all'ora esatta", 10 → "10 minuti prima", 60 → "un'ora prima", 1440 → "un giorno prima". */
   function leadLabel(lead) {
-    if (lead === 0) return 'all\'ora esatta';
-    if (lead === 60) return 'un\'ora prima';
-    return lead + ' minuti prima';
+    return lead === 0 ? 'all\'ora esatta' : amountLabel(lead) + ' prima';
   }
 
   /** Le impostazioni dei promemoria a parole: «10 minuti prima», con l'avviso alla fine «10 minuti prima e alla fine». */
@@ -282,26 +386,33 @@
 
   /* ---------- «Vuoi un avviso?» e numero sull'icona (passo 4 di P-002, seconda parte) ---------- */
 
+  /** Con i promemoria spenti, dove si sceglie o si chiede un avviso: nel foglio dell'attività e nella risposta di Aura. */
+  const OFF_HINT = 'I promemoria sono spenti: li accendi dalla campanella in alto.';
+
   /**
    * «Vuoi un avviso?» dopo aver aggiunto un'attività: true se conviene chiederlo.
    * - L'attività ha giorno e ora, non è completata e la sua ora deve ancora venire.
    * - I promemoria sono spenti e si possono accendere su questo dispositivo (`canEnable`: server raggiungibile, notifiche
    *   supportate e non bloccate).
    * - Al massimo una volta al giorno (`reminders.asked`, il giorno dell'ultima domanda) e mai dopo un «Disattiva»
-   *   (`reminders.stopped`).
+   *   (`reminders.stopped`). Se però quell'attività ha un anticipo suo (P-011, passo 11.3) l'avviso l'ha appena chiesto: la
+   *   domanda arriva sempre, altrimenti l'avviso non suonerebbe e Aura non lo direbbe.
    * `now` (Date o ms) è un parametro, così i test non dipendono dall'orologio.
    */
   function shouldOffer(task, { reminders, now, canEnable }) {
-    if (!canEnable || !task || task.done || !reminders || reminders.enabled === true || reminders.stopped === true) return false;
+    if (!canEnable || !task || task.done || !reminders || reminders.enabled === true) return false;
     const nowMs = typeof now === 'number' ? now : now.getTime();
-    if (reminders.asked === utils.todayISO(nowMs)) return false;
     const start = taskMoment(task);
-    return start !== null && start > nowMs;
+    if (start === null || start <= nowMs) return false;
+    return T.leadOf(task) !== null || (reminders.stopped !== true && reminders.asked !== utils.todayISO(nowMs));
   }
 
-  /** La domanda, con l'anticipo che varrebbe: «Vuoi un avviso 10 minuti prima?», «… all'ora esatta?», «… un'ora prima?». */
-  function offerQuestion(lead) {
-    return 'Vuoi un avviso ' + leadLabel(LEADS.includes(lead) ? lead : DEFAULT_LEAD) + '?';
+  /**
+   * La domanda, con l'anticipo del primo avviso: quello dell'attività, o `lead`. «Vuoi un avviso 10 minuti prima?»,
+   * «… all'ora esatta?», «… un'ora prima?».
+   */
+  function offerQuestion(task, lead) {
+    return 'Vuoi un avviso ' + leadLabel(-planOf(task, { lead })[0].minutes) + '?';
   }
 
   /**
@@ -324,7 +435,7 @@
 
   Aura.reminders = {
     LEADS, DEFAULT_LEAD, MAX_REMINDERS, MAX_NOTICES, MAX_BODY, MAX_AHEAD, FOCUS_PREFIX, taskMoment, reminderId, noticeId, taskOfReminder,
-    alertPlan, planLabel, planReminders, buildReminders, focusReminder, listKey, leadLabel, noticesLabel,
-    shouldOffer, offerQuestion, badgeDays
+    alertPlan, planLabel, alertText, alertsHint, planReminders, buildReminders, focusReminder, listKey, leadLabel, noticesLabel,
+    OFF_HINT, shouldOffer, offerQuestion, badgeDays
   };
 })(window.Aura = window.Aura || {});

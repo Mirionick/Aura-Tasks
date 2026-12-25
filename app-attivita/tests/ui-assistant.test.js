@@ -1,10 +1,10 @@
 /*
  * Test del foglio «Aura» nella pagina (js/ui-assistant.js): le frasi che aprono «Organizza la giornata» (P-008, passo
- * 8.2; specifica in docs/organizza-giornata.md, «Dirlo ad Aura») e i passi proposti, nel foglio «Aura» e per il
- * pulsante «Dividi in passi» (P-009, passo 9.4; docs/passi.md). Con un foglio finto che ha gli stessi id di quello
- * vero, fuori dallo schermo, con il server, il microfono e il resto dell'app finti: ogni richiesta al server passa da
- * Aura.remote.api.chat, che qui conta le chiamate. Alla fine di ogni test tutto torna com'era, anche la memoria
- * dell'assistente nel localStorage.
+ * 8.2; specifica in docs/organizza-giornata.md, «Dirlo ad Aura»), i passi proposti, nel foglio «Aura» e per il
+ * pulsante «Dividi in passi» (P-009, passo 9.4; docs/passi.md), e gli avvisi di un'attività che c'è già (P-011, passo
+ * 11.3; docs/assistente.md). Con un foglio finto che ha gli stessi id di quello vero, fuori dallo schermo, con il
+ * server, il microfono e il resto dell'app finti: ogni richiesta al server passa da Aura.remote.api.chat, che qui conta
+ * le chiamate. Alla fine di ogni test tutto torna com'era, anche la memoria dell'assistente nel localStorage.
  */
 (function () {
   'use strict';
@@ -51,7 +51,8 @@
    * Il foglio «Aura» acceso, con l'app finta: `app.organized` sono i giorni aperti in «Organizza la giornata»,
    * `app.closed` i fogli chiusi, `app.chats` le richieste al server (`app.payloads` che cosa mandano), `app.syncs` quante
    * volte il foglio ha rifatto il microfono; `app.heard(text)` è un testo capito dalla voce. `app.tasks` sono i dati
-   * (`app.commits` i salvataggi); con `app.answer(payload)` il server risponde, altrimenti non risponde.
+   * (`app.commits` i salvataggi); con `app.answer(payload)` il server risponde, altrimenti non risponde. `app.toasts` sono
+   * gli avvisi in basso, `app.reminders` i promemoria, accesi.
    */
   function assistantTest(name, body) {
     test('Foglio «Aura» (pagina): ' + name, async () => {
@@ -61,7 +62,7 @@
         store: localStorage.getItem(Aura.storage.ASSISTANT_KEY)
       };
       localStorage.removeItem(Aura.storage.ASSISTANT_KEY); // niente memoria breve dei test di prima
-      const app = { organized: [], closed: [], chats: [], payloads: [], answer: null, heard: null, opened: [], syncs: 0, tasks: [], commits: 0 };
+      const app = { organized: [], closed: [], chats: [], payloads: [], answer: null, heard: null, opened: [], syncs: 0, tasks: [], commits: 0, toasts: [], reminders: { enabled: true, lead: 10 } };
       Aura.remote.availability = () => 'ok';
       Aura.remote.api.chat = async (code, payload) => {
         app.chats.push('chat');
@@ -95,7 +96,7 @@
           completeTask() {},
           onDelete() {},
           openAddSheet: text => app.opened.push(text),
-          showToast() {},
+          showToast: (text, options) => app.toasts.push({ text, ...options }),
           showTask() {},
           openSheet() {},
           closeSheet: sheet => app.closed.push(sheet.id),
@@ -105,7 +106,7 @@
           closeAllSheets() {},
           getPrefs: () => prefs,
           setPrefs: change => Object.assign(prefs, change),
-          getRemote: () => ({ code: 'codice-finto' }),
+          getRemote: () => ({ code: 'codice-finto', reminders: app.reminders }),
           ensureDevice: async () => {},
           withDevice: fn => fn('codice-finto'),
           disconnect() {},
@@ -286,5 +287,63 @@
     const outcome = await ui.handleSiri([{ id: 's1', text: 'dividi la presentazione in passi', source: 'siri', createdAt: Date.now() }]);
     assertEqual(outcome, { done: [], fallback: ['s1'] });
     assertEqual([app.commits, asks(el).length], [0, 0]);
+  });
+
+  /* ---------- Gli avvisi di un'attività che c'è già (P-011, passo 11.3) ---------- */
+
+  const OFF = 'I promemoria sono spenti: li accendi dalla campanella in alto.';
+  const dentist = () => Aura.tasks.createTask({ title: 'Dentista', duration: 30, energy: 'low', date: utils.addDays(today(), 1), time: '15:00', repeat: null }, Date.now());
+  const lead = app => Aura.tasks.leadOf(app.tasks[0]);
+  const siri = (id, text) => ({ id, text, source: 'siri', createdAt: Date.now() });
+
+  assistantTest('«avvisami un\'ora prima del dentista»: la risposta c\'è subito, senza il server; «Annulla» rimette com\'era', async ({ app, prefs, el }) => {
+    prefs.assistant.autoEdit = true;
+    app.tasks = [dentist()];
+    await send(el, 'avvisami un\'ora prima del dentista');
+    assertEqual([app.chats, lead(app), el('assist-input').value, el('assist-say').textContent], [[], 60, '', '']);
+    const [li] = asks(el);
+    assertEqual([li.querySelector('.ask__text').textContent, labels(li)], ['Cambiata: Dentista · avviso un\'ora prima', ['Annulla']]);
+    await send(el, 'anzi, avvisami mezz\'ora prima');
+    assertEqual([app.chats, lead(app)], [[], 30], 'senza nome: quella di prima');
+    assertEqual(asks(el)[0].querySelector('.ask__text').textContent, 'Cambiata: Dentista · avviso 30 minuti prima');
+    press(asks(el)[0], 'Annulla');
+    assertEqual(lead(app), 60);
+    await send(el, 'avvisami un\'ora prima della palestra');
+    assertEqual(app.chats, ['chat'], 'un\'attività che non c\'è: decide il modello');
+  });
+
+  assistantTest('senza il permesso di cambiare, l\'avviso aspetta un tocco; con i promemoria spenti Aura lo dice', async ({ app, el }) => {
+    app.reminders.enabled = false;
+    app.tasks = [dentist()];
+    await send(el, 'avvisami la sera prima del dentista');
+    const [li] = asks(el);
+    assertEqual([app.commits, li.querySelector('.ask__text').textContent, labels(li)], [0, 'Cambio «Dentista»: avviso 19 ore prima?', ['Cambia', 'No']]);
+    assertEqual(el('assist-say').textContent, OFF);
+    press(li, 'Cambia');
+    assertEqual([app.commits, lead(app)], [1, 1140]);
+    // Un'attività nuova con l'avviso: lo aggiungono le regole a quello che il modello ha capito
+    app.answer = () => ({ say: 'Fatto.', context: null, actions: [{ type: 'add', title: 'Volo', duration: 60, energy: 'low', date: utils.addDays(today(), 2), time: '10:00' }], dropped: 0, left: 40 });
+    await send(el, 'volo dopodomani alle 10, avvisami un giorno prima');
+    assertEqual(el('assist-say').textContent, OFF);
+    press(asks(el)[0], 'Aggiungi');
+    assertEqual([app.tasks[1].title, app.tasks[1].lead], ['Volo', 1440]);
+    app.reminders.enabled = true;
+    await send(el, 'volo dopodomani alle 10, avvisami un giorno prima');
+    assertEqual(el('assist-say').textContent, '', 'accesi: bastano le righe');
+  });
+
+  assistantTest('da Siri: l\'avviso di un\'attività che c\'è già non passa dal foglio né dal server', async ({ ui, app, prefs }) => {
+    prefs.assistant.autoEdit = true;
+    app.tasks = [dentist()];
+    const item = siri('s1', 'avvisami due volte per il dentista');
+    assertEqual([ui.knowsAlert(item), ui.knowsAlert(siri('s2', 'avvisami due volte per il volo')), ui.knowsAlert(siri('s3', 'dentista domani alle 15'))], [true, false, false]);
+    assertEqual(await ui.handleSiri([item]), { done: ['s1'], fallback: [] });
+    assertEqual([app.chats, app.tasks[0].alerts, lead(app)], [[], 2, null]);
+    assertEqual([app.toasts[0].text, app.toasts[0].action], ['Da Siri: cambiata «Dentista» · 2 avvisi', 'Annulla']);
+    app.reminders.enabled = false;
+    await ui.handleSiri([siri('s4', 'avvisami un\'ora prima del dentista')]);
+    assertEqual(app.toasts[1].text, 'Da Siri: cambiata «Dentista» · avvisi un\'ora prima e all\'ora. ' + OFF);
+    app.toasts[1].onAction();
+    assertEqual([app.tasks[0].alerts, lead(app)], [2, null], '«Annulla» rimette com\'era');
   });
 })();

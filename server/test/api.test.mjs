@@ -326,6 +326,20 @@ test('Cron: dentro l\'anticipo (avviso già passato) si avvisa subito; troppo ta
   assert.deepEqual(s.rows('SELECT task_id, sent_at FROM reminders'), [{ task_id: 'subito', sent_at: NOW }], '"tardi" cancellato');
 });
 
+test('Cron: con il telefono spento un avviso di più di un\'ora prima aspetta fino all\'attività, gli altri al massimo un\'ora', async () => {
+  // Minuti che mancano all'attività quando il messaggio parte → secondi che il servizio push lo conserva
+  const cases = [[1440, (1440 + 15) * 60], [780, (780 + 15) * 60], [61, 76 * 60], [60, 3600], [50, 3600], [45, 3600], [30, 45 * 60], [10, 25 * 60], [0, 15 * 60]];
+  for (const [minutes, seconds] of cases) {
+    const s = setup();
+    const subscription = await device(s, CODE_A, { reminders: [reminder('volo--g20261030', minutes, { lead: minutes })] });
+    await s.tick();
+    assert.equal(s.pushes[0].init.headers.TTL, String(seconds), minutes + ' minuti prima');
+    // Quelli che aspettano di più non dicono quanto manca: la riga resta giusta quando il telefono si riaccende
+    const { body } = JSON.parse(await decryptPayload(s.pushes[0].init.body, subscription));
+    assert.equal(/^Alle [0-9]{2}:[0-9]{2}$/.test(body), seconds > 3600, body);
+  }
+});
+
 test('elenco rimandato: un promemoria già inviato non riparte; con un altro anticipo sì; tolto dall\'elenco sparisce', async () => {
   const s = setup();
   await device(s, CODE_A, { reminders: [reminder('t1', 5), reminder('t2', 60)] });

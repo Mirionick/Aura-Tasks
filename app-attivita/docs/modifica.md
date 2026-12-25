@@ -18,8 +18,8 @@
 **Card**: il titolo sta dentro `<button class="task__edit" data-action="edit">`, il cui `::after` (`position: absolute; inset: 0` dentro `.task__body`) copre tutto il corpo della card. Per il lettore di schermo è "Modifica: Dentista".
 
 **Logica** (`js/tasks.js`):
-- `editableFields(task)`: titolo, durata, energia, giorno, ora, ripetizione (`repeat`, P-005) e quante volte avvisare (`alerts`, P-002 passo 4: c'è solo se è più di 1, con l'ora);
-- `updateTask(tasks, id, value)` → `{ tasks, previous, changed }`. Cambia **solo** quei campi, e toglie `alerts` se torna a 1 o se l'ora sparisce. I passi e la nota cambiano solo quando il foglio li manda (`value.steps`, `value.note`): così le altre modifiche (assistente, «Organizza», Agenda) li lasciano come sono. `id`, `createdAt`, completamento, **`pointsAwarded`** e campi sconosciuti restano.
+- `editableFields(task)`: titolo, durata, energia, giorno, ora, ripetizione (`repeat`, P-005), quante volte avvisare (`alerts`, P-002 passo 4: c'è solo se è più di 1, con l'ora) e quanto prima (`lead`, P-011 passo 11.3: c'è solo se l'attività ne ha avuto uno);
+- `updateTask(tasks, id, value)` → `{ tasks, previous, changed }`. Cambia **solo** quei campi, e toglie `alerts` se torna a 1 o se l'ora sparisce; `lead` allora resta vuoto (`null`), il segno che non va rimesso, e un'attività che non l'ha mai avuto resta senza. I passi e la nota cambiano solo quando il foglio li manda (`value.steps`, `value.note`): così le altre modifiche (assistente, «Organizza», Agenda) li lasciano come sono. `id`, `createdAt`, completamento, **`pointsAwarded`** e campi sconosciuti restano.
 
 **Punti**: modificare un'attività **non cambia i punti già assegnati**.
 - `commit()` lascia il registro com'è, e `pointsAwarded` resta quello del completamento: togliendo la spunta si tolgono esattamente quei punti.

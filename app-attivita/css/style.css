@@ -2543,7 +2543,8 @@ button {
    i 360 px. I minuti di «Cosa faccio adesso?»: 4 + 3, tutti e 7 in una riga quando il foglio è largo. Gli anticipi
    dei promemoria: 3 + 3, tutti e 6 in una riga quando il foglio è largo. «Si ripete»: 2 + 2 + 2, e 3 + 3 quando il
    foglio è largo (sul telefono «Ogni settimana» in tre colonne andrebbe a capo). «Quante volte avvisarti»: sempre 3 in
-   una riga. */
+   una riga. «Quanto prima avvisarti» di un'attività: «Come sempre» su una riga, poi 3 + 3; dove le quattro colonne ci
+   stanno, con il testo scelto nel telefono (rem), «Come sempre» ne prende due, e le righe sono due da quattro. */
 .chips--grid { display: grid; grid-template-columns: repeat(var(--chip-cols), minmax(0, 1fr)); }
 .chips--grid .chip { min-width: 0; padding: 0 4px; font-size: calc(15 * var(--px-ui)); } /* colonne fisse: crescono meno */
 .chips--durations { --chip-cols: 6; }
@@ -2551,6 +2552,13 @@ button {
 .chips--leads { --chip-cols: 3; }
 .chips--repeat { --chip-cols: 2; }
 .chips--alerts { --chip-cols: 3; }
+.lead-box { container-type: inline-size; }
+.chips--lead { --chip-cols: 3; }
+.chips--lead .chip:first-child, .chips--lead #lead-other { grid-column: 1 / -1; }
+@container (min-width: 18rem) {
+  .chips--lead { --chip-cols: 4; }
+  .chips--lead .chip:first-child { grid-column: span 2; }
+}
 @media (max-width: 359px) {
   .chips--durations { --chip-cols: 3; }
 }

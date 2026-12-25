@@ -61,7 +61,7 @@ Con le stesse attività, lo stesso piano (`arrange()`):
 - Il piano si rifà a ogni disegno dell'app (`refresh()`), per esempio dopo una sincronizzazione o a mezzanotte (il giorno passato diventa oggi), e ogni minuto (`tick()`, dall'orologio di `app.js`) se oggi la giornata comincia più tardi perché l'ora è andata avanti. Si applica sempre quello che si vede: se al tocco su «Organizza (N)» il piano di adesso non è più quello mostrato (lo stesso minuto in cui cambia), il foglio mostra quello nuovo con «Il piano è cambiato: ecco quello di adesso.», e si applica con un altro tocco.
 
 ## Dopo il tocco
-- `apply()` dà a ogni attività del piano la sua ora, e a quelle in ritardo anche il giorno. Nient'altro cambia: titolo, durata, energia, quante volte avvisare. Un'attività che nel frattempo è sparita, è stata completata, si ripete o ha già un'ora non si tocca.
+- `apply()` dà a ogni attività del piano la sua ora, e a quelle in ritardo anche il giorno. Nient'altro cambia: titolo, durata, energia, quante volte e quanto prima avvisare. Un'attività che nel frattempo è sparita, è stata completata, si ripete o ha già un'ora non si tocca.
 - Il foglio si chiude e l'avviso dice «Giornata organizzata: 4 attività», con «Annulla» (sul computer anche `Ctrl+Z`).
 - `undo()` rimette giorno e ora di prima alle attività ancora come le ha lasciate il piano: da fare, senza ripetizione, con il giorno e l'ora del piano. Una che nel frattempo è stata completata o ha cambiato giorno o ora, qui o su un altro dispositivo, resta com'è: vince la modifica più recente, come per l'«Annulla» dell'assistente (revisione di Codex sulla PR 45).
 - Promemoria e sincronizzazione seguono come per ogni modifica.

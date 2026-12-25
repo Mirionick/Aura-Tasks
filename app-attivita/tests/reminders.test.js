@@ -281,7 +281,7 @@
   test('avvisi: valori non validi tornano a 1 volta, 10 minuti e 30 minuti di durata', () => {
     assertEqual(plan({ alerts: 4, lead: 10 }), [['', -10, false]]);
     assertEqual(plan({ alerts: '3', lead: 10 }), [['', -10, false]], 'una stringa non vale');
-    assertEqual(plan({ alerts: 2, lead: 7 }), [['', -10, false], ['2', 0, false]]);
+    assertEqual(plan({ alerts: 2, lead: 2000 }), [['', -10, false], ['2', 0, false]]);
     assertEqual(plan({ alerts: 1, lead: 10, duration: 0, end: true }), [['', -10, false], ['fine', 30, true]]);
     assertEqual(plan({}), [['', -10, false]]);
   });
@@ -559,6 +559,16 @@
     assertEqual(offer({ enabled: false, lead: 10, stopped: 'sì' }), true, '«stopped» vale solo se è true');
   });
 
+  test('«Vuoi un avviso?»: chi l\'ha chiesto per quell\'attività lo vuole, anche se la domanda è già arrivata oggi', () => {
+    const offer = (item, reminders, canEnable = true) => RM.shouldOffer(item, { reminders: { enabled: false, lead: 10, ...reminders }, now: NOW, canEnable });
+    const later = task('a', { date: '2026-10-30', time: '10:00' });
+    const own = { ...later, lead: 60 };
+    assertEqual([offer(own, { asked: '2026-10-29' }), offer(later, { asked: '2026-10-29' })], [true, false], 'già chiesto oggi');
+    assertEqual([offer(own, { stopped: true }), offer(later, { stopped: true })], [true, false], 'dopo «Disattiva»');
+    assertEqual([offer(own, { enabled: true }), offer(own, {}, false), offer({ ...own, time: null }, {}), offer({ ...own, time: '08:30', date: '2026-10-29' }, {})],
+      [false, false, false, false], 'già accesi, non si può, senza ora, ora passata');
+  });
+
   test('«Vuoi un avviso?»: al massimo una volta al giorno, con il giorno locale', () => {
     const later = task('a', { date: '2026-10-30', time: '10:00' });
     const offer = (asked, now = NOW) => RM.shouldOffer(later, { reminders: { enabled: false, lead: 10, asked }, now, canEnable: true });
@@ -569,11 +579,12 @@
   });
 
   test('«Vuoi un avviso?»: la domanda dice l\'anticipo che varrebbe', () => {
-    assertEqual([0, 5, 10, 15, 30, 60].map(RM.offerQuestion), [
+    const ask = lead => RM.offerQuestion(task('a', { date: '2026-10-30', time: '10:00' }), lead);
+    assertEqual([0, 5, 10, 15, 30, 60].map(ask), [
       'Vuoi un avviso all\'ora esatta?', 'Vuoi un avviso 5 minuti prima?', 'Vuoi un avviso 10 minuti prima?',
       'Vuoi un avviso 15 minuti prima?', 'Vuoi un avviso 30 minuti prima?', 'Vuoi un avviso un\'ora prima?'
     ]);
-    assertEqual([7, undefined, '10'].map(RM.offerQuestion), Array(3).fill('Vuoi un avviso 10 minuti prima?'), 'anticipi non validi: 10 minuti');
+    assertEqual([2000, undefined, '10'].map(ask), Array(3).fill('Vuoi un avviso 10 minuti prima?'), 'anticipi non validi: 10 minuti');
   });
 
   test('numero sull\'icona (decisione 5): le attività da fare di oggi, non quelle in ritardo né senza giorno', () => {

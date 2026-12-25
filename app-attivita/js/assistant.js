@@ -254,7 +254,7 @@
       }
       let entry = null;
       if (action.type === 'add') entry = planAdd(action, { tasks, entries, words, today, spokenDay, at });
-      else if (action.type === 'update') entry = planUpdate(action, { refs, openTask, words, said, today, spokenDay, at, recent, target: action === lone ? redirect : null });
+      else if (action.type === 'update') entry = planUpdate(action, { refs, openTask, words, said, today, spokenDay, at, recent, message, target: action === lone ? redirect : null });
       else if (action.type === 'complete' || action.type === 'delete') {
         const task = openTask(refs[action.task]);
         entry = task ? { kind: action.type, taskId: task.id, title: task.title } : null;
@@ -361,6 +361,45 @@
     return read === current || lists.some(list => list.includes(current) && list.some(value => sameHalf(value, read).near));
   }
 
+  /* ---------- Avvisi: li capiscono le regole, il modello non ne sa niente (P-011, passo 11.3) ---------- */
+
+  /** I campi di un'attività per l'avviso che una frase chiede ({ lead, alerts }, da js/nlp.js): solo quelli detti. */
+  function alertFields(alert) {
+    const fields = {};
+    if (alert && alert.lead !== null) fields.lead = alert.lead;
+    if (alert && alert.alerts) fields.alerts = alert.alerts;
+    return fields;
+  }
+
+  /** Il titolo di un'aggiunta: se il modello ci ha lasciato la richiesta dell'avviso, quello delle regole, che la tolgono. */
+  function titleOf(title, words) {
+    const left = words && words.alert && words.title && /avvis|avvert|notific|promemoria|ricorda(?:mi|me|rme)|\bprima\b/.test(fold(clean(title)));
+    return left ? words.title : title;
+  }
+
+  /**
+   * «Avvisami un'ora prima del dentista», «ricordamelo la sera prima»: un avviso per un'attività che c'è già. L'attività è
+   * la prima che viene, tra quelle da fare con un'ora, con tutte le parole dette nel titolo (e quel giorno, se è detto);
+   * senza parole («ok, avvisami un'ora prima»), quella dell'ultimo scambio della memoria breve. Restituisce { data, refs },
+   * che planReply() legge come una risposta del server, senza chiederla; null se la frase dice altro o l'attività non c'è.
+   */
+  function alertReply(message, { tasks, memory, now, at = now }) {
+    const intent = nlp.alertIntent(message, new Date(at));
+    if (!intent) return null;
+    const words = tokens(intent.about).filter(word => !STOP_WORDS.has(word) && !SMALL_TALK.has(word));
+    const last = recentExchanges(memory, now).pop();
+    const touched = last ? last.did.map(entry => entry.taskId) : [];
+    const fits = words.length
+      ? task => words.every(word => tokens(task.title).some(other => sameWord(word, other)))
+      : task => touched.length > 0 && touched.every(id => id === task.id);
+    const current = utils.todayISO(now) + ' ' + utils.formatTime(new Date(now));
+    const target = tasks
+      .filter(task => !task.done && task.date && task.time && (!intent.date || task.date === intent.date) && fits(task))
+      .filter(task => task.date + ' ' + task.time > current)
+      .sort((a, b) => (a.date + a.time).localeCompare(b.date + b.time))[0];
+    return target ? { data: { actions: [{ type: 'update', task: 't1' }] }, refs: { t1: target.id } } : null;
+  }
+
   /** Un'aggiunta: giorno e ora con la regola dell'aggiunta rapida, poi la validazione del modulo e i freni. */
   function planAdd(action, { tasks, entries, words, today, spokenDay, at }) {
     let date = action.date || null;
@@ -388,11 +427,12 @@
     }
     if (time && !date) date = dayForTime(time, at);
     const { value, errors } = T.validateInput({
-      title: action.title,
+      title: titleOf(action.title, words),
       duration: action.duration || T.DEFAULTS.duration,
       energy: action.energy || T.DEFAULTS.energy,
       date,
-      time
+      time,
+      ...alertFields(words && words.alert)
     });
     if (Object.keys(errors).length) return null;
     if (!brake && value.date && value.date < today) brake = 'past';
@@ -407,7 +447,7 @@
    * `target` è l'attività dell'ultimo scambio, quando la modifica è una correzione senza nome (vedi correctionTarget):
    * allora i campi del modello vanno su quella, e l'azione porta `redirected: true`.
    */
-  function planUpdate(action, { refs, openTask, words, said, today, spokenDay, at, recent, target = null }) {
+  function planUpdate(action, { refs, openTask, words, said, today, spokenDay, at, recent, message, target = null }) {
     const task = target || openTask(refs[action.task]);
     if (!task) return null;
     const before = T.editableFields(task);
@@ -456,6 +496,7 @@
     if (words) {
       if (words.dateSaid && 'date' in action && next.date !== words.date) brake = 'words';
       if (otherTime) brake = 'words';
+      Object.assign(next, alertFields(nlp.alertFor(message, new Date(at), next))); // «… e ricordamelo la sera prima»
     }
     const { value, errors } = T.validateInput(next);
     if (Object.keys(errors).length) return null;
@@ -515,6 +556,10 @@
     'della delle dello degli dalla dalle dallo nella nelle sulla sulle quella quello quelle quelli questa questo anzi invece meglio ' +
     'mattina mattino pomeriggio sera notte ore ora minuti min mezza mezzo mezzogiorno mezzanotte prossimo prossima settimana ' +
     Object.keys(DAY_WORDS).join(' ') + ' ' + WEEKDAYS.join(' ')).split(' '));
+
+  // Le parole di cortesia e di passaggio, e quelle di una o due lettere che non sono un nome («TV», «PC» lo sono).
+  const SMALL_TALK = new Set(('a ad ai al da di e ed i il in io l la le li lo ma me mi ne no o ok se si su te ti tu un va vi ' +
+    'allora anche aura bene benissimo certo cortesia dai favore grazie okay perfetto pero piacere pure scusa scusami senti').split(' '));
 
   const tokens = text => fold(text).split(/[^a-z0-9]+/).filter(Boolean);
   /** Le parole che contano per riconoscere un titolo: da 3 lettere, senza quelle di STOP_WORDS. */
@@ -713,16 +758,34 @@
     }
     if (after.duration !== before.duration) parts.push(utils.formatDuration(after.duration));
     if (after.energy !== before.energy) parts.push('energia ' + T.ENERGY[after.energy].label.toLowerCase());
+    if (!sameAlerts(before, after)) parts.push(alertLabel(after) || 'avvisi come sempre');
     return parts;
   }
 
-  const onlyMoved = (before, after) => after.duration === before.duration && after.energy === before.energy;
+  const sameAlerts = (a, b) => T.leadOf(a) === T.leadOf(b) && T.alertsOf(a) === T.alertsOf(b);
+  const onlyMoved = (before, after) => after.duration === before.duration && after.energy === before.energy && sameAlerts(before, after);
+
+  /** L'avviso scelto per un'attività («avviso un'ora prima», «2 avvisi»); '' se sono quelli di sempre. */
+  function alertLabel(fields) {
+    const [lead, alerts] = [T.leadOf(fields), T.alertsOf(fields)];
+    return lead === null && alerts === 1 ? '' : Aura.reminders.alertText({ lead, alerts });
+  }
+
+  /** Vero se un'azione, fatta (`after`) o da confermare (`value`), dà all'attività un avviso suo. */
+  function setsAlert(entry) {
+    const after = entry.after || entry.value;
+    return Boolean(after) && alertLabel(after) !== '' && !sameAlerts(entry.before || {}, after);
+  }
+
+  /** Quando è un'attività aggiunta, e il suo avviso se l'ha chiesto: «Domani alle 15:00, avviso un'ora prima». */
+  const addedLabel = (fields, today) => [whenLabel(fields, today), alertLabel(fields)].filter(Boolean).join(', ');
 
   /** Cosa ha fatto un'azione automatica: «Aggiunta: Chiamare il medico · Domani», «Corretta: …», «Spostata: …». */
   function describeDone(entry, today) {
-    if (entry.type === 'add') return 'Aggiunta: ' + entry.title + ' · ' + whenLabel(entry.after, today);
+    if (entry.type === 'add') return 'Aggiunta: ' + entry.title + ' · ' + addedLabel(entry.after, today);
     const verb = entry.type === 'correct' ? 'Corretta' : onlyMoved(entry.before, entry.after) ? 'Spostata' : 'Cambiata';
-    if (verb !== 'Cambiata') return verb + ': ' + entry.title + ' · ' + whenLabel(entry.after, today);
+    const label = sameAlerts(entry.before, entry.after) ? whenLabel : addedLabel;
+    if (verb !== 'Cambiata') return verb + ': ' + entry.title + ' · ' + label(entry.after, today);
     return verb + ': ' + entry.title + ' · ' + changeParts(entry.before, entry.after, today).join(', ');
   }
 
@@ -770,7 +833,7 @@
   function recallDone(entry, today) {
     const title = '«' + entry.title + '»';
     const { before, after } = entry;
-    if (entry.type === 'add') return 'Ho aggiunto ' + title + (after.date ? ' per ' + lowerFirst(whenLabel(after, today)) : '') + '.';
+    if (entry.type === 'add') return 'Ho aggiunto ' + title + (after.date ? ' per ' + lowerFirst(addedLabel(after, today)) : '') + '.';
     if (!onlyMoved(before, after)) return 'Ho cambiato ' + title + ': ' + changeParts(before, after, today).join(', ') + '.';
     if (!after.date) return 'Ho tolto il giorno a ' + title + '.';
     if (!after.time && before.time && after.date === before.date) return 'Ho tolto l\'ora a ' + title + '.';
@@ -801,7 +864,7 @@
       return 'Ecco i passi per ' + title + after + ':';
     }
     if (entry.kind === 'add') {
-      const when = whenLabel(entry.value, today);
+      const when = addedLabel(entry.value, today);
       if (entry.brake === 'duplicate') return 'C\'è già ' + title + ' · ' + when + ': la aggiungo lo stesso?';
       if (entry.brake === 'past') return title + ' sarebbe per ' + lowerFirst(when) + ', che è passato: la aggiungo lo stesso?';
       return 'Aggiungo ' + title + ' · ' + when + '?';
@@ -923,6 +986,8 @@
     stepsFrom,
     chipFor,
     contextOf,
+    alertReply,
+    setsAlert,
     planReply,
     isAutomatic,
     applyAuto,
