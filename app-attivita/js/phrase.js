@@ -1,7 +1,7 @@
 /*
  * Aura Tasks — la frase, o il testo condiviso da un'altra app, che riempie il foglio «Nuova attività» (P-010, passo 10.4;
- * specifica in docs/condividi.md). Giorno, ora, durata ed energia li capisce Aura.nlp; qui i link e i testi lunghi, che nel
- * titolo non ci stanno, vanno nella nota (Aura.note).
+ * specifica in docs/condividi.md). Giorno, ora, durata, energia e lista li capisce Aura.nlp; qui i link e i testi lunghi, che
+ * nel titolo non ci stanno, vanno nella nota (Aura.note).
  * Funzioni pure: niente DOM, niente localStorage, niente rete (un link non si visita: il suo titolo lo dà chi condivide).
  */
 (function (Aura) {
@@ -21,6 +21,8 @@
   // Gli esempi nel campo vuoto, corti quanto il primo: fanno vedere che cosa si può dire (P-011, passo 11.1)
   const EXAMPLES = ['domani alle 10 dentista', 'tra un\'ora lavatrice', 'venerdì sera cinema', 'ogni lunedì palestra',
     'alle 8 e mezza treno', 'dalle 15 alle 16 corso'];
+  // … e, per chi ha una lista pronta, uno con la sua (P-013, passo 13.3)
+  const LIST_EXAMPLES = [['Spesa', 'latte'], ['Lavoro', 'email'], ['Studio', 'ripasso'], ['Casa', 'bolletta']];
 
   const MARK = '\u0001'; // al posto di un indirizzo tolto: in un testo ripulito (Aura.note.tidy) non c'è mai
   const SIGNS = '[-–—|•·:,;>→]';
@@ -132,14 +134,15 @@
    * - gli indirizzi web escono dal titolo e vanno nella nota. Se non resta altro, il titolo è «Link di ilpost.it»;
    * - un titolo oltre i 120 caratteri si accorcia, e nella nota va la frase intera (`whole`).
    * `now` è quando la frase è stata detta: una di Siri può essere di ieri (P-011, passo 11.1), e allora `today`, il giorno di
-   * adesso, è quello da cui comincia una ripetizione. `note` è la nota che c'è già nel foglio, `chosen` il giorno già scelto.
-   * Restituisce { title, duration, energy, date, time, repeat, alert, whole, note, added, links, left }: le ultime quattro
-   * sono quelle di intoNote.
+   * adesso, è quello da cui comincia una ripetizione. `note` è la nota che c'è già nel foglio, `chosen` il giorno già scelto,
+   * `lists` le liste che ci sono.
+   * Restituisce { title, duration, energy, date, time, repeat, alert, list, whole, note, added, links, left }: le ultime
+   * quattro sono quelle di intoNote.
    */
-  function parse(text, now, { note = '', today = null, chosen = null } = {}) {
+  function parse(text, now, { note = '', today = null, chosen = null, lists = [] } = {}) {
     const said = oneLine(read(text));
     const found = NT.addresses(said);
-    const parsed = nlp.parseTaskText(oneLine(without(said, found)), now, { chosen });
+    const parsed = nlp.parseTaskText(oneLine(without(said, found)), now, { chosen, lists });
     const title = found.length && !hasWords(parsed.title) ? 'Link di ' + found[0].site : parsed.title;
     const date = parsed.repeat && today && parsed.date < today ? RP.onOrAfter(parsed.repeat, today) : parsed.date;
     const whole = title.length > TITLE_MAX;
@@ -156,16 +159,16 @@
   /**
    * Quello che arriva da «Condividi» di un'altra app, o da un link «?add=»: { title, text, url }, ognuno facoltativo (su
    * Android l'indirizzo di solito arriva in `text`).
-   * - Con un titolo, quello è il titolo, com'è scritto: niente giorno né ora, perché il titolo di una pagina («10 cose da
-   *   fare domani») non è una frase per Aura. Il testo e il link vanno nella nota.
+   * - Con un titolo, quello è il titolo, com'è scritto: niente giorno, ora né lista, perché il titolo di una pagina («10 cose
+   *   da fare domani») non è una frase per Aura. Il testo e il link vanno nella nota.
    * - Senza titolo, un testo di una riga (con i suoi link) è una frase: restituisce { phrase }, da mettere in «Scrivi in una
    *   frase».
    * - Senza titolo e di più righe, la prima si legge come una frase, insieme a quelle accanto che dicono solo il giorno,
-   *   l'ora o la durata («Cena di classe», poi «venerdì alle 20:30»). Le altre vanno nella nota, con i loro a capo.
-   * Quando non è una frase restituisce { phrase: '', title, duration, energy, date, time, repeat, alert, note, added, links,
-   * left }.
+   *   l'ora, la durata o la lista («Cena di classe», poi «venerdì alle 20:30»). Le altre vanno nella nota, con i loro a capo.
+   * `lists` sono le liste che ci sono. Quando non è una frase restituisce { phrase: '', title, duration, energy, date, time,
+   * repeat, alert, list, note, added, links, left }.
    */
-  function share({ title, text, url } = {}, now) {
+  function share({ title, text, url } = {}, now, { lists = [] } = {}) {
     const heading = oneLine(read(title));
     const body = read(text);
     const inHeading = NT.addresses(heading);
@@ -180,7 +183,7 @@
       // Molte app ripetono il titolo nel testo, prima del link
       const lines = same(wordsOf(body), name) ? textsOf(inBody) : [body];
       return {
-        phrase: '', title: shorten(name), duration: null, energy: null, date: null, time: null, repeat: null, alert: null,
+        phrase: '', title: shorten(name), duration: null, energy: null, date: null, time: null, repeat: null, alert: null, list: null,
         ...intoNote('', [long && name].concat(lines, textsOf(others)), all)
       };
     }
@@ -191,12 +194,12 @@
     let count = 0;
     while (count < Math.min(rows.length, FIRST_ROWS) && !first) {
       count++;
-      if (hasWords(nlp.parseTaskText(wordsOf(upTo(count)), now).title)) first = parse(upTo(count), now);
+      if (hasWords(nlp.parseTaskText(wordsOf(upTo(count)), now, { lists }).title)) first = parse(upTo(count), now, { lists });
     }
-    // Le righe dopo, finché dicono solo quando: «venerdì», «alle 20:30»
+    // Le righe dopo, finché dicono solo quando, o la lista: «venerdì», «alle 20:30», «lista Lavoro»
     for (let i = 0; i < FIRST_ROWS && first && !first.whole; i++) {
       const next = rows.findIndex((row, at) => at >= count && hasWords(wordsOf(row))) + 1;
-      const more = next && parse(upTo(next), now);
+      const more = next && parse(upTo(next), now, { lists });
       if (!more || more.title !== first.title) break;
       first = more;
       count = next;
@@ -208,8 +211,12 @@
     return { ...first, phrase: '', ...intoNote('', lines.concat(textsOf(others)), all) };
   }
 
-  /** Un esempio di frase, uno diverso per ogni `n`. */
-  const example = n => EXAMPLES[n % EXAMPLES.length];
+  /** Un esempio di frase, uno diverso per ogni `n`. Con una lista pronta tra le `lists`, l'ultimo del giro è con lei. */
+  function example(n, lists = []) {
+    const own = LIST_EXAMPLES.find(([name]) => lists.some(list => list.name === name));
+    const all = own ? EXAMPLES.concat(own[1] + ' nella lista ' + own[0]) : EXAMPLES;
+    return all[n % all.length];
+  }
 
   Aura.phrase = { TEXTS, hasLink, parse, share, example };
 })(window.Aura = window.Aura || {});

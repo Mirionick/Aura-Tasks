@@ -3,7 +3,8 @@
  * parseTaskText("domani alle 10 dentista", adesso) → { title: 'Dentista', date: '2026-10-30', time: '10:00', … }.
  * Con «ogni lunedì», «ogni giorno», «ogni mese»… anche la regola della ripetizione (P-005, passo 5.1).
  * Le frasi come si dicono («alle 8 e mezza», «tra un'ora», «domani mattina», «dalle 15 alle 16:30»…) sono del passo 11.1 di
- * P-011. Che cosa si riconosce, con gli esempi, è in docs/linguaggio-naturale.md; le frasi provate in tests/nlp-frasi.test.js.
+ * P-011; le liste («nella lista Spesa», «#lavoro») del passo 13.3 di P-013. Che cosa si riconosce, con gli esempi, è in
+ * docs/linguaggio-naturale.md; le frasi provate in tests/nlp-frasi.test.js.
  * Quello che Aura non sa tenere («ogni 2 ore», «fino alle 18») resta nel titolo, intero: niente sparisce.
  * Funzioni pure, a regole, offline. Niente DOM, niente localStorage. `now` è sempre un parametro (test ripetibili).
  * Le regex non usano lookbehind né gruppi con nome: Safari su iPhone meno recenti non li supporta.
@@ -882,7 +883,7 @@
     const clock = findClock(scan);
     const day = findDay(scan, now);
     const part = (clock && clock.part) || (day && day.part) || findPart(scan);
-    return (clock || day || part) && !cleanTitle(scan.rest(), true, true) ? { clock, date: day && day.date, part } : null;
+    return (clock || day || part) && !cleanTitle(scan.rest(), true, DATED) ? { clock, date: day && day.date, part } : null;
   }
 
   /**
@@ -934,7 +935,7 @@
       const repeat = findRepeat(before);
       const hour = Boolean(findRange(before) || findMoment(before, now) || findClock(before, true));
       const dated = Boolean(findDay(before, now) || repeat || hour);
-      return cleanTitle(before.rest(), true, true) && !/(?:^|[^a-z])(?:quando|se|appena|finche)(?![a-z])/.test(left) ? { hour, dated } : null;
+      return cleanTitle(before.rest(), true, DATED) && !/(?:^|[^a-z])(?:quando|se|appena|finche)(?![a-z])/.test(left) ? { hour, dated } : null;
     };
     let moment = null;
     let left = null;
@@ -1017,6 +1018,82 @@
     if (after) after.keep();
   }
 
+  /* ---------- La lista (P-013, passo 13.3) ---------- */
+
+  const escape = text => text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+  // Tra «lista» e il suo nome: «lista della spesa», «lista di Casa», «lista per il lavoro»; e un segno: «lista «Casa»»
+  const OF = '(?:della|dello|delle|degli|del|dei|di) |(?:dell|d)\'\\s*';
+  const FOR = 'per (?:il |la |l\'\\s*)?';
+  const LIST_MARK = '(?:[^a-z0-9\\s' + HOLE + ']{1,4}\\s*)?';
+  // Tra le parole di un nome: «Casa & giardino» si dice «casa e giardino», o «casa giardino»
+  const IN_NAME = '(?:\\s+(?:[^a-z0-9\\s' + HOLE + ']{1,2}\\s*)?|[^a-z0-9\\s' + HOLE + ']{1,2}\\s*| e )';
+  const IN_TAG = '[^a-z0-9' + HOLE + ']{0,2}'; // «#casaalmare», «#casa-al-mare»
+
+  // Le parole che, davanti a «lista» senza «nella» né «alla», dicono che la cosa da fare è lei: «la lista della spesa»,
+  // «stampa lista invitati». E così un infinito («fare lista spesa»), ma non una parola che gli somiglia («comprare pere»)
+  const LIST_THING = new RegExp('^(?:l[ae]|un[a\']?|quest[ae]|quell[ae]|altr[ae]|stess[ae]|nuov[ae]|vecchi[ae]|prim[ae]|ultim[ae]|mi[ae]|tu[ae]|su[ae]|' +
+    'nostr[ae]|vostr[ae]|loro|di|dell[ae]|dall[ae]|nell[ae]|all[ae]|sull[ae]|da|in|a|con|per|tra|fra|senza|su|ogni|qualche|come|e|o|fate|scrivi|prepara|stampa|manda|invia|' +
+    'spedisci|compila|rivedi|verifica|aggiorna|finisci|completa|crea|guarda|cerca|trova|dai|togli|cancella|elimina|svuota|sistema|copia|' +
+    'chiedi|condividi|apri|mostra|chiudi|correggi|consegna|scarica|salva|(?:ri)?(?:fai|fa|controlla|leggi|ordina))$');
+  const VERB = /^(?!(?:pere|mare|gare|carne|carni|lettere|camere|polvere|tessere|carl[oa]|carmela)$|[a-z]*iere$)[a-z]+(?:[aei]r(?:e|mi|ti|si|ci|vi|lo|la|li|le|ne|gli|cela|cele|melo|mela|telo|tela)|rre)$/;
+  const BEFORE_NOUN = /^(?:il|lo|la|i|gli|le|un|uno|una|del|dell[oae]|dei|degli|al|all[oae]|ai|agli|con|col|\d+)$/;
+
+  /** True se «lista», detta senza «nella» né «alla», è la cosa da fare e non il posto dove metterla. `left` è quello che c'è prima. */
+  function isThing(left) {
+    const [, before = '', word] = /(?:^|[^a-z0-9'])(?:([a-z0-9]+)\s+)?([a-z']+)\s+$/.exec(left) || [];
+    return Boolean(word) && (LIST_THING.test(word) || (VERB.test(word) && !VERB.test(before) && !BEFORE_NOUN.test(before)));
+  }
+
+  /**
+   * Le parole del nome di una lista. `lead` sono quelle con cui comincia che si possono non ripetere («Lista della spesa»,
+   * «La spesa»), `core` le altre: vuoto se il nome è solo un'emoji.
+   */
+  function nameWords(name) {
+    const text = fold(name.normalize('NFC')).trim();
+    const words = text.match(/[\p{L}\p{N}]+/gu) || [];
+    let from = 0;
+    while (from < words.length - 1 && /^(?:lista|il|lo|la|i|gli|le|l|di|del|dell|della|dei|delle|degli)$/.test(words[from])) from++;
+    return { text, lead: words.slice(0, from).map(escape), core: words.slice(from).map(escape) };
+  }
+
+  /** Lo schema di un nome, con `between` tra una parola e l'altra. Un'emoji in fondo («Spesa 🛒») si può non scrivere. */
+  function namePattern({ text, lead, core }, between) {
+    if (!core.length) return escape(text);
+    const last = core[core.length - 1];
+    const tail = text.slice(text.lastIndexOf(last) + last.length).trim();
+    return (lead.length ? '(?:' + lead.join(between) + between + ')?' : '') + core.join(between) + (tail ? '(?:\\s*' + escape(tail) + ')?' : '');
+  }
+
+  /**
+   * La lista detta nella frase, tra quelle che ci sono (`lists`, [{ id, name }]): { piece, id, how }, oppure null. Un nome che
+   * non c'è resta nel titolo, con tutte le sue parole. `how`: 'to' («alla lista»), 'in' («nella lista», «sulla lista»), 'tag'
+   * («#lavoro»), 'bare' («lista lavoro», da sola); con `any` anche 'from' («dalla lista», «della lista») e 'the' («la lista»),
+   * che servono solo all'assistente. Va cercata per prima: una lista può chiamarsi «Weekend», o «Domani».
+   */
+  function findList(scan, lists, any = false) {
+    if (!lists.length) return null;
+    // Il nome più lungo per primo: «Casa al mare» prima di «Casa»
+    const names = lists.map(list => ({ id: list.id, words: nameWords(list.name) }))
+      .sort((a, b) => b.words.core.join().length - a.words.core.join().length || a.words.lead.length - b.words.lead.length);
+    const oneOf = between => '(?:' + names.map(({ words }) => '(' + namePattern(words, between) + ')').join('|') + ')';
+    const named = of => 'lista(?: |\\s*(?=[^a-z0-9\\s]))(?:' + of + ')?' + LIST_MARK + oneOf(IN_NAME) + '["»”]?';
+    const spoken = '(?:(?:mia|nostra) )?' + named(OF + '|' + FOR);
+    const forms = [
+      ['to', 'alla ' + spoken],
+      ['in', '(?:nella|sulla|dentro la) ' + spoken],
+      ['in', '(?:in|a) ' + named(OF)], // «mettersi in lista per la casa» è un'altra cosa
+      ['tag', '(?:#\\s*|(?:hashtag|cancelletto) )' + oneOf(IN_TAG)],
+      any && ['from', '(?:dalla|della) ' + spoken],
+      any && ['the', '(?:la|una|quella|questa) ' + spoken],
+      ['bare', '["«“]?' + spoken, piece => !isThing(scan.left(piece))]
+    ].filter(Boolean);
+    for (const [how, pattern, accept] of forms) {
+      const piece = scan.find(pattern, accept);
+      if (piece) return { piece: piece.take(), id: names[piece.groups.findIndex(Boolean)].id, how };
+    }
+    return null;
+  }
+
   /* ---------- Energia ---------- */
 
   function findEnergy(scan) {
@@ -1039,9 +1116,17 @@
   const ADD = '(?:crea|creami|aggiungi|aggiungimi|metti|mettimi|inserisci|imposta|segna|segnami|fammi)';
   const ARTICLE = '(?:(?:un nuovo|una nuova|un altro|un|una|il|la) |(?:un\'altra |un\'|l\')\\s*)';
 
+  // «Aggiungi il latte alla lista della spesa»: il comando per Aura, e l'articolo di quello che c'è dopo
+  const PUT = '(?:aggiung(?:i|imi|ici)|inserisci(?:mi)?|segna(?:mi)?|annota(?:mi)?|mett(?:i|imi|ici))';
+  const TO_PUT = '(?:aggiunger|inserir|segnar|annotar|metter)(?:e|mi|ci)';
+  const PLACE = '(?! (?:in|a|ad|al|allo|alla|ai|da|via|su|giu|insieme|fuori|dentro|sotto|sopra|mano)(?![a-z]))'; // «metti in ordine», «metti via»
+  const THING = '(?![a-z])' + PLACE + '(?: (?:il|lo|la|i|gli|le|del|dello|della|dei|degli|delle) | (?:l|dell)\'\\s*)?';
+
   /**
-   * L'inizio che si dice a un assistente, e che non fa parte dell'attività: [schema, solo se la frase dice un giorno o un'ora].
-   * «Ricorda a Marco il libro» non corrisponde a niente, e resta com'è.
+   * L'inizio che si dice a un assistente, e che non fa parte dell'attività: [schema, quando vale]. Senza niente, sempre;
+   * 'dated' se la frase dice un giorno o un'ora; 'listed' se dice la lista («nella lista», «alla lista»), 'to' solo «alla lista»,
+   * 'written' subito prima della lista («scrivi nella lista della spesa latte»). «Ricorda a Marco il libro» non corrisponde a
+   * niente, e resta com'è.
    */
   const OPENERS = [
     ['(?:ehi|hey|ok) aura(?![a-z])\\s*,?|aura\\s*,|aura(?= (?:' + REMEMBER + '|' + ADD + '|devo|puoi|potresti|per favore)(?![a-z]))'],
@@ -1052,19 +1137,25 @@
     ['(?:' + ADD + ' ' + ARTICLE + '?|nuov[oa] )(?:(?:promemoria|attivita|task)(?:\\s*:| (?:per|di|che)(?![a-z])|(?![a-z]))|(?:appuntamento|impegno|evento)\\s*:)'],
     ['(?:crea|creami|aggiungi|aggiungimi|inserisci|segna|segnami) ' + ARTICLE + '?(?=(?:appuntamento|impegno|evento|riunione|visita|chiamata)(?![a-z]))'],
     ['promemoria(?:\\s*:| (?:per|di)(?![a-z])|(?= ' + INFINITIVE + '))'],
-    ['promemoria(?![a-z])', true],
-    ['avvisami(?! (?:quando|se|appena|non|anche)(?![a-z]))(?![a-z' + GLUE + '])', true],
+    ['promemoria(?![a-z])', 'dated'],
+    ['avvisami(?! (?:quando|se|appena|non|anche)(?![a-z]))(?![a-z' + GLUE + '])', 'dated'],
     ['(?:ho|abbiamo|c\'e|ci sono|ci sara|avro) (?:(?:il|lo|la|i|gli|le|un|uno|una) |(?:l|un)\'\\s*|' +
-      '(?=(?:appuntamento|riunione|lezione|palestra|esame|visita|allenamento|call|turno)(?![a-z])))', true]
-  ].map(([pattern, onlyDated]) => ['^(?:' + pattern + ')', onlyDated]);
+      '(?=(?:appuntamento|riunione|lezione|palestra|esame|visita|allenamento|call|turno)(?![a-z])))', 'dated'],
+    ['(?:(?:mi|ci) )?' + PUT + THING, 'listed'],
+    ['(?:mi )?(?:puoi|potresti|riesci a|vuoi) ' + TO_PUT + THING, 'listed'],
+    ['(?:aggiunger|inserir)(?:e|mi|ci)' + THING, 'to'],
+    ['scrivi(?:mi)?' + THING, 'written']
+  ].map(([pattern, when]) => ['^(?:' + pattern + ')', when]);
 
-  /** Il titolo senza l'inizio che si dice a un assistente; se non resta niente, com'era. */
-  function withoutOpener(text, dated) {
+  const DATED = { dated: true };
+
+  /** Il titolo senza l'inizio che si dice a un assistente; se non resta niente, com'era. `said`: { dated, listed, to, written }. */
+  function withoutOpener(text, said) {
     let title = text.replace(/,?\s+per (?:favore|piacere)[.!?]*$|,\s+grazie[.!?]*$/i, '');
     for (let again = true; again;) {
       again = false;
-      for (const [pattern, onlyDated] of OPENERS) {
-        if (onlyDated && !dated) continue;
+      for (const [pattern, when] of OPENERS) {
+        if (when && !said[when]) continue;
         const match = regexOf(pattern).exec(fold(title));
         const rest = match ? title.slice(match[0].length).replace(/^[\s,;:]+/, '') : '';
         if (/[^\s,.;:!?]/.test(rest)) { title = rest; again = true; }
@@ -1073,13 +1164,32 @@
     return title;
   }
 
+  /** True se del titolo resta solo l'inizio che si dice a un assistente («ricordami»), o niente. */
+  const isOpener = title => !title || OPENERS.some(([pattern]) => {
+    const match = regexOf(pattern).exec(fold(title));
+    return Boolean(match) && !/[^\s,.;:!?]/.test(title.slice(match[0].length));
+  });
+
+  /** Quali inizi per l'assistente valgono con questa lista (findList): vedi OPENERS. */
+  function listFlags(scan, said) {
+    if (!said) return {};
+    const { how, piece } = said;
+    const left = scan.left(piece);
+    const next = regexOf('(?:^|[^a-z])(?:' + PUT + '|' + TO_PUT + ')\\s+$').test(left); // «aggiungi lista lavoro chiamare Rossi»
+    return { listed: how === 'to' || how === 'in' || (how === 'bare' && next), to: how === 'to', written: /(?:^|[^a-z])scrivi(?:mi)?\s+$/.test(left) };
+  }
+
+  /** Il testo senza i segni rimasti soli dove c'era un pezzo: parentesi vuote, due virgole di seguito, uno spazio prima. */
+  const mend = text => text.replace(/[(\[]\s*[)\]]/g, ' ').replace(/\s+/g, ' ').replace(/ ?,(?: ?,)+/g, ',').replace(/ ([,;:.!?])(?= )/g, '$1').trim();
+
   /**
    * Quello che resta della frase: senza l'inizio per l'assistente, senza le parole rimaste sole ai bordi, senza le parentesi e
-   * le virgole dei pezzi tolti. Se le regole non hanno tolto niente, è quello che la persona ha scritto.
+   * le virgole dei pezzi tolti. Se le regole non hanno tolto niente, è quello che la persona ha scritto. `said` dice quali
+   * inizi valgono (withoutOpener).
    */
-  function cleanTitle(rest, touched, dated) {
+  function cleanTitle(rest, touched, said) {
     const flat = rest.replace(/\s+/g, ' ').trim().replace(/^[\s,;:.!?-]+(?=\S)/, '');
-    const opened = withoutOpener(flat.replace(/[(\[]\s*[)\]]/g, ' ').replace(/\s+/g, ' ').replace(/ ?,(?: ?,)+/g, ',').replace(/ ([,;:.!?])(?= )/g, '$1').trim(), dated);
+    const opened = withoutOpener(mend(flat), said);
     const items = opened.split(' ').filter(Boolean);
     const loose = word => LOOSE_WORDS.indexOf(fold(word).replace(/[,.;:!?']+$/, '')) >= 0 || /^[,.;:!?/|–—-]+$/.test(word);
     if (touched || opened !== flat) {
@@ -1100,7 +1210,7 @@
   /* ---------- Tutta la frase ---------- */
 
   /** Il testo com'è letto dalle regole: al massimo 300 caratteri, senza i segni che le regole usano per sé. */
-  const sourceOf = text => String(text == null ? '' : text).slice(0, 300).replace(/[\u0001\u0002]/g, ' ');
+  const sourceOf = (text, max = 300) => String(text == null ? '' : text).slice(0, max).replace(/[\u0001\u0002]/g, ' ');
 
   /** I minuti tra due ore: la fine è la prima possibile dopo l'inizio, quindi «dalle 22 alle 2» sono 4 ore. */
   function lengthFrom(start, { to, toPart, part }) {
@@ -1166,12 +1276,14 @@
    * giovedì alle 18» è la prima volta il primo dei due giorni, oggi compreso se le 18 non sono passate.
    * `chosen` è il giorno che nel foglio è già scelto: se viene dopo oggi vale per una frase che dice l'ora, una parte del
    * giorno o una ripetizione, ma non il giorno («cena alle 20», scritto in Agenda sul 24, è il 24).
+   * `lists` sono le liste che ci sono ([{ id, name }]), le sole che una frase può dire.
    */
-  function parseDetails(text, now, { chosen = null } = {}) {
+  function parseDetails(text, now, { chosen = null, lists = [] } = {}) {
     const today = utils.todayISO(now);
     const scan = scanner(sourceOf(text));
 
     // L'ordine conta: ogni regola toglie il suo pezzo, e quelle dopo non lo leggono più
+    const listSaid = findList(scan, lists);
     const alertSaid = findAlert(scan, now);
     const repeatSaid = findRepeat(scan);
     const range = findRange(scan);
@@ -1188,8 +1300,9 @@
     const later = chosen && chosen > today && (clock || part || repeatSaid || dayBefore) ? { date: chosen, vague: true, part: null } : null;
     const day = daySaid || later;
 
-    const dated = Boolean(day || clock || moment || repeatSaid || part);
-    const lean = clock && !part ? leanOf(cleanTitle(scan.rest(), scan.touched(), dated)) : null;
+    const said = { dated: Boolean(day || clock || moment || repeatSaid || part), ...listFlags(scan, listSaid) };
+    const titleNow = () => cleanTitle(scan.rest(), scan.touched(), said);
+    const lean = clock && !part ? leanOf(titleNow()) : null;
     const when = moment ? { date: moment.date, minutes: minutesIn(moment.time), length: null, shift: 0 } : settle({ clock, part, day, repeat: repeatSaid, lean }, now);
     const alert = alertSaid && settleAlert(alertSaid, when, Boolean(clock || moment), today);
     if (alert) when.minutes = alert.minutes;
@@ -1206,23 +1319,28 @@
       else repeat = monthDay ? RP.withCount({ every: 'month', day: monthDay }, count) : RP.fromKind(repeatSaid.kind, from, count);
       date = RP.onOrAfter(repeat, from);
     }
+    let title = titleNow();
+    if (listSaid && isOpener(title)) {
+      listSaid.piece.kept = listSaid.how === 'bare'; // «lista della spesa», e basta: è lei la cosa da fare
+      title = listSaid.piece.kept ? titleNow() : '';
+    }
     return {
-      title: cleanTitle(scan.rest(), scan.touched(), dated), duration, energy, date,
+      title, duration, energy, date,
       time: when.minutes === null ? null : clockOf(when.minutes),
       dateSaid: Boolean(moment || (day && !day.vague)), timeSaid: Boolean(moment || clock), repeat,
-      alert: alert ? { lead: alert.lead, alerts: alert.alerts } : null
+      alert: alert ? { lead: alert.lead, alerts: alert.alerts } : null, list: listSaid ? listSaid.id : null
     };
   }
 
   /**
    * Capisce una frase come "domani alle 10 dentista 30 min".
-   * Restituisce { title, duration, energy, date, time, repeat, alert }: un campo non riconosciuto vale null (il titolo vale ''
-   * se non resta niente). `alert` è { lead, alerts }: i minuti prima e quante volte, null quello che la frase non dice.
-   * `options` come in parseDetails().
+   * Restituisce { title, duration, energy, date, time, repeat, alert, list }: un campo non riconosciuto vale null (il titolo
+   * vale '' se non resta niente). `alert` è { lead, alerts }: i minuti prima e quante volte, null quello che la frase non dice;
+   * `list` l'id di una delle `lists`. `options` come in parseDetails().
    */
   function parseTaskText(text, now, options) {
-    const { title, duration, energy, date, time, repeat, alert } = parseDetails(text, now, options);
-    return { title, duration, energy, date, time, repeat, alert };
+    const { dateSaid, timeSaid, ...fields } = parseDetails(text, now, options);
+    return fields;
   }
 
   /* ---------- Un avviso per un'attività che c'è già (P-011, passo 11.3) ---------- */
@@ -1247,7 +1365,72 @@
     const said = findAlert(scan, now);
     if (!said || !said.whens || findRepeat(scan) || findRange(scan) || findMoment(scan, now) || findClock(scan, true) || findDuration(scan)) return null;
     const day = findDay(scan, now);
-    return { about: cleanTitle(scan.rest(), true, true), date: day ? day.date : null };
+    return { about: cleanTitle(scan.rest(), true, DATED), date: day ? day.date : null };
+  }
+
+  /* ---------- Le liste, dette all'assistente (P-013, passo 13.3) ---------- */
+
+  const MESSAGE_MAX = 500; // caratteri di un messaggio ad Aura (js/assistant.js)
+  const bare = text => mend(text).replace(/^[\s,;:–—-]+|[\s,;:–—-]+$/g, '');
+
+  /**
+   * La frase senza le parole che dicono la lista: { list, how, text }, con `how` di findList(). Al server dell'assistente va
+   * `text`, senza il nome della lista. Con «la lista» che non è un posto (how 'the': «quanto è lunga la lista della spesa?»)
+   * al suo posto ci sono «queste attività». Senza una lista { list: null, how: null, text }, con la frase com'era.
+   */
+  function takeList(text, lists) {
+    const source = sourceOf(text, MESSAGE_MAX);
+    const scan = scanner(source);
+    const said = findList(scan, lists, true);
+    if (!said) return { list: null, how: null, text };
+    const { piece: { start, end }, id, how } = said;
+    return { list: id, how, text: bare(how === 'the' ? source.slice(0, start) + 'queste attività' + source.slice(end) : scan.rest() + ' ') };
+  }
+
+  /** Le parole di una domanda su una lista: tolti la lista e il giorno non ne resta un'altra, e almeno una è tra le prime. */
+  const LIST_ASKS = /^(?:che|cos[ae]?|quali|quant[eio]|come?|attivita|impegni|mostr(?:a|ami|armi|i)|ved(?:i|ere|iamo)|legg(?:i|imi|ere|ermi)|apr(?:i|imi|ire|irmi)|elenc(?:a|ami|armi|hi)|dimmi)$/;
+  const LIST_ASK_WORDS = new Set(('ho hai abbiamo c ci sono sta stanno va manca mancano mi resta restano rimane rimangono devo dobbiamo fare faccio ' +
+    'comprare prendere da di ancora messa segnato scritto dentro tutto tutte quello fammi fai farmi puoi potresti vorrei voglio sapere dire dirmi ' +
+    'un po il la le l gli i').split(' '));
+  // Le parole di cortesia e di passaggio: «no, nella lista Casa», «ok Aura, per favore sposta…»
+  const FILLERS = ['ehi', 'hey', 'ok', 'okay', 'si', 'no', 'anzi', 'allora', 'invece', 'meglio', 'e', 'poi', 'scusa', 'scusami', 'senti', 'dai', 'aura', 'per', 'favore',
+    'piacere', 'grazie', 'ora', 'adesso'];
+  // «Sposta il dentista», «mettilo», «mettimi il dentista»: il gruppo 1 c'è se può parlare solo di un'attività che c'è già, il
+  // 2 è la vocale di «spostalo», «spostale»
+  const LIST_MOVE = new RegExp('^(?:(?:' + FILLERS.join('|') + ')[\\s,.]+)*(?:(?:mi )?(?:puoi|potresti) )?' +
+    '(?:(spost(?:a|ami|are|armi)|trasferi(?:sci|scimi|re)|(?:spost(?:a|ar)|trasferi(?:sci|r)|mett(?:i|er)|inseri(?:sci|r)|aggiung(?:i|er))l([oaie]))|mett(?:i|imi|ere|ermi))(?![a-z])\\s*');
+
+  /**
+   * Una frase su una lista che le regole capiscono da sole, senza il server; null per tutte le altre:
+   * - { kind: 'ask', list, date, plain }: «che cosa ho nella lista Lavoro?», «mostrami la lista della spesa», «e nella lista
+   *   Casa?», e il giorno se è detto. `plain` se dice solo la lista («lista della spesa»);
+   * - { kind: 'move', list, about, date, firm, all }: «sposta il dentista nella lista Casa». `about` sono le parole che dicono
+   *   quale attività («il dentista»; vuoto con «spostalo» e con «no, nella lista Casa»), `date` il giorno detto; `firm` è
+   *   false se potrebbe essere un'attività nuova («metti il latte nella lista Spesa»); `all` con «spostale», «mettili».
+   */
+  function listIntent(text, now, lists) {
+    const source = sourceOf(text, MESSAGE_MAX);
+    const scan = scanner(source);
+    const said = findList(scan, lists, true);
+    if (!said) return null;
+    if (findAlert(scan, now) || findRepeat(scan) || findRange(scan) || findMoment(scan, now) || findDuration(scan)) return null;
+    const clock = findClock(scan);
+    const day = findDay(scan, now);
+    const date = day ? day.date : null;
+    const rest = bare(scan.rest() + ' ').replace(/[.!?…]+$/, '').replace(/[\s,]+(?:grazie|per favore|per piacere)$/i, '').trim();
+    const words = fold(rest).split(/[^a-z0-9]+/).filter(word => word && !FILLERS.includes(word));
+    const asks = words.some(word => LIST_ASKS.test(word)) || /\?\s*$/.test(source);
+    const place = said.how === 'to' || said.how === 'in';
+    if (!clock && (asks ? words.every(word => LIST_ASKS.test(word) || LIST_ASK_WORDS.has(word)) : !words.length && !place)) {
+      return { kind: 'ask', list: said.id, date, plain: !asks };
+    }
+    if (said.how === 'from' || said.how === 'the') return null;
+    const move = LIST_MOVE.exec(fold(rest));
+    if (!move && (words.length || !place)) return null; // «nella lista Casa», e basta: quella di cui si parlava
+    return {
+      kind: 'move', list: said.id, about: move ? rest.slice(move[0].length) : '', date,
+      firm: !move || Boolean(move[1]), all: Boolean(move && /[ie]/.test(move[2] || ''))
+    };
   }
 
   /* ---------- «Organizza la giornata» (P-008, passo 8.2) ---------- */
@@ -1282,5 +1465,5 @@
     return ORGANIZE_PHRASE.test(scan.rest().replace(/\s+/g, ' ').trim()) ? { date: day ? day.date : utils.todayISO(now) } : null;
   }
 
-  Aura.nlp = { parseTaskText, parseDetails, alertFor, alertIntent, organizeIntent };
+  Aura.nlp = { parseTaskText, parseDetails, alertFor, alertIntent, takeList, listIntent, organizeIntent };
 })(window.Aura = window.Aura || {});

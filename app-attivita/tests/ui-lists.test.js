@@ -48,6 +48,7 @@
     ])]);
     const all = node('dialog', { id: 'lists-sheet' }, [
       node('h2', { id: 'lists-sheet-title', attrs: { tabindex: '-1' } }), node('p', { id: 'lists-empty' }), node('ul', { id: 'lists-rows' }), node('p', { id: 'lists-drag', attrs: hidden }),
+      node('p', { id: 'lists-say', attrs: hidden }),
       button('lists-add', 'Nuova lista'), node('p', { id: 'lists-full', attrs: hidden })
     ]);
     const box = node('div', {}, [fold, all, sheet, template()]);
@@ -211,7 +212,8 @@
   pageTest('Le tue liste: quante attività, modificare con «Annulla»', { lists: [CASA, LAVORO], tasks: [task('a', 'casa'), task('b', 'casa'), task('c')] }, page => {
     page.ui.open();
     assertEqual(page.rows(), ['Casa: 2 da fare', 'Lavoro: Niente da fare']);
-    assertEqual([page.el('lists-empty').hidden, page.el('lists-rows').hidden, page.el('lists-drag').hidden], [true, false, false]);
+    assertEqual([page.el('lists-empty').hidden, page.el('lists-rows').hidden, page.el('lists-drag').hidden, page.el('lists-say').hidden], [true, false, false, false]);
+    assertEqual(page.el('lists-say').textContent, 'In una frase, anche con Siri, basta dire «nella lista Casa».');
     page.el('lists-rows').querySelector('[data-list="casa"]').click();
     assertEqual([page.el('list-sheet-title').textContent, page.el('list-name').value, page.color(), page.el('list-delete').hidden, page.el('list-kept').hidden, page.el('list-names').hidden],
       ['Modifica lista', 'Casa', 'orange', false, false, true]);
@@ -245,7 +247,7 @@
     page.el('lists-rows').querySelector('[data-list="casa"]').click();
     page.state = { ...page.state, lists: [] }; // eliminata in un'altra scheda
     page.ui.render();
-    assertEqual([page.el('lists-empty').hidden, page.el('lists-rows').hidden, page.el('lists-drag').hidden], [false, true, true]);
+    assertEqual([page.el('lists-empty').hidden, page.el('lists-rows').hidden, page.el('lists-drag').hidden, page.el('lists-say').hidden], [false, true, true, true]);
     page.write('Nido');
     page.submit();
     assertEqual([page.saves, page.toasts.map(toast => toast.message)], [0, ['Questa lista non c\'è più']]);
@@ -261,6 +263,35 @@
     assertEqual(picker.read(), null);
     picker.load(null);
     assertEqual([page.el('list-value').textContent, picker.read()], ['Nessuna', undefined], 'la prossima volta riparte da capo');
+  });
+
+  pageTest('Lista: una frase dice la sua, e senza più la frase la riga torna com\'era', { lists: [CASA, LAVORO] }, page => {
+    const { picker } = page.ui;
+    const row = () => [page.el('list-value').textContent, picker.read()];
+    picker.load(null);
+    const empty = picker.current();
+    picker.say('lavoro', empty);
+    assertEqual([row(), page.el('list-value').dataset.color, page.chips()], [['Lavoro', 'lavoro'], 'blue', ['Nessuna', 'Casa', 'Lavoro*', 'Nuova lista']]);
+    picker.say(null, empty);
+    assertEqual([row(), page.chips()], [['Nessuna', undefined], ['Nessuna*', 'Casa', 'Lavoro', 'Nuova lista']], 'come se nessuno l\'avesse toccata');
+    picker.load(null, CASA);
+    const preset = picker.current();
+    picker.say('lavoro', preset);
+    assertEqual(row(), ['Lavoro', 'lavoro'], 'vince su quella proposta');
+    picker.say(null, preset);
+    assertEqual(row(), ['Casa', 'casa'], 'che poi torna');
+    page.pick('Nessuna');
+    picker.say(null, picker.current());
+    assertEqual(row(), ['Nessuna', null], 'una scelta fatta a mano resta');
+  });
+
+  pageTest('Lista: una lista pronta scelta a mano resta, anche dopo una frase che non ne dice', {}, page => {
+    const { picker } = page.ui;
+    picker.load(null);
+    page.pick('Casa');
+    const id = picker.read();
+    picker.say(null, picker.current());
+    assertEqual([picker.read(), picker.withNew([], id).map(list => list.name)], [id, ['Casa']], 'e nasce salvando');
   });
 
   pageTest('Nuova lista dalla barra laterale: creata, si dice qual è, perché il fuoco ci vada', { lists: [CASA] }, page => {

@@ -739,6 +739,199 @@
 
   /* ---------- Proposta all'apertura ---------- */
 
+  /* ---------- Le liste (P-013, passo 13.3) ---------- */
+
+  const LISTS = ['Casa', 'Lavoro', 'Spesa'].map((name, index) => ({ id: 'l-' + name.toLowerCase(), name, color: 'blue', createdAt: index }));
+  const [CASA, LAVORO, SPESA] = LISTS;
+  const onList = (message, tasks, options = {}) => A.listReply(message, { tasks, lists: LISTS, memory: options.memory || [], now: NOW, at: options.at });
+  /** Le attività di una risposta «move», nell'ordine delle domande. */
+  const targets = answer => answer.data.actions.map(action => answer.refs[action.task]);
+
+  test('assistente: di una frase che nomina una lista al server va il resto, e il nome mai', () => {
+    const tasks = [make({ id: 'a', list: SPESA.id }), make({ id: 'b' }), make({ id: 'c', list: CASA.id })];
+    const sent = message => { const { text, list, about, tasks: mine } = A.withoutList(message, { tasks, lists: LISTS }); return [text, list, about, mine.map(task => task.id).join('')]; };
+    // Un'aggiunta o una modifica: la lista la mette l'app, e il modello vede tutte le attività di sempre
+    assertEqual(sent('aggiungi latte e uova alla lista della spesa'), ['aggiungi latte e uova', SPESA.id, null, 'abc']);
+    assertEqual(sent('nella lista lavoro: chiamare Rossi domani alle 10'), ['chiamare Rossi domani alle 10', LAVORO.id, null, 'abc']);
+    assertEqual(sent('#casa cambiare la lampadina'), ['cambiare la lampadina', CASA.id, null, 'abc']);
+    assertEqual(sent('sposta il dentista a venerdì, lista casa'), ['sposta il dentista a venerdì', CASA.id, null, 'abc']);
+    assertEqual(sent('ricordami il latte nella lista spesa e nella lista casa'), ['ricordami il latte e', SPESA.id, null, 'abc'], 'vale la prima, e non parte nemmeno la seconda');
+    // Quello che nella lista c'è già: solo le sue attività, e nessuna lista da mettere
+    ['togli il latte dalla lista della spesa', 'nella lista spesa ho comprato il latte', 'completa il latte nella lista spesa', 'segna il latte come fatto, lista spesa',
+      'qual è la più corta nella lista spesa?', 'a che ora finisco la lista della spesa?', 'cosa mi conviene fare per primo nella lista spesa?'].forEach(message => {
+      const [text, list, about, mine] = sent(message);
+      assertEqual([list, about, mine], [null, SPESA.id, 'a'], message);
+      assert(!/spesa/i.test(text), text);
+    });
+    assertEqual(sent('a che ora finisco la lista della spesa?')[0], 'a che ora finisco queste attività?');
+    // La cosa da fare è la lista, oppure non è una lista che c'è: la frase com'è
+    ['fare la lista della spesa', 'latte nella lista viaggio', 'chiamare Rossi per il lavoro', ''].forEach(message =>
+      assertEqual(sent(message), [message, null, null, 'abc'], '«' + message + '»'));
+    assertEqual(A.withoutList('latte nella lista spesa', { tasks, lists: [] }).text, 'latte nella lista spesa', 'senza liste non cambia niente');
+  });
+
+  test('assistente: «che cosa ho nella lista Lavoro?» ha la risposta delle regole, nell\'ordine di Focus', () => {
+    const tasks = [
+      make({ id: 'senza', title: 'Riordinare', list: LAVORO.id }), make({ id: 'casa', title: 'Lampadina', list: CASA.id }), make({ id: 'nessuna', title: 'Palestra' }),
+      make({ id: 'domani', title: 'Report', date: TOMORROW, list: LAVORO.id }), make({ id: 'oggi', title: 'Chiamare Rossi', date: TODAY, time: '10:00', list: LAVORO.id }),
+      make({ id: 'fatta', title: 'Riunione', done: true, completedAt: 1, list: LAVORO.id }), make({ id: 'ritardo', title: 'Fattura', date: '2026-11-10', list: LAVORO.id })
+    ];
+    const ask = message => onList(message, tasks);
+    const whole = ask('che cosa ho nella lista Lavoro?');
+    assertEqual([whole.kind, whole.list, whole.plain], ['answer', LAVORO.id, false]);
+    assertEqual(whole.answer, {
+      say: 'In «Lavoro» hai 4 attività da fare:',
+      rows: ['Fattura · mar 10 nov', 'Chiamare Rossi · Oggi alle 10:00', 'Report · Domani', 'Riordinare · Senza data'],
+      more: '',
+      reply: 'In «Lavoro» hai 4 attività da fare: Fattura, mar 10 nov; Chiamare Rossi, oggi alle 10:00; Report, domani; Riordinare.',
+      recall: 'Hai 4 attività da fare: Fattura, mar 10 nov; Chiamare Rossi, oggi alle 10:00; Report, domani; Riordinare.',
+      did: []
+    });
+    assertEqual(ask('cosa devo fare oggi nella lista lavoro?').answer.rows, ['Fattura · mar 10 nov', 'Chiamare Rossi · Oggi alle 10:00'], 'oggi, anche quelle in ritardo');
+    const tomorrow = ask('cosa ho domani nella lista lavoro?').answer;
+    assertEqual([tomorrow.say, tomorrow.rows, tomorrow.did], ['In «Lavoro» hai 1 attività per domani:', ['Report · Domani'], [{ type: 'suggest', taskId: 'domani' }]], 'una sola: «spostala» è lei');
+    assertEqual(ask('mostrami la lista della spesa').answer, { say: 'In «Spesa» non hai niente da fare.', rows: [], more: '',
+      reply: 'In «Spesa» non hai niente da fare.', recall: 'Non hai niente da fare.', did: [] });
+    assertEqual(ask('cosa ho domani nella lista casa?').answer.say, 'In «Casa» non hai niente per domani.');
+    assertEqual([ask('lista lavoro').plain, ask('#lavoro').plain, ask('leggimi la lista lavoro').plain], [true, true, false]);
+    assertEqual(ask('togli il latte dalla lista della spesa').answer.say, 'In «Spesa» non hai niente da fare.', 'la lista è vuota: non serve il modello');
+    assertEqual([ask('nella lista lavoro qual è la più corta?'), ask('che cosa ho nella lista viaggio?'), ask('che cosa ho oggi?'), ask('')], [null, null, null, null]);
+    // Più di cinque: le prime cinque, e quante altre
+    const many = Array.from({ length: 8 }, (_, n) => make({ title: 'Cosa ' + n, createdAt: n, list: CASA.id }));
+    const { say, rows, more, reply: spoken } = onList('che cosa ho nella lista casa?', many).answer;
+    assertEqual([say, rows.length, more, spoken.endsWith('Cosa 4; e altre 3.')], ['In «Casa» hai 8 attività da fare:', 5, 'e altre 3', true]);
+    assertEqual([5, 6].map(count => onList('che cosa ho nella lista casa?', many.slice(0, count)).answer.more), ['', 'e un\'altra']);
+  });
+
+  test('assistente: «sposta il dentista nella lista Casa» lo fanno le regole, se si capisce quale attività è', () => {
+    const tasks = [
+      make({ id: 'dentista', title: 'Dentista', date: TOMORROW, time: '15:00' }), make({ id: 'latte', title: 'Comprare il latte' }), make({ id: 'soia', title: 'Latte di soia' }),
+      make({ id: 'sara', title: 'Riunione con Sara', date: TODAY, time: '15:00' }), make({ id: 'luca', title: 'Riunione con Luca', date: TODAY, time: '18:00' }),
+      make({ id: 'fatta', title: 'Dentista', done: true, completedAt: 1 })
+    ];
+    const move = (message, options) => { const answer = onList(message, tasks, options); return answer && answer.kind === 'move' ? [targets(answer).join(' '), answer.list, answer.move] : answer; };
+    assertEqual(move('sposta il dentista nella lista Casa'), ['dentista', CASA.id, 'all']);
+    assertEqual(onList('sposta il dentista nella lista Casa', tasks).data, { actions: [{ type: 'update', task: 't1' }] });
+    assertEqual(move('puoi spostare il dentista di domani nella lista casa?'), ['dentista', CASA.id, 'all']);
+    assertEqual(move('trasferisci la riunione con sara alla lista lavoro'), ['sara', LAVORO.id, 'all']);
+    assertEqual(move('sposta la riunione delle 6 nella lista lavoro'), ['luca', LAVORO.id, 'all'], 'le 6 sono anche le 18');
+    assertEqual(move('sposta quella delle 15 nella lista lavoro'), ['sara dentista', LAVORO.id, 'which'], 'basta l\'ora; sono due, nell\'ordine di Focus');
+    // Più di una: una domanda per ognuna. Il titolo preciso vince su uno più lungo
+    assertEqual(move('sposta la riunione nella lista lavoro'), ['sara luca', LAVORO.id, 'which']);
+    assertEqual(move('sposta tutte le riunioni nella lista lavoro'), ['sara luca', LAVORO.id, 'all']);
+    assertEqual(move('sposta il latte nella lista spesa'), ['latte', SPESA.id, 'all']);
+    assertEqual(move('sposta la visita dal dentista nella lista casa'), ['dentista', CASA.id, 'which'], 'solo una parola è del titolo: chiede');
+    // «Metti…» può essere un'attività nuova: vale solo per un titolo che c'è
+    assertEqual(move('metti il latte nella lista della spesa'), ['latte', SPESA.id, 'all']);
+    assertEqual([move('metti il pane nella lista della spesa'), move('metti la riunione nella lista lavoro'), move('aggiungi il latte alla lista della spesa')], [null, null, null]);
+    // Un giorno o un'ora che l'attività non ha: è una modifica in più, e la capisce il modello
+    assertEqual([move('sposta il dentista a venerdì prossimo nella lista casa'), move('sposta la riunione con luca alle 20 nella lista lavoro')], [null, null]);
+    assertEqual(move('sposta la palestra nella lista casa').answer.say, 'Non trovo «la palestra» tra le attività da fare.');
+    assertEqual(move('sposta il Caffè nella lista casa').answer.say, 'Non trovo «il Caffè» tra le attività da fare.', 'come l\'ha scritto la persona');
+  });
+
+  test('assistente: «spostala nella lista Casa» è l\'attività di cui si parlava', () => {
+    const tasks = [make({ id: 'a', title: 'Latte' }), make({ id: 'b', title: 'Pane' }), make({ id: 'c', title: 'Uova' })];
+    const after = ids => A.addExchange([], { said: 'x', reply: 'y', did: ids.map(taskId => ({ type: 'add', taskId })) }, NOW);
+    const move = (message, ids) => { const answer = onList(message, tasks, { memory: ids && after(ids) }); return answer.kind === 'move' ? [targets(answer).join(''), answer.move] : answer.answer.say; };
+    assertEqual([move('spostala nella lista casa', ['b']), move('nella lista casa', ['b']), move('mettila nella lista casa', ['b'])], [['b', 'all'], ['b', 'all'], ['b', 'all']]);
+    assertEqual([move('mettile nella lista spesa', ['a', 'b', 'c']), move('mettile tutte nella lista spesa', ['a', 'c'])], [['abc', 'all'], ['ac', 'all']]);
+    assertEqual(move('spostalo nella lista spesa', ['a', 'b']), ['ab', 'which'], 'una sola, ma non si sa quale: chiede');
+    assertEqual([move('spostala nella lista casa'), move('spostala nella lista casa', ['sparita'])], ['Di quale attività parli? Dimmi il suo nome.', 'Di quale attività parli? Dimmi il suo nome.']);
+    const old = A.addExchange([], { said: 'x', reply: 'y', did: [{ type: 'add', taskId: 'a' }] }, at(12, 8, 40));
+    assertEqual(onList('spostala nella lista casa', tasks, { memory: old }).kind, 'none', 'dopo dieci minuti non se ne parla più');
+  });
+
+  test('assistente: la lista detta va alle aggiunte e all\'unica modifica, e «Annulla» la rimette com\'era', () => {
+    const add = title => ({ type: 'add', title, duration: 10, energy: 'low' });
+    const both = { autoAdd: true, autoEdit: true };
+    const withList = (tasks, actions, options = {}) => {
+      const { refs } = A.buildRequest(tasks, { message: 'x', now: NOW, context: CHOICE });
+      return A.planReply(reply(actions), { tasks, refs, perms: both, now: NOW, message: options.message || 'x', memory: [], choice: CHOICE, list: SPESA.id, lists: LISTS, move: options.move || null });
+    };
+    const two = withList([], [add('Latte'), add('Uova')]);
+    assertEqual(two.auto.map(entry => [entry.title, entry.value.list]), [['Latte', SPESA.id], ['Uova', SPESA.id]]);
+    const added = A.applyAuto([], two.auto, { now: NOW });
+    assertEqual([added.tasks.map(task => task.list), added.log[0].after.list], [[SPESA.id, SPESA.id], SPESA.id]);
+    // Una modifica: l'attività non aveva il campo, e senza torna
+    const plainTask = make({ id: 'p', title: 'Dentista', date: TODAY });
+    const moved = withList([plainTask], [{ type: 'update', task: 't1', date: TOMORROW }], { message: 'sposta il dentista a domani' });
+    assertEqual([moved.auto[0].value.date, moved.auto[0].value.list, 'list' in moved.auto[0].before], [TOMORROW, SPESA.id, false]);
+    const done = A.applyAuto([plainTask], moved.auto, { now: NOW });
+    assertEqual([done.tasks[0].date, done.tasks[0].list], [TOMORROW, SPESA.id]);
+    const saved = A.sanitizeStore(JSON.parse(JSON.stringify({ log: done.log }))).log; // anche riletta dal localStorage
+    assertEqual([A.canUndo(done.tasks, saved[0]), A.undoEntries(done.tasks, saved).tasks], [true, [plainTask]], 'com\'era, senza il campo');
+    // Cambiata lista a mano dopo: non è più come l'ha lasciata l'assistente
+    assertEqual(A.canUndo([{ ...done.tasks[0], list: CASA.id }], saved[0]), false);
+    // Con una lista prima, torna quella
+    const listed = make({ id: 'q', title: 'Pane', list: CASA.id });
+    const again = A.applyAuto([listed], withList([listed], [{ type: 'update', task: 't1' }], { move: 'all' }).auto, { now: NOW });
+    assertEqual([again.tasks[0].list, A.undoEntries(again.tasks, again.log).tasks[0].list], [SPESA.id, CASA.id]);
+    // Due modifiche nella stessa frase: la frase non dice a quale va, e la lista resta com'è
+    const pair = withList([plainTask, listed], [{ type: 'update', task: 't1', duration: 45 }, { type: 'update', task: 't2', duration: 45 }]);
+    assertEqual(pair.auto.map(entry => 'list' in entry.value ? entry.value.list : null), [null, null]);
+    // Le modifiche di sempre non sanno niente della lista, e «Annulla» non la tocca
+    const plainPlan = plan([listed], [{ type: 'update', task: 't1', duration: 45 }], { perms: both, message: 'pane 45 minuti' });
+    const other = A.applyAuto([listed], plainPlan.auto, { now: NOW });
+    assertEqual(['list' in other.log[0].after, A.undoEntries([{ ...other.tasks[0], list: LAVORO.id }], other.log).tasks[0].list], [false, LAVORO.id]);
+  });
+
+  test('assistente: spostare in una lista segue i permessi; se le attività possono essere più di una chiede sempre', () => {
+    const tasks = [make({ id: 'a', title: 'Riunione con Sara', date: TODAY, time: '15:00' }), make({ id: 'b', title: 'Riunione con Luca', list: LAVORO.id })];
+    const run = (message, perms, memory = []) => {
+      const { data, refs, list, move } = onList(message, tasks, { memory });
+      return A.planReply(data, { tasks, refs, perms, now: NOW, message: A.withoutList(message, { tasks, lists: LISTS }).text, memory, choice: CHOICE, list, lists: LISTS, move });
+    };
+    const both = { autoAdd: true, autoEdit: true };
+    assertEqual([kinds(run('sposta la riunione con sara nella lista casa', both).auto), kinds(run('sposta la riunione con sara nella lista casa', ON).ask)], [['update'], ['update']]);
+    assertEqual(kinds(run('sposta la riunione nella lista casa', both).ask), ['update:which', 'update:which']);
+    const partly = run('sposta la riunione nella lista lavoro', both);
+    assertEqual([partly.ask.map(entry => entry.taskId), partly.say], [['a'], null], 'quella che c\'è già non si chiede');
+    const same = run('sposta la riunione con luca nella lista lavoro', both);
+    assertEqual([same.say, same.recall, same.auto.length + same.ask.length], ['«Riunione con Luca» è già in «Lavoro».', '«Riunione con Luca» è già così.', 0]);
+    // Appena aggiunta da Aura: è una correzione, e basta il permesso di aggiungere
+    const added = A.applyAuto([], [{ kind: 'add', value: { title: 'Latte', duration: 10, energy: 'low', date: null, time: null } }], { now: NOW });
+    const memory = A.addExchange([], { said: 'latte', reply: 'x', did: added.did }, NOW);
+    const answer = onList('mettila nella lista spesa', added.tasks, { memory });
+    const fix = A.planReply(answer.data, { tasks: added.tasks, refs: answer.refs, perms: ON, now: NOW, message: 'mettila', memory, choice: CHOICE, list: answer.list, lists: LISTS, move: answer.move });
+    assertEqual([kinds(fix.auto), A.applyAuto(added.tasks, fix.auto, { now: NOW }).log[0].type], [['update'], 'correct']);
+    const sameTwo = [make({ id: 'x', list: SPESA.id }), make({ id: 'y', list: SPESA.id })];
+    const touched = A.addExchange([], { said: 'x', reply: 'y', did: sameTwo.map(task => ({ type: 'add', taskId: task.id })) }, NOW);
+    const already = A.listReply('mettile nella lista spesa', { tasks: sameTwo, lists: LISTS, memory: touched, now: NOW });
+    assertEqual(A.planReply(already.data, { tasks: sameTwo, refs: already.refs, perms: both, now: NOW, message: 'mettile', memory: touched, choice: CHOICE, list: already.list, lists: LISTS, move: already.move }).say,
+      'Sono già in «Spesa».');
+  });
+
+  test('assistente: le frasi dicono la lista; nella memoria breve, che va al server, no', () => {
+    const milk = { title: 'Latte', duration: 10, energy: 'low', date: null, time: null };
+    const dentist = make({ id: 'd', title: 'Dentista', date: TODAY, time: '15:00' });
+    const texts = (tasks, entry) => {
+      const { log } = A.applyAuto(tasks, [entry], { now: NOW });
+      const all = [A.describeDone(log[0], TODAY, LISTS), A.summarizeDone(log, TODAY, 'siri', LISTS), A.recallDone(log[0], TODAY, LISTS), A.askText(entry, TODAY, LISTS)];
+      const kept = [A.recallReply({ log, ask: [entry] }, TODAY), A.describeDone(log[0], TODAY)].join(' ');
+      assert(!/Casa|Spesa/.test(kept) && !/undefined|· *$|, *$/.test(kept), kept);
+      return all;
+    };
+    assertEqual(texts([], { kind: 'add', title: 'Latte', value: { ...milk, list: SPESA.id } }),
+      ['Aggiunta: Latte · Senza data, in «Spesa»', 'Da Siri: aggiunta «Latte» · Senza data, in «Spesa»', 'Ho aggiunto «Latte» in «Spesa».', 'Aggiungo «Latte» · Senza data, in «Spesa»?']);
+    assertEqual(texts([], { kind: 'add', title: 'Latte', value: { ...milk, date: TOMORROW, list: SPESA.id } })[2], 'Ho aggiunto «Latte» per domani, in «Spesa».');
+    const update = change => ({ kind: 'update', taskId: 'd', title: 'Dentista', before: { ...dentist }, value: { title: 'Dentista', duration: 30, energy: 'medium', date: TODAY, time: '15:00', repeat: null, list: CASA.id, ...change } });
+    assertEqual(texts([dentist], update({})),
+      ['Spostata: Dentista · in «Casa»', 'Da Siri: spostata «Dentista» · in «Casa»', 'Ho spostato «Dentista» in «Casa».', 'Sposto «Dentista» in «Casa»?']);
+    assertEqual(texts([dentist], update({ date: TOMORROW })),
+      ['Spostata: Dentista · Domani alle 15:00, in «Casa»', 'Da Siri: spostata «Dentista» · Domani alle 15:00, in «Casa»', 'Ho spostato «Dentista» a domani alle 15:00, in «Casa».', 'Sposto «Dentista» a domani alle 15:00, in «Casa»?']);
+    assertEqual(texts([dentist], update({ duration: 45 })),
+      ['Cambiata: Dentista · 45 min, in «Casa»', 'Da Siri: cambiata «Dentista» · 45 min, in «Casa»', 'Ho cambiato «Dentista»: 45 min, in «Casa».', 'Cambio «Dentista»: 45 min, in «Casa»?']);
+    assertEqual(texts([dentist], update({ time: null })).slice(2), ['Ho tolto l\'ora a «Dentista», in «Casa».', 'Tolgo l\'ora a «Dentista», in «Casa»?']);
+    // Se può essere più di una, il giorno dice di quale si parla
+    assertEqual(A.askText({ ...update({}), brake: 'which' }, TODAY, LISTS), 'Sposto «Dentista» (oggi alle 15:00) in «Casa»?');
+    assertEqual(A.askText({ kind: 'add', title: 'Latte', value: { ...milk, list: SPESA.id }, brake: 'duplicate' }, TODAY, LISTS), 'C\'è già «Latte» · Senza data: la aggiungo lo stesso in «Spesa»?');
+    assertEqual([A.recallReply({ ask: [update({})] }, TODAY), A.recallReply({ ask: [update({})] }, TODAY, LISTS)], ['Cambio «Dentista»?', 'Sposto «Dentista» in «Casa»?']);
+    // Eliminata la lista, l'elenco «Cosa ha fatto l'assistente» si legge ancora
+    const { log } = A.applyAuto([dentist], [update({})], { now: NOW });
+    assertEqual(A.describeDone(log[0], TODAY, [SPESA]), 'Spostata: Dentista · Oggi alle 15:00');
+  });
+
   test('assistente: proposta all\'apertura riusata per 3 ore con la stessa lista e la stessa fascia; al massimo 8 al giorno', () => {
     const list = [make({ id: 'a' }), make({ id: 'b', date: TODAY })];
     const keyAt = (ms, tasks = list, context = CHOICE) => A.openKey(A.buildRequest(tasks, { kind: 'open', now: ms, context }).payload, ms);

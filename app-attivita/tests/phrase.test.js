@@ -106,6 +106,42 @@
     });
   });
 
+  /* ---------- Le liste (P-013, passo 13.3) ---------- */
+
+  const LISTS = ['Casa', 'Lavoro', 'Spesa'].map(name => ({ id: name, name }));
+
+  test('Frase: una lista che c\'è si capisce anche con un link o una frase lunga; una che non c\'è resta scritta', () => {
+    const on = text => { const said = PH.parse(text, NOW, { lists: LISTS }); return [said.title, said.list, said.date, said.note]; };
+    assertEqual(on('leggere ' + LINK + ' nella lista lavoro domani'), ['Leggere', 'Lavoro', '2026-12-18', LINK]);
+    assertEqual(on('#spesa ' + LINK), ['Link di ilpost.it', 'Spesa', null, LINK]);
+    assertEqual(on('leggere https://example.org/guida#lavoro'), ['Leggere', null, null, 'https://example.org/guida#lavoro'], 'il # di un indirizzo non è una lista');
+    assertEqual(on('latte nella lista viaggio'), ['Latte nella lista viaggio', null, null, '']);
+    const long = PH.parse(LONG + ' nella lista casa', NOW, { lists: LISTS });
+    assertEqual([long.whole, long.list, long.note], [true, 'Casa', LONG + ' nella lista casa'], 'la nota ha tutta la frase, com\'è stata detta');
+    assertEqual(parse('latte nella lista spesa').list, null, 'senza liste non si capisce niente di nuovo');
+  });
+
+  test('Condividi: una lista si dice nella frase o in una riga tutta sua, non nel titolo di una pagina', () => {
+    const on = given => { const said = PH.share(given, NOW, { lists: LISTS }); return said.phrase || [said.title, said.list, said.date, said.note]; };
+    assertEqual(on({ text: 'latte nella lista spesa' }), 'latte nella lista spesa', 'una riga è una frase: la legge il foglio');
+    assertEqual(on({ text: 'Riunione con Sara\nlista lavoro\nvenerdì\nPortare i disegni' }), ['Riunione con Sara', 'Lavoro', '2026-12-18', 'Portare i disegni']);
+    assertEqual(on({ text: 'nella lista spesa\nlatte\nuova' }), ['Latte', 'Spesa', null, 'uova'], 'la prima riga dice solo la lista');
+    assertEqual(on({ text: 'Lista della spesa\nlatte\nuova' }), ['Lista della spesa', 'Spesa', null, 'latte\nuova']);
+    assertEqual(on({ title: 'Dieci idee per la lista casa', url: LINK }), ['Dieci idee per la lista casa', null, null, LINK]);
+  });
+
+  test('Frase: per chi ha una lista pronta un esempio è con la sua', () => {
+    const round = lists => Array.from({ length: 7 }, (_, n) => PH.example(n, lists));
+    assertEqual(round([]), round(undefined));
+    assertEqual(round(LISTS).filter(text => /lista/.test(text)), ['latte nella lista Spesa'], 'uno solo, in un giro di sette');
+    ['Casa', 'Lavoro', 'Studio', 'Spesa'].forEach(name => {
+      const lists = [{ id: 'x', name }];
+      const said = PH.parse(PH.example(6, lists), NOW, { lists });
+      assert(said.list === 'x' && said.title && !/lista/i.test(said.title), name);
+    });
+    assertEqual(round([{ id: 'x', name: 'constructor' }, { id: 'y', name: 'Viaggi' }]), round([]), 'per le altre nessun esempio');
+  });
+
   /* ---------- Una frase lunga ---------- */
 
   test('Frase: un titolo oltre i 120 caratteri si accorcia all\'ultima parola intera, e tutta la frase va nella nota', () => {

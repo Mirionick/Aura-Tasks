@@ -356,10 +356,7 @@
    */
   function chooseList(id) {
     if (activeTab === 'motivation') {
-      setPrefs({ onlyList: id });
-      render(); // Focus e Agenda sono già disegnati, con la scelta di prima
-      showTab('focus');
-      window.scrollTo(0, 0);
+      showFocus(id);
       return;
     }
     setPrefs({ onlyList: id === prefs.onlyList ? null : id });
@@ -369,6 +366,16 @@
     const before = M.snapshot(els.main);
     render();
     M.play(els.main, before);
+  }
+
+  /** La scheda Focus dall'inizio, con questa lista, o con tutte (`id` null). */
+  function showFocus(id) {
+    if (prefs.onlyList !== id) {
+      setPrefs({ onlyList: id });
+      render(); // Focus e Agenda sono già disegnati, con la scelta di prima
+    }
+    showTab('focus');
+    window.scrollTo(0, 0);
   }
 
   /** «Mostra tutte», in fondo a Focus e all'Agenda: il pulsante sparisce, e il fuoco va su «Tutte». */
@@ -1395,8 +1402,8 @@
     phraseBase = null;
     phraseAt = null;
     phraseNote = '';
-    els.phraseSummary.textContent = PHRASE_HINT;
-    els.phrase.placeholder = 'Es. ' + PH.example(phraseExample++);
+    els.phraseSummary.textContent = phraseHint();
+    els.phrase.placeholder = 'Es. ' + PH.example(phraseExample++, state.lists);
     repeatRule = null;
     repeatFollows = true;
     repeatKept = false;
@@ -1442,6 +1449,7 @@
     syncDate(); // l'ora resta solo con un giorno valido
     if (shared && shared.title) {
       writeFields(withSaid(readFields(), shared));
+      if (shared.list) listsCtl.picker.say(shared.list);
       noteField.write(shared.note, shared.left);
     }
     if (phrase) {
@@ -1461,7 +1469,7 @@
    * compilato, da confermare (P-010, passo 10.4; docs/condividi.md). Non passa mai dall'assistente.
    */
   function openShared(params, note) {
-    const shared = PH.share(params, new Date());
+    const shared = PH.share(params, new Date(), { lists: state.lists });
     openAddSheet(shared.phrase, note, null, note || shared.title ? shared : null);
   }
 
@@ -1585,7 +1593,8 @@
 
   /* ---------- Frase libera ---------- */
 
-  const PHRASE_HINT = 'Giorno, ora, durata ed energia: i campi sotto si compilano da soli.';
+  /** Che cosa si può dire nella frase; la lista solo se ce n'è una, perché vale solo una lista che c'è già (passo 13.3). */
+  const phraseHint = () => 'Giorno, ora, durata' + (state.lists.length ? ', energia e lista' : ' ed energia') + ': i campi sotto si compilano da soli.';
   let phraseBase = null; // valori dei campi prima della frase: la frase li sovrascrive solo dove dice qualcosa
   let phraseAt = null;   // quando è stata detta la frase (ms), per una frase di Siri o di Claude; null se si scrive adesso
   let phraseNote = '';   // quello che la frase ha messo in fondo alla nota: cambiando la frase, cambia anche lui
@@ -1650,19 +1659,21 @@
   }
 
   function applyPhrase() {
-    if (!phraseBase) phraseBase = { fields: readFields(), note: noteBase() };
-    const { fields, note } = phraseBase;
-    const said = PH.parse(els.phrase.value, new Date(phraseAt || Date.now()), { note: note.text, today: utils.todayISO(), chosen: fields.date });
+    if (!phraseBase) phraseBase = { fields: readFields(), note: noteBase(), list: listsCtl.picker.current() };
+    const { fields, note, list } = phraseBase;
+    const said = PH.parse(els.phrase.value, new Date(phraseAt || Date.now()),
+      { note: note.text, today: utils.todayISO(), chosen: fields.date, lists: state.lists });
     writeFields(withSaid(fields, said));
+    listsCtl.picker.say(said.list, list);
     noteField.write(said.note, said.left || note.left);
     phraseNote = said.added;
     setErrors({});
     els.phraseSummary.textContent = phraseSummary(said);
   }
 
-  /** "Capito: Domani · alle 10:00 · 30 min · energia alta · link nella nota". */
+  /** "Capito: Domani · alle 10:00 · 30 min · energia alta · lista «Lavoro» · link nella nota". */
   function phraseSummary(parsed) {
-    if (!els.phrase.value.trim()) return PHRASE_HINT;
+    if (!els.phrase.value.trim()) return phraseHint();
     const parts = [];
     if (parsed.date) parts.push(utils.formatDateLabel(parsed.date, utils.todayISO()));
     if (parsed.repeat) parts.push(RP.label(parsed.repeat).toLowerCase());
@@ -1670,6 +1681,7 @@
     if (parsed.duration) parts.push(utils.formatDuration(parsed.duration));
     if (parsed.energy) parts.push('energia ' + T.ENERGY[parsed.energy].label.toLowerCase());
     if (parsed.alert) parts.push(utils.isTime(els.timeInput.value) ? RM.alertText(parsed.alert) : 'per l\'avviso scegli l\'ora');
+    if (parsed.list) parts.push('lista «' + LS.find(state.lists, parsed.list).name + '»');
     if (parsed.whole && !parsed.left) parts.push('tutta la frase nella nota');
     else if (parsed.links) parts.push(parsed.links === 1 ? 'link nella nota' : parsed.links + ' link nella nota');
     return parts.length ? 'Capito: ' + parts.join(' · ') : 'Lo uso come titolo.';
@@ -2821,7 +2833,7 @@
       // glielo dà lui. E una con un link, che va nella nota (P-010, passo 10.4): l'indirizzo non va all'IA.
       remote.inbox.forEach(item => {
         if (inboxForSheet.has(item.id)) return;
-        const said = nlp.parseTaskText(item.text, new Date());
+        const said = nlp.parseTaskText(item.text, new Date(), { lists: state.lists });
         const alertForNew = said.alert && said.title && !assistantCtl.knowsAlert(item);
         if (PH.hasLink(item.text) || said.repeat || alertForNew) inboxForSheet.add(item.id);
       });
@@ -3066,14 +3078,7 @@
    * Dalla notifica del buongiorno (`?open=today` o messaggio `open-day`): la giornata, cioè la scheda Focus dall'inizio, con
    * tutte le liste, perché la notifica le conta tutte.
    */
-  function showDay() {
-    if (shownList()) {
-      setPrefs({ onlyList: null });
-      render();
-    }
-    showTab('focus');
-    window.scrollTo(0, 0);
-  }
+  const showDay = () => showFocus(null);
 
   /* ---------- Fascia sotto la barra di stato (iPhone, app installata) ---------- */
 
@@ -3618,6 +3623,7 @@
     openAddSheet,
     showToast,
     showTask,
+    showList: showFocus,
     openSheet,
     closeSheet,
     setupSheet,

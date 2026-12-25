@@ -2662,7 +2662,7 @@ button {
   color: var(--text-2);
 }
 .field__optional { font-weight: 500; color: var(--text-3); }
-.field__hint { margin: 8px 2px 0; font-size: calc(13.5 * var(--px)); color: var(--text-2); text-wrap: pretty; }
+.field__hint { margin: 8px 2px 0; font-size: calc(13.5 * var(--px)); color: var(--text-2); text-wrap: pretty; overflow-wrap: break-word; }
 /* «Alle 11:00 hai «Riunione con Luca»»: sotto «Quanto tempo hai?», con l'icona dell'ora come sulle card */
 .suggest-ahead { display: flex; gap: 6px; margin: 10px 2px 0; color: var(--text-2); font-size: calc(14 * var(--px)); line-height: 1.4; }
 .suggest-ahead .icon { flex: none; width: 16px; height: calc(20 * var(--px)); color: var(--accent-text); }
@@ -2937,6 +2937,7 @@ button {
 /* Foglio di una lista (P-013): i nomi pronti sotto il campo e gli otto colori, quattro per riga, come pulsanti di opzione */
 .list-names { margin-top: 12px; }
 .lists-intro { margin: 0 0 16px; }
+.lists-say { margin: 0 2px 16px; }
 .swatches { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; }
 .swatch { position: relative; display: grid; place-items: center; min-height: 52px; cursor: pointer; }
 .swatch input {
@@ -3939,9 +3940,11 @@ button.setting:not(:disabled):active { background: var(--hover); }
   background: var(--field-bg);
 }
 .ask__text { margin: 0; font-weight: 650; overflow-wrap: anywhere; }
-/* I passi proposti da Aura (P-009, passo 9.4), sotto la domanda: numerati dopo quelli che l'attività ha già */
+/* I passi proposti da Aura (P-009, passo 9.4), sotto la domanda: numerati dopo quelli che l'attività ha già. E le attività
+   di una lista (P-013, passo 13.3), con «e altre 3» in fondo, che non è una di loro */
 .ask__steps { display: grid; gap: 4px; margin: 8px 0 0; padding-left: 1.6em; overflow-wrap: anywhere; }
 .ask__steps li::marker { color: var(--text-2); font-variant-numeric: tabular-nums; }
+.ask__more { color: var(--text-2); list-style: none; }
 .ask__actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; }
 .ask__actions .btn { flex: 1 1 auto; min-height: var(--tap); }
 /* Dopo il tocco: la frase dell'esito, con «Annulla» accanto se si può tornare indietro */
@@ -4613,7 +4616,8 @@ button.setting:not(:disabled):active { background: var(--hover); }
   pointer-events: none;
 }
 .toast.is-visible { opacity: 1; transform: translate(-50%, 0); pointer-events: auto; }
-.toast__text { padding: 6px 0; }
+/* Una parola lunga va a capo: «Annulla» resta dentro l'avviso, anche con il testo grande su uno schermo piccolo */
+.toast__text { min-width: 0; padding: 6px 0; overflow-wrap: anywhere; }
 
 .toast__action {
   position: relative;

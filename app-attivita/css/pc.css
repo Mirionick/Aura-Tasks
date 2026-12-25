@@ -530,4 +530,4 @@ html.is-dragging.is-refused * { cursor: no-drop !important; }
 /* ---------- Impostazioni ---------- */
 
 .settings__pc { display: block; } /* le righe «Aura sul computer» e «Scorciatoie da tastiera» */
-.lists-drag { display: block; margin: 0 2px 16px; } /* in «Le tue liste»: un'attività si porta su una lista con il mouse */
+.lists-drag { display: block; margin: 0 2px 8px; } /* in «Le tue liste»: un'attività si porta su una lista con il mouse */
