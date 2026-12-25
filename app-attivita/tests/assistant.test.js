@@ -342,10 +342,12 @@
     assertEqual(fix(tasks, 'riu', { time: '17:00' }, { message: 'no, facciamo alle 5', memory, perms: { autoAdd: true, autoEdit: true } }), [1, 'med', true, true]);
     assertEqual(fix(tasks, 'riu', { time: '17:00' }, { message: 'no, facciamo alle 5', memory, perms: { autoAdd: false, autoEdit: false } }), [1, 'med', false, true], 'senza permessi: chiede, ma sull\'attività giusta');
     assertEqual(fix(tasks, 'riu', { time: '17:00' }, { message: 'facciamo verso le cinque', memory }), [1, 'med', true, true], 'l\'ora nuova scritta in lettere');
-    // «Alle 5 e mezza»: l'ora nuova sono le 17:30 e non indica nessuna attività. Le regole di nlp.js leggono 17:00,
-    // quindi scatta il freno e l'app chiede: ma sull'attività giusta.
+    // «Alle 5 e mezza»: l'ora nuova sono le 17:30, anche per le regole (P-011, passo 11.1), e non indica nessuna attività.
     const half = plan(tasks, [{ type: 'update', task: refFor(tasks, 'riu'), time: '17:30' }], { message: 'no, facciamo alle 5 e mezza', memory });
-    assertEqual([half.auto.length, kinds(half.ask), half.ask[0].taskId, half.ask[0].redirected, half.ask[0].value.time], [0, ['update:words'], 'med', true, '17:30']);
+    assertEqual([half.ask.length, kinds(half.auto), half.auto[0].taskId, half.auto[0].redirected, half.auto[0].value.time], [0, ['update'], 'med', true, '17:30']);
+    // «Poco dopo le 5»: per le regole sono le 17:00, quindi scatta il freno e l'app chiede: ma sull'attività giusta.
+    const past = plan(tasks, [{ type: 'update', task: refFor(tasks, 'riu'), time: '17:10' }], { message: 'no, facciamo poco dopo le 5', memory });
+    assertEqual([past.auto.length, kinds(past.ask), past.ask[0].taskId, past.ask[0].redirected, past.ask[0].value.time], [0, ['update:words'], 'med', true, '17:10']);
   });
 
   test('assistente: «anzi domani» va all\'attività appena aggiunta; il giorno nuovo non la indica', () => {
@@ -417,11 +419,17 @@
     assertEqual(asked('riu', '06:00', 'no, facciamo alle 6'), [0, ['update:words'], 'med', '18:00'], 'anche quando il modello indica un\'altra attività');
     assertEqual(asked('med', '15:00', 'no, facciamo alle 5'), [0, ['update:words'], 'med', '17:00'], 'un\'altra ora del tutto: vale quella delle regole');
     assertEqual(asked('med', '06:00', 'no, facciamo alle 6', { perms: { autoAdd: true, autoEdit: true } }), [0, ['update:words'], 'med', '18:00'], 'resta una domanda con ogni permesso');
-    // I minuti che le regole non leggono restano quelli del modello, nella metà del giorno delle regole.
-    assertEqual(asked('med', '17:30', 'no, facciamo alle 5 e mezza'), [0, ['update:words'], 'med', '17:30']);
+    // «Alle 5 e mezza» e «alle 5 meno un quarto» le regole le leggono (P-011, passo 11.1): d'accordo con il modello niente
+    // domanda, e se lui scrive la mattina l'app propone il pomeriggio.
     assertEqual(asked('med', '05:30', 'no, facciamo alle 5 e mezza'), [0, ['update:words'], 'med', '17:30']);
-    assertEqual(asked('med', '16:45', 'no, alle 5 meno un quarto'), [0, ['update:words'], 'med', '16:45']);
     assertEqual(asked('med', '04:45', 'no, alle 5 meno un quarto'), [0, ['update:words'], 'med', '16:45']);
+    assertEqual(['17:30', '16:45'].map((time, i) => {
+      const { auto, ask } = plan(tasks, [{ type: 'update', task: refFor(tasks, 'med'), time }], { message: ['no, facciamo alle 5 e mezza', 'no, alle 5 meno un quarto'][i], memory });
+      return [kinds(auto), ask.length, auto[0].taskId, auto[0].value.time];
+    }), [[['update'], 0, 'med', '17:30'], [['update'], 0, 'med', '16:45']]);
+    // I minuti che le regole non leggono restano quelli del modello, nella metà del giorno delle regole.
+    assertEqual(asked('med', '17:10', 'no, facciamo poco dopo le 5'), [0, ['update:words'], 'med', '17:10']);
+    assertEqual(asked('med', '05:10', 'no, facciamo poco dopo le 5'), [0, ['update:words'], 'med', '17:10']);
     // Togliere l'ora non è un'ora letta in un altro modo: la domanda resta quella del modello.
     const removal = plan(tasks, [{ type: 'update', task: refFor(tasks, 'pal'), time: null }], { message: 'alle 6 togli l\'ora alla palestra' });
     assertEqual([kinds(removal.ask), removal.ask[0].taskId, removal.ask[0].value.time], [['update:words'], 'pal', null]);
@@ -430,6 +438,21 @@
     assertEqual([add('06:00').auto.length, kinds(add('06:00').ask), add('06:00').ask[0].value.date, add('06:00').ask[0].value.time], [0, ['add:words'], TODAY, '18:00']);
     assertEqual([kinds(add(null).ask), add(null).ask[0].value.time], [['add:words'], '18:00'], 'il modello non ha letto l\'ora: vale quella delle regole');
     assertEqual(kinds(add('18:00').auto), ['add'], 'stessa ora per tutti e due: nessun freno');
+  });
+
+  test('assistente: l\'ora che le regole scelgono da «domani mattina» non è detta: vale solo se il modello non ne dà una', () => {
+    const add = (time, message) => {
+      const result = plan([], [{ type: 'add', title: 'Spesa', duration: 30, energy: 'medium', date: TOMORROW, time }], { message });
+      const entry = result.auto[0] || result.ask[0];
+      return [kinds(result.auto).concat(kinds(result.ask)).join(), entry.value.date, entry.value.time];
+    };
+    assertEqual(add(null, 'domani mattina spesa'), ['add', TOMORROW, '09:00'], 'il modello non dà un\'ora: quella delle regole');
+    assertEqual(add('10:00', 'domani mattina spesa'), ['add', TOMORROW, '10:00'], 'il modello ne dà una: vale la sua, senza domande');
+    assertEqual(add('07:00', 'domani mattina alle 7 spesa'), ['add', TOMORROW, '07:00']);
+    assertEqual(add('19:00', 'domani mattina alle 7 spesa'), ['add:words', TOMORROW, '07:00'], 'un\'ora detta frena come sempre');
+    const tasks = day();
+    const moved = plan(tasks, [{ type: 'update', task: refFor(tasks, 'pal'), date: TOMORROW, time: '10:00' }], { message: 'sposta la palestra a domani mattina', perms: { autoAdd: true, autoEdit: true } });
+    assertEqual([kinds(moved.auto), moved.ask.length, moved.auto[0].value.date, moved.auto[0].value.time], [['update'], 0, TOMORROW, '10:00'], 'anche per una modifica');
   });
 
   test('assistente: se il modello e le regole leggono un giorno diverso, la domanda propone quello delle regole', () => {
@@ -448,8 +471,11 @@
     assertEqual(add(SATURDAY, 'sabato dentista'), [1, [], SATURDAY], 'stesso giorno per tutti e due: nessun freno');
     assertEqual(A.askText(plan([], [{ type: 'add', title: 'Dentista', duration: 30, energy: 'medium', date: SUNDAY, time: null }], { message: 'sabato dentista' }).ask[0], TODAY),
       'Aggiungo «Dentista» · sab 14 nov?');
-    // Le regole non leggono nessun giorno («la settimana prossima»): resta quello del modello, sempre come domanda.
+    // «La settimana prossima»: per le regole è il lunedì, ma l'hanno scelto loro (P-011, passo 11.1). Va bene se il modello
+    // dice lo stesso giorno o nessuno; un altro giorno resta il suo, sempre come domanda.
     assertEqual(add('2026-11-19', 'la settimana prossima dentista', ALL), [0, ['add:words'], '2026-11-19']);
+    assertEqual(add('2026-11-16', 'la settimana prossima dentista'), [1, [], '2026-11-16']);
+    assertEqual(add(null, 'la settimana prossima dentista'), [1, [], '2026-11-16']);
 
     // Una modifica: stessa regola. L'ora dell'attività non si tocca.
     const tasks = day();
@@ -462,7 +488,7 @@
     assertEqual(move('pal', SUNDAY, 'sposta la palestra a sabato', ALL), [0, ['update:words'], 'pal', SATURDAY, '18:00'], 'resta una domanda con ogni permesso');
     assertEqual(move('pal', SATURDAY, 'sposta la palestra a sabato', ALL), [1, [], 'pal', SATURDAY, '18:00'], 'stesso giorno per tutti e due: nessun freno');
     assertEqual(move('mec', TOMORROW, 'sposta il meccanico a sabato'), [0, ['update:words'], 'mec', SATURDAY, '08:30'], 'il modello lascia il giorno che c\'è: vale quello delle regole');
-    assertEqual(move('pal', '2026-11-19', 'sposta la palestra alla settimana prossima', ALL), [0, ['update:words'], 'pal', '2026-11-19', '18:00'], 'nessun giorno letto dalle regole: resta quello del modello');
+    assertEqual(move('pal', '2026-11-19', 'sposta la palestra alla settimana prossima', ALL), [0, ['update:words'], 'pal', '2026-11-19', '18:00'], 'nessun giorno detto: resta quello del modello');
     // Togliere il giorno non è un giorno letto in un altro modo: la domanda resta quella del modello.
     const removal = plan(tasks, [{ type: 'update', task: refFor(tasks, 'pal'), date: null }], { message: 'domani togli il giorno alla palestra', perms: ALL });
     assertEqual([removal.auto.length, kinds(removal.ask), removal.ask[0].value.date, A.askText(removal.ask[0], TODAY)], [0, ['update:words'], null, 'Tolgo il giorno a «Palestra»?']);
@@ -508,7 +534,7 @@
     assertEqual(asked('riu', { date: '2026-11-16' }, 'sposta la riunione da oggi a lunedì', ALL).slice(0, 4), [0, ['update:words'], 'riu', '2026-11-16']);
     // «Quella di martedì» per le regole è martedì prossimo (17/11); la bolletta è di martedì scorso (10/11): è lo stesso giorno detto.
     assertEqual(asked('bol', { date: TOMORROW }, 'sposta quella di martedì a venerdì', ALL).slice(0, 4), [0, ['update:words'], 'bol', TOMORROW]);
-    // I minuti che le regole non leggono: «dalle 8 e mezza» per le regole sono le 8:00, ma è l'ora del meccanico (8:30).
+    // «Dalle 8 e mezza alle 10» per le regole comincia alle 8:30, che è già l'ora del meccanico: vale il modello.
     assertEqual(asked('mec', { time: '10:00' }, 'sposta il meccanico dalle 8 e mezza alle 10', ALL).slice(0, 5), [0, ['update:words'], 'mec', TOMORROW, '10:00']);
     // Giorno e ora insieme: «domani» e «alle 8 e mezza» sono già quelli del meccanico, vale il modello per tutti e due.
     assertEqual(asked('mec', { date: '2026-11-16', time: '10:00' }, 'sposta quella di domani alle 8 e mezza a lunedì alle 10', ALL).slice(0, 5), [0, ['update:words'], 'mec', '2026-11-16', '10:00']);

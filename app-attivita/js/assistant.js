@@ -368,16 +368,20 @@
     let brake = null;
     if (words) {
       if (!words.dateSaid) {
-        // L'utente non ha nominato un giorno: vale quello delle regole (nessuno, oppure oggi o domani se c'è l'ora).
-        if (date === null || date === spokenDay) date = words.date;
+        // L'utente non ha nominato un giorno: vale quello delle regole (nessuno, oppure oggi o domani se c'è l'ora). Così
+        // con un giorno detto largo («la settimana prossima»): vale il loro, e per un altro del modello l'app chiede.
+        if (date === null || date === spokenDay || date === words.date) date = words.date;
         else brake = 'words';
       } else if (date !== words.date) {
         // Un giorno diverso da quello letto dalle regole: l'app chiede, e nella domanda propone il suo, come per l'ora.
         date = words.date;
         brake = 'words';
       }
-      // Un'ora diversa da quella letta dalle regole: l'app chiede, e nella domanda propone la sua (vedi agreedTime).
-      if (words.time && time !== words.time) {
+      // Un'ora diversa da quella letta dalle regole: l'app chiede, e nella domanda propone la sua (vedi agreedTime). Quella
+      // che le regole hanno scelto da «domani mattina» (P-011) non è detta: vale solo se il modello non ne dà una.
+      if (!words.timeSaid) {
+        time = time || words.time;
+      } else if (time !== words.time) {
         time = time ? agreedTime(time, words.time) : words.time;
         brake = 'words';
       }
@@ -436,7 +440,8 @@
     if ('time' in action) next.time = action.time || null;
     // Un'ora diversa da quella letta dalle regole: l'app chiede, e nella domanda propone la sua (vedi agreedTime).
     // Togliere l'ora (time: null) non è un'ora letta in un altro modo: lì la domanda resta quella del modello.
-    const otherTime = Boolean(words && words.time && 'time' in action && next.time !== words.time);
+    // E nemmeno un'ora che le regole hanno scelto da «domani mattina»: lì vale quella del modello.
+    const otherTime = Boolean(words && words.timeSaid && 'time' in action && next.time !== words.time);
     if (otherTime && next.time) {
       const read = sameHalf(next.time, words.time);
       // La stessa ora letta in due modi: vale la lettura delle regole. Un'altra ora del tutto: vale quella delle regole,
