@@ -1229,6 +1229,7 @@
    * solo per l'avviso della versione nuova: se un altro lo copre prima del suo tempo, torna dopo (updateCovered).
    */
   function showToast(message, options = {}) {
+    const text = message.replace(/ · /g, '\u00a0· '); // su due righe, la seconda non comincia con il puntino
     if (toastKind === 'update' && options.kind !== 'update' && els.toast.classList.contains('is-visible')) updateCovered();
     toastKind = options.kind || null;
     hostToast(options.host);
@@ -1239,12 +1240,12 @@
     toastHandler = options.onAction || null;
     els.toastAction.hidden = !action;
     if (action) els.toastAction.textContent = action;
-    if (els.toastText.textContent === message) {
+    if (els.toastText.textContent === text) {
       // Stesso testo di prima: svuota e riscrivi, così il lettore di schermo lo annuncia di nuovo.
       els.toastText.textContent = '';
-      announceTimer = setTimeout(() => { els.toastText.textContent = message; }, 60);
+      announceTimer = setTimeout(() => { els.toastText.textContent = text; }, 60);
     } else {
-      els.toastText.textContent = message;
+      els.toastText.textContent = text;
     }
     els.toast.classList.add('is-visible');
     toastTimer = setTimeout(hideToast, duration);
