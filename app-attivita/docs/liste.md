@@ -21,7 +21,7 @@ Regole pure in `js/lists.js` (`Aura.lists`), con i test in `tests/lists.test.js`
 ## Sulla card
 - **Il cerchio della spunta** ha il colore della lista, e in fondo ai dati ci sono il puntino e il nome. **Il colore da solo non dice mai niente**: il nome c'è sempre, e il lettore dello schermo legge «Lista: Casa».
 - Con la settimana sul computer ([computer.md](computer.md)), le card piccole hanno il puntino e il nome sotto la durata.
-- Un nome lungo va a capo, non si accorcia.
+- Quando i dati riempiono già la riga il nome va su quella sotto, e la card è un po' più alta. Un nome lungo va a capo, non si accorcia.
 
 ## «Le tue liste»
 Dalle Impostazioni, la prima riga: dice quali ci sono («Casa, Lavoro e altre 2»), o a che cosa servono («Per dividere casa, lavoro, studio»).
