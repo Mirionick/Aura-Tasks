@@ -596,7 +596,7 @@ Non realizzato: P-003 lo ha sostituito (vedi «Rapporto con il piano di prima» 
   - oggi ha il bordo;
   - il lettore di schermo legge data e numero.
 - **Minuti di focus**: oggi, questa settimana e in tutto.
-- **Storico delle completate**, raggruppate per giorno di completamento (Oggi, Ieri, poi la data). Spunta, modifica e cestino funzionano come oggi, e c'è «Svuota».
+- **Storico delle completate**, raggruppate per giorno di completamento (Oggi, Ieri, poi la data). Spunta, modifica e cestino funzionano come oggi, e c'è «Svuota». Realizzato con il passo 12.1 di P-012: [completate.md](completate.md).
 - **Frase del giorno**: una frase incoraggiante da un elenco locale, scelta in base al giorno e uguale per tutto il giorno.
 - **Mai sensi di colpa**: a serie interrotta niente "hai perso", ma un invito a ripartire, con l'illustrazione `streak-restart`: "Ogni giorno è buono per ricominciare: completa un'attività e la fiamma si riaccende".
 - In fondo: "I dati restano solo su questo dispositivo" e «Backup dei dati».

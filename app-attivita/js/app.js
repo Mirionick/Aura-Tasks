@@ -22,7 +22,7 @@
 
   const { utils, repeat: RP, steps: ST, note: NT, tasks: T, nlp, phrase: PH, points: P, focus: F, rewards: RW, shop: SH, challenges: C, storage, sync: S, theme,
     reminders: RM, morning: MO, remote: R, motion: M, settings: Settings, focusUI: FocusUI, assistantUI: AssistantUI, avatarUI: AvatarUI, settingsUI: SettingsUI,
-    agendaUI: AgendaUI, motivationUI: MotivationUI, habitsUI: HabitsUI, rewardsUI: RewardsUI, challengesUI: ChallengesUI, shopUI: ShopUI,
+    agendaUI: AgendaUI, motivationUI: MotivationUI, habitsUI: HabitsUI, historyUI: HistoryUI, rewardsUI: RewardsUI, challengesUI: ChallengesUI, shopUI: ShopUI,
     musicUI: MusicUI, swipeUI: SwipeUI, soundUI: SoundUI, claudeUI: ClaudeUI, accountUI: AccountUI, syncUI: SyncUI,
     computerUI: ComputerUI, organizeUI: OrganizeUI, stepsUI: StepsUI, noteUI: NoteUI, searchUI: SearchUI, update: U } = Aura;
 
@@ -52,8 +52,6 @@
     suggestRow: byId('suggest-row'),
     emptyAgendaLink: byId('empty-agenda-link'),
     history: byId('history'),
-    historyCount: byId('history-count'),
-    historyList: byId('history-list'),
     greeting: byId('greeting'),
     today: byId('today-label'),
     statsRow: document.querySelector('.stats--inline'),
@@ -79,7 +77,6 @@
     completed: byId('completed'),
     completedCount: byId('completed-count'),
     completedList: byId('completed-list'),
-    clearCompleted: byId('clear-completed'),
     addButton: byId('add-button'),
     addSheet: byId('add-sheet'),
     addHeading: byId('add-sheet-title'),
@@ -229,6 +226,7 @@
   let stepsToastId = null; // l'attività dell'avviso «Tutti i passi fatti», mentre si vede (vedi syncSteps)
   let motivationCtl = null; // livello, «La tua settimana» e «I tuoi numeri» (js/ui-motivation.js), pronti all'avvio
   let habitsCtl = null;     // «Le tue abitudini», la card in Motivazione (js/ui-habits.js, P-011 passo 11.5), pronta all'avvio
+  let historyCtl = null;    // «Completate», in fondo a Motivazione (js/ui-history.js, P-012 passo 12.1), pronta all'avvio
   let rewardsCtl = null;    // «I tuoi premi» e il foglio del premio (js/ui-rewards.js), pronti all'avvio
   let challengesCtl = null; // «Sfide di oggi», la card in Motivazione (js/ui-challenges.js), pronta all'avvio
   let shopCtl = null;       // «Negozio»: la card e il foglio (js/ui-shop.js), pronti all'avvio
@@ -452,7 +450,7 @@
     if (shopCtl) shopCtl.render(now);
     if (soundCtl) soundCtl.render(); // «Suono» nel focus a tutto schermo: il suono in uso e quelli che hai
     applyLook();
-    renderHistory(completed, now);
+    if (historyCtl) historyCtl.render(completed, now);
     if (organizeCtl) organizeCtl.refresh(); // il foglio «Organizza la giornata», se è aperto, rifà il piano con le attività di adesso
     if (searchCtl) searchCtl.sync(); // e il foglio «Cerca», se è aperto, i risultati
     renderedPassed = T.passedCount(state.tasks, now);
@@ -662,16 +660,6 @@
     els.completed.hidden = completed.length === 0;
     els.completedCount.textContent = completed.length;
     els.completedList.replaceChildren(...completed.map(task => buildTask(task, now)));
-  }
-
-  /**
-   * «Completate» in Motivazione: tutte le completate, dalla più recente, in una sezione chiusa con il numero (si apre con
-   * un tocco, come «Completate oggi» in Focus) e, dentro, «Svuota». Senza completate non c'è.
-   */
-  function renderHistory(completed, now) {
-    els.history.hidden = completed.length === 0;
-    els.historyCount.textContent = completed.length;
-    els.historyList.replaceChildren(...completed.map(task => buildTask(task, now)));
   }
 
   function renderEmpty(isEmpty, completedCount, agendaCount, today) {
@@ -1069,7 +1057,7 @@
     if (!removed.length || !commit(next)) return;
     const message = removed.length === 1
       ? 'Eliminata 1 attività completata'
-      : 'Eliminate ' + removed.length + ' attività completate';
+      : 'Eliminate ' + utils.formatNumber(removed.length) + ' attività completate';
     showToast(message, {
       action: 'Annulla',
       onAction: () => commit(T.restoreMany(state.tasks, removed))
@@ -2875,6 +2863,7 @@
     if (!isVisibleIn(task, activeTab, today)) showTab(T.tabOf(task, today), { animate: false });
     if (activeTab === 'agenda' && agendaCtl) agendaCtl.aimAt(task);
     highlightId = task.id;
+    if (activeTab === 'motivation' && historyCtl) historyCtl.openTo(task.id); // «Completate» si apre sul suo giorno
     render();
     revealTask(task.id);
   }
@@ -3134,17 +3123,17 @@
   els.emptyAgendaLink.addEventListener('click', () => showTab('agenda'));
 
   // «Completate oggi» (Focus) e «Completate» (Motivazione) si aprono e si chiudono morbide: il contenuto entra (o esce)
-  // come un blocco unico e il fondo pagina scivola.
+  // come un blocco unico e il fondo pagina scivola. Le card di «Completate» si costruiscono adesso, prima di entrare.
   [els.completed, els.history].forEach(details => {
     details.querySelector('summary').addEventListener('click', event => {
       event.preventDefault();
       const before = M.snapshot(els.main);
       details.open = !details.open;
+      if (details === els.history && details.open) historyCtl.draw();
       M.play(els.main, before, { enterFrom: 'above', exit: 'up', toCollapsed: false });
     });
   });
 
-  els.clearCompleted.addEventListener('click', onClearCompleted);
   // Dall'Agenda «Nuova attività» propone il giorno scelto nel calendario (mai un giorno passato).
   els.addButton.addEventListener('click', () => openAddSheet(null, null, activeTab === 'agenda' && agendaCtl ? agendaCtl.addPreset() : null));
   els.form.addEventListener('submit', onSubmit);
@@ -3632,6 +3621,21 @@
     getState: () => state,
     isActive: () => activeTab === 'motivation',
     openEdit: openEditSheet
+  });
+  // «Completate» (P-012, passo 12.1): le card si costruiscono solo a sezione aperta, divise per giorno e un pezzo alla volta.
+  historyCtl = HistoryUI.init({
+    buildTask,
+    now: () => new Date(),
+    clear: () => {
+      onClearCompleted();
+      if (els.history.hidden) els.main.focus({ preventScroll: true }); // il pulsante toccato non c'è più: il fuoco resta nella pagina
+    },
+    isSynced: () => Boolean(accountCtl && accountCtl.state().signedIn),
+    moving: change => {
+      const before = M.snapshot(els.main);
+      change();
+      M.play(els.main, before, { enterFrom: 'above', exit: 'up' });
+    }
   });
   // «I tuoi premi»: la card in Motivazione e il foglio del premio. Premi e riscatti passano da commitState().
   rewardsCtl = RewardsUI.init({

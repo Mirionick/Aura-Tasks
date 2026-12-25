@@ -423,6 +423,8 @@ html.is-dragging.is-refused * { cursor: no-drop !important; }
 #tab-motivation > .nums { margin-top: 24px; }
 #tab-motivation > .nums,
 #tab-motivation > .nums ~ * { column-span: all; }
+/* I giorni di «Completate» hanno le card su due colonne: una sola, larga tutta la finestra, sarebbe quasi vuota */
+#history-list .task-list { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 
 /* ---------- Impostazioni ---------- */
 
