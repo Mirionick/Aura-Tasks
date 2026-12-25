@@ -2038,6 +2038,8 @@ button {
   background: var(--surface);
   box-shadow: var(--shadow-card);
 }
+/* Il contenitore del calendario è la colonna di sinistra solo sul computer (css/pc.css): sotto i 1200 px non conta */
+.agenda-left { display: contents; }
 .cal__head { display: flex; align-items: center; gap: 2px; }
 .cal__month {
   flex: 1;
@@ -2145,6 +2147,7 @@ button {
   border-radius: var(--radius);
   color: var(--text-2);
   text-align: center;
+  text-wrap: balance;
 }
 
 /* «Con orario»: l'ora a sinistra e la card a destra; tra due attività gli spazi liberi, oggi la linea dell'ora */
@@ -2164,7 +2167,6 @@ button {
 .sched__free {
   display: flex;
   align-items: center;
-  gap: 6px;
   min-height: var(--tap);
   padding-left: 12px;
   border: 1.5px dashed var(--border-strong);
@@ -2173,7 +2175,21 @@ button {
   font-size: calc(13.5 * var(--px));
   font-weight: 600;
 }
-.sched__free-text { flex: 1; min-width: 0; }
+/* «Libero 12:00–18:30» e la sua durata: su una riga, la durata a destra accanto al «+»; se non ci stanno (schermo stretto,
+   testo grande) la durata va sotto intera, mai «min» da solo */
+.sched__free-text {
+  display: flex;
+  flex: 1;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 0 8px;
+  min-width: 0;
+  padding: 4px 0;
+  font-variant-numeric: tabular-nums;
+}
+.sched__free-hours,
+.sched__free-length { white-space: nowrap; }
+.sched__free-length { color: var(--text-3); }
 .sched__add { color: var(--accent-text); }
 .sched__now {
   align-items: center;
@@ -2185,7 +2201,24 @@ button {
 }
 .sched__line { position: relative; height: 2px; border-radius: 1px; background: var(--danger); }
 .sched__line::before { content: ""; position: absolute; top: -3px; left: -4px; width: 8px; height: 8px; border-radius: 50%; background: var(--danger); }
-/* «Organizza» (P-008, passo 8.1; js/ui-organize.js): accanto a «In giornata» nel giorno scelto e in «La tua giornata», e
+
+/* «Prossimi giorni» (P-012, passo 12.4): la griglia di «Con orario», con il giorno al posto dell'ora. Sopra il primo giorno
+   di un mese che non è quello di oggi, il nome del mese */
+.next-days { display: grid; gap: 14px; }
+.next { display: grid; grid-template-columns: calc(46 * var(--px)) minmax(0, 1fr); gap: 8px; align-items: start; }
+.next__month {
+  grid-column: 1 / -1;
+  margin: 8px 4px 0;
+  color: var(--text-2);
+  font-size: calc(14 * var(--px));
+  font-weight: 700;
+}
+.next__day { display: grid; justify-items: end; margin: 0; padding-top: 11px; line-height: 1.15; }
+.next__name { color: var(--text-2); font-size: calc(12 * var(--px)); font-weight: 700; }
+.next .task__meta { column-gap: 10px; } /* con l'ora, la ripetizione e la durata, l'energia resta sulla stessa riga */
+.next__num { color: var(--text); font-size: calc(20 * var(--px)); font-weight: 800; font-variant-numeric: tabular-nums; }
+
+/* «Organizza» (P-008, passo 8.1; js/ui-organize.js): accanto a «In giornata» nel giorno scelto, in cima a «La tua giornata» e
    nell'intestazione di «Oggi» (o «In ritardo») in Focus. Una pillola piccola, che non cambia l'altezza della riga: i
    margini negativi la fanno contare 14 px, meno del titolo, e la pillola sporge nello spazio sopra e sotto. L'area del
    tocco arriva a 44 × 44 px con ::after, anche per la sola stellina: più in alto che in basso, perché sotto c'è subito la
@@ -2283,6 +2316,10 @@ button {
   font-weight: 800;
 }
 .plan-btn::before { content: ""; position: absolute; inset: -6px 0; }
+/* Con il mouse la card tiene a destra il posto del cestino: la riga di «Metti a…» arriva lo stesso fino in fondo */
+@media (hover: hover) and (pointer: fine) {
+  .task__meta--plan { margin-right: -40px; }
+}
 
 /* «2/5» da toccare (P-009, passo 9.2): apre il foglio «Passi». Sta sopra il pulsante invisibile della card, come «Metti a…»;
    nell'aspetto è la riga di prima con un bordo, che dice che si tocca. L'area del tocco è di 44 × 44 px (::before). */

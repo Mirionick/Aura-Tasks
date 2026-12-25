@@ -2,12 +2,14 @@
  * Aura Tasks — scheda Agenda a calendario (P-003, passo 3.2; vedi docs/tre-modalita.md, «Agenda a calendario»).
  * Il calendario del mese (o della settimana del giorno scelto) con i puntini; sotto, il giorno scelto con «In giornata» e
  * «Con orario» (spazi liberi con il «+», linea dell'ora, sovrapposizioni) e le attività che si ripetono e tornano quel
- * giorno («Torna: …», P-005 passo 5.3), «Prossimi giorni» e «Da pianificare» con «Metti a…».
- * Sul computer, con la finestra larga (P-007, passo 7.1), anche «La tua giornata» accanto alla lista di Focus: il giorno di
- * oggi disegnato allo stesso modo (vedi docs/computer.md). Lì l'Agenda ha anche «Mese | Settimana»: con «Settimana» i sette
- * giorni stanno uno accanto all'altro, e con il mouse le card si portano su un altro giorno o su «Da pianificare» (passo
- * 7.2; il gesto sta in js/ui-drag.js). Con la tastiera, ← e → vanno al giorno (o alla settimana) prima e dopo e T a oggi
- * (passo 7.3: `step()` e `goToday()`, che chiama js/ui-computer.js).
+ * giorno («Torna: …», P-005 passo 5.3), «Prossimi giorni» diviso per giorno (P-012, passo 12.4) e «Da pianificare» con
+ * «Metti a…».
+ * Sul computer, con la finestra larga (P-007, passo 7.1), anche «La tua giornata» accanto alla lista di Focus: le ore di
+ * oggi, disegnate allo stesso modo (vedi docs/computer.md). Lì l'Agenda ha anche «Mese | Settimana»: con «Mese», «Da
+ * pianificare» sta sotto il calendario; con «Settimana» i sette giorni stanno uno accanto all'altro. Con il mouse le card
+ * si portano su un altro giorno o su «Da pianificare» (passo 7.2; il gesto sta in js/ui-drag.js). Con la tastiera, ← e →
+ * vanno al giorno (o alla settimana) prima e dopo e T a oggi (passo 7.3: `step()` e `goToday()`, che chiama
+ * js/ui-computer.js).
  * Tocca la pagina come app.js, che con init() gli passa quello che serve: stato, commit, card, avvisi, foglio «Nuova attività»,
  * preferenze. La logica sta in js/agenda.js; qui solo disegno, gesti e movimenti (Aura.motion, solo transform e opacity).
  */
@@ -70,6 +72,7 @@
     els.cal.hidden = week;
     els.day.hidden = week;
     els.week.hidden = !week;
+    placeUnplanned(ctx.wideLayout() && !week);
     if (week) {
       renderWeek(tasks, now, today, returns);
       els.upcoming.hidden = true;
@@ -79,9 +82,8 @@
       if (els.week.firstChild) els.week.replaceChildren();
       renderCalendar(tasks, today, returns);
       renderDay(tasks, now, today, returns);
-      const plan = A.planDate(view.selected, today);
-      renderList(els.upcoming, els.upcomingInfo, els.upcomingList, A.upcoming(tasks, today, view.selected), now, { showDate: true });
-      renderList(els.unplanned, els.unplannedInfo, els.unplannedList, A.unplanned(tasks), now, { plan, today });
+      renderUpcoming(tasks, now, today);
+      renderUnplanned(tasks, now, today);
     }
     renderSide(tasks, now, today, returns);
     landedId = null;
@@ -153,10 +155,9 @@
 
   /**
    * I blocchi di un giorno: «In giornata» e «Con orario», oppure la frase del giorno libero; sotto, le attività che si
-   * ripetono e tornano quel giorno (`returns`, da A.returnsByDay()). Li usano il giorno scelto dell'Agenda e «La tua
-   * giornata»; `prefix` va davanti alle loro chiavi data-flip. Restituisce { info, blocks, rows }.
+   * ripetono e tornano quel giorno (`returns`, da A.returnsByDay()). Restituisce { info, blocks, rows }.
    */
-  function dayBlocks(tasks, day, now, today, returns, prefix = '') {
+  function dayBlocks(tasks, day, now, today, returns) {
     const info = A.dayTasks(tasks, day, today);
     const blocks = [];
     let rows = [];
@@ -180,19 +181,19 @@
     }
     if (info.timed.length) {
       rows = A.schedule(info.timed, day, now);
-      const list = document.createElement('ol');
-      list.className = 'sched';
-      rows.forEach(row => list.appendChild(scheduleRow(row, now)));
-      blocks.push(group('Con orario', 'timed', list, action));
+      blocks.push(group('Con orario', 'timed', scheduleList(rows, now), action));
     }
     const back = returns[day] || [];
     if (back.length) blocks.push(returnBlock(back));
-    if (prefix) {
-      blocks.forEach(block => [block].concat(Array.from(block.querySelectorAll('[data-flip]'))).forEach(el => {
-        if (el.dataset.flip) el.dataset.flip = prefix + el.dataset.flip;
-      }));
-    }
     return { info, blocks, rows };
+  }
+
+  /** Le righe di A.schedule(), in un elenco. */
+  function scheduleList(rows, now) {
+    const list = document.createElement('ol');
+    list.className = 'sched';
+    rows.forEach(row => list.appendChild(scheduleRow(row, now)));
+    return list;
   }
 
   /** Il giorno scelto: titolo, numeri e i blocchi del giorno (dayBlocks). */
@@ -208,9 +209,9 @@
   }
 
   /**
-   * «La tua giornata» (P-007, passo 7.1): sul computer, accanto alla lista di Focus, il giorno di oggi con gli stessi
-   * blocchi del giorno dell'Agenda, qualunque giorno sia scelto nel calendario. Si disegna solo con la disposizione larga
-   * (`ctx.isWide()`); altrimenti resta nascosta e vuota, e non costa niente.
+   * «La tua giornata» (P-007, passo 7.1): sul computer, accanto alla lista di Focus, le ore di oggi, qualunque giorno sia
+   * scelto nel calendario. Si disegna solo con la disposizione larga (`ctx.isWide()`); altrimenti resta nascosta e vuota, e
+   * non costa niente.
    */
   function renderSide(tasks, now, today, returns) {
     const on = ctx.isWide();
@@ -222,12 +223,65 @@
       return;
     }
     const spot = focusSpot(els.sideBody);
-    const { info, blocks, rows } = dayBlocks(tasks, today, now, today, returns, SIDE);
-    els.sideInfo.textContent = A.dayInfo(info);
+    const { info, blocks, rows } = sideBlocks(tasks, now, today, returns);
+    els.sideInfo.textContent = A.timedInfo(info);
     els.sideBody.replaceChildren(...blocks);
     shownSide = scheduleKey(rows);
     sideDay = today;
     restoreFocus(els.sideBody, spot);
+  }
+
+  /**
+   * I blocchi di «La tua giornata» (P-012, passo 12.4). Le attività di oggi senza ora sono già nella lista accanto: qui
+   * stanno in una riga sola, con «Organizza», così le ore cominciano subito sotto. Poi le righe di «Con orario» (o una
+   * frase, se niente ha un'ora) e le attività che si ripetono e tornano oggi.
+   */
+  function sideBlocks(tasks, now, today, returns) {
+    const info = A.dayTasks(tasks, today, today);
+    const blocks = [];
+    let rows = [];
+    const action = ctx.organizeButton(today, now, { inHeader: false });
+    const loose = A.looseText(info, Boolean(action));
+    if (loose) blocks.push(looseRow(loose, action));
+    if (info.timed.length) {
+      rows = A.schedule(info.timed, today, now);
+      const list = scheduleList(rows, now);
+      list.classList.add('day__block');
+      list.dataset.flip = 'day:timed';
+      list.setAttribute('aria-label', 'Con orario');
+      blocks.push(list);
+    } else {
+      const empty = document.createElement('p');
+      empty.className = 'day__block day__empty';
+      empty.dataset.flip = 'day:empty';
+      empty.textContent = A.noHoursText(info.untimed.length > 0, Boolean(action), today);
+      blocks.push(empty);
+    }
+    const back = returns[today] || [];
+    if (back.length) blocks.push(returnBlock(back));
+    blocks.forEach(block => [block].concat(Array.from(block.querySelectorAll('[data-flip]'))).forEach(el => {
+      if (el.dataset.flip) el.dataset.flip = SIDE + el.dataset.flip;
+    }));
+    return { info, blocks, rows };
+  }
+
+  /** La riga delle attività senza ora: quante sono, quanto durano, dove stanno e, se può metterle in fila, «Organizza». */
+  function looseRow({ title, text }, action) {
+    const row = document.createElement('div');
+    row.className = 'day__block day__loose';
+    row.dataset.flip = 'day:loose';
+    const words = document.createElement('p');
+    words.className = 'day__loose-words';
+    const name = document.createElement('span');
+    name.className = 'day__loose-title';
+    name.textContent = title;
+    const more = document.createElement('span');
+    more.className = 'day__loose-text';
+    more.textContent = text;
+    words.append(name, ' ', more);
+    row.appendChild(words);
+    if (action) row.appendChild(action);
+    return row;
   }
 
   /**
@@ -391,7 +445,7 @@
     els.unplanned.classList.add('is-week');
     els.unplanned.hidden = false;
     els.wkHint.hidden = false;
-    els.unplannedInfo.textContent = list.length ? list.length + ' attività · ' + utils.formatDuration(T.totalMinutes(list)) : '';
+    els.unplannedInfo.textContent = countText(list);
     const spot = focusSpot(els.unplannedList);
     if (list.length) els.unplannedList.replaceChildren(...list.map(task => weekItem(task, now)));
     else {
@@ -502,16 +556,31 @@
       li.dataset.flip = 'free:' + row.to; // la fine resta uguale mentre passa il tempo: fuoco e movimento ritrovano la riga
       const box = document.createElement('div');
       box.className = 'sched__free';
+      // Il lettore di schermo legge la frase intera; si vedono «Libero 12:00–18:30» e la durata, che vanno a capo solo tra
+      // l'uno e l'altra (e dopo «Libero», su uno schermo stretto con il testo grande)
+      const spoken = document.createElement('span');
+      spoken.className = 'sr-only';
+      spoken.textContent = A.freeLabel(row.from, row.to);
+      const parts = A.freeParts(row.from, row.to);
       const text = document.createElement('span');
       text.className = 'sched__free-text';
-      text.textContent = A.freeLabel(row.from, row.to);
+      text.setAttribute('aria-hidden', 'true');
+      const hours = document.createElement('span');
+      const range = document.createElement('span');
+      range.className = 'sched__free-hours';
+      range.textContent = parts.hours;
+      hours.append('Libero ', range);
+      const length = document.createElement('span');
+      length.className = 'sched__free-length';
+      length.textContent = parts.length;
+      text.append(hours, length);
       const add = document.createElement('button');
       add.type = 'button';
       add.className = 'icon-btn sched__add';
       add.dataset.addTime = from;
       add.setAttribute('aria-label', 'Aggiungi un\'attività alle ' + from);
       add.appendChild(icon('i-plus'));
-      box.append(text, add);
+      box.append(spoken, text, add);
       li.append(time, box);
       return li;
     }
@@ -542,19 +611,102 @@
     return li;
   }
 
-  /** «Prossimi giorni» e «Da pianificare»: nascoste se vuote. `plan`: il giorno di «Metti a…» (null: niente pulsante). */
-  function renderList(section, info, list, tasks, now, { showDate = false, plan = null, today = null } = {}) {
-    if (section === els.unplanned) {
-      section.classList.remove('is-week');
-      els.wkHint.hidden = true;
+  /** I numeri accanto al titolo di un elenco: "5 attività · 2 h 20 min"; di un elenco vuoto, niente. */
+  const countText = list => (list.length ? list.length + ' attività · ' + utils.formatDuration(T.totalMinutes(list)) : '');
+
+  /** «Prossimi giorni»: un blocco per giorno, con il giorno a sinistra e le sue card a destra. Nascosta se vuota. */
+  function renderUpcoming(tasks, now, today) {
+    const list = A.upcoming(tasks, today, view.selected);
+    els.upcoming.hidden = !list.length;
+    els.upcomingInfo.textContent = countText(list);
+    els.upcomingList.replaceChildren(...A.upcomingDays(list, today).map(day => nextDay(day, now, today)));
+  }
+
+  /**
+   * Un giorno di «Prossimi giorni» (P-012, passo 12.4), come una riga di «Con orario» con il giorno al posto dell'ora:
+   * «Sab» e «19» a sinistra, le card a destra, che non ripetono la data. Sopra, se lì comincia un altro mese, il suo nome.
+   * Il lettore di schermo sente un titolo con il giorno intero, mese compreso: «Sabato 19 dicembre».
+   */
+  function nextDay({ date, tasks, month }, now, today) {
+    const block = document.createElement('div');
+    block.className = 'next';
+    block.dataset.flip = 'next:' + date;
+    if (month) {
+      const name = document.createElement('p');
+      name.className = 'next__month';
+      name.setAttribute('aria-hidden', 'true');
+      name.textContent = A.monthTitle(month);
+      block.appendChild(name);
     }
-    section.hidden = tasks.length === 0;
-    info.textContent = tasks.length ? tasks.length + ' attività · ' + utils.formatDuration(T.totalMinutes(tasks)) : '';
-    list.replaceChildren(...tasks.map(task => {
-      const card = ctx.buildTask(task, now, { showDate });
-      if (plan) card.querySelector('.task__meta').appendChild(planButton(task, plan, today));
+    const head = document.createElement('h3');
+    head.className = 'next__day';
+    const spoken = document.createElement('span');
+    spoken.className = 'sr-only';
+    spoken.textContent = A.dayTitle(date, today);
+    const name = document.createElement('span');
+    name.className = 'next__name';
+    name.setAttribute('aria-hidden', 'true');
+    name.textContent = A.nextName(date, today);
+    const number = document.createElement('span');
+    number.className = 'next__num';
+    number.setAttribute('aria-hidden', 'true');
+    number.textContent = Number(date.slice(8));
+    head.append(spoken, name, number);
+    const list = document.createElement('ul');
+    list.className = 'task-list';
+    tasks.forEach(task => list.appendChild(ctx.buildTask(task, now)));
+    block.append(head, list);
+    return block;
+  }
+
+  /**
+   * «Da pianificare» sta in fondo alla scheda; sul computer con il mese (`under`) sta sotto il calendario, dove lo spazio
+   * era vuoto (P-012, passo 12.4): da lì una card si porta su un giorno in un attimo. Si sposta l'elemento, non solo il suo
+   * aspetto: così Tab e il lettore di schermo seguono l'ordine che si vede.
+   */
+  function placeUnplanned(under) {
+    const home = under ? els.left : els.tab;
+    if (els.unplanned.parentElement !== home) home.appendChild(els.unplanned);
+  }
+
+  /**
+   * «Da pianificare», con «Metti a…» se il giorno scelto non è passato. Nascosta se vuota; ma sul computer si vede sempre,
+   * come con la settimana, perché ci si può lasciare una card per toglierle il giorno.
+   */
+  function renderUnplanned(tasks, now, today) {
+    const list = A.unplanned(tasks);
+    const plan = A.planDate(view.selected, today);
+    els.unplanned.classList.remove('is-week');
+    els.wkHint.hidden = true;
+    els.unplanned.hidden = !list.length && !ctx.wideLayout();
+    els.unplannedInfo.textContent = countText(list);
+    if (!list.length) {
+      els.unplannedList.replaceChildren(...(els.unplanned.hidden ? [] : [unplannedEmpty()]));
+      return;
+    }
+    els.unplannedList.replaceChildren(...list.map(task => {
+      const card = ctx.buildTask(task, now);
+      if (plan) {
+        const meta = card.querySelector('.task__meta');
+        meta.classList.add('task__meta--plan');
+        meta.appendChild(planButton(task, plan, today));
+      }
       return card;
     }));
+  }
+
+  /** «Da pianificare» vuota, sul computer con il mese: lo dice e, dove c'è un mouse (css/pc.css), dice che cosa ci si fa. */
+  function unplannedEmpty() {
+    const empty = document.createElement('li');
+    empty.className = 'day__empty unplanned-empty';
+    empty.dataset.flip = 'unplanned:empty';
+    const text = document.createElement('span');
+    text.textContent = 'Nessuna attività senza giorno.';
+    const tip = document.createElement('span');
+    tip.className = 'unplanned-empty__tip';
+    tip.textContent = 'Trascinane una qui per toglierle il giorno.';
+    empty.append(text, ' ', tip);
+    return empty;
   }
 
   function planButton(task, date, today) {
@@ -712,7 +864,7 @@
     ctx.setPrefs({ agendaWideView: mode });
     render(new Date());
     if (!ctx.isActive() || !M.canAnimate()) return;
-    (weekOn() ? [els.week, els.unplanned] : [els.cal, els.day]).forEach(el => { if (!el.hidden) M.slideIn(el, 0); });
+    (weekOn() ? [els.week, els.unplanned] : [els.cal, els.day, els.unplanned]).forEach(el => { if (!el.hidden) M.slideIn(el, 0); });
   }
 
   /**
@@ -866,6 +1018,7 @@
     Object.assign(els, {
       main: byId('main'),
       tab: byId('tab-agenda'),
+      left: byId('agenda-left'),
       cal: byId('cal'),
       month: byId('cal-month'),
       today: byId('cal-today'),

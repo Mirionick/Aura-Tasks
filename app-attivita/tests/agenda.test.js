@@ -304,6 +304,43 @@
     assertEqual(A.unplanned(tasks).map(t => t.id), [u1.id, u2.id]);
   });
 
+  test('agenda.upcomingDays: un gruppo per giorno, nello stesso ordine, e il nome del mese dove ne comincia uno nuovo (P-012)', () => {
+    const on = (date, time = null) => make({ date, time });
+    const groups = list => A.upcomingDays(list, TODAY).map(day => [day.date, day.tasks.map(t => t.id), day.month]);
+    const [a, b, c, d, e, f, g] = [on('2026-11-20', '08:00'), on('2026-11-20'), on('2026-11-30'), on('2026-12-01'), on('2026-12-31'), on('2027-01-01'), on('2027-12-01')];
+    const list = A.upcoming([g, f, e, d, c, b, a], TODAY, TODAY);
+    assertEqual(groups(list), [
+      ['2026-11-20', [a.id, b.id], null],
+      ['2026-11-30', [c.id], null],
+      ['2026-12-01', [d.id], '2026-12'],
+      ['2026-12-31', [e.id], null],
+      ['2027-01-01', [f.id], '2027-01'],
+      ['2027-12-01', [g.id], '2027-12']
+    ], 'nel mese di oggi niente nome; poi solo al primo giorno di ogni mese');
+    assertEqual(list.map(t => t.id), [a, b, c, d, e, f, g].map(t => t.id), 'l\'elenco ricevuto non cambia');
+    assertEqual(groups([]), []);
+    // Lo stesso mese di un altro anno è un altro mese
+    assertEqual(groups([on('2027-11-19')]).map(day => day[2]), ['2027-11']);
+    assertEqual([A.nextName('2026-11-20', TODAY), A.nextName('2026-11-21', TODAY), A.nextName('2027-01-05', TODAY)], ['Domani', 'Sab', 'Mar']);
+    assertEqual(A.nextName('2027-01-01', '2026-12-31'), 'Domani', 'anche a cavallo dell\'anno');
+  });
+
+  test('agenda: le frasi di «La tua giornata», dove le attività senza ora stanno in una riga (P-012)', () => {
+    const day = tasks => A.dayTasks(tasks, TODAY, TODAY);
+    const timed = [make({ date: TODAY, time: '09:00', duration: 60 }), make({ date: TODAY, time: '18:30', duration: 95 })];
+    const loose = [make({ date: TODAY, duration: 90 }), make({ date: TODAY, duration: 45 })];
+    assertEqual(A.timedInfo(day(timed.concat(loose))), '2 con l\'ora · 2 h 35 min');
+    assertEqual(A.timedInfo(day(loose)), '', 'niente con l\'ora, niente numeri');
+    assertEqual(A.looseText(day(timed.concat(loose))), { title: '2 attività senza ora', text: '2 h 15 min · qui accanto' });
+    assertEqual(A.looseText(day(loose.slice(1)), true), { title: '1 attività senza ora', text: '45 min · qui accanto' }, 'quelle di oggi vengono prima di quelle in ritardo');
+    assertEqual(A.looseText(day(timed)), null, 'tutte con l\'ora: nessuna riga');
+    assertEqual(A.looseText(day(timed), true), { title: 'Qualcosa è in ritardo', text: 'Con «Organizza» trova posto oggi' });
+    assertEqual(A.noHoursText(false, false, TODAY), A.emptyText(TODAY, TODAY), 'giornata libera');
+    assertEqual(A.noHoursText(false, true, TODAY), A.emptyText(TODAY, TODAY), 'libera anche se qualcosa è in ritardo');
+    assertEqual(A.noHoursText(true, true, TODAY), 'Niente ha ancora un\'ora. Con «Organizza» Aura mette le attività in fila negli orari liberi.');
+    assertEqual(A.noHoursText(true, false, TODAY), 'Oggi niente ha un\'ora precisa: decidi tu quando.');
+  });
+
   test('agenda.isInAgenda e planDate: che cosa si vede nell\'Agenda, e mai un giorno passato per «Metti a…»', () => {
     const doneAt = new Date(2026, 10, 17, 18, 0).getTime();
     assert(A.isInAgenda(make({ date: null }), TODAY, TODAY), 'senza giorno: «Da pianificare»');
@@ -334,6 +371,8 @@
     assertEqual(A.dayInfo({ openCount: 0, openMinutes: 0, doneCount: 1 }), '1 completata');
     assertEqual(A.dayInfo({ openCount: 0, openMinutes: 0, doneCount: 0 }), '');
     assertEqual(A.freeLabel(570, 690), 'Libero dalle 09:30 alle 11:30 · 2 h');
+    assertEqual(A.freeParts(570, 690), { hours: '09:30–11:30', length: '2 h' });
+    assertEqual(A.freeParts(720, 1110), { hours: '12:00–18:30', length: '6 h 30 min' }, 'due pezzi corti, per una riga sola');
     assertEqual(A.emptyText(TODAY, TODAY), 'Giornata libera. Con «Nuova attività» aggiungi qualcosa per oggi.');
     assertEqual(A.emptyText('2026-11-21', TODAY), 'Giornata libera. Con «Nuova attività» aggiungi qualcosa per sabato 21 novembre.');
     assertEqual(A.emptyText('2026-11-18', TODAY), 'Nessuna attività in questo giorno.');

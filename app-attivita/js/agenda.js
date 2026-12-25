@@ -260,6 +260,27 @@
     return tasks.filter(task => !task.done && task.date && task.date > today && task.date !== selected).sort(T.compareByDate);
   }
 
+  /**
+   * «Prossimi giorni» diviso per giorno (P-012, passo 12.4), da upcoming(), che è già in ordine: [{ date, tasks, month }].
+   * `month` ('YYYY-MM') è il mese da scrivere sopra il giorno, quando lì ne comincia uno che non è quello di oggi: dentro lo
+   * stesso mese bastano il nome e il numero del giorno. Negli altri giorni è null.
+   */
+  function upcomingDays(list, today) {
+    const days = [];
+    let month = monthOf(today);
+    list.forEach(task => {
+      const last = days[days.length - 1];
+      if (last && last.date === task.date) {
+        last.tasks.push(task);
+        return;
+      }
+      const its = monthOf(task.date);
+      days.push({ date: task.date, tasks: [task], month: its === month ? null : its });
+      month = its;
+    });
+    return days;
+  }
+
   /** «Da pianificare»: le attività da fare senza giorno, in ordine di creazione. */
   function unplanned(tasks) {
     return tasks.filter(task => !task.done && !task.date).sort(T.compareByCreation);
@@ -438,9 +459,44 @@
       '. Apri quella da fare';
   }
 
-  /** "Libero dalle 09:30 alle 11:30 · 2 h". */
+  /** Uno spazio libero, per il lettore di schermo: "Libero dalle 09:30 alle 11:30 · 2 h". */
   function freeLabel(from, to) {
     return 'Libero dalle ' + formatMinutes(from) + ' alle ' + formatMinutes(to) + ' · ' + utils.formatDuration(to - from);
+  }
+
+  /** Lo stesso, da vedere: due pezzi corti, "09:30–11:30" (dopo «Libero») e "2 h", che stanno su una riga anche sul telefono. */
+  function freeParts(from, to) {
+    return { hours: formatMinutes(from) + '–' + formatMinutes(to), length: utils.formatDuration(to - from) };
+  }
+
+  /** Accanto a «La tua giornata», da dayTasks(): "4 con l'ora · 2 h 35 min"; senza attività con l'ora, niente. */
+  function timedInfo(day) {
+    const open = day.timed.filter(task => !task.done);
+    return open.length ? open.length + ' con l\'ora · ' + utils.formatDuration(T.totalMinutes(open)) : '';
+  }
+
+  /**
+   * Le attività di oggi senza ora, in cima a «La tua giornata» (P-012, passo 12.4): lì sono una riga sola, perché le card
+   * sono già nella lista accanto. { title: "5 attività senza ora", text: "3 h 40 min · qui accanto" }. Senza
+   * nessuna, ma con attività in ritardo che «Organizza» può mettere in fila oggi (`late`), dice quello; altrimenti null.
+   */
+  function looseText(day, late = false) {
+    const open = day.untimed.filter(task => !task.done);
+    if (open.length) {
+      return { title: open.length + ' attività senza ora', text: utils.formatDuration(T.totalMinutes(open)) + ' · qui accanto' };
+    }
+    return late ? { title: 'Qualcosa è in ritardo', text: 'Con «Organizza» trova posto oggi' } : null;
+  }
+
+  /**
+   * Al posto delle ore, in «La tua giornata», quando niente di oggi ne ha una: `loose` dice se ci sono attività senza ora,
+   * `canOrganize` se «Organizza» può metterne in fila qualcuna. Senza attività, la frase della giornata libera.
+   */
+  function noHoursText(loose, canOrganize, today) {
+    if (!loose) return emptyText(today, today);
+    return canOrganize
+      ? 'Niente ha ancora un\'ora. Con «Organizza» Aura mette le attività in fila negli orari liberi.'
+      : 'Oggi niente ha un\'ora precisa: decidi tu quando.';
   }
 
   /**
@@ -461,6 +517,11 @@
   /** Il nome breve del giorno, in cima alla sua colonna: "Gio". */
   function weekdayName(day) {
     return utils.capitalize(weekdayShort.format(utils.parseISODate(day)).replace('.', ''));
+  }
+
+  /** Il nome sopra il numero, accanto alle attività di «Prossimi giorni»: "Domani", poi "Sab", "Dom"… */
+  function nextName(day, today) {
+    return utils.daysBetween(today, day) === 1 ? 'Domani' : weekdayName(day);
   }
 
   /** Il giorno di una colonna per il lettore di schermo: "Giovedì 10 dicembre, oggi" (", domani", ", ieri"). */
@@ -544,6 +605,7 @@
     formatMinutes,
     schedule,
     upcoming,
+    upcomingDays,
     unplanned,
     planDate,
     isInAgenda,
@@ -557,6 +619,10 @@
     returnText,
     returnSpoken,
     freeLabel,
+    freeParts,
+    timedInfo,
+    looseText,
+    noHoursText,
     weekColumns,
     weekPreset,
     isInWeek,
@@ -566,6 +632,7 @@
     moveTask,
     weekTitle,
     weekdayName,
+    nextName,
     columnLabel,
     columnInfo,
     addLabel,
