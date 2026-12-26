@@ -130,6 +130,7 @@
     els.next.setAttribute('aria-label', week ? 'Settimana dopo' : 'Mese dopo');
   }
 
+  /** Un giorno del calendario, con i suoi puntini; serve anche al calendario di «Altro giorno» (js/ui-catchup.js). */
   function dayButton(cell, today, list) {
     const button = document.createElement('button');
     button.type = 'button';
@@ -1196,5 +1197,5 @@
     return { render, tick, isVisible, addPreset, refreshSide, isDragging: () => dragCtl.active(), step, goToday, weekCardOf, aimAt };
   }
 
-  Aura.agendaUI = { init };
+  Aura.agendaUI = { init, dayButton, blankCell };
 })(window.Aura = window.Aura || {});

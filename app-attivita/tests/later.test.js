@@ -6,16 +6,16 @@
   'use strict';
 
   const { test, assert, assertEqual } = window.AuraTest;
-  const { utils, tasks: T, later: L } = window.Aura;
+  const { utils, steps: ST, note: NT, tasks: T, later: L } = window.Aura;
 
   const TODAY = '2026-12-17'; // giovedì
   const NOW = utils.parseISODate(TODAY).getTime() + 10 * 3600 * 1000;
 
-  /** Un'attività intera, come la fa «Nuova attività». */
-  function make(fields = {}) {
+  /** Un'attività intera, come la fa «Nuova attività», con i passi e la nota. */
+  function make({ steps = null, note = null, ...fields } = {}) {
     const { value, errors } = T.validateInput({ title: 'Prova', duration: 30, energy: 'medium', date: null, time: null, ...fields });
     assertEqual(errors, {}, 'attività di prova valida');
-    return T.createTask(value, NOW);
+    return NT.withNote(ST.withSteps(T.createTask(value, NOW), steps), note);
   }
 
   const on = date => ({ title: 'Prova', date });
@@ -51,7 +51,7 @@
   });
 
   test('later.postpone: cambia solo il giorno; il resto dell\'attività e le altre restano com\'erano', () => {
-    const steps = [{ text: 'Chiamare', done: true }, { text: 'Scrivere', done: false }];
+    const steps = [{ id: 'p1', title: 'Chiamare', done: true }, { id: 'p2', title: 'Scrivere', done: false }];
     const task = { ...make({ date: TODAY, time: '15:00', duration: 45, energy: 'high', alerts: 2, lead: 60, steps, note: 'Portare i documenti' }), list: 'l-casa' };
     const other = make({ title: 'Altra', date: TODAY });
     const { tasks, previous, changed, date } = L.postpone([other, task], task.id, TODAY);
@@ -92,7 +92,7 @@
 
   test('later.undo: tutto come prima, anche senza giorno o in ritardo', () => {
     const cases = [
-      make({ date: TODAY, time: '15:00', lead: 60, alerts: 3, note: 'Nota', steps: [{ text: 'Uno', done: false }, { text: 'Due', done: true }] }),
+      make({ date: TODAY, time: '15:00', lead: 60, alerts: 3, note: 'Nota', steps: [{ id: 'p1', title: 'Uno', done: false }, { id: 'p2', title: 'Due', done: true }] }),
       { ...make({ date: TODAY }), date: '2026-12-10' },
       make(),
       make({ date: TODAY, time: '18:00', repeat: { every: 'day' } })

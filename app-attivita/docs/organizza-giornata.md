@@ -7,7 +7,7 @@ Regole pure in `js/organize.js` (`Aura.organize`), con i test in `tests/organize
 ## Dove si tocca «Organizza»
 Un pulsante piccolo, con la stellina e la scritta «Organizza», che c'è solo quando nel giorno c'è qualcosa da mettere in fila (`button()` restituisce `null` altrimenti):
 - nell'Agenda, accanto a «In giornata», nel giorno scelto, se è oggi o un giorno che viene; mai in un giorno passato. Oggi, quando da mettere in fila ci sono solo attività in ritardo (nessuna attività di oggi senza ora), accanto a «Con orario» o, nel giorno libero, sopra la sua frase, con il titolo «In giornata»;
-- in Focus, nell'intestazione di «Oggi», o di «In ritardo» quando «Oggi» non c'è (`addOrganizeButton()` in `app.js`);
+- in Focus, nell'intestazione di «Oggi», o di «In ritardo» quando «Oggi» non c'è (`addOrganizeButton()` in `app.js`; accanto a «Sistemale» è solo la stellina, vedi [in-pari.md](in-pari.md)). Si apre anche da «Sei in pari», alla fine di «Rimettiamoci in pari»;
 - sul computer, nella riga in cima a «La tua giornata» («5 attività senza ora · 3 h 40 min · qui accanto»; vedi [computer.md](computer.md)), subito sopra le ore dove le attività andranno. Lì basta quello: con la finestra larga il pulsante nell'intestazione della lista è nascosto, e torna sotto i 1200 px (P-012, passo 12.4).
 
 Con una lista scelta ([liste.md](liste.md), «Una lista alla volta») mette in fila lo stesso tutta la giornata, perché una giornata è una sola. Nell'Agenda non c'è nei giorni in cui quella lista non ha niente.
