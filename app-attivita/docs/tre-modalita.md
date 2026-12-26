@@ -483,7 +483,7 @@ Cosa è cambiato durante il ripasso:
   - **Non contare mai i "tick"** di `setInterval`: su iOS i timer si fermano in background e col blocco schermo. Al ritorno (`visibilitychange`) si ricalcola, e ricaricando la pagina il focus riprende.
   - La logica pura sta in `js/focus.js` ed è testabile passando `now`.
 - **Aggiornamento**: un intervallo di 250 ms, solo mentre la pagina è visibile. L'anello cambia `stroke-dashoffset` a scatti, senza transizioni.
-- **Schermo acceso**, mentre il tempo conta o conta una pausa scelta: `navigator.wakeLock.request('screen')` dove supportato. Va richiesto di nuovo dopo `visibilitychange`, ed è facoltativo: senza, si continua lo stesso.
+- **Schermo acceso**, mentre il tempo conta o conta una pausa scelta: `navigator.wakeLock.request('screen')` dove supportato. Va richiesto di nuovo dopo `visibilitychange`, ed è facoltativo: senza, si continua lo stesso. Dal passo 16.4 di P-016 lo tiene `js/awake.js`, perché serve anche mentre si spunta la spesa ([le-solite.md](le-solite.md)): si spegne quando non lo vuole più nessuno dei due.
 - **Fine del tempo**
   - Suono breve con Web Audio, generato (nessun file). L'`AudioContext` va sbloccato al tocco su "Inizia focus", altrimenti iOS lo blocca. Si crea un attimo prima, quando il dito tocca il pulsante (`pointerdown`), perché crearlo costa tempo.
   - Riaprendo Aura con un focus in corso l'audio non è sbloccato: lo sblocca il primo tocco nel foglio.

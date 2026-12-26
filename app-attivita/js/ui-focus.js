@@ -9,7 +9,7 @@
 (function (Aura) {
   'use strict';
 
-  const { utils, lists: L, tasks: T, steps: ST, suggest: SG, focus: F, challenges: C, storage, motion: M } = Aura;
+  const { utils, lists: L, tasks: T, steps: ST, suggest: SG, focus: F, challenges: C, storage, motion: M, awake } = Aura;
 
   const byId = id => document.getElementById(id);
   const PAUSE = 'Una pausa ☕?'; // niente da proporre
@@ -321,8 +321,6 @@
 
   let session = null;   // focus in corso (Aura.focus): { taskId, startedAt, durationMs, pausedAt, pausedTotalMs… }
   let ticker = null;
-  let wakeLock = null;
-  let wakeRequest = null;
   let audio = null;
   let ended = false;    // la fine del tempo è già stata segnalata (suono, vibrazione)
   let rested = false;   // e così la fine della pausa scelta (P-013, passo 13.4)
@@ -522,11 +520,11 @@
     const running = phase === 'run';
     if (running || phase === 'break') {
       if (!ticker) ticker = setInterval(tick, TICK_MS);
-      requestWakeLock();
+      awake.keep('focus');
     } else {
       clearInterval(ticker);
       ticker = null;
-      releaseWakeLock();
+      awake.drop('focus');
     }
     const breathe = running && M.canAnimate() && breathFits !== false;
     els.focusSheet.classList.toggle('is-breathing', breathe);
@@ -756,29 +754,7 @@
     openFocusSheet();
   }
 
-  /* ---------- Schermo acceso e suono di fine ---------- */
-
-  function requestWakeLock() {
-    if (wakeLock || wakeRequest || !('wakeLock' in navigator) || document.hidden) return;
-    wakeRequest = navigator.wakeLock.request('screen').then(lock => {
-      wakeRequest = null;
-      // Nel frattempo il focus si è fermato: lo schermo non serve più acceso.
-      if (!ticker) {
-        lock.release().catch(() => {});
-        return;
-      }
-      wakeLock = lock;
-      lock.addEventListener('release', () => { if (wakeLock === lock) wakeLock = null; });
-    }, () => {
-      wakeRequest = null; // non permesso (per esempio a batteria scarica): si continua lo stesso
-    });
-  }
-
-  function releaseWakeLock() {
-    const lock = wakeLock;
-    wakeLock = null;
-    if (lock) lock.release().catch(() => {});
-  }
+  /* ---------- Suono di fine ---------- */
 
   /**
    * Crea l'audio appena il dito tocca un pulsante che avvia il focus (pointerdown), prima del tocco vero e proprio.

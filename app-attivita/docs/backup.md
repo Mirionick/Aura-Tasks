@@ -2,7 +2,7 @@
 
 **Foglio "Backup dei dati"**: si apre dal link in fondo alla scheda Motivazione, oppure dalla riga «Backup dei dati» delle Impostazioni, che dice quante attività e quanti punti ci sono, e quante liste, cose da spuntare, premi e acquisti del negozio se ce ne sono (vedi [impostazioni.md](impostazioni.md)). Riparte sempre dallo stato normale, che ha tre riquadri.
 - **Esporta**: "Esporta il backup", con due note.
-  - Il file contiene le attività, con le note e le liste, e le cose da spuntare, **in chiaro**: chi lo apre può leggerle, quindi va tenuto in un posto proprio.
+  - Il file contiene le attività, con le note e le liste, e le cose da spuntare, con le ultime volte in cui sono state spuntate, **in chiaro**: chi lo apre può leggerle, quindi va tenuto in un posto proprio.
   - Nel file non ci sono il codice segreto di Siri né le impostazioni dei promemoria.
 - **Importa**: "Scegli un file di backup". Solo su iPhone compare una nota con «Scegli file» e gli archivi separati di Safari e dell'app installata: il backup serve anche a spostare i dati tra i due.
 - **Ripristina**: visibile **finché esiste** `aura-tasks:before-import`, con "Copia salvata: Oggi alle 10:30".

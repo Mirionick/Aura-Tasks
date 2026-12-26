@@ -2,7 +2,7 @@
 
 Passo 16.1 di [P-016](../../docs/proposte/P-016.md). Dieci cose da comprare, nella lista «Spesa», prima erano dieci attività da 30 minuti: cinque per schermata, cinque ore in più in cima a Focus, «Latte» tra le proposte di «Cosa faccio adesso?». Adesso **una lista può essere «Da spuntare»**: si scrivono i nomi, anche tutti insieme, e al supermercato un tocco li spunta.
 
-La spesa si divide anche per reparto, da sola ([reparti.md](reparti.md), passo 16.2), e si dice a parole, anche a Siri ([a-parole.md](a-parole.md), passo 16.3).
+La spesa si divide anche per reparto, da sola ([reparti.md](reparti.md), passo 16.2), si dice a parole, anche a Siri ([a-parole.md](a-parole.md), passo 16.3), e le cose che tornano sempre si rimettono con un tocco ([le-solite.md](le-solite.md), passo 16.4).
 
 Per chi non ne ha Aura è quella di prima, con un interruttore in più nel foglio della lista ([liste.md](liste.md)).
 
@@ -28,12 +28,13 @@ Scelta la lista in Focus, in cima c'è un campo: «Aggiungi: latte, pane, uova»
 - **Un tocco sbagliato si rimedia con un altro tocco**, sia subito sia dopo, tra le «Spuntate»: la cosa torna dov'era.
 - **Spuntate** sta in fondo alla lista, con quante sono, e si chiude con un tocco. Sotto ci sono **«Rimettile tutte»**, per la valigia della prossima volta, e **«Togli le spuntate»**, tutte e due con «Annulla».
 - **Spuntate tutte**, la lista lo dice: «Hai spuntato tutto 🎉».
+- **Intanto lo schermo resta acceso**, dove il telefono lo permette, fino a cinque minuti dopo l'ultima ([le-solite.md](le-solite.md)).
 
 ## Cambiarne una
-I tre puntini aprono un foglio piccolo: il nome, il reparto se la lista è divisa così, una nota («quello senza lattosio», anche con un link) e la lista. «Elimina» la toglie, con «Annulla». Spostata in una lista che non si spunta, diventa un'attività senza un giorno, e il foglio lo dice prima.
+I tre puntini aprono un foglio piccolo: il nome, il reparto se la lista è divisa così, una nota («quello senza lattosio», anche con un link) e la lista; se è una che torna, anche «Tra le solite cose» ([le-solite.md](le-solite.md)). «Elimina» la toglie, con «Annulla». Spostata in una lista che non si spunta, diventa un'attività senza un giorno, e il foglio lo dice prima.
 
 ## Una cosa o un'attività
-**In una lista da spuntare è una cosa quello che non ha altro**: da fare, senza un giorno, senza una ripetizione e senza passi. «Fare la spesa, sabato alle 10» resta un'attività, con il suo avviso, sotto le cose della stessa lista. Lo stesso succede dappertutto:
+**In una lista da spuntare è una cosa quello che non ha altro**: da fare, senza un giorno, senza una ripetizione e senza passi. «Fare la spesa, sabato alle 10» resta un'attività, con il suo avviso, sotto le cose della stessa lista, e la sua card dice quante ce ne sono da prendere: «Spesa · 12 cose», e un tocco lì la apre. Lo stesso succede dappertutto:
 - **«Nuova attività»** con quella lista e senza un giorno aggiunge una cosa, e il foglio lo dice («Senza un giorno va tra le cose da spuntare di «Spesa».»). «latte, pane, uova» nel titolo sono tre cose, e il foglio ne dice i nomi.
 - **Un'attività a cui si toglie il giorno**, dal foglio o da «Sistemale» ([in-pari.md](in-pari.md)), diventa una cosa. «Annulla» e «Indietro» la rimettono com'era.
 - **Una card lasciata sulla lista**, al computer ([computer.md](computer.md)), diventa una cosa se non ha un giorno.
@@ -53,7 +54,8 @@ I tre puntini aprono un foglio piccolo: il nome, il reparto se la lista è divis
 
 ## Dati
 - **`items`**, accanto a `lists`: `{ id, list, title, got, createdAt }`, con `got` l'istante in cui è stata spuntata o `null`. Facoltativi: `note`, e `was`, quello che aveva l'attività da cui viene (durata ed energia, se non sono quelle di sempre, e i campi che questa versione non conosce), per tornare com'era.
-- Per i reparti la cosa può avere anche `aisle` e `away`, e la lista `aisles`: [reparti.md](reparti.md).
+- Per i reparti la cosa può avere anche `aisle` e `away`, e la lista `aisles`: [reparti.md](reparti.md). Per le solite cose `past`, le altre volte in cui è stata spuntata, e `usual`: [le-solite.md](le-solite.md).
+- **Di una cosa tolta** che è stata spuntata almeno una volta, o che ha un reparto scelto a mano, resta un ricordo (`away`), senza la nota: non si vede e non si conta.
 - **`tick`** nella lista: `true` se è da spuntare, `false` se non lo è più o se alla domanda si è risposto di no; manca finché nessuno ha scelto.
 - La versione resta la 9. Una versione di prima dell'app conserva `items` e `tick` senza capirli, e fino all'aggiornamento le cose non le mostra.
 - **Le cose stanno fuori da `tasks`** perché tutto quello che conta, propone o premia legge `tasks`: così non le vede, senza un'eccezione in ogni punto.

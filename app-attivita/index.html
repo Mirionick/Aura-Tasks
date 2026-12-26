@@ -33,6 +33,7 @@
   <script src="js/checklist.js" defer></script>
   <script src="js/aisles.js" defer></script>
   <script src="js/nlp.js" defer></script>
+  <script src="js/usual.js" defer></script>
   <script src="js/spoken.js" defer></script>
   <script src="js/phrase.js" defer></script>
   <script src="js/recall.js" defer></script>
@@ -68,6 +69,7 @@
   <script src="js/account.js" defer></script>
   <script src="js/sync.js" defer></script>
   <script src="js/motion.js" defer></script>
+  <script src="js/awake.js" defer></script>
   <script src="js/hold.js" defer></script>
   <script src="js/computer.js" defer></script>
   <script src="js/settings.js" defer></script>
@@ -105,6 +107,7 @@
   <script src="js/ui-send.js" defer></script>
   <script src="js/ui-lists.js" defer></script>
   <script src="js/ui-list-filter.js" defer></script>
+  <script src="js/ui-usual.js" defer></script>
   <script src="js/ui-checklist.js" defer></script>
   <script src="js/ui-search.js" defer></script>
   <script src="js/app.js" defer></script>
@@ -428,6 +431,11 @@
         </form>
         <p class="tick-note" id="tick-note"></p>
         <p class="sr-only" id="tick-live" role="status"></p>
+        <!-- Le cose che tornano sempre (passo 16.4; js/ui-usual.js): un tocco le rimette in lista -->
+        <div class="only-row usual" id="usual" role="group" aria-labelledby="usual-title" data-flip="usual" hidden>
+          <span class="usual__title" id="usual-title">Le solite</span>
+          <div class="usual__row" id="usual-row"></div>
+        </div>
         <ul class="tick-list" id="tick-open" aria-labelledby="tick-title"></ul>
         <!-- La spesa in ordine di reparto (passo 16.2; js/aisles.js): al posto dell'elenco unico, uno per reparto, con il suo
              nome sopra (#tick-aisle-template) -->
@@ -1415,6 +1423,17 @@
           </div>
         </div>
 
+        <!-- Se Aura la propone tra le solite (passo 16.4; js/usual.js): solo per una che è già tornata, o che si è tolta -->
+        <div class="field" id="tick-habit" hidden>
+          <label class="switch-row">
+            <span class="switch-row__text">
+              <span id="tick-habit-name">Tra le solite cose</span>
+              <span class="switch-row__hint" id="tick-habit-hint"></span>
+            </span>
+            <input class="switch-row__input" id="tick-usual" type="checkbox" role="switch" aria-labelledby="tick-habit-name" aria-describedby="tick-habit-hint"><span class="switch" aria-hidden="true"></span>
+          </label>
+        </div>
+
         <div class="field">
           <label class="field__label" for="tick-memo">Nota <span class="field__optional">· facoltativa</span></label>
           <textarea class="input note-input" id="tick-memo" rows="2" maxlength="1000" placeholder="Es. quello senza lattosio"
@@ -1910,6 +1929,7 @@
           </h3>
           <p class="panel__text">Attività, liste, cose da spuntare, punti, serie, premi, acquisti del negozio, minuti di focus e impostazioni restano nella memoria di questo browser, su questo dispositivo. Con l'accesso con Google una copia di tutto, tranne le impostazioni, sta anche sul server di Aura, per averli uguali sui tuoi dispositivi: lo dice «Account con Google», qui sotto.</p>
           <p class="panel__text">Le note delle attività sono testo semplice: non scriverci password o codici segreti. I promemoria e l'assistente non le mandano mai.</p>
+          <p class="panel__text">Delle cose che spunti nelle liste Aura ricorda le ultime volte, anche quando le togli: così ti propone le solite. Se elimini la lista, le dimentica.</p>
           <p class="panel__text">Con «Invia» scegli tu che cosa mandare e a chi: il messaggio lo vedi prima, e non passa dal server di Aura.</p>
           <p class="panel__text">Se i dati del browser vengono cancellati, si perdono: con un backup ne tieni una copia in un file, e con l'accesso con Google tornano quando rientri.</p>
         </section>
@@ -2093,7 +2113,7 @@
         </section>
 
         <p class="panel__note" data-privacy="account">Google dice ad Aura solo un numero che identifica il tuo account: Aura non chiede né l'email né il nome. Sul server resta un'impronta di quel numero, da cui non si risale a te, con la data in cui hai creato l'account e quella dell'ultimo uso.</p>
-        <p class="panel__note" data-privacy="account">Con l'accesso, il server conserva una copia di attività (con i passi e le note), liste, cose da spuntare, premi, completamenti, minuti di focus, riscatti, acquisti, sfide e aspetto, legata all'account, per tenerli uguali sui tuoi dispositivi. Non conserva tema, preferenze e dati dell'assistente. La copia non è cifrata: chi gestisce il server potrebbe leggerla.</p>
+        <p class="panel__note" data-privacy="account">Con l'accesso, il server conserva una copia di attività (con i passi e le note), liste, cose da spuntare (e quando le hai spuntate), premi, completamenti, minuti di focus, riscatti, acquisti, sfide e aspetto, legata all'account, per tenerli uguali sui tuoi dispositivi. Non conserva tema, preferenze e dati dell'assistente. La copia non è cifrata: chi gestisce il server potrebbe leggerla.</p>
         <p class="panel__note" data-privacy="account">Si cancella con «Elimina l'account e i dati dal server», oppure da sola dopo un anno senza usare l'account. L'accesso resta su questo dispositivo e non finisce nel backup.</p>
       </div>
     </div>
@@ -2571,7 +2591,7 @@
               <svg class="icon" aria-hidden="true" focusable="false"><use href="#i-download"></use></svg>
               Esporta il backup
             </button>
-            <p class="panel__note" data-privacy="backup">Il file contiene le tue attività, con le note e le liste, e le cose da spuntare, in chiaro: chi lo apre può leggerle. Tienilo in un posto tuo, per esempio il tuo iCloud Drive o Google Drive.</p>
+            <p class="panel__note" data-privacy="backup">Il file contiene le tue attività, con le note e le liste, e le cose da spuntare, con le ultime volte in cui le hai spuntate, in chiaro: chi lo apre può leggerle. Tienilo in un posto tuo, per esempio il tuo iCloud Drive o Google Drive.</p>
             <p class="panel__note" data-privacy="backup">Nel file non ci sono il codice segreto di Siri né le impostazioni dei promemoria.</p>
           </section>
 
@@ -3115,6 +3135,15 @@
       <ul class="tick-list"></ul>
       <p class="aisle__hint" hidden></p>
     </div>
+  </template>
+
+  <template id="usual-chip-template">
+    <button class="only usual__chip" type="button" aria-pressed="false">
+      <span class="only__pill">
+        <svg class="icon" aria-hidden="true" focusable="false"><use href="#i-plus"></use></svg>
+        <span class="usual__name"></span>
+      </span>
+    </button>
   </template>
 
   <template id="tick-row-template">

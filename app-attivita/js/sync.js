@@ -283,13 +283,20 @@
   /**
    * Una cosa da spuntare (P-016): campo per campo. Tolta da una parte e cambiata dall'altra, resta se è da prendere: una
    * riga in più si spunta, una che manca si dimentica. Spuntata, invece, vince la cancellazione. Vale come tolta anche quella
-   * di cui resta il ricordo del reparto (`away`).
+   * di cui resta il ricordo (`away`). Le volte in cui è stata spuntata valgono tutte, di qui e di là.
    */
   function mergeItem(base, local, remote) {
     const gone = [local, remote].map(item => item === null || own(item, 'away') === true);
-    if (gone[0] === gone[1]) return local === null || remote === null ? null : mergeFields(base || {}, local, remote);
+    if (gone[0] === gone[1]) return local === null || remote === null ? null : withPast(mergeFields(base || {}, local, remote), local, remote);
     const [left, removed] = gone[0] ? [remote, local] : [local, remote];
-    return own(left, 'got') === null ? left : removed;
+    const item = own(left, 'got') === null ? left : removed;
+    return item && withPast(item, local, remote);
+  }
+
+  /** Una cosa con le altre volte (`past`, passo 16.4) di tutte e due le sue versioni. */
+  function withPast(item, ...versions) {
+    const past = CK.joinPast(...versions.map(version => version && own(version, 'past')));
+    return !past.length || same(past, own(item, 'past')) ? item : { ...item, past };
   }
 
   /** I dati di prima: per ogni giorno e per ogni numero il più alto dei due (vale anche per i campi di un giorno). */
@@ -339,8 +346,8 @@
 
   /**
    * Una cosa scritta sia qui sia altrove, con lo stesso id perché la lista e il nome sono gli stessi: vale quella
-   * dell'account, con la nota e il reparto di qui se non ne ha. Se nell'account resta solo il ricordo di una tolta (`away`),
-   * qui ne serve ancora: resta quella di qui, nel reparto che si era scelto.
+   * dell'account, con la nota e il reparto di qui se non ne ha, e con le volte di tutte e due. Se nell'account resta solo il
+   * ricordo di una tolta (`away`), qui ne serve ancora: resta quella di qui, nel reparto che si era scelto.
    */
   function adoptItem(local, remote) {
     const back = own(remote, 'away') === true && own(local, 'got') === null;
@@ -349,7 +356,7 @@
       const value = own(back ? remote : local, field);
       if (!has(result, field) && typeof value === 'string') put(result, field, value);
     });
-    return result;
+    return withPast(result, local, remote);
   }
 
   /**
