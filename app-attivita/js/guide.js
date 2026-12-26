@@ -203,6 +203,11 @@
           words: 'assistente intelligenza artificiale ia ai chat parlare aiuto messaggio domanda'
         },
         {
+          id: 'domande', title: 'Chiedere come si fa una cosa',
+          text: 'Ad Aura, a Siri o in «Cerca»: «come rimando un\'attività?». Risponde la guida, anche con l\'assistente spento.',
+          go: 'search', at: 'Scrivi qui la domanda', needs: 'server', words: 'domanda domande chiedere spiegare spiegazione istruzioni'
+        },
+        {
           id: 'voce', title: 'Dirglielo a voce',
           text: 'Tieni premuto il suo volto e parla: quando lasci, Aura capisce e risponde.',
           go: 'chat', when: 'È in Focus, quando c\'è qualcosa da fare.', at: 'Tienimi premuta e parla', needs: 'voice',
@@ -280,7 +285,7 @@
       entries: [
         {
           id: 'cercare', title: 'Cercare un\'attività',
-          text: 'La lente in alto cerca nel titolo, nella nota, nei passi e nel nome della lista, anche tra le completate. E in questa guida.',
+          text: 'La lente in alto cerca nel titolo, nella nota, nei passi e nel nome della lista, anche tra le completate. E nella guida.',
           go: 'search', words: 'trovare parola ricerca vecchie'
         },
         {
@@ -328,6 +333,12 @@
           id: 'account', title: 'Le stesse attività su più dispositivi',
           text: 'Con un account Google, solo se vuoi. Senza, Aura funziona lo stesso.',
           go: 'account', needs: 'server', words: 'sincronizzare accedere accesso login entrare tablet computer telefono nuovo account'
+        },
+        {
+          id: 'versione', title: 'Avere l\'ultima versione',
+          text: 'Aura si aggiorna da sola quando la apri. Le cose nuove te le dice una volta, poi stanno in «Novità», in cima alla guida.',
+          go: 'news', when: '«Novità» compare quando una versione porta qualcosa di nuovo.',
+          words: 'aggiornare aggiornamento aggiornamenti versione novita nuova cambiato numero'
         },
         {
           id: 'tema', title: 'Chiaro o scuro',

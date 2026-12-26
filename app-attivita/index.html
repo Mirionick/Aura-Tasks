@@ -55,6 +55,7 @@
   <script src="js/search.js" defer></script>
   <script src="js/guide.js" defer></script>
   <script src="js/ask.js" defer></script>
+  <script src="js/news.js" defer></script>
   <script src="js/motivation.js" defer></script>
   <script src="js/habits.js" defer></script>
   <script src="js/weeks.js" defer></script>
@@ -1866,7 +1867,7 @@
               <svg class="icon setting__icon" aria-hidden="true" focusable="false"><use href="#i-guide"></use></svg>
               <span class="setting__text">
                 <span class="setting__name">Che cosa sa fare Aura</span>
-                <span class="setting__state">Tutte le funzioni, con esempi da provare</span>
+                <span class="setting__state" id="setting-guide-state">Tutte le funzioni, con esempi da provare</span>
               </span>
               <svg class="icon setting__go" aria-hidden="true" focusable="false"><use href="#i-arrow-right"></use></svg>
             </button>
@@ -1919,6 +1920,9 @@
             <p class="panel__note" data-if-claude hidden>Scollega anche Claude, che con «Annulla» non torna: per ricollegarlo servirà un codice nuovo.</p>
           </div>
         </section>
+
+        <!-- Dal passo 17.3 di P-017: quando qualcosa non va, o per sapere se è l'ultima (js/update.js) -->
+        <p class="settings__version" id="settings-version"></p>
       </div>
     </div>
   </dialog>

@@ -23,6 +23,13 @@
     }, fields);
   }
 
+  test('impostazioni: la riga della guida dice quante novità sono ancora da vedere', () => {
+    const plain = { state: 'Tutte le funzioni, con esempi da provare' };
+    assertEqual([S.describe(info()).guide, S.describe(info({ news: 0 })).guide], [plain, plain]);
+    assertEqual(S.describe(info({ news: 2 })).guide, { state: 'Novità: 2 da vedere', tone: 'new' });
+    assertEqual(S.describe(info({ availability: 'file', news: 1 })).guide.state, 'Novità: 1 da vedere', 'la guida c\'è anche senza il server');
+  });
+
   test('impostazioni: la riga «Account» (accesso con Google e sincronizzazione); con l\'accesso la frase sulla privacy dice della copia sul server', () => {
     const off = { state: 'Facoltativo · i dati su tutti i tuoi dispositivi', tone: 'off', disabled: false };
     assertEqual(S.describe(info()).account, off, 'senza dati sull\'accesso');

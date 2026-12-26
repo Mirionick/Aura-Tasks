@@ -6,7 +6,7 @@
 (function (Aura) {
   'use strict';
 
-  const { reminders: RM, computer: CO } = Aura;
+  const { reminders: RM, computer: CO, news: NW } = Aura;
 
   // I tre temi: nome e, in poche parole, che cosa fa.
   const THEMES = {
@@ -101,6 +101,8 @@
       claude,
       account,
       computer: { state: install.row, tone: install.tone },
+      // `news`: quante novità sono ancora da vedere nella guida (P-017, passo 17.3)
+      guide: info.news ? { state: 'Novità: ' + NW.countText(info.news), tone: 'new' } : { state: 'Tutte le funzioni, con esempi da provare' },
       theme: { state: theme.label + ': ' + theme.hint },
       lists: { state: info.listsLabel },
       backup: { state: info.dataLabel },

@@ -8,7 +8,7 @@
 (function (Aura) {
   'use strict';
 
-  const { utils, repeat: RP, steps: ST, note: NT, lists: LS, tasks: T, checklist: CK, points: P, focus: F, challenges: CH, suggest: S, assistant: A, avatar: AV, agenda: AG, organize: OR, motivation: MO, rewards: RW, shop: SH, music: MU } = Aura;
+  const { utils, repeat: RP, steps: ST, note: NT, lists: LS, tasks: T, checklist: CK, points: P, focus: F, challenges: CH, suggest: S, assistant: A, avatar: AV, agenda: AG, organize: OR, motivation: MO, rewards: RW, shop: SH, music: MU, news: NW } = Aura;
 
   const KEY = 'aura-tasks:data';
   const BACKUP_PREFIX = 'aura-tasks:backup-';
@@ -382,7 +382,8 @@
       avatar: AV.sanitize(base.avatar),
       withoutAccount: base.withoutAccount === true,
       shortcuts: base.shortcuts !== false,
-      organize: OR.cleanDay(base.organize)
+      organize: OR.cleanDay(base.organize),
+      news: NW.sanitize(base.news)
     };
   }
 

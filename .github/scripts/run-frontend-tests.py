@@ -19,7 +19,7 @@ TEST_PAGE = "/tests/index.html"
 TIMEOUT_SECONDS = 60
 # Minimo di test frontend atteso: alzarlo quando vengono aggiunti nuovi test.
 # Se scende, probabilmente un file di test non è stato caricato o è stato rimosso.
-MIN_EXPECTED_TESTS = 1649
+MIN_EXPECTED_TESTS = 1664
 
 
 class QuietHandler(SimpleHTTPRequestHandler):
@@ -174,12 +174,15 @@ def check_app_files() -> str | None:
 
 # Pulsanti che la guida nomina e che non sono di Aura: quelli di Safari e delle altre app
 GUIDE_FOREIGN = {"Condividi", "Aggiungi alla schermata Home"}
+# Le parti della guida stessa che una voce può nominare: stanno in js/ui-guide.js
+GUIDE_OWN = {"Novità"}
 
 
 def check_guide() -> str | None:
     """La guida «Che cosa sa fare Aura» (P-017, passo 17.1; js/guide.js) racconta l'app com'è: i pulsanti e i nomi che cita,
-    scritti «Così», sono tra i testi di index.html o di un altro file js; ogni «Mostrami» ha il suo posto in app.js, che non ne
-    ha altri; e ogni argomento ha la sua icona. Se un pulsante cambia nome, la guida cambia con lui."""
+    scritti «Così», sono tra i testi di index.html o di un altro file js (le parti della guida, in js/ui-guide.js); ogni
+    «Mostrami» ha il suo posto in app.js, che non ne ha altri; e ogni argomento ha la sua icona. Se un pulsante cambia nome,
+    la guida cambia con lui."""
     def plain(text: str) -> str:
         return re.sub(r"\s+", " ", html.unescape(text.replace("\\'", "'")))
 
@@ -187,9 +190,10 @@ def check_guide() -> str | None:
     page = re.sub(r"<!--.*?-->", "", (APP_DIR / "index.html").read_text(encoding="utf-8"), flags=re.DOTALL)
     others = [path for path in sorted((APP_DIR / "js").glob("*.js")) if path.name not in ("guide.js", "ui-guide.js")]
     texts = " ".join(plain(text) for text in [page, *(path.read_text(encoding="utf-8") for path in others)])
+    own = plain((APP_DIR / "js" / "ui-guide.js").read_text(encoding="utf-8"))
     names = set(re.findall(r"«([A-ZÀ-Ý][^»]*)»", plain(guide))) - GUIDE_FOREIGN
     report = [f"  «{name}»: nessun pulsante o testo dell'app si chiama così" for name in sorted(names)
-              if not re.search(r"[>'\"`] ?" + re.escape(name) + r" ?[<'\"`]", texts)]
+              if not re.search(r"[>'\"`] ?" + re.escape(name) + r" ?[<'\"`]", own if name in GUIDE_OWN else texts)]
     app = (APP_DIR / "js" / "app.js").read_text(encoding="utf-8")
     block = re.search(r"^  const guidePlaces = \{(.*?)^  \};", app, re.MULTILINE | re.DOTALL)
     places = set(re.findall(r"^    (\w+): ", block.group(1), re.MULTILINE)) if block else set()

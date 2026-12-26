@@ -16,6 +16,7 @@
  * uso lo suona js/ui-sound.js («Suono» nel focus a tutto schermo e l'ascolto di prova nel negozio).
  * Promemoria, casella di Siri e assistente (facoltativi) passano da Aura.remote, che parla con il server di Aura.
  * Tornando nell'app si guarda anche se è uscita una versione nuova (le regole in js/update.js): l'avviso propone «Aggiorna».
+ * E una versione nuova dice, una volta, che cosa ha portato (offerNews; js/news.js).
  */
 (function (Aura) {
   'use strict';
@@ -24,7 +25,7 @@
     reminders: RM, morning: MO, remote: R, motion: M, settings: Settings, focusUI: FocusUI, assistantUI: AssistantUI, avatarUI: AvatarUI, settingsUI: SettingsUI,
     agendaUI: AgendaUI, motivationUI: MotivationUI, habitsUI: HabitsUI, weeksUI: WeeksUI, historyUI: HistoryUI, listsUI: ListsUI, listFilterUI: ListFilterUI, checklistUI: ChecklistUI, rewardsUI: RewardsUI, challengesUI: ChallengesUI, shopUI: ShopUI,
     musicUI: MusicUI, swipeUI: SwipeUI, soundUI: SoundUI, claudeUI: ClaudeUI, accountUI: AccountUI, syncUI: SyncUI,
-    computerUI: ComputerUI, organizeUI: OrganizeUI, catchUpUI: CatchUpUI, stepsUI: StepsUI, foldsUI: FoldsUI, noteUI: NoteUI, recallUI: RecallUI, manyUI: ManyUI, draftUI: DraftUI, sendUI: SendUI, searchUI: SearchUI, guideUI: GuideUI, update: U } = Aura;
+    computerUI: ComputerUI, organizeUI: OrganizeUI, catchUpUI: CatchUpUI, stepsUI: StepsUI, foldsUI: FoldsUI, noteUI: NoteUI, recallUI: RecallUI, manyUI: ManyUI, draftUI: DraftUI, sendUI: SendUI, searchUI: SearchUI, guideUI: GuideUI, news: NW, update: U } = Aura;
 
   const byId = id => document.getElementById(id);
   const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
@@ -1316,7 +1317,7 @@
   let toastTimer = null;    // chiusura automatica (o pulizia del testo dopo la chiusura)
   let announceTimer = null; // riscrittura del testo per i lettori di schermo
   let toastHandler = null;
-  let toastKind = null;     // l'avviso che si vede, se conta quale: 'update' (offerUpdate), 'steps' (checkStep) o 'guide' (js/ui-guide.js)
+  let toastKind = null;     // l'avviso che si vede, se conta quale: 'update' (offerUpdate), 'news' (offerNews), 'steps' (checkStep) o 'guide' (js/ui-guide.js)
   // La versione nuova con l'app rimasta aperta (vedi «Service worker», più sotto): sta qui perché la usano anche avvisi e fogli
   const updates = { checkedAt: 0, ready: false, offeredAt: 0, retry: null };
 
@@ -1372,6 +1373,7 @@
   function hideToast() {
     clearTimeout(toastTimer);
     clearTimeout(announceTimer);
+    if (toastKind === 'news') setNews({ told: VERSION }); // detto: coperto da un altro avviso, invece, torna dopo
     toastHandler = null;
     toastKind = null;
     els.toast.classList.remove('is-visible');
@@ -1380,6 +1382,7 @@
       // Quello che aspettava il suo turno: un'altra domanda a Siri, o che cosa si è fatto nelle liste da spuntare
       if (remote.inbox.length) showNextInboxItem();
       else tellThings();
+      offerNews();
     }, M.ms('move'));
   }
 
@@ -3606,6 +3609,7 @@
   function onSheetClosed(dialog) {
     if (els.toast.parentNode === dialog) document.body.appendChild(els.toast); // l'avviso resta, nella pagina
     if (updates.ready) setTimeout(offerUpdate, 400); // l'avviso della versione nuova, se nel frattempo è pronta
+    setTimeout(offerNews, 400);
     if (dialog === els.addSheet && draftCtl) draftCtl.closed(); // chiuso senza salvare: l'avviso con «Riprendi»
     if (sendCtl) sendCtl.sheetClosed(dialog);
     if (assistantCtl) assistantCtl.sheetClosed(dialog);
@@ -4010,6 +4014,28 @@
     updates.retry = setTimeout(offerUpdate, 2000);
   }
 
+  /* ---------- Le novità (P-017, passo 17.3) ---------- */
+
+  const VERSION = U.versionNumber(U.VERSION);
+  const NEWS_AFTER_MS = 1500; // aprendo Aura: prima si vede che cosa c'è da fare
+
+  function setNews(change) {
+    setPrefs({ news: { ...prefs.news, ...change } });
+  }
+
+  /**
+   * Che cosa ha portato la versione nuova: un avviso solo, una volta, con «Guarda», che apre «Novità» nella guida. Quando
+   * si vede la pagina e non sta succedendo altro: nessun foglio, nessun focus, nessun avviso, nessuna frase di Siri che
+   * aspetta. Se no aspetta: lo richiamano un foglio o un avviso che se ne va, e il ritorno nell'app.
+   */
+  function offerNews() {
+    if (toastKind || els.toast.classList.contains('is-visible') || document.visibilityState !== 'visible') return;
+    if (document.querySelector('dialog[open]') || remote.inbox.length || updates.ready) return;
+    const news = guideCtl.untold();
+    if (!news.length) return;
+    showToast(NW.notice(news), { kind: 'news', action: 'Guarda', duration: 10000, onAction: () => guideCtl.open({ news: true }) });
+  }
+
   /* ---------- Eventi ---------- */
 
   els.main.addEventListener('change', event => {
@@ -4241,6 +4267,7 @@
     render();
     refreshRemote();
     offerUpdate(); // una versione nuova già pronta, con l'avviso passato da almeno 15 minuti
+    setTimeout(offerNews, NEWS_AFTER_MS);
     checkForUpdate();
   });
   window.addEventListener('pagehide', rememberTab);
@@ -4306,7 +4333,8 @@
       account: accountCtl ? accountCtl.state() : { signedIn: false },
       computer: computerCtl ? computerCtl.installInfo() : {},
       listsLabel: LS.summary(state.lists),
-      dataLabel: dataLabel(state)
+      dataLabel: dataLabel(state),
+      news: guideCtl ? NW.fresh(guideCtl.news()).length : 0
     };
   }
 
@@ -4536,6 +4564,7 @@
   // La rotella e i fogli «Impostazioni» e «Privacy»: un indice che apre i fogli qui sopra.
   settingsCtl = SettingsUI.init({
     getInfo: settingsInfo,
+    version: VERSION,
     openSheet,
     closeSheet,
     setupSheet,
@@ -4897,6 +4926,7 @@
     prizes: () => inTab('motivation', () => byId('prizes')),
     history: () => inTab('motivation', () => els.history),
     search: () => ({ enter: () => {}, target: () => byId('search-button') }), // la lente c'è in tutte le schede
+    news: () => (guideCtl.news().length ? { open: () => guideCtl.open({ news: true }) } : null),
     backup: sheetOf(openBackupSheet),
     privacy: sheetOf(() => settingsCtl.openPrivacy()),
     account: sheetOf(() => accountCtl.open()),
@@ -4918,6 +4948,8 @@
     },
     place: go => guidePlaces[go](),
     attempt: openExample,
+    getNews: () => prefs.news,
+    sawNews: () => setNews({ seen: VERSION }),
     hasScreenKeyboard: () => !finePointer.matches,
     showToast,
     openSheet,
@@ -4926,6 +4958,9 @@
     setupSheet,
     setAutofocus
   });
+
+  // La prima volta con le novità: chi usa già Aura qui ha lasciato una scheda (rememberTab), o delle attività
+  if (!prefs.news) setPrefs({ news: NW.start(prefs.lastTabAt > 0 || state.tasks.length > 0, VERSION) });
 
   syncTabs(); // Focus, oppure l'ultima scheda se Aura è stata usata negli ultimi 30 minuti
   keepChallenges(); // la prima apertura del giorno: nascono le sfide di oggi
@@ -4955,4 +4990,5 @@
   // ancora viste (anche offline)
   draftCtl.start(showNextInboxItem);
   refreshRemote({ force: true });
+  setTimeout(offerNews, NEWS_AFTER_MS);
 })(window.Aura = window.Aura || {});

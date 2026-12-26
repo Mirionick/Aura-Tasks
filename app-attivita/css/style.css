@@ -3657,7 +3657,8 @@ button {
   gap: 12px;
   padding: 14px 12px 4px 22px;
 }
-.sheet__title { font-size: calc(20 * var(--px)); font-weight: 800; letter-spacing: -.01em; }
+/* Un titolo troppo lungo va a capo, anche dentro una parola: non spinge la chiusura fuori dallo schermo */
+.sheet__title { min-width: 0; font-size: calc(20 * var(--px)); font-weight: 800; letter-spacing: -.01em; overflow-wrap: anywhere; }
 
 .sheet__body {
   /* I testi .sr-only (position: absolute) restano qui dentro e scorrono con il resto: senza, si appoggiano al foglio,
@@ -3727,6 +3728,8 @@ button.setting:not(:disabled):active { background: var(--hover); }
 .setting__name { font-size: calc(16 * var(--px)); font-weight: 700; }
 .setting__state { font-size: calc(13.5 * var(--px)); font-weight: 600; color: var(--text-2); text-wrap: pretty; } /* mai una parola sola a capo */
 .setting__state[data-tone="on"] { color: var(--low); }
+.setting__state[data-tone="new"] { color: var(--accent-text); font-weight: 650; } /* «Novità: 2 da vedere» */
+.settings__version { color: var(--text-2); font-size: calc(13.5 * var(--px)); text-align: center; }
 .setting__go { width: 18px; height: 18px; color: var(--text-3); }
 /* Senza il server: la riga resta leggibile (lo stato dice perché), ma non si tocca */
 .setting:disabled { cursor: not-allowed; }
@@ -3777,7 +3780,8 @@ button.setting:not(:disabled):active { background: var(--hover); }
   cursor: pointer;
 }
 
-.theme-option__name { max-width: 100%; overflow: hidden; font-size: 14px; font-weight: 700; text-overflow: ellipsis; white-space: nowrap; } /* px fisso: tre anteprime affiancate, come i controlli a segmenti di iOS */
+/* Sta su una riga; se chi legge allarga gli spazi tra le lettere va a capo, invece di finire con i puntini */
+.theme-option__name { max-width: 100%; font-size: 14px; font-weight: 700; text-align: center; overflow-wrap: anywhere; -webkit-hyphens: auto; hyphens: auto; } /* px fisso: tre anteprime affiancate, come i controlli a segmenti di iOS */
 @media (max-width: 359px) {
   .theme-option__name { font-size: 13px; } /* px fisso: «Automatico» intero anche sugli schermi da 320 px */
 }
