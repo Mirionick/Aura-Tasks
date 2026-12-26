@@ -225,6 +225,7 @@
     els.dayTitle.textContent = A.dayTitle(day, today);
     els.dayInfo.textContent = A.dayInfo(info);
     els.dayBody.replaceChildren(...blocks);
+    els.send.hidden = info.openCount + info.doneCount + (returns[day] || []).length === 0; // «Invia la giornata», se c'è qualcosa
     shownSchedule = scheduleKey(rows);
     restoreFocus(els.dayBody, spot);
   }
@@ -1114,6 +1115,7 @@
       dayTitle: byId('agenda-day-title'),
       dayInfo: byId('agenda-day-info'),
       dayBody: byId('agenda-day-body'),
+      send: byId('agenda-send'),
       upcoming: byId('agenda-upcoming'),
       upcomingInfo: byId('agenda-upcoming-info'),
       upcomingList: byId('agenda-upcoming-list'),
@@ -1142,6 +1144,7 @@
     els.next.addEventListener('click', () => go(1));
     els.today.addEventListener('click', goToday);
     els.handle.addEventListener('click', toggleView);
+    els.send.firstElementChild.addEventListener('click', () => ctx.send(view.selected));
     els.grid.addEventListener('click', onGridClick);
     els.grid.addEventListener('keydown', onGridKey);
     els.grid.addEventListener('pointerdown', onPointerDown);

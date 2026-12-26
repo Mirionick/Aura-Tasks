@@ -3894,6 +3894,42 @@ button.setting:not(:disabled):active { background: var(--hover); }
 .organize-sheet .sheet__footer { display: grid; gap: 8px; } /* uno dei due pulsanti può essere nascosto: niente margine in più */
 .organize-sheet .sheet__footer .btn + .btn { margin-top: 0; }
 
+/* ---------- «Invia» (js/ui-send.js; P-015, passo 15.3) ---------- */
+
+/* In fondo a una lista scelta, in Focus, e al giorno, nell'Agenda: una scritta tranquilla, che non compete con le attività */
+.send-row { display: flex; justify-content: center; margin-top: 10px; }
+.send-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  min-height: var(--tap);
+  padding: 0 14px;
+  border: 1px solid transparent;
+  border-radius: 999px;
+  background: none;
+  color: var(--text-2);
+  font-size: calc(14 * var(--px));
+  font-weight: 650;
+  transition: transform var(--dur-tap) var(--ease-out), background-color var(--dur-color) var(--ease-out), color var(--dur-color) var(--ease-out);
+}
+.send-btn .icon { flex: none; width: 17px; height: 17px; }
+.send-btn:active { transform: scale(.97); }
+@media (hover: hover) {
+  .send-btn:hover { background: var(--hover); color: var(--text); }
+}
+/* Accanto alla × di «Modifica attività»: vicini, perché il titolo grande resti su una riga */
+.sheet__title--wide { margin-right: auto; }
+.sheet__send { margin: 0 -8px 0 -10px; }
+/* Il messaggio cresce con il testo, da 4 a 12 righe e mai oltre mezzo schermo, poi scorre */
+.send-text { min-height: calc(4 * 1.4em + 27px); max-height: min(calc(12 * 1.4em + 27px), 50vh); }
+/* Al posto dell'aiuto, alta come lui: «Riscritto senza le tue correzioni. Annulla» */
+.send-again { display: flex; flex-wrap: wrap; align-items: center; gap: 0 8px; margin-top: 4px; }
+.send-again .link-btn { flex: none; font-size: calc(14 * var(--px)); }
+.send-extras { margin-bottom: 14px; }
+.send-actions { display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 3fr); gap: 8px; }
+.send-actions.is-single { grid-template-columns: minmax(0, 1fr); }
+.sheet__footer.send-actions .btn { margin: 0; padding: 0 8px; font-size: calc(16 * var(--px-ui)); }
+
 /* ---------- «Più attività» (js/ui-many.js; P-014, passo 14.4) ---------- */
 
 /* Alto uguale qualunque cosa ci si scriva: il campo resta fermo, mentre l'elenco capito cresce sotto di lui. Compare sfumando,

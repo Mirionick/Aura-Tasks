@@ -1,0 +1,126 @@
+/*
+ * Aura Tasks — «Invia» (P-015, passo 15.3; specifica in docs/invia.md): un'attività, una lista o un giorno scritti come un
+ * messaggio, da mandare a chi si vuole. Qui il testo e le frasi; il foglio, la condivisione e la copia sono in js/ui-send.js.
+ * Il testo è per chi lo legge, ma js/many.js lo sa rileggere: incollato in un'altra Aura torna un'attività per riga, con il
+ * giorno, l'ora, la nota e i passi. Niente «oggi» né «domani»: chi riceve può leggere dopo. Solo funzioni pure, niente DOM.
+ */
+(function (Aura) {
+  'use strict';
+
+  const { utils, repeat: RP, steps: ST, note: NT, tasks: T, lists: LS, agenda: A } = Aura;
+
+  const SEND = { recent: 7 }; // di una lista, quelle già fatte da mandare sono degli ultimi sette giorni
+  const INDENT = '  ';        // la nota e i passi stanno sotto la loro attività
+  const BOX = { open: '☐ ', done: '☑ ' };
+
+  const lower = text => text.charAt(0).toLowerCase() + text.slice(1);
+
+  /* ---------- Una riga ---------- */
+
+  /**
+   * Quando: "venerdì 18 dicembre alle 15:00", "ogni giovedì alle 18:00"; dentro il suo giorno (`inDay`) solo "alle 15:00".
+   * '' senza data, e per un giorno passato: a chi riceve interessa che è da fare.
+   */
+  function whenText({ date, time, repeat }, today, inDay = false) {
+    const hour = time ? 'alle ' + time : '';
+    if (inDay) return hour;
+    if (!repeat && (!date || date < today)) return '';
+    const day = repeat ? lower(RP.label(repeat).replace(/ \([^)]*\)$/, '')) : A.dayLong(date, today); // senza «(a febbraio l'ultimo)»
+    return [day, hour].filter(Boolean).join(' ');
+  }
+
+  /** Il titolo senza i due punti in fondo: rileggendolo sembrerebbe il titolo di un elenco. */
+  const titleOf = task => task.title.replace(/\s*[:：]+\s*$/, '') || task.title;
+
+  /** Sotto un'attività: la nota, con le righe dopo la prima rientrate, e i passi. `done`: anche quelli già fatti. */
+  function under(task, { notes, done }, indent) {
+    const [first, ...rest] = notes ? NT.of(task).split('\n').map(line => line.trim()).filter(Boolean) : [];
+    const note = first ? [indent + 'Nota: ' + first].concat(rest.map(line => INDENT + line)) : [];
+    const steps = ST.of(task).filter(step => done || !step.done);
+    return note.concat(steps.map(step => INDENT + (step.done ? BOX.done : BOX.open) + step.title));
+  }
+
+  /** Un'attività in una riga: "Dentista, venerdì 18 dicembre alle 15:00"; dentro il suo giorno, "Dentista alle 15:00". */
+  function line(task, today, inDay) {
+    const title = titleOf(task);
+    const when = whenText(task, today, inDay);
+    const comma = when && !inDay && /[\p{L}\p{N})»"]$/u.test(title) ? ',' : ''; // «Chi porta il vino?» resta com'è
+    return title + comma + (when ? ' ' + when : '');
+  }
+
+  /** In un elenco: la sua riga con il trattino, e sotto la nota e i passi. */
+  const item = (task, today, inDay, options) => ['- ' + line(task, today, inDay)].concat(under(task, options, INDENT));
+
+  /* ---------- Il testo ---------- */
+
+  /** I titoli già fatti, dal primo completato, ognuno una volta sola: una che si ripete può esserci più volte. */
+  function doneTitles(tasks) {
+    const sorted = tasks.slice().sort((a, b) => (a.completedAt || 0) - (b.completedAt || 0));
+    return Array.from(new Set(sorted.map(titleOf)));
+  }
+
+  const hasNote = task => NT.of(task) !== '';
+
+  /**
+   * Un elenco: { text, open, notes, done }. `open`, `notes` e `done` dicono quante sono da fare, quante hanno una nota e
+   * quante già fatte ci sono, anche se nel testo non si mettono. Senza niente da fare le già fatte ci sono comunque.
+   */
+  function listed(title, tasks, finished, today, inDay, options) {
+    const done = doneTitles(finished).map(name => '- ' + name);
+    const blocks = [];
+    if (tasks.length) blocks.push([title + ':'].concat(...tasks.map(task => item(task, today, inDay, options))));
+    if (done.length && (options.done || !tasks.length)) blocks.push([tasks.length ? 'Già fatte:' : title + ', già fatte:'].concat(done));
+    return {
+      text: blocks.map(rows => rows.join('\n')).join('\n\n'),
+      open: tasks.length, notes: tasks.filter(hasNote).length, done: done.length
+    };
+  }
+
+  /**
+   * Un'attività da sola: la sua riga, la nota e tutti i passi, anche quelli già fatti. `options.notes`: con la nota.
+   * Restituisce come le altre { text, open, notes, done }.
+   */
+  function ofTask(task, today, { notes = true } = {}) {
+    const rows = [line(task, today, false)].concat(under(task, { notes, done: true }, ''));
+    return { text: rows.join('\n'), open: 1, notes: hasNote(task) ? 1 : 0, done: 0 };
+  }
+
+  /** Una lista: prima quelle con un giorno, in ordine, poi le altre; e quelle fatte negli ultimi sette giorni. */
+  function ofList(list, tasks, today, { notes = false, done = false } = {}) {
+    const mine = LS.only(tasks, list);
+    const open = mine.filter(task => !task.done);
+    const dated = open.filter(task => task.date).sort(T.compareByDate);
+    const loose = open.filter(task => !task.date).sort(T.compareByCreation);
+    const from = utils.addDays(today, 1 - SEND.recent);
+    const finished = mine.filter(task => task.done && Number.isFinite(task.completedAt) && utils.todayISO(task.completedAt) >= from);
+    return listed(list.name, dated.concat(loose), finished, today, false, { notes, done });
+  }
+
+  /**
+   * Un giorno dell'Agenda, nello stesso ordine: prima quelle senza ora. Ci sono anche quelle che si ripetono e tornano lì.
+   * Con una lista scelta (`list`) solo le sue, e il titolo la dice: "Casa, venerdì 18 dicembre".
+   */
+  function ofDay(day, tasks, today, { list = null, notes = false, done = false } = {}) {
+    const mine = LS.only(tasks, list);
+    // Quelle che si ripetono e tornano lì: quella volta i loro passi ripartono
+    const back = (day > today ? A.returnsByDay(mine, today, day)[day] || [] : []).map(task => ST.withSteps(task, ST.reset(task.steps)));
+    const open = mine.filter(task => !task.done && task.date === day).concat(back);
+    const untimed = open.filter(task => !task.time).sort(T.compareByCreation);
+    const timed = open.filter(task => task.time).sort(T.compareByTime);
+    // Di oggi le completate oggi, come in Focus; degli altri giorni quelle che l'Agenda mostra lì
+    const finished = day === today ? T.completedOn(mine, today) : mine.filter(task => task.done && A.doneDay(task) === day);
+    const label = A.dayLong(day, today);
+    return listed(list ? list.name + ', ' + label : utils.capitalize(label), untimed.concat(timed), finished, today, true, { notes, done });
+  }
+
+  /* ---------- Le frasi ---------- */
+
+  /** Quante attività ci sono in un elenco: "5 attività"; senza niente da fare, "3 già fatte". */
+  const countText = ({ open, done }) => (open ? open + ' attività' : done + (done === 1 ? ' già fatta' : ' già fatte'));
+
+  /** I due pulsanti sotto il testo: "Con la nota", "Con le note (2)"; "Con quella già fatta", "Con quelle già fatte (3)". */
+  const notesText = count => (count === 1 ? 'Con la nota' : 'Con le note\u00a0(' + count + ')');
+  const doneText = count => (count === 1 ? 'Con quella già fatta' : 'Con quelle già fatte\u00a0(' + count + ')');
+
+  Aura.send = { SEND, whenText, ofTask, ofList, ofDay, countText, notesText, doneText };
+})(window.Aura = window.Aura || {});

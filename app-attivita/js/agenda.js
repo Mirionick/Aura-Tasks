@@ -396,7 +396,8 @@
 
   /* ---------- Frasi ---------- */
 
-  const longLabel = (day, today) =>
+  /** "giovedì 19 novembre", con l'anno se non è quello di oggi: mai "oggi" o "domani" (come dayWords()). */
+  const dayLong = (day, today) =>
     (day.slice(0, 4) === today.slice(0, 4) ? longDay : longDayWithYear).format(utils.parseISODate(day));
 
   /** "Novembre 2026". */
@@ -407,7 +408,7 @@
   /** Titolo del giorno scelto: "Oggi · giovedì 19 novembre", "Domani · …", "Ieri · …", altrimenti "Sabato 21 novembre". */
   function dayTitle(day, today) {
     const diff = utils.daysBetween(today, day);
-    const label = longLabel(day, today);
+    const label = dayLong(day, today);
     if (diff === 0) return 'Oggi · ' + label;
     if (diff === 1) return 'Domani · ' + label;
     if (diff === -1) return 'Ieri · ' + label;
@@ -433,7 +434,7 @@
   /** "oggi", "domani" oppure "giovedì 26 novembre": il giorno per esteso, nelle frasi e per il lettore di schermo. */
   function dayWords(day, today) {
     const diff = utils.daysBetween(today, day);
-    return diff === 0 ? 'oggi' : diff === 1 ? 'domani' : longLabel(day, today);
+    return diff === 0 ? 'oggi' : diff === 1 ? 'domani' : dayLong(day, today);
   }
 
   /**
@@ -452,7 +453,7 @@
    * senza le sue attività non si dice libero.
    */
   function cellLabel(cell, today, list = null) {
-    const parts = [utils.capitalize(longLabel(cell.date, today))];
+    const parts = [utils.capitalize(dayLong(cell.date, today))];
     if (cell.isToday) parts.push('oggi');
     if (cell.count) parts.push(cell.count + ' attività' + (cell.isPast ? ' in ritardo' : ''));
     else parts.push(cell.isPast || list ? 'nessuna attività' : 'libero');
@@ -541,7 +542,7 @@
   /** Il giorno di una colonna per il lettore di schermo: "Giovedì 10 dicembre, oggi" (", domani", ", ieri"). */
   function columnLabel(day, today) {
     const diff = utils.daysBetween(today, day);
-    const label = utils.capitalize(longLabel(day, today));
+    const label = utils.capitalize(dayLong(day, today));
     return label + (diff === 0 ? ', oggi' : diff === 1 ? ', domani' : diff === -1 ? ', ieri' : '');
   }
 
@@ -643,6 +644,7 @@
     monthTitle,
     dayTitle,
     dayShort,
+    dayLong,
     dayWords,
     dayInfo,
     emptyText,

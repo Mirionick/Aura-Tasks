@@ -7,7 +7,7 @@
   'use strict';
 
   const { test, assert, assertEqual } = window.AuraTest;
-  const { utils, repeat: RP, tasks: T, lists: LS, note: NT, many: M } = window.Aura;
+  const { utils, repeat: RP, steps: ST, tasks: T, lists: LS, note: NT, many: M } = window.Aura;
 
   const TODAY = '2026-12-17'; // giovedì, alle 9:40
   const NOW = new Date(2026, 11, 17, 9, 40);
@@ -50,7 +50,8 @@
   });
 
   test('many.lines: il numero della riga nel testo, i due punti in fondo, i titoli in Markdown, le spunte', () => {
-    assertEqual(M.lines('Casa:\n\n- latte\r\n# Lavoro\n[x] pane\n- [X] uova'), [
+    const rows = text => M.lines(text).map(({ at, text: words, headed, ticked }) => ({ at, text: words, headed, ticked }));
+    assertEqual(rows('Casa:\n\n- latte\r\n# Lavoro\n[x] pane\n- [X] uova'), [
       { at: 0, text: 'Casa', headed: true, ticked: false }, { at: 2, text: 'latte', headed: false, ticked: false },
       { at: 3, text: 'Lavoro', headed: true, ticked: false }, { at: 4, text: 'pane', headed: false, ticked: true },
       { at: 5, text: 'uova', headed: false, ticked: true }
@@ -289,6 +290,61 @@
     assertEqual([late.when, late.more, late.missing], ['Senza data', ['30 min'], 'Per l\'avviso scrivi l\'ora'], 'l\'avviso senza un\'ora non si perde in silenzio');
   });
 
+  /* ---------- La nota, i passi e le già fatte, come le scrive «Invia» (P-015, passo 15.3) ---------- */
+
+  /** Titolo, nota e passi di ogni attività capita. */
+  const whole = result => tasksOf(result).map(({ value }) => (
+    [value.title, value.note || '', (value.steps || []).map(step => (step.done ? '☑' : '☐') + step.title).join(' ')]
+  ));
+
+  test('many.read: la nota e i passi stanno con la loro attività', () => {
+    const rows = ['- Detersivo', '  Nota: quello blu', '    da 2 litri', '- Valigia domani', '  ☐ Spazzolino', '  ☑ Documenti', '  [ ] Maglione', '- Pane'];
+    const result = read(rows);
+    assertEqual(whole(result), [['Detersivo', 'quello blu\nda 2 litri', ''], ['Valigia', '', '☐Spazzolino ☑Documenti ☐Maglione'], ['Pane', '', '']]);
+    assertEqual(result.rows.map(row => row.lines), [[0, 1, 2], [3, 4, 5, 6], [7]]);
+    assertEqual([result.count, result.ticked, tasksOf(result)[1].value.date], [3, 0, TOMORROW], 'un passo già fatto resta un passo');
+    assertEqual(whole(read(['Dentista', 'Venerdì 18 dicembre alle 15:00', 'Nota: via Roma 3', 'Pane'])), [['Dentista', 'via Roma 3', ''], ['Pane', '', '']], 'la nota si riconosce anche non rientrata, con il quando in mezzo');
+    assertEqual(whole(read(['bucato', '- note: a 40 gradi'])), [['Bucato', '', ''], ['Note: a 40 gradi', '', '']], 'ma non se è una riga dell\'elenco');
+    assertEqual(whole(read(['Dentista https://example.com/a', '  Nota: portare gli esami'])), [['Dentista', 'https://example.com/a\nportare gli esami', '']]);
+    assertEqual(M.without(rows.join('\n'), result.rows[1].lines).text.split('\n').length, 4, 'togliendo l\'attività se ne va anche quello che ha sotto');
+  });
+
+  test('many.read: quando una casella è un\'attività', () => {
+    assertEqual(whole(read(['- [ ] latte', '- [ ] pane'])).map(row => row[0]), ['Latte', 'Pane'], 'allo stesso livello');
+    const day = read(['Domani', '  ☐ latte', '  [x] pane', '  ☐ uova']);
+    assertEqual([brief(day), day.ticked], [['Latte | ' + TOMORROW, 'Uova | ' + TOMORROW], 1], 'sotto un titolo');
+    assertEqual(whole(read(['Casa:', '☐ bucato', '  ☐ bianchi', '  ☐ colorati'])), [['Bucato', '', '☐bianchi ☐colorati']]);
+    assertEqual(whole(read(['- latte', '  - intero'])).map(row => row[0]), ['Latte', 'Intero'], 'senza la casella resta un\'attività');
+    assertEqual(whole(read(['Nota: comprare il latte'])).map(row => row[0]), ['Nota: comprare il latte'], 'una nota di niente');
+  });
+
+  test('many.read: «Già fatte:» non si aggiunge', () => {
+    const result = read(['Spesa:', '- Latte', '', 'Già fatte:', '- Pane', '- Uova', '', 'chiamare Anna']);
+    assertEqual([brief(result), result.ticked], [['Latte | l-spesa', 'Chiamare Anna'], 2]);
+    const only = read(['Spesa, già fatte:', '- Pane']);
+    assertEqual([brief(only), only.ticked, kinds(only)], [[], 1, 'title']);
+    assertEqual(brief(read(['cose già fatte', 'pane'])), ['Cose già fatte', 'Pane'], 'senza i due punti è un\'attività');
+  });
+
+  test('many.read: troppi passi, o uno troppo lungo, vanno nella nota', () => {
+    const { dataMax, titleMax } = ST.LIMITS;
+    const [task] = tasksOf(read(['valigia'].concat(Array.from({ length: dataMax + 2 }, (_, i) => '  ☐ cosa ' + (i + 1)))));
+    assertEqual([task.value.steps.length, task.value.note], [dataMax, 'cosa ' + (dataMax + 1) + '\ncosa ' + (dataMax + 2)]);
+    const long = 'preparare ' + 'la cena per tutti '.repeat(6).trim();
+    const [other] = tasksOf(read(['festa', '  ☐ ' + long])).map(row => row.value);
+    assert(other.steps[0].title.length <= titleMax);
+    assertEqual(other.note, long, 'intero nella nota');
+  });
+
+  test('many: un\'attività sola con la nota o i passi è un elenco, e il foglio li dice', () => {
+    const isList = text => M.isList(text, { now: NOW, lists: LISTS, tasks: [] });
+    assertEqual([isList('Dentista\nNota: via Roma 3'), isList('Valigia\n  ☐ spazzolino'), isList('Dentista\nVenerdì 18 dicembre alle 15:00')], [true, true, false]);
+    const more = rows => M.details(tasksOf(read(rows))[0], WORDS).more;
+    assertEqual([more(['valigia', '  ☐ spazzolino']), more(['valigia', '  ☐ spazzolino', '  ☐ maglione', '  Nota: treno alle 20'])], [['30 min', 'un passo'], ['30 min', '2 passi', 'con la nota']]);
+    const [task] = M.create(read(['valigia', '  ☐ spazzolino', '  ☑ documenti']), NOW.getTime());
+    assertEqual(ST.of(task).map(step => [step.title, step.done]), [['spazzolino', false], ['documenti', true]]);
+  });
+
   test('many.hint: che cosa ha capito della riga che si sta scrivendo', () => {
     const result = read(['Domani', 'Casa:', 'bucato alle 18', '', 'latte', 'Garage:', 'viti, avvisami un\'ora prima', '1 ora', 'uova alle 9', 'alle 10']);
     const hint = at => M.hint(result, at, WORDS);
@@ -302,7 +358,7 @@
     assertEqual([0, 1, 2, 12].map(M.submitText), ['Aggiungi attività', 'Aggiungi attività', 'Aggiungi 2 attività', 'Aggiungi 12 attività']);
     assertEqual([0, 1, 3].map(M.countText), ['', 'Fin qui un\'attività.', 'Fin qui 3 attività.']);
     assertEqual([1, 37].map(M.overText), ['Al massimo 100 righe alla volta: togline una.', 'Al massimo 100 righe alla volta: togline 37.']);
-    assertEqual([0, 1, 3].map(M.tickedText), ['', 'Una riga ha già la spunta: non la aggiungo.', '3 righe hanno già la spunta: non le aggiungo.']);
+    assertEqual([0, 1, 3].map(M.tickedText), ['', 'Una riga è già fatta: non la aggiungo.', '3 righe sono già fatte: non le aggiungo.']);
     assertEqual([0, 1, 2].map(M.lastText), ['', 'Durata, energia e lista dell\'ultima volta, per un titolo già usato.', 'Durata, energia e lista dell\'ultima volta, per 2 titoli già usati.']);
   });
 

@@ -51,7 +51,7 @@ Una lista scelta non deve far perdere un impegno di un'altra.
 - **Una sovrapposizione** con un'attività che non si vede si dice lo stesso: «Si sovrappone a «Dentista»».
 
 ### Niente sparisce
-- **In fondo a Focus e al giorno dell'Agenda** si legge quante restano fuori: «Altre 6 attività per oggi non sono in «Lavoro»», con «Mostra tutte».
+- **In fondo a Focus e al giorno dell'Agenda** si legge quante restano fuori: «Altre 6 attività per oggi non sono in «Lavoro»», con «Mostra tutte». In Focus, appena sopra, «Invia la lista» la scrive come un messaggio (P-015, passo 15.3; [invia.md](invia.md)).
 - **Un'attività aggiunta o cambiata che lì non si vede**: l'avviso dice dov'è («Attività aggiunta in «Casa»», «· ora senza lista»), e «Mostra» torna a «Tutte». Se l'ha aggiunta Aura, anche da Siri, la sua riga finisce con «fuori da «Lavoro»».
 - **Da «Cerca» o da una notifica** si arriva sempre all'attività: se non è nella lista scelta, si torna a «Tutte». Un'abitudine in Motivazione apre il foglio della sua attività, di qualunque lista sia. La notifica del buongiorno apre la giornata con tutte, perché le conta tutte.
 - **Eliminata la lista scelta**, qui o su un altro dispositivo, si torna a «Tutte».

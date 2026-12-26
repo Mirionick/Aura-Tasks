@@ -47,6 +47,7 @@
   <script src="js/organize.js" defer></script>
   <script src="js/catchup.js" defer></script>
   <script src="js/planner.js" defer></script>
+  <script src="js/send.js" defer></script>
   <script src="js/search.js" defer></script>
   <script src="js/motivation.js" defer></script>
   <script src="js/habits.js" defer></script>
@@ -98,6 +99,7 @@
   <script src="js/ui-recall.js" defer></script>
   <script src="js/ui-many.js" defer></script>
   <script src="js/ui-draft.js" defer></script>
+  <script src="js/ui-send.js" defer></script>
   <script src="js/ui-lists.js" defer></script>
   <script src="js/ui-list-filter.js" defer></script>
   <script src="js/ui-search.js" defer></script>
@@ -157,6 +159,8 @@
     <symbol id="i-external" viewBox="0 0 24 24"><path d="M8 16L16.5 7.5M9.5 7.5h7v7"/></symbol>
     <!-- «Condividi»: la freccia che esce dal riquadro -->
     <symbol id="i-share" viewBox="0 0 24 24"><path d="M12 14.5v-11M8.2 7.1L12 3.3l3.8 3.8M8 10.2H6.5a1.5 1.5 0 0 0-1.5 1.5V19a1.5 1.5 0 0 0 1.5 1.5h11A1.5 1.5 0 0 0 19 19v-7.3a1.5 1.5 0 0 0-1.5-1.5H16"/></symbol>
+    <!-- «Copia»: due fogli, uno sull'altro -->
+    <symbol id="i-copy" viewBox="0 0 24 24"><rect x="8.5" y="8.5" width="11.5" height="11.5" rx="2.4"/><path d="M15.5 8.5V6.4A2.4 2.4 0 0 0 13.1 4H6.4A2.4 2.4 0 0 0 4 6.4v6.7a2.4 2.4 0 0 0 2.4 2.4h2.1"/></symbol>
     <!-- Suoni del focus: altoparlante con le onde (un suono in uso) e con la croce (silenzio) -->
     <symbol id="i-sound" viewBox="0 0 24 24"><path d="M4 9.6h3.4L12 5.5v13L7.4 14.4H4z"/><path d="M15.6 9.2a4 4 0 0 1 0 5.6M18.3 6.5a7.8 7.8 0 0 1 0 11"/></symbol>
     <symbol id="i-sound-off" viewBox="0 0 24 24"><path d="M4 9.6h3.4L12 5.5v13L7.4 14.4H4z"/><path d="M15.8 9.6l4.8 4.8M20.6 9.6l-4.8 4.8"/></symbol>
@@ -390,6 +394,14 @@
         <button class="link-btn" id="empty-agenda-link" type="button" hidden>Apri l'Agenda</button>
       </section>
 
+      <!-- Con una lista scelta: la manda come un messaggio (P-015, passo 15.3; js/ui-send.js) -->
+      <div class="send-row" id="focus-send" data-flip="focus-send" hidden>
+        <button class="send-btn" type="button">
+          <svg class="icon" aria-hidden="true" focusable="false"><use href="#i-share"></use></svg>
+          Invia la lista
+        </button>
+      </div>
+
       <!-- Con una lista scelta: quante attività di oggi restano fuori -->
       <p class="only-rest" id="focus-rest" data-flip="focus-rest" hidden><span></span> <button class="link-btn" type="button">Mostra tutte</button></p>
 
@@ -476,6 +488,13 @@
           <span class="section__info" id="agenda-day-info"></span>
         </div>
         <div id="agenda-day-body"></div>
+        <!-- Il giorno come un messaggio (P-015, passo 15.3; js/ui-send.js), se c'è qualcosa -->
+        <div class="send-row" id="agenda-send" data-flip="agenda-send" hidden>
+          <button class="send-btn" type="button">
+            <svg class="icon" aria-hidden="true" focusable="false"><use href="#i-share"></use></svg>
+            Invia la giornata
+          </button>
+        </div>
       </section>
 
       <!-- Con una lista scelta: quante attività di quel giorno (o della settimana, sul computer) restano fuori -->
@@ -752,7 +771,11 @@
   <dialog class="sheet" id="add-sheet" aria-labelledby="add-sheet-title" aria-describedby="draft-text inbox-note-text">
     <form class="sheet__panel" id="add-form" novalidate autocomplete="off">
       <header class="sheet__header">
-        <h2 class="sheet__title" id="add-sheet-title" tabindex="-1">Nuova attività</h2>
+        <h2 class="sheet__title sheet__title--wide" id="add-sheet-title" tabindex="-1">Nuova attività</h2>
+        <!-- Solo modificando un'attività da fare: la manda come un messaggio (P-015, passo 15.3; js/ui-send.js) -->
+        <button class="icon-btn sheet__send" id="edit-send" type="button" aria-label="Invia l'attività" hidden>
+          <svg class="icon" aria-hidden="true" focusable="false"><use href="#i-share"></use></svg>
+        </button>
         <button class="icon-btn" type="button" data-close aria-label="Chiudi">
           <svg class="icon" aria-hidden="true" focusable="false"><use href="#i-close"></use></svg>
         </button>
@@ -1249,6 +1272,47 @@
     </form>
   </dialog>
 
+  <!-- «Invia» (P-015, passo 15.3; js/ui-send.js, docs/invia.md): un'attività, una lista o un giorno come un messaggio, che si
+       può correggere. Lo manda la persona, con l'app che sceglie: Aura da sola non manda niente -->
+  <dialog class="sheet sheet--small send-sheet" id="send-sheet" aria-labelledby="send-title">
+    <div class="sheet__panel">
+      <header class="sheet__header">
+        <h2 class="sheet__title" id="send-title" tabindex="-1">Invia</h2>
+        <button class="icon-btn" type="button" data-close aria-label="Chiudi">
+          <svg class="icon" aria-hidden="true" focusable="false"><use href="#i-close"></use></svg>
+        </button>
+      </header>
+
+      <div class="sheet__body" id="send-body">
+        <div class="field">
+          <label class="field__label" for="send-text">Messaggio <span class="field__optional" id="send-count"></span></label>
+          <textarea class="input note-input send-text" id="send-text" rows="4" autocapitalize="sentences"
+                    aria-describedby="send-error send-hint"></textarea>
+          <p class="field__error" id="send-error" hidden></p>
+          <p class="field__hint" id="send-hint">Puoi cambiarlo: le tue attività restano come sono. Chi usa Aura può incollarlo in «Nuova attività».</p>
+          <p class="field__hint send-again" id="send-again" hidden><span></span> <button class="link-btn" type="button"></button></p>
+          <p class="sr-only" id="send-live" aria-live="polite"></p>
+        </div>
+        <div class="chips send-extras" id="send-extras" role="group" aria-label="Che cosa aggiungere">
+          <button class="chip" id="send-notes" type="button" aria-pressed="false"></button>
+          <button class="chip" id="send-done" type="button" aria-pressed="false"></button>
+        </div>
+      </div>
+
+      <!-- L'ordine lo decide js/ui-send.js: a destra il pulsante principale, «Invia» sul telefono e «Copia» con il mouse -->
+      <footer class="sheet__footer send-actions" id="send-actions">
+        <button class="btn btn--soft" id="send-copy" type="button">
+          <svg class="icon" aria-hidden="true" focusable="false"><use href="#i-copy"></use></svg>
+          Copia
+        </button>
+        <button class="btn btn--primary" id="send-share" type="button">
+          <svg class="icon" aria-hidden="true" focusable="false"><use href="#i-share"></use></svg>
+          Invia
+        </button>
+      </footer>
+    </div>
+  </dialog>
+
   <!-- «Le tue settimane» (P-013, passo 13.5; docs/settimane.md): com'è andata una settimana, la scorsa o una di prima. Si
        apre dalla riga in fondo a «La tua settimana» e dalla striscia di Focus, a inizio settimana. Le parti le scrive
        js/ui-weeks.js, con la logica di js/weeks.js: quelle che non hanno niente da dire restano nascoste. -->
@@ -1676,6 +1740,7 @@
           </h3>
           <p class="panel__text">Attività, liste, punti, serie, premi, acquisti del negozio, minuti di focus e impostazioni restano nella memoria di questo browser, su questo dispositivo. Con l'accesso con Google una copia di tutto, tranne le impostazioni, sta anche sul server di Aura, per averli uguali sui tuoi dispositivi: lo dice «Account con Google», qui sotto.</p>
           <p class="panel__text">Le note delle attività sono testo semplice: non scriverci password o codici segreti. I promemoria e l'assistente non le mandano mai.</p>
+          <p class="panel__text">Con «Invia» scegli tu che cosa mandare e a chi: il messaggio lo vedi prima, e non passa dal server di Aura.</p>
           <p class="panel__text">Se i dati del browser vengono cancellati, si perdono: con un backup ne tieni una copia in un file, e con l'accesso con Google tornano quando rientri.</p>
         </section>
 
