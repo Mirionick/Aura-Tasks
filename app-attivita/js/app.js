@@ -20,9 +20,9 @@
 (function (Aura) {
   'use strict';
 
-  const { utils, repeat: RP, steps: ST, note: NT, lists: LS, tasks: T, nlp, phrase: PH, recall: RC, many: MN, draft: DR, points: P, focus: F, motivation: Mo, rewards: RW, shop: SH, challenges: C, agenda: A, later: Later, send: SD, storage, sync: S, theme,
+  const { utils, repeat: RP, steps: ST, note: NT, lists: LS, tasks: T, nlp, phrase: PH, recall: RC, many: MN, draft: DR, points: P, focus: F, motivation: Mo, rewards: RW, shop: SH, challenges: C, agenda: A, later: Later, send: SD, checklist: CK, storage, sync: S, theme,
     reminders: RM, morning: MO, remote: R, motion: M, settings: Settings, focusUI: FocusUI, assistantUI: AssistantUI, avatarUI: AvatarUI, settingsUI: SettingsUI,
-    agendaUI: AgendaUI, motivationUI: MotivationUI, habitsUI: HabitsUI, weeksUI: WeeksUI, historyUI: HistoryUI, listsUI: ListsUI, listFilterUI: ListFilterUI, rewardsUI: RewardsUI, challengesUI: ChallengesUI, shopUI: ShopUI,
+    agendaUI: AgendaUI, motivationUI: MotivationUI, habitsUI: HabitsUI, weeksUI: WeeksUI, historyUI: HistoryUI, listsUI: ListsUI, listFilterUI: ListFilterUI, checklistUI: ChecklistUI, rewardsUI: RewardsUI, challengesUI: ChallengesUI, shopUI: ShopUI,
     musicUI: MusicUI, swipeUI: SwipeUI, soundUI: SoundUI, claudeUI: ClaudeUI, accountUI: AccountUI, syncUI: SyncUI,
     computerUI: ComputerUI, organizeUI: OrganizeUI, catchUpUI: CatchUpUI, stepsUI: StepsUI, foldsUI: FoldsUI, noteUI: NoteUI, recallUI: RecallUI, manyUI: ManyUI, draftUI: DraftUI, sendUI: SendUI, searchUI: SearchUI, update: U } = Aura;
 
@@ -78,6 +78,7 @@
     completedCount: byId('completed-count'),
     completedList: byId('completed-list'),
     addButton: byId('add-button'),
+    addLabel: byId('add-label'),
     addSheet: byId('add-sheet'),
     addHeading: byId('add-sheet-title'),
     form: byId('add-form'),
@@ -123,6 +124,7 @@
     timeClear: byId('time-clear'),
     whenHint: byId('when-hint'),
     folds: byId('sheet-folds'),
+    tickHint: byId('tick-hint'),
     listFold: byId('list-fold'),
     alertsFold: byId('alerts-fold'),
     repeatFold: byId('repeat-fold'),
@@ -251,6 +253,7 @@
   let historyCtl = null;    // «Completate», in fondo a Motivazione (js/ui-history.js, P-012 passo 12.1), pronta all'avvio
   let listsCtl = null;      // le liste: la riga «Lista», «Le tue liste» e il foglio di una lista (js/ui-lists.js), pronte all'avvio
   let filterCtl = null;     // una lista alla volta: i pulsanti in Focus, nell'Agenda e nella barra laterale (js/ui-list-filter.js)
+  let checklistCtl = null;  // le liste da spuntare, in Focus (js/ui-checklist.js, P-016 passo 16.1), pronte all'avvio
   let rewardsCtl = null;    // «I tuoi premi» e il foglio del premio (js/ui-rewards.js), pronti all'avvio
   let challengesCtl = null; // «Sfide di oggi», la card in Motivazione (js/ui-challenges.js), pronta all'avvio
   let shopCtl = null;       // «Negozio»: la card e il foglio (js/ui-shop.js), pronti all'avvio
@@ -292,11 +295,12 @@
   /**
    * Come commit(), ma `change` dice quali parti dello stato cambiano: per esempio { rewards } o { stats } dai premi
    * (js/ui-rewards.js). Le altre restano com'erano. Le sfide di oggi seguono ogni modifica (withChallenges), e così la
-   * lista scritta nei completamenti, che si può cambiare anche dopo (Aura.points.keepLists).
+   * lista scritta nei completamenti, che si può cambiare anche dopo (Aura.points.keepLists), e le cose da spuntare, che
+   * stanno a parte dalle attività (Aura.checklist.settle).
    */
   function commitState(change, motion = {}) {
     const before = M.snapshot(els.main);
-    const next = { ...state, ...change };
+    const next = CK.settle({ ...state, ...change });
     state = withChallenges({ ...next, stats: P.keepLists(next.stats, next.tasks) });
     const saved = storage.save(state);
     render();
@@ -312,6 +316,12 @@
     if (syncCtl) syncCtl.changed(); // con l'accesso fatto, la modifica va all'account 3 secondi dopo l'ultima
     return saved;
   }
+
+  /**
+   * Lo stato per un «Annulla», che cerca le attività per id: quelle che intanto sono diventate cose da spuntare
+   * (Aura.checklist.settle) ci sono di nuovo. Se poi non cambiano, restano cose.
+   */
+  const stateWith = ids => ({ ...state, ...CK.asTasks(state, ids) });
 
   /**
    * Dopo un'importazione o un ripristino: lo stato nuovo è già salvato (storage.replaceData), si ridisegna. Se non ha le
@@ -334,7 +344,7 @@
    */
   function applySynced(next) {
     const before = state;
-    state = withChallenges(next);
+    state = withChallenges(CK.settle(next));
     if (!storage.save(state)) {
       state = before;
       return false;
@@ -377,6 +387,9 @@
    * «Organizza», gli avvisi, il numero sull'icona, Motivazione.
    */
   const shownList = () => LS.find(state.lists, prefs.onlyList);
+
+  /** Quella da cui propongono «Cosa faccio adesso?» e la striscia: con una da spuntare, che non ha niente da cominciare, tutte. */
+  const proposalList = () => (LS.isTick(shownList()) ? null : shownList());
 
   /**
    * Un tocco su una lista, o su «Tutte» (`id` null): Focus e Agenda la mostrano, e le card scivolano al loro posto. La lista
@@ -478,6 +491,7 @@
     if (habitsCtl) habitsCtl.render(new Date()); // «Le tue abitudini» si disegna quando la scheda si vede
     syncTabs();
     if (filterCtl) filterCtl.enter(); // le liste nella barra laterale, e la riga del telefono sulla lista scelta
+    syncAddButton();
     fitStats(); // in Focus la riga dei numeri torna visibile: su due righe se serve, prima di misurare l'intestazione
     measureHero();
     window.scrollTo(0, tabScroll[tab]);
@@ -529,17 +543,21 @@
     // Sotto la striscia, l'avviso o il carosello della musica (js/ui-music.js): solo quando la striscia si vede
     if (musicCtl) musicCtl.render(!els.suggestRow.hidden);
     if (filterCtl) filterCtl.render(); // «Tutte» e le liste, sotto la striscia e sotto il calendario, o nella barra laterale
+    if (checklistCtl) checklistCtl.render(); // la lista scelta, se è da spuntare; in «Tutte» una card per ognuna
+    syncAddButton();
     renderSections(els.sections, focusSections, now, list);
     const catching = addCatchUpButton(focusSections);
     addOrganizeButton(focusSections, now, catching);
     const doneToday = T.completedOn(mine, today);
     renderCompletedToday(doneToday, now, list);
-    renderEmpty(focusSections.length === 0, completed.length, agendaCount, today, list && { list, done: doneToday.length });
+    // Una lista da spuntare vuota lo dice da sé, sotto il suo campo
+    renderEmpty(focusSections.length === 0 && !LS.isTick(list), completed.length, agendaCount, today, list && { list, done: doneToday.length });
     if (filterCtl) {
       const others = list ? state.tasks.filter(task => !LS.isShown(task, list)) : [];
       filterCtl.rest('focus', LS.restText(T.summarize(others, today).openCount, list, 'per oggi'));
     }
-    els.focusSend.hidden = !list || !mine.some(task => !task.done); // «Invia la lista» (P-015, passo 15.3)
+    // «Invia la lista» (P-015, passo 15.3): c'è con qualcosa da fare o da spuntare
+    els.focusSend.hidden = !list || !(mine.some(task => !task.done) || CK.openCount(state.items, list.id));
     // Agenda: calendario, giorno scelto, Prossimi giorni e Da pianificare (js/ui-agenda.js)
     if (agendaCtl) agendaCtl.render(now);
     // Motivazione: livello, «La tua settimana» e «I tuoi numeri» (js/ui-motivation.js), «Le tue abitudini» (js/ui-habits.js),
@@ -1125,9 +1143,10 @@
     if (target && target.getClientRects().length) target.focus({ preventScroll: true });
   }
 
-  /** Il fuoco della tastiera sulla card trovata con «Cerca»: sul titolo, che apre la modifica. */
+  /** Il fuoco della tastiera sulla card trovata con «Cerca»: sul titolo, che apre la modifica. O sulla cosa da spuntare. */
   function focusFound(id) {
     const card = shownCard(id);
+    if (!card) checklistCtl.focusItem(id);
     const target = card && (card.querySelector('.task__edit') || card); // nella settimana la card è tutta un pulsante
     if (target && target.getClientRects().length) target.focus({ preventScroll: true });
   }
@@ -1638,6 +1657,7 @@
       applyPhrase();
     }
     recall.look(); // un titolo arrivato da fuori: il foglio si apre già compilato
+    syncTickHint();
     // Sul computer si scrive subito; sul telefono prima si vede tutto il modulo (la tastiera ne coprirebbe metà).
     // Con una frase già capita si mostra il risultato, da controllare prima di "Aggiungi".
     setAutofocus(els.addSheet, finePointer.matches && !phrase && !shared ? els.title : els.addHeading);
@@ -1703,6 +1723,7 @@
     const onSteps = part === 'steps' && !task.done;
     if (onSteps) stepsFold.open();
     setAutofocus(els.addSheet, onSteps ? stepsFold.button : finePointer.matches ? els.title : els.addHeading);
+    syncTickHint();
     openSheet(els.addSheet);
     noteField.fit(); // l'altezza della nota si misura con il foglio aperto
     showPart(els.addSheet, onSteps ? els.stepsFold : null);
@@ -1853,7 +1874,10 @@
   function sendList() {
     const list = shownList();
     if (!list) return;
-    sendCtl.open({ key: 'list:' + list.id, heading: 'Invia la lista', make: options => SD.ofList(list, state.tasks, utils.todayISO(), options) });
+    sendCtl.open({
+      key: 'list:' + list.id, heading: 'Invia la lista',
+      make: options => SD.ofList(list, state.tasks, utils.todayISO(), { ...options, items: state.items })
+    });
   }
 
   /** In fondo al giorno scelto nell'Agenda; con una lista scelta, solo le sue attività. */
@@ -1875,6 +1899,10 @@
     const { value, errors } = T.validateInput(readFields());
     if (showErrors(errors)) return;
     const result = T.updateTask(state.tasks, id, value);
+    if (result.changed && CK.willTick(result.tasks.find(t => t.id === id), listsHere())) {
+      saveEdit(id, value); // diventa una cosa da spuntare: niente focus, e l'avviso lo dice
+      return;
+    }
     if (result.changed) {
       editedId = id;
       if (!commitFromSheet(result.tasks, result.tasks.find(t => t.id === id))) return;
@@ -2017,26 +2045,85 @@
     const listsBefore = state.lists;
     const { fresh } = listsCtl.picker.current();
     const lists = fresh && added.some(task => LS.idOf(task) === fresh.id) ? listsHere() : listsBefore;
-    added.forEach(task => highlighted.add(task.id));
-    const saved = commitState({ tasks: state.tasks.concat(added), lists }, { delay: M.ms('exit') });
+    // Quelle che in una lista da spuntare sono solo una cosa entrano lì, senza doppioni (P-016, passo 16.1)
+    const things = added.filter(task => CK.willTick(task, lists));
+    const itemsBefore = state.items;
+    const placed = CK.addTasks(state, things, Date.now());
+    const born = added.filter(task => !things.includes(task));
+    born.forEach(task => highlighted.add(task.id));
+    const saved = commitState({ tasks: state.tasks.concat(born), items: placed.items, lists }, { delay: M.ms('exit') });
     closeSaved(added.map(task => task.title));
     if (!saved) return;
     if (isFirst) storage.requestPersistence();
     const today = utils.todayISO();
-    const away = task => (isVisibleIn(task, activeTab, today) ? LS.placeText(state.lists, task) : 'in ' + TABS[T.tabOf(task, today)].name);
-    const shown = added.filter(task => isShownIn(task, activeTab, today));
-    showToast(MN.addedText(added.length, added.filter(task => !shown.includes(task)).map(away)), {
+    const away = task => (things.includes(task) || isVisibleIn(task, activeTab, today) ? LS.placeText(state.lists, task) : 'in ' + TABS[T.tabOf(task, today)].name);
+    const shown = added.filter(task => (things.includes(task) ? isTicking(LS.idOf(task)) : isShownIn(task, activeTab, today)));
+    const oneList = !born.length && new Set(things.map(LS.idOf)).size === 1;
+    const message = oneList
+      ? CK.placedText(placed.items, placed, LS.ofTask(state.lists, things[0]).name)
+      : MN.addedText(added.length, added.filter(task => !shown.includes(task)).map(away));
+    showToast(message, {
       action: 'Annulla',
       duration: 7000,
       onAction: () => {
-        const ids = new Set(added.map(task => task.id));
+        const ids = new Set(born.map(task => task.id));
         const tasks = state.tasks.filter(task => !ids.has(task.id) || task.done); // una già completata resta, con i suoi punti
-        const born = lists === listsBefore ? null : fresh;
+        const items = CK.undo(state.items, itemsBefore, placed.items);
         manyCtl.keep(text);
-        commitState({ tasks, lists: LS.dropUnused(state.lists, born, tasks) });
+        commitState({ tasks, items, lists: LS.dropUnused(state.lists, lists === listsBefore ? null : fresh, tasks.concat(items)) });
       }
     });
-    if (shown.length) revealTask(shown[0].id);
+    if (shown.length && born.includes(shown[0])) revealTask(shown[0].id);
+    else if (shown.length) checklistCtl.reveal(placed.added.concat(placed.back, placed.same)[0]);
+  }
+
+  /* ---------- Cose da spuntare (P-016, passo 16.1; js/checklist.js) ---------- */
+
+  /** In Focus si vede questa lista, da spuntare. */
+  const isTicking = id => activeTab === 'focus' && id === prefs.onlyList && LS.isTick(shownList());
+
+  /**
+   * Da «Nuova attività», con una lista da spuntare e niente che ne faccia un'attività: entra tra le sue cose, come scritta
+   * nel campo della lista. «latte, pane, uova» sono tre cose; con una nota è una sola, perché la nota è di quella.
+   */
+  function addThing(task) {
+    const list = LS.ofTask(listsHere(), task);
+    const titles = NT.of(task) ? [] : CK.split(task.title);
+    const isFirst = !state.tasks.length && !state.items.length;
+    const placed = CK.addTasks(state, (titles.length ? titles : [task.title]).map(title => ({ ...task, title })), Date.now());
+    const saved = commitState({ items: placed.items, lists: listsHere() }, { delay: M.ms('exit') });
+    closeSaved([task.title]);
+    if (!saved) return;
+    if (isFirst) storage.requestPersistence();
+    const [id] = placed.added.concat(placed.back, placed.same);
+    const here = isTicking(list.id);
+    showToast(CK.placedText(placed.items, placed, list.name), here || !id ? {} : { action: 'Mostra', onAction: () => showTask(id) });
+    if (here && id) checklistCtl.reveal(id);
+  }
+
+  /**
+   * In fondo al foglio, con una lista da spuntare scelta: senza un giorno è una cosa da spuntare. Si guarda a ogni modifica
+   * del foglio. Un'attività già completata resta com'è.
+   */
+  function syncTickHint() {
+    const list = LS.find(listsHere(), listsCtl.picker.current().chosen);
+    const saved = editingId ? state.tasks.find(task => task.id === editingId) : null;
+    const thing = LS.isTick(list) && !(saved && saved.done) && !els.dateInput.value && !repeatRule && !stepsEditor.filled();
+    const text = thing ? 'Senza un giorno ' + (editingId ? 'diventa una cosa' : 'va tra le cose') + ' da spuntare di «' + list.name + '».' : '';
+    if (els.tickHint.textContent !== text) els.tickHint.textContent = text;
+  }
+
+  /** Sul telefono, in Focus con una lista da spuntare, si scrive nel suo campo e non in un foglio. */
+  const addsHere = () => isTicking(prefs.onlyList) && !computerCtl.isWide();
+
+  /** «Nuova attività», che in quel caso è «Aggiungi». */
+  function syncAddButton() {
+    const here = Boolean(computerCtl) && addsHere();
+    els.addLabel.textContent = here ? 'Aggiungi' : 'Nuova attività';
+    if (here) els.addButton.setAttribute('aria-label', 'Aggiungi a ' + shownList().name);
+    else els.addButton.removeAttribute('aria-label');
+    if (here) els.addButton.removeAttribute('aria-haspopup');
+    else els.addButton.setAttribute('aria-haspopup', 'dialog');
   }
 
   /* ---------- Frase libera ---------- */
@@ -2453,6 +2540,10 @@
     }
 
     const task = T.createTask(value, Date.now());
+    if (CK.willTick(task, listsHere())) {
+      addThing(task);
+      return;
+    }
     const isFirst = state.tasks.length === 0;
     highlighted.add(task.id);
     const saved = commitFromSheet(state.tasks.concat(task), task);
@@ -2549,8 +2640,21 @@
     focusAfterEdit = saved ? id : null;
     closeSaved();
     if (!saved) return;
-    const before = T.editableFields(result.previous);
     const edited = state.tasks.find(t => t.id === id);
+    if (!edited) { // in una lista da spuntare, senza un giorno: adesso è una cosa, con lo stesso id (Aura.checklist.settle)
+      const item = CK.find(state.items, id);
+      const made = state.lists === listsBefore ? null : LS.find(state.lists, item.list);
+      showToast('Adesso è tra le cose da spuntare di «' + LS.find(state.lists, item.list).name + '»', {
+        action: 'Annulla',
+        onAction: () => {
+          const tasks = state.tasks.filter(t => t.id !== id).concat(result.previous);
+          commitState({ tasks, lists: LS.dropUnused(state.lists, made, tasks.concat(CK.remove(state.items, [id]))) });
+        }
+      });
+      if (isTicking(item.list)) checklistCtl.reveal(id);
+      return;
+    }
+    const before = T.editableFields(result.previous);
     // I passi di prima tornano solo se sono ancora come li ha lasciati il foglio (P-009): una spunta data dopo resta.
     // Un'attività che prima non aveva il campo dei passi torna senza (null), non con il campo vuoto.
     const stepsBefore = ST.hasField(result.previous) ? ST.of(result.previous) : null;
@@ -2571,7 +2675,7 @@
         if (current && NT.of(current) === noteAfter) value.note = noteBefore;
         if (current && LS.idOf(current) === listAfter) value.list = listBefore;
         const undo = T.updateTask(state.tasks, id, value);
-        if (undo.changed) commitState({ tasks: undo.tasks, lists: LS.dropUnused(state.lists, created, undo.tasks) });
+        if (undo.changed) commitState({ tasks: undo.tasks, lists: LS.dropUnused(state.lists, created, undo.tasks.concat(state.items)) });
       }
     });
     revealTask(id);
@@ -2647,7 +2751,7 @@
       title: 'Importare questo backup?',
       source: 'Nel file',
       when: 'Esportato: ',
-      text: 'Attività, liste, punti, serie, premi e acquisti del negozio di adesso verranno sostituiti. Prima ne salvo una copia su questo dispositivo.',
+      text: 'Attività, liste, cose da spuntare, punti, serie, premi e acquisti del negozio di adesso verranno sostituiti. Prima ne salvo una copia su questo dispositivo.',
       synced: 'Con l\'accesso fatto, l\'importazione cambia i dati anche sugli altri dispositivi.',
       ok: 'Sostituisci'
     },
@@ -2655,7 +2759,7 @@
       title: 'Ripristinare i dati di prima dell\'importazione?',
       source: 'Nella copia',
       when: 'Salvata: ',
-      text: 'Attività, liste, punti, serie, premi e acquisti del negozio di adesso verranno sostituiti da quelli della copia.',
+      text: 'Attività, liste, cose da spuntare, punti, serie, premi e acquisti del negozio di adesso verranno sostituiti da quelli della copia.',
       synced: 'Con l\'accesso fatto, il ripristino cambia i dati anche sugli altri dispositivi.',
       ok: 'Ripristina'
     }
@@ -2669,9 +2773,11 @@
   const prizesLabel = count => (count === 1 ? '1 premio' : count + ' premi');
   const purchasesLabel = count => (count === 1 ? '1 acquisto' : count + ' acquisti');
   const listsLabel = count => (count === 1 ? '1 lista' : count + ' liste');
-  // «12 attività · 1240 punti», più « · 2 liste», « · 3 premi» e « · 2 acquisti» (nel negozio) se ce ne sono
+  // «12 attività · 1240 punti», più « · 2 liste», « · 14 cose da spuntare» (P-016), « · 3 premi» e « · 2 acquisti» (nel
+  // negozio) se ce ne sono
   const dataLabel = data => tasksLabel(data.tasks.length) + ' · ' + pointsLabel(data.stats.totalPoints) +
     (data.lists && data.lists.length ? ' · ' + listsLabel(data.lists.length) : '') +
+    (data.items && data.items.length ? ' · ' + CK.countText(data.items.length) + ' da spuntare' : '') +
     (data.rewards && data.rewards.length ? ' · ' + prizesLabel(data.rewards.length) : '') +
     (data.stats.shop && data.stats.shop.length ? ' · ' + purchasesLabel(data.stats.shop.length) : '');
   const momentLabel = ms => (ms ? utils.formatMoment(ms, utils.todayISO()) : 'data sconosciuta');
@@ -3533,7 +3639,13 @@
    */
   function showTask(id) {
     const task = id ? state.tasks.find(item => item.id === id) : null;
-    if (!task) return;
+    if (!task) {
+      const thing = id ? CK.find(state.items, id) : null; // una cosa da spuntare: la sua lista in Focus, e la riga in vista
+      if (!thing) return;
+      showFocus(thing.list);
+      checklistCtl.reveal(id);
+      return;
+    }
     const today = utils.todayISO();
     if (!isVisibleIn(task, activeTab, today)) showTab(T.tabOf(task, today), { animate: false });
     if (activeTab !== 'motivation') showListOf(task);
@@ -3758,8 +3870,8 @@
   els.main.addEventListener('change', event => {
     const checkbox = event.target.closest('.check__input');
     if (!checkbox) return;
-    const node = checkbox.closest('.task');
-    onToggle(node.dataset.id, checkbox.checked, node);
+    const node = checkbox.closest('.task'); // una cosa da spuntare no: ci pensa js/ui-checklist.js
+    if (node) onToggle(node.dataset.id, checkbox.checked, node);
   });
 
   els.main.addEventListener('click', event => {
@@ -3819,8 +3931,12 @@
   });
 
   // Dall'Agenda «Nuova attività» propone il giorno scelto nel calendario (mai un giorno passato).
-  els.addButton.addEventListener('click', () => openAddSheet(null, null, activeTab === 'agenda' && agendaCtl ? agendaCtl.addPreset() : null));
+  els.addButton.addEventListener('click', () => {
+    if (addsHere()) checklistCtl.focusField();
+    else openAddSheet(null, null, activeTab === 'agenda' && agendaCtl ? agendaCtl.addPreset() : null);
+  });
   els.form.addEventListener('submit', onSubmit);
+  ['input', 'change', 'click'].forEach(type => els.form.addEventListener(type, syncTickHint)); // dopo chi cambia i campi, che sta più dentro
 
   els.title.addEventListener('input', () => {
     setError('title', null);
@@ -4060,7 +4176,10 @@
     setAutofocus,
     showPart,
     fold: listFold,
-    onPick: () => recall.own('list'),
+    onPick: () => {
+      recall.own('list');
+      syncTickHint(); // anche dopo «Nuova lista», che è un altro foglio
+    },
     onMade: id => filterCtl.focus(id) // «Nuova lista» della barra laterale: il fuoco va sulla sua riga
   });
   // Una lista alla volta (P-013, passo 13.2): «Tutte» e le liste sotto la striscia di Focus e sotto il calendario; sul
@@ -4075,11 +4194,28 @@
     newList: () => listsCtl.openList(null),
     openLists: () => listsCtl.open()
   });
+  // Le liste da spuntare (P-016, passo 16.1): in Focus il campo e le cose della lista scelta, o una card per ogni lista; il
+  // foglio di una cosa. Passano da commitState().
+  checklistCtl = ChecklistUI.init({
+    getState: () => state,
+    commitState,
+    shown: shownList,
+    choose: chooseList,
+    root: els.main,
+    requestPersistence: storage.requestPersistence,
+    showToast,
+    vibrate,
+    openSheet,
+    closeSheet,
+    setupSheet,
+    setAutofocus,
+    showPart
+  });
   // I fogli «Cosa faccio adesso?»/«Aura», Focus e «Assistente» si preparano prima del primo disegno: la striscia la
   // scrive js/ui-assistant.js. Nessuna richiesta di rete qui: la proposta dell'IA parte dopo il caricamento.
   focusCtl = FocusUI.init({
     getState: () => state,
-    shownList,
+    proposalList,
     commit,
     completeTask,
     openSheet,
@@ -4105,8 +4241,11 @@
   assistantCtl = AssistantUI.init({
     focusCtl,
     getState: () => state,
+    stateWith,
     shownList,
+    proposalList,
     commit,
+    commitState,
     completeTask,
     onDelete,
     openAddSheet,
@@ -4230,10 +4369,12 @@
     }),
     onInstallChange: () => { if (settingsCtl) settingsCtl.sync(); }, // la riga «Aura sul computer»
     // «La tua giornata» compare o sparisce; l'Agenda passa dalla disposizione del telefono a quella del computer (con
-    // «Mese | Settimana») e viceversa; le liste, dalla riga del telefono alla barra laterale e viceversa
+    // «Mese | Settimana») e viceversa; le liste, dalla riga del telefono alla barra laterale e viceversa; «Aggiungi»
+    // torna «Nuova attività»
     onWide: () => {
       if (agendaCtl) agendaCtl.render(new Date());
       if (filterCtl) filterCtl.render();
+      syncAddButton();
     },
     // Le scorciatoie da tastiera
     getPrefs: () => prefs,
@@ -4363,6 +4504,7 @@
   searchCtl = SearchUI.init({
     getTasks: () => state.tasks,
     getLists: () => state.lists,
+    getItems: () => state.items,
     showTask,
     focusCard: focusFound,
     hasScreenKeyboard: () => !finePointer.matches,
@@ -4374,6 +4516,7 @@
 
   agendaCtl = AgendaUI.init({
     getState: () => state,
+    stateWith,
     shownList,
     showRest: text => filterCtl.rest('agenda', text),
     organizeButton: (day, now, options) => organizeCtl.button(day, now, options), // «Organizza» accanto a «In giornata» (P-008, passo 8.1)
@@ -4409,6 +4552,7 @@
   const catchUpSheet = byId('catchup-sheet');
   catchUpCtl = CatchUpUI.init({
     getState: () => state,
+    stateWith,
     commit: (tasks, stats) => commitUnder(catchUpSheet, tasks, stats),
     complete: (id, from) => completeLate(id, from, catchUpSheet),
     uncomplete,

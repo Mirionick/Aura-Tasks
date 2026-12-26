@@ -1,6 +1,6 @@
 # «Cerca» (passo 10.2 realizzato, gratuito; da provare sull'iPhone)
 
-Passo 10.2 di [P-010](../../docs/proposte/P-010.md): una **lente** in cima all'app trova un'attività per una parola del titolo, della nota o di un passo, o per il nome della sua lista (P-013, passo 13.2), anche tra quelle completate. «Quando sono andato dal dentista?», «dov'era il codice del cancello?»: basta un pezzo di parola. Sono regole dell'app: funzionano senza internet, senza l'assistente e senza il server.
+Passo 10.2 di [P-010](../../docs/proposte/P-010.md): una **lente** in cima all'app trova un'attività per una parola del titolo, della nota o di un passo, o per il nome della sua lista (P-013, passo 13.2), anche tra quelle completate. Trova anche le cose delle liste da spuntare (P-016, passo 16.1; [da-spuntare.md](da-spuntare.md)). «Quando sono andato dal dentista?», «dov'era il codice del cancello?»: basta un pezzo di parola. Sono regole dell'app: funzionano senza internet, senza l'assistente e senza il server.
 
 Regole pure in `js/search.js` (`Aura.search`), con i test in `tests/search.test.js`; la lente e il foglio in `js/ui-search.js` (`Aura.searchUI`), con i test in `tests/ui-search.test.js`. In `index.html` il pulsante `#search-button`, il foglio `#search-sheet` e l'icona `i-search`.
 
@@ -21,8 +21,9 @@ Regole pure in `js/search.js` (`Aura.search`), con i test in `tests/search.test.
 - Con più parole le vuole **tutte**, in qualunque ordine, ognuna nel titolo, nella nota, in un passo o nel nome della sua lista: «preventivo riunione» trova «Riunione con Luca» con la nota «Portare il preventivo», «luca lavoro» la trova se è nella lista «Lavoro».
 
 ## I risultati
-- **Due gruppi**, ognuno con il suo numero:
+- **Tre gruppi**, quando hanno qualcosa, ognuno con il suo numero:
   - **«Da fare»**: prima quelle con tutte le parole nel titolo, poi le altre; in ognuna delle due parti in ordine di giorno e ora, quelle senza giorno in fondo;
+  - **«Da spuntare»**: le cose delle liste da spuntare, con il nome della lista («In «Spesa»», «In «Spesa» · già spuntata»); prima quelle da prendere, e prima ancora quelle con le parole nel nome;
   - **«Completate»**: dalla più recente.
 - 20 per gruppo, poi «Mostra altre», altre 20 alla volta.
 - **Una completata, una riga sola** (passo 12.2 di [P-012](../../docs/proposte/P-012.md)): «Pastiglia», fatta ogni giorno per un anno, occupava trecento righe e nascondeva tutto il resto. Adesso la riga dice l'ultima volta e accanto ha «12 volte», che apre lì sotto le altre, dalla più recente, 20 alla volta con «Mostra altre volte»; un altro tocco le chiude. Un tocco sulla riga o su una delle altre volte va a quella card.
@@ -32,14 +33,14 @@ Regole pure in `js/search.js` (`Aura.search`), con i test in `tests/search.test.
 - **Senza risultati**: «Nessuna attività con «…»» e un consiglio (meno lettere; con più parole, una sola).
 
 ## Un tocco su un risultato
-Chiude il foglio e porta alla card nella sua scheda, illuminata, con la stessa strada di «Mostra» e della notifica di un promemoria (`showTask()` in `js/app.js`): lì si completa, si modifica, si elimina o si comincia il focus come sempre. In ritardo, oggi e senza giorno stanno in Focus, da domani in poi in Agenda, le completate in Motivazione, dove «Completate» si apre da sé, sul giorno della card ([completate.md](completate.md)). Se l'attività si vede già nella scheda aperta, resta lì.
+Chiude il foglio e porta alla card nella sua scheda, illuminata, con la stessa strada di «Mostra» e della notifica di un promemoria (`showTask()` in `js/app.js`): lì si completa, si modifica, si elimina o si comincia il focus come sempre. In ritardo, oggi e senza giorno stanno in Focus, da domani in poi in Agenda, le completate in Motivazione, dove «Completate» si apre da sé, sul giorno della card ([completate.md](completate.md)). Se l'attività si vede già nella scheda aperta, resta lì. Una cosa da spuntare si trova in Focus, con la sua lista scelta: se è già spuntata, «Spuntate» si apre da sé.
 
 **Sul computer, con «Settimana»**, l'Agenda va alla settimana del giorno dell'attività (`aimAt()` di `js/ui-agenda.js`). Prima di questo passo «Mostra» e la notifica restavano sulla settimana che si guardava, e la card non si vedeva: vale anche per loro.
 
 ## Tastiera e lettore dello schermo
 - **Freccia giù** dal campo va al primo risultato; le frecce passano da uno all'altro, anche da un gruppo all'altro e sui «Mostra altre»; a «12 volte» si arriva con Tab, dalla sua riga; dal primo Freccia su torna nel campo. **Invio** su un risultato ci va; nel campo porta al primo risultato, e sul telefono chiude la tastiera anche se non ce ne sono. **Esc** chiude il foglio, e la ricerca resta scritta.
 - Dopo «Mostra altre» il fuoco va sul primo dei risultati nuovi, e così dopo «Mostra altre volte»; dopo «12 volte» resta lì. A foglio chiuso va sulla card scelta, oppure sulla lente se non si è scelto niente.
-- Il lettore dello schermo sente quanti risultati ci sono («2 da fare, 1 completata») quando si smette di scrivere da 700 ms, non a ogni lettera. Di un risultato sente titolo, giorno e pezzo: «Riunione con Luca, oggi alle 11:00. Nella nota: Portare il preventivo»; di uno completato più volte, «Pastiglia, completata 12 volte, l'ultima ieri», e del pulsante «12 volte, mostra le altre 11 di «Pastiglia»», con aperto o chiuso.
+- Il lettore dello schermo sente quanti risultati ci sono («2 da fare, 3 da spuntare, 1 completata») quando si smette di scrivere da 700 ms, non a ogni lettera. Di un risultato sente titolo, giorno e pezzo: «Riunione con Luca, oggi alle 11:00. Nella nota: Portare il preventivo»; di uno completato più volte, «Pastiglia, completata 12 volte, l'ultima ieri», e del pulsante «12 volte, mostra le altre 11 di «Pastiglia»», con aperto o chiuso.
 - Il campo è di tipo testo con il ruolo di una ricerca (`role="searchbox"`): con `type="search"` Esc lo svuoterebbe invece di chiudere il foglio.
 - Le righe sono alte almeno 60 px, e tutti i pulsanti almeno 44. I risultati non si muovono: cambiano e basta.
 
@@ -50,7 +51,7 @@ Chiude il foglio e porta alla card nella sua scheda, illuminata, con la stessa s
 Con 5.000 attività, una su cinque con la nota, una lettera costa meno di 15 ms, disegno compreso; la prima, che prepara i testi, circa 25. Con il processore rallentato quattro volte si arriva a 73, di cui meno di 30 di calcolo (misure in [decisioni.md](../../docs/decisioni.md), sezione 4). I testi pronti per il confronto si tengono in memoria per attività (`WeakMap`): quelli di un'attività modificata, che è un oggetto nuovo, si rifanno.
 
 ## Codice
-- `js/search.js`: `LIMITS` (`query` 100, `page` 20, `pieces` 3, `before` 30, `after` 60), `fold` (il testo per il confronto), `wordsOf`, `find(tasks, query, lists)` (`{ words, open, done }`), `grouped(done, words)` (le completate, una riga per attività: `{ key, task, others }`), `ranges` e `parts` (che cosa mettere in evidenza: emoji e lettere accentate restano intere), `pieces(task, words, list)` (il pezzo di nota, il passo o la lista), `when`, `describe` (un risultato pronto da disegnare, con la frase per il lettore dello schermo), `timesText` (il pulsante «12 volte»), `countText`, `noneText`. Niente DOM, niente localStorage.
+- `js/search.js`: `LIMITS` (`query` 100, `page` 20, `pieces` 3, `before` 30, `after` 60), `fold` (il testo per il confronto), `wordsOf`, `find(tasks, query, lists, items)` (`{ words, open, things, done }`), `grouped(done, words)` (le completate, una riga per attività: `{ key, task, others }`), `ranges` e `parts` (che cosa mettere in evidenza: emoji e lettere accentate restano intere), `pieces(task, words, list)` (il pezzo di nota, il passo o la lista), `when`, `describe` (un risultato pronto da disegnare, con la frase per il lettore dello schermo) e `describeThing` (una cosa da spuntare), `timesText` (il pulsante «12 volte»), `countText`, `noneText`. Niente DOM, niente localStorage.
 - `js/ui-search.js`: `init(ctx)` restituisce `{ open, sync }`. Da un disegno all'altro le righe restano le stesse, una per attività e, aperte, una per ognuna delle altre volte, così il fuoco non si perde; `opened` ricorda quali sono aperte e quante se ne vedono. `--covered` è quanto la tastiera del telefono copre il foglio (`visualViewport`): su Android la pagina si accorcia da sola, quindi lì è 0.
 - `js/app.js`: `searchCtl`; `focusFound(id)`, il fuoco sulla card a foglio chiuso; `shownCard(id)`, la card della scheda aperta o quella piccola della settimana; `runShortcut('search')`; `render()` chiama `sync()`.
 - `js/ui-agenda.js`: `aimAt(task)` e `weekCardOf(id)`, per la settimana sul computer.

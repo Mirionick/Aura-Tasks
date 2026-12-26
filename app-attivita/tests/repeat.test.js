@@ -466,6 +466,7 @@
       version: storage.SCHEMA_VERSION,
       tasks,
       lists: [],
+      items: [],
       rewards: [],
       stats: P.settle(P.emptyStats(), tasks), // v9: con l'evento del completamento di «a»
       look: { aurora: 'aurora', confetti: 'classic', sound: 'none', at: 0 }

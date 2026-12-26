@@ -51,10 +51,10 @@
   /**
    * Il foglio «Aura» acceso, con l'app finta: `app.organized` sono i giorni aperti in «Organizza la giornata»,
    * `app.closed` i fogli chiusi, `app.chats` le richieste al server (`app.payloads` che cosa mandano), `app.syncs` quante
-   * volte il foglio ha rifatto il microfono; `app.heard(text)` è un testo capito dalla voce. `app.tasks` sono i dati
-   * (`app.commits` i salvataggi), `app.lists` le liste e `app.shown` quelle mostrate in Focus; con `app.answer(payload)` il
-   * server risponde, altrimenti non risponde. `app.toasts` sono gli avvisi in basso, `app.reminders` i promemoria, accesi,
-   * `app.spoken` le risposte date alla voce.
+   * volte il foglio ha rifatto il microfono; `app.heard(text)` è un testo capito dalla voce. `app.tasks` e `app.items` sono
+   * i dati (`app.commits` i salvataggi), `app.lists` le liste e `app.shown` quelle mostrate in Focus; con
+   * `app.answer(payload)` il server risponde, altrimenti non risponde. `app.toasts` sono gli avvisi in basso,
+   * `app.reminders` i promemoria, accesi, `app.spoken` le risposte date alla voce.
    */
   function assistantTest(name, body) {
     test('Foglio «Aura» (pagina): ' + name, async () => {
@@ -64,7 +64,7 @@
         store: localStorage.getItem(Aura.storage.ASSISTANT_KEY)
       };
       localStorage.removeItem(Aura.storage.ASSISTANT_KEY); // niente memoria breve dei test di prima
-      const app = { organized: [], closed: [], chats: [], payloads: [], answer: null, heard: null, opened: [], syncs: 0, tasks: [], lists: [], list: null, shown: [], commits: 0, toasts: [], spoken: [], reminders: { enabled: true, lead: 10 } };
+      const app = { organized: [], closed: [], chats: [], payloads: [], answer: null, heard: null, opened: [], syncs: 0, tasks: [], items: [], lists: [], list: null, shown: [], commits: 0, toasts: [], spoken: [], reminders: { enabled: true, lead: 10 } };
       Aura.remote.availability = () => 'ok';
       Aura.remote.api.chat = async (code, payload) => {
         // La proposta all'apertura parte da sola 300 ms dopo init(): in un test più lungo non si conta tra le richieste
@@ -85,19 +85,24 @@
         suggest: { minutes: 30, energy: 'medium' },
         avatar: { evening: true }
       };
+      // Come in app.js: in una lista da spuntare (P-016) un'attività che è solo una cosa sta in `app.items`
+      const commitState = change => {
+        const { tasks, items } = Aura.checklist.settle({ tasks: app.tasks, items: app.items, lists: app.lists, ...change });
+        Object.assign(app, { tasks, items, commits: app.commits + 1 });
+        return true;
+      };
       try {
         const ui = Aura.assistantUI.init({
           focusCtl: {
             setSuggestTitle() {}, currentChoice: () => prefs.suggest, isSuggestOpen: () => false, refreshSuggestion() {},
             showSuggested() {}, setSessionChoice() {}, openSuggest() {}
           },
-          getState: () => ({ tasks: app.tasks, lists: app.lists }),
+          getState: () => ({ tasks: app.tasks, lists: app.lists, items: app.items }),
+          stateWith: ids => ({ lists: app.lists, ...Aura.checklist.asTasks(app, ids) }),
+          commitState,
           shownList: () => app.list, // la lista scelta in Focus e nell'Agenda (P-013): di solito nessuna
-          commit: tasks => {
-            app.tasks = tasks;
-            app.commits += 1;
-            return true;
-          },
+          proposalList: () => app.list,
+          commit: tasks => commitState({ tasks }),
           completeTask() {},
           onDelete() {},
           openAddSheet: text => app.opened.push(text),
@@ -481,6 +486,40 @@
     assertEqual([asks(el).length, el('assist-say').textContent], [0, '«Dentista» è già in «Casa».']);
     await send(el, 'sposta la palestra nella lista casa');
     assertEqual([el('assist-say').textContent, app.chats], ['Non trovo «la palestra» tra le attività da fare.', []]);
+  });
+
+  assistantTest('in una lista da spuntare l\'attività diventa una cosa: «Annulla» la ritrova (P-016, passo 16.1)', async ({ app, prefs, el }) => {
+    prefs.assistant.autoEdit = true;
+    app.lists = [LAVORO, { ...CASA, tick: true }];
+    app.tasks = [{ ...dentist(), date: null, time: null }];
+    const [before] = app.tasks;
+    await send(el, 'sposta il dentista nella lista casa');
+    assertEqual([app.tasks, app.items.map(item => [item.id, item.list])], [[], [[before.id, 'casa']]]);
+    press(asks(el)[0], 'Annulla');
+    assertEqual([app.tasks.map(Aura.sync.canonical), app.items], [[Aura.sync.canonical(before)], []]); // l'ordine dei campi non conta
+  });
+
+  assistantTest('aggiunta da Aura a una lista da spuntare è una cosa, e «Annulla» la toglie', async ({ ui, app, prefs, el }) => {
+    const now = () => [app.tasks, app.items.map(item => item.title)];
+    app.answer = milk;
+    app.lists = [{ ...CASA, tick: true }];
+    prefs.assistant.autoAdd = true;
+    await send(el, 'aggiungi il latte nella lista casa');
+    assertEqual([now(), labels(asks(el)[0])], [[[], ['Latte']], ['Annulla']]);
+    press(asks(el)[0], 'Annulla');
+    assertEqual(now(), [[], []]);
+    // Con il tocco, e da Siri
+    prefs.assistant.autoAdd = false;
+    await send(el, 'aggiungi il latte nella lista casa');
+    press(asks(el)[0], 'Aggiungi');
+    assertEqual(now(), [[], ['Latte']]);
+    press(asks(el)[0], 'Annulla');
+    assertEqual(now(), [[], []]);
+    prefs.assistant.autoAdd = true;
+    await ui.handleSiri([siri('s9', 'comprare il latte nella lista casa')]);
+    assertEqual(now(), [[], ['Latte']]);
+    app.toasts[0].onAction();
+    assertEqual(now(), [[], []]);
   });
 
   assistantTest('con la tastiera: il fuoco passa dal pulsante ad «Annulla», e poi alla frase', async ({ app, el }) => {

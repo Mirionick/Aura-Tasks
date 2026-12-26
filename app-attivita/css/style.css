@@ -1437,6 +1437,136 @@ button {
 .only-rest span { text-wrap: balance; overflow-wrap: anywhere; }
 .only-rest .link-btn { flex: none; font-size: calc(14 * var(--px)); }
 
+/* ---------- Le liste da spuntare (P-016, passo 16.1; js/ui-checklist.js), in Focus ---------- */
+
+/* Il campo, con il suo «+» dentro, spento finché non c'è niente di scritto */
+.tick:not([hidden]) + #sections:not(:empty) { margin-top: 24px; }
+.tick-add { position: relative; }
+.input.tick-add__field { padding-right: 52px; background: var(--surface); }
+.input.tick-add__field:placeholder-shown { text-overflow: ellipsis; }
+.tick-add__go {
+  position: absolute;
+  inset: 0 3px 0 auto;
+  display: grid;
+  place-items: center;
+  width: var(--tap);
+  padding: 0;
+  border: 1px solid transparent;
+  border-radius: 14px;
+  background: none;
+}
+.tick-add__face {
+  display: grid;
+  place-items: center;
+  width: 34px;
+  height: 34px;
+  border-radius: 50%;
+  color: var(--on-accent);
+  background: var(--accent);
+  transition: background-color var(--dur-color) var(--ease-out), color var(--dur-color) var(--ease-out), transform var(--dur-tap) var(--ease-out);
+}
+.tick-add__face .icon { width: 20px; height: 20px; }
+.tick-add__field:placeholder-shown + .tick-add__go .tick-add__face { color: var(--accent-text); background: var(--accent-soft); }
+.tick-add__go:active .tick-add__face { transform: scale(.9); }
+.tick-note { margin: 8px 4px 0; font-size: calc(13.5 * var(--px)); color: var(--text-2); text-wrap: pretty; overflow-wrap: break-word; }
+
+/* Le cose: una card sola con una riga bassa per ognuna. Tutta la riga spunta, tranne i tre puntini che la modificano. Ogni
+   riga ha il suo sfondo, perché spuntata scivola da una card all'altra */
+.tick-list {
+  margin: 12px 0 0;
+  padding: 0;
+  border: 1px solid var(--card-border);
+  border-radius: var(--radius);
+  background: var(--surface);
+  box-shadow: var(--shadow-card);
+  list-style: none;
+}
+.tick-list:empty { display: none; }
+.tick-row {
+  position: relative;
+  display: flex;
+  align-items: center;
+  background: var(--surface);
+  scroll-margin: 80px 0 calc(var(--tabbar-h) + 104px);
+}
+.tick-row:first-child { border-radius: calc(var(--radius) - 1px) calc(var(--radius) - 1px) 0 0; }
+.tick-row:last-child { border-radius: 0 0 calc(var(--radius) - 1px) calc(var(--radius) - 1px); }
+.tick-row:only-child { border-radius: calc(var(--radius) - 1px); }
+.tick-row + .tick-row::before { content: ""; position: absolute; inset: 0 14px auto 52px; border-top: 1px solid var(--border); }
+.tick-row__main {
+  position: relative;
+  display: flex;
+  flex: 1;
+  align-items: center;
+  gap: 13px;
+  min-width: 0;
+  min-height: 50px;
+  padding: 9px 0 9px 13px;
+  cursor: pointer;
+}
+.tick-row .check__box { flex: none; border-color: var(--list, var(--border-strong)); }
+.tick-row__main:active .check__box { transform: scale(.88); }
+@media (hover: hover) {
+  .tick-row__main:hover .check__box { border-color: var(--accent); }
+}
+.tick-row__text { display: grid; gap: 1px; min-width: 0; }
+.tick-row__title { font-size: calc(16 * var(--px)); font-weight: 600; line-height: 1.3; overflow-wrap: anywhere; }
+.tick-row__note { overflow: hidden; color: var(--text-2); font-size: calc(13.5 * var(--px)); line-height: 1.35; text-overflow: ellipsis; white-space: nowrap; }
+.tick-row__more { margin-right: 3px; color: var(--text-3); }
+.tick-row.is-got .tick-row__title { color: var(--text-3); text-decoration: line-through; }
+.tick-row.is-got .tick-row__note { color: var(--text-3); }
+
+.tick-empty { padding: 26px 16px 4px; text-align: center; }
+.tick-empty__title { font-size: calc(18 * var(--px)); font-weight: 800; text-wrap: balance; }
+.tick-empty__text { max-width: 32ch; margin: 5px auto 0; color: var(--text-2); font-size: calc(15 * var(--px)); text-wrap: balance; }
+
+/* Le spuntate, con le due azioni che le riguardano tutte */
+.ticked { margin-top: 20px; }
+.ticked .tick-list { margin-top: 0; }
+.ticked__tools { display: flex; flex-wrap: wrap; justify-content: center; gap: 0 4px; margin-top: 8px; }
+
+/* In «Tutte», una card per ogni lista con qualcosa da prendere */
+#sections:not(:empty) + .tick-lists { margin-top: 24px; }
+.tick-card {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  min-height: 60px;
+  padding: 10px 12px 10px 17px;
+  border: 1px solid var(--card-border);
+  border-radius: var(--radius);
+  color: var(--text);
+  background: var(--surface);
+  box-shadow: var(--shadow-card);
+  text-align: left;
+  transition: transform var(--dur-tap) var(--ease-out);
+}
+.tick-card:active { transform: scale(.985); }
+.tick-card__dot { flex: none; width: 12px; height: 12px; border-radius: 50%; background: var(--list); }
+.tick-card__text { display: grid; flex: 1; gap: 1px; min-width: 0; }
+.tick-card__head { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 8px; }
+.tick-card__name { font-size: calc(16 * var(--px)); font-weight: 700; overflow-wrap: anywhere; }
+.tick-card__count { color: var(--text-2); font-size: calc(13.5 * var(--px)); font-variant-numeric: tabular-nums; }
+.tick-card__preview { overflow: hidden; color: var(--text-2); font-size: calc(14 * var(--px)); text-overflow: ellipsis; white-space: nowrap; }
+.tick-card__go { flex: none; width: 18px; height: 18px; color: var(--text-3); }
+
+/* La domanda di Aura per una lista nata prima, come «Spesa» */
+.tick-offer {
+  margin: 0 0 18px;
+  padding: 13px 14px 12px 16px;
+  border: 1px solid var(--card-border);
+  border-radius: var(--radius);
+  background: var(--surface);
+  box-shadow: var(--shadow-card);
+}
+.tick-offer__title { font-size: calc(16 * var(--px)); font-weight: 800; }
+.tick-offer__text { margin: 3px 0 0; color: var(--text-2); font-size: calc(14.5 * var(--px)); text-wrap: pretty; }
+.tick-offer__actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 11px; }
+.tick-offer__actions .btn { min-height: var(--tap); }
+.list-tick-effect:empty,
+.tick-hint:empty { margin: 0; }
+
 .pill {
   display: inline-flex;
   align-items: center;
@@ -5331,6 +5461,20 @@ button.setting:not(:disabled):active { background: var(--hover); }
 .task--completing .check__box::after { animation: check-ring var(--dur-move) var(--ease-out); }
 .task--completing .task__title,
 .task--pending .task__title { color: var(--text-3); text-decoration: line-through; }
+/* Una cosa spuntata (P-016) fa lo stesso salto; una aggiunta, o cercata, si illumina dietro la scritta */
+.tick-row.is-ticking .check__box { animation: check-pop var(--dur-move) var(--ease-spring); }
+.tick-row.is-ticking .check__box::after { animation: check-ring var(--dur-move) var(--ease-out); }
+.tick-row.is-new { isolation: isolate; }
+.tick-row.is-new::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  border-radius: inherit;
+  background: var(--accent-soft);
+  opacity: 0;
+  animation: glow-fade var(--dur-glow) var(--ease-out);
+}
 
 /* Ricompense: si anima il contenuto dei riquadri; il bagliore della serie sta nel suo livello (.stats--rewards::before) */
 @keyframes flame-ignite { 0% { transform: scale(.3); opacity: .3; } 55% { transform: scale(1.35); opacity: 1; } }

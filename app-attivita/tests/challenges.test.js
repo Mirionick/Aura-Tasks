@@ -436,6 +436,7 @@
       version: storage.SCHEMA_VERSION,
       tasks: [],
       lists: [],
+      items: [],
       rewards: [],
       stats: { ...statsWith({ 0: 2 }), totalPoints: 30, challenges: { [TODAY]: entry } },
       look: { aurora: 'aurora', confetti: 'classic', sound: 'none', at: 0 }

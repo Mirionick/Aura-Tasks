@@ -17,10 +17,10 @@ import { createD1 } from './helpers/d1.mjs';
 
 const SCHEMA = fileURLToPath(new URL('../schema.sql', import.meta.url));
 const APP_JS = fileURLToPath(new URL('../../app-attivita/js/', import.meta.url));
-const MODULES = ['utils.js', 'repeat.js', 'steps.js', 'note.js', 'lists.js', 'tasks.js', 'points.js', 'focus.js', 'challenges.js', 'rewards.js', 'shop.js', 'storage.js', 'sync.js'];
+const MODULES = ['utils.js', 'repeat.js', 'steps.js', 'note.js', 'lists.js', 'tasks.js', 'checklist.js', 'points.js', 'focus.js', 'challenges.js', 'rewards.js', 'shop.js', 'storage.js', 'sync.js'];
 globalThis.window = globalThis; // i moduli dell'app si appendono a window.Aura
 MODULES.forEach(file => vm.runInThisContext(readFileSync(APP_JS + file, 'utf8'), { filename: 'app-attivita/js/' + file }));
-const { sync: S, storage, points: P, tasks: T, focus: F, rewards: RW, shop: SH, challenges: C, steps: ST, note: NT, lists: LS, utils } = globalThis.Aura;
+const { sync: S, storage, points: P, tasks: T, focus: F, rewards: RW, shop: SH, challenges: C, steps: ST, note: NT, lists: LS, checklist: CK, utils } = globalThis.Aura;
 
 const MINUTE = 60 * 1000;
 const HOUR = 60 * MINUTE;
@@ -57,8 +57,15 @@ function server(extra = {}) {
   return { env, deps, account, rows };
 }
 
-/** Le sfide al passo, come fa app.js dopo ogni modifica e dopo ogni sincronizzazione (withChallenges). */
-function withChallenges(state, now) {
+const wereThings = new Set(); // gli id di quello che, su un dispositivo, è stato una cosa da spuntare
+
+/**
+ * Come app.js dopo ogni modifica e dopo ogni sincronizzazione: le cose delle liste da spuntare stanno a parte dalle attività
+ * (Aura.checklist.settle, P-016), e le sfide vanno al passo (withChallenges).
+ */
+function withChallenges(before, now) {
+  const state = CK.settle(before);
+  state.items.forEach(item => wereThings.add(item.id));
   const result = C.refresh(state.stats, state.tasks, now);
   return result.stats === state.stats ? state : { ...state, stats: result.stats };
 }
@@ -143,7 +150,7 @@ const remove = (dev, id) => dev.apply({ tasks: T.removeTask(dev.state.tasks, id)
 function content(state) {
   const byId = list => list.slice().sort((a, b) => (a.id < b.id ? -1 : a.id > b.id ? 1 : 0));
   const stats = { ...state.stats, focusLog: byId(state.stats.focusLog), spent: byId(state.stats.spent), shop: byId(state.stats.shop) };
-  return S.canonical({ tasks: byId(state.tasks), lists: byId(state.lists), rewards: byId(state.rewards), stats, look: state.look });
+  return S.canonical({ tasks: byId(state.tasks), lists: byId(state.lists), items: byId(state.items), rewards: byId(state.rewards), stats, look: state.look });
 }
 const titles = dev => dev.state.tasks.map(task => task.title).sort();
 
@@ -541,7 +548,73 @@ test('le liste: la stessa creata su due dispositivi è una sola, nome e colore s
   }
   assert.equal(content(phone.state), content(pc.state));
 });
-const dropList = (dev, id) => dev.apply({ lists: LS.removeList(dev.state.lists, id).lists });
+/** «Elimina lista»: con una da spuntare se ne vanno anche le sue cose (P-016). */
+const dropList = (dev, id) => dev.apply({ lists: LS.removeList(dev.state.lists, id).lists, items: dev.state.items.filter(item => item.list !== id) });
+
+test('le cose da spuntare: scritte su due dispositivi sono una sola, e tolta di qua e rimessa di là resta', async () => {
+  const srv = server();
+  const acc = srv.account('uno');
+  const phone = device(acc);
+  const pc = device(acc);
+  const both = [phone, pc];
+  const { lists, list } = LS.addList([], LS.LISTS.ready.find(item => item.name === 'Spesa'), NOW);
+  const spesa = list.id;
+  both.forEach(dev => dev.apply({ lists })); // «Spesa», nata su tutti e due senza internet: lo stesso id
+  const write = (dev, text) => {
+    const result = CK.add(dev.state, spesa, CK.split(text), dev.now);
+    dev.apply({ items: result.items });
+    return result.added[0];
+  };
+  const thing = (dev, id) => CK.find(dev.state.items, id);
+  const seen = dev => {
+    const { open, got } = CK.ofList(dev.state.items, spesa);
+    return [open, got].map(part => part.map(item => item.title).sort());
+  };
+  const same = (expected, message) => both.forEach(dev => assert.deepEqual(seen(dev), expected, message));
+  const latte = write(phone, 'latte, pane');
+  assert.equal(write(pc, 'latte, uova'), latte);
+  await settleAll(both);
+  same([['Latte', 'Pane', 'Uova'], []], 'il latte è uno solo');
+  // Spuntato qui, e con una nota messa là: restano tutte e due
+  phone.apply({ items: CK.setGot(phone.state.items, latte, true, NOW + 1) });
+  pc.apply({ items: CK.update(pc.state.items, latte, { title: 'Latte', note: 'intero' }) });
+  await settleAll(both);
+  same([['Pane', 'Uova'], ['Latte']]);
+  assert.equal(thing(phone, latte).note, 'intero');
+  // Tolta dalle spuntate qui e riscritta là: una riga in più si spunta, una che manca si dimentica
+  phone.apply({ items: CK.remove(phone.state.items, [latte]) });
+  write(pc, 'latte');
+  await settleAll(both);
+  same([['Latte', 'Pane', 'Uova'], []]);
+  // Tolta qui, e là solo cambiata quando era già spuntata: resta tolta
+  pc.apply({ items: CK.setGot(pc.state.items, latte, true, NOW + 2) });
+  await settleAll(both);
+  phone.apply({ items: CK.remove(phone.state.items, [latte]) });
+  pc.apply({ items: CK.update(pc.state.items, latte, { title: 'Latte fresco' }) });
+  await settleAll(both);
+  same([['Pane', 'Uova'], []]);
+  // L'interruttore spento qui mentre là si scrive ancora: tutte tornano attività, e nessuna si perde o raddoppia
+  const { name, color } = list;
+  phone.apply({ lists: LS.updateList(phone.state.lists, spesa, { name, color, tick: false }).lists });
+  write(pc, 'burro');
+  await settleAll(both);
+  same([[], []]);
+  both.forEach(dev => assert.deepEqual(titles(dev), ['Burro', 'Pane', 'Uova']));
+  // Acceso di nuovo, con un'attività con un giorno aggiunta là: quella resta tra le attività
+  phone.apply({ lists: LS.updateList(phone.state.lists, spesa, { name, color, tick: true }).lists });
+  add(pc, 'Fare la spesa', { list: spesa, date: utils.todayISO(NOW) });
+  add(pc, 'Sale', { list: spesa });
+  await settleAll(both);
+  same([['Burro', 'Pane', 'Sale', 'Uova'], []]);
+  both.forEach(dev => assert.deepEqual(titles(dev), ['Fare la spesa']));
+  assert.equal(content(phone.state), content(pc.state));
+  // La lista eliminata qui, con le sue cose, mentre là se ne scrive una: sta da parte, uguale su tutti e due
+  dropList(phone, spesa);
+  write(pc, 'farina');
+  await settleAll(both);
+  both.forEach(dev => assert.deepEqual([dev.state.lists.length, dev.state.items.map(item => item.title), titles(dev)], [0, ['Farina'], ['Fare la spesa']]));
+  assert.equal(content(phone.state), content(pc.state));
+});
 
 /* ---------- Convergenza ---------- */
 
@@ -611,13 +684,41 @@ function randomLists(dev, random) {
 }
 
 /**
+ * Le cose da spuntare (P-016) cambiate a caso: scritte, spuntate, rimesse, cambiate, tolte; e ogni tanto una lista che
+ * diventa da spuntare o smette. I nomi sono pochi, così due dispositivi scrivono spesso le stesse.
+ */
+function randomThings(dev, random) {
+  const { lists, items } = dev.state;
+  const pick = list => list[Math.floor(random() * list.length)];
+  const ticked = lists.filter(LS.isTick);
+  const roll = random();
+  if (roll < 0.12 || !ticked.length) {
+    if (!lists.length) return;
+    const list = pick(lists.slice().sort(byId));
+    dev.apply({ lists: LS.updateList(lists, list.id, { name: list.name, color: list.color, tick: !LS.isTick(list) }).lists });
+    return;
+  }
+  const list = pick(ticked.slice().sort(byId));
+  const mine = items.filter(item => item.list === list.id).sort(byId);
+  const names = ['Latte', 'Pane', '6 uova', 'Mele', 'Burro', 'Sale', 'Vino', 'Farina'];
+  let next = items;
+  if (roll < 0.45 || !mine.length) next = CK.add(dev.state, list.id, [pick(names), pick(names)], dev.now).items;
+  else if (roll < 0.75) next = CK.setGot(items, pick(mine).id, random() < 0.7, dev.now);
+  else if (roll < 0.87) next = CK.update(items, pick(mine).id, random() < 0.5 ? { note: randomNote(random) } : { title: pick(names) + ' ' + Math.floor(random() * 9), list: pick(lists).id });
+  else if (roll < 0.94) next = CK.remove(items, mine.filter(item => item.got !== null).map(item => item.id));
+  else next = CK.reset(items, list.id);
+  dev.apply({ items: next });
+}
+
+/**
  * Un'azione a caso su `dev`, come la farebbe una persona. Metà delle volte tocca una delle quattro attività con l'id più
  * basso, le stesse su tutti i dispositivi: così due dispositivi cambiano spesso le stesse cose. `deleted` raccoglie gli
- * id delle attività tolte. `extra.steps`, `extra.note` ed `extra.list` danno i numeri dei passi (P-009), delle note (P-010) e
- * delle liste (P-013) cambiati, a parte: le altre azioni restano quelle di prima, con gli stessi numeri.
+ * id delle attività tolte. `extra.steps`, `extra.note`, `extra.list` ed `extra.item` danno i numeri dei passi (P-009), delle
+ * note (P-010), delle liste (P-013) e delle cose da spuntare (P-016) cambiati, a parte da quelli delle altre azioni.
  */
 function randomAction(dev, random, deleted, extra) {
   if (extra.list() < 0.12) randomLists(dev, extra.list);
+  if (extra.item() < 0.2) randomThings(dev, extra.item);
   const { lists } = dev.state;
   const someList = () => (lists.length && extra.list() < 0.85 ? lists[Math.floor(extra.list() * lists.length)].id : null);
   const pick = list => list[Math.floor(random() * list.length)];
@@ -676,11 +777,12 @@ test('convergenza: 3 dispositivi, 500 azioni a caso con sincronizzazioni a caso 
   let withSteps = 0; // attività con dei passi alla fine, in tutti i semi
   let withNote = 0; // e con una nota
   let withList = 0; // e in una lista che c'è
+  let things = 0; // e le cose da spuntare, in una lista che c'è
   try {
     for (let seed = 1; seed <= 20; seed++) {
       const random = randomFrom(seed);
       // a parte: le altre azioni restano quelle di prima
-      const extra = { steps: randomFrom(1000 + seed), note: randomFrom(2000 + seed), list: randomFrom(3000 + seed) };
+      const extra = { steps: randomFrom(1000 + seed), note: randomFrom(2000 + seed), list: randomFrom(3000 + seed), item: randomFrom(4000 + seed) };
       let next = 0;
       utils.uid = () => 'id-' + seed + '-' + String(++next).padStart(5, '0'); // id ripetibili: lo stesso seme, la stessa prova
       const srv = server();
@@ -730,7 +832,8 @@ test('convergenza: 3 dispositivi, 500 azioni a caso con sincronizzazioni a caso 
         const event = own(state.stats.done, task.id);
         if (task.done) assert.ok(event && event.at === task.completedAt && event.points === task.pointsAwarded, label + ': completamento di ' + task.id);
         else assert.equal(event, undefined, label + ': completamento di troppo per ' + task.id);
-        assert.ok(!deleted.has(task.id) || isOccurrenceId(task.id), label + ': attività cancellata ricomparsa');
+        // Eliminata qui mentre là diventava una cosa da spuntare: resta tra le cose, e può tornare un'attività
+        assert.ok(!deleted.has(task.id) || isOccurrenceId(task.id) || wereThings.has(task.id), label + ': attività cancellata ricomparsa');
       });
       // La stessa volta dopo, nata su due dispositivi, è una sola (stesso id). Due volte da fare della stessa serie in giorni
       // diversi possono restare (completata su due dispositivi in giorni diversi), e anche una volta tolta dalla serie
@@ -745,6 +848,8 @@ test('convergenza: 3 dispositivi, 500 azioni a caso con sincronizzazioni a caso 
       withSteps += state.tasks.filter(task => ST.of(task).length).length;
       withNote += state.tasks.filter(task => NT.of(task)).length;
       withList += state.tasks.filter(task => LS.ofTask(state.lists, task)).length;
+      things += state.items.filter(item => LS.isTick(LS.find(state.lists, item.list))).length;
+      assert.equal(CK.settle(state), state, label + ': attività e cose, ognuna al suo posto');
       assert.equal(state.stats.totalPoints, P.deriveTotal(state.stats), label + ': totale');
       // Il server ha esattamente i record dei dati.
       const live = new Map();
@@ -759,9 +864,10 @@ test('convergenza: 3 dispositivi, 500 azioni a caso con sincronizzazioni a caso 
   }
   // La prova fa davvero le cose difficili: conflitti sul server, risposte perse, invii mai arrivati, invii incrociati.
   const made = Object.fromEntries(Object.keys(counts).map(name => [name, counts[name] - before[name]]));
-  console.log('convergenza: ' + JSON.stringify({ ...made, withSteps, withNote, withList }));
+  console.log('convergenza: ' + JSON.stringify({ ...made, withSteps, withNote, withList, things }));
   assert.ok(made.conflicts >= 100 && made.lost >= 20 && made.dropped >= 20 && made.races >= 100, JSON.stringify(made));
   assert.ok(withSteps >= 20, 'attività con dei passi alla fine: ' + withSteps);
   assert.ok(withNote >= 100, 'attività con una nota alla fine: ' + withNote);
   assert.ok(withList >= 100, 'attività in una lista alla fine: ' + withList);
+  assert.ok(things >= 50, 'cose da spuntare alla fine: ' + things);
 });

@@ -7,7 +7,7 @@
 (function (Aura) {
   'use strict';
 
-  const { utils, repeat: RP, steps: ST, note: NT, tasks: T, lists: LS, agenda: A } = Aura;
+  const { utils, repeat: RP, steps: ST, note: NT, tasks: T, lists: LS, agenda: A, checklist: CK } = Aura;
 
   const SEND = { recent: 7 }; // di una lista, quelle già fatte da mandare sono degli ultimi sette giorni
   const INDENT = '  ';        // la nota e i passi stanno sotto la loro attività
@@ -63,16 +63,19 @@
 
   /**
    * Un elenco: { text, open, notes, done }. `open`, `notes` e `done` dicono quante sono da fare, quante hanno una nota e
-   * quante già fatte ci sono, anche se nel testo non si mettono. Senza niente da fare le già fatte ci sono comunque.
+   * quante già fatte ci sono, anche se nel testo non si mettono. Senza niente da fare le già fatte ci sono comunque. Con
+   * `options.tick`, una lista da spuntare (P-016), le parole sono le sue, «Già spuntate:», «5 cose», e c'è anche `tick`.
    */
   function listed(title, tasks, finished, today, inDay, options) {
+    const tick = options.tick === true;
+    const already = tick ? 'spuntate' : 'fatte';
     const done = doneTitles(finished).map(name => '- ' + name);
     const blocks = [];
     if (tasks.length) blocks.push([title + ':'].concat(...tasks.map(task => item(task, today, inDay, options))));
-    if (done.length && (options.done || !tasks.length)) blocks.push([tasks.length ? 'Già fatte:' : title + ', già fatte:'].concat(done));
+    if (done.length && (options.done || !tasks.length)) blocks.push([(tasks.length ? 'Già ' : title + ', già ') + already + ':'].concat(done));
     return {
       text: blocks.map(rows => rows.join('\n')).join('\n\n'),
-      open: tasks.length, notes: tasks.filter(hasNote).length, done: done.length
+      open: tasks.length, notes: tasks.filter(hasNote).length, done: done.length, ...(tick ? { tick } : {})
     };
   }
 
@@ -85,15 +88,20 @@
     return { text: rows.join('\n'), open: 1, notes: hasNote(task) ? 1 : 0, done: 0 };
   }
 
-  /** Una lista: prima quelle con un giorno, in ordine, poi le altre; e quelle fatte negli ultimi sette giorni. */
-  function ofList(list, tasks, today, { notes = false, done = false } = {}) {
+  /**
+   * Una lista: prima quelle con un giorno, in ordine, poi le altre; e quelle fatte negli ultimi sette giorni. Di una da
+   * spuntare anche le sue cose, nell'ordine in cui si vedono, e tutte le spuntate; `items` sono quelle di tutte le liste.
+   */
+  function ofList(list, tasks, today, { notes = false, done = false, items = [] } = {}) {
     const mine = LS.only(tasks, list);
     const open = mine.filter(task => !task.done);
     const dated = open.filter(task => task.date).sort(T.compareByDate);
     const loose = open.filter(task => !task.date).sort(T.compareByCreation);
     const from = utils.addDays(today, 1 - SEND.recent);
     const finished = mine.filter(task => task.done && Number.isFinite(task.completedAt) && utils.todayISO(task.completedAt) >= from);
-    return listed(list.name, dated.concat(loose), finished, today, false, { notes, done });
+    const things = CK.ofList(items, list.id);
+    const got = things.got.map(({ title, got: completedAt }) => ({ title, completedAt }));
+    return listed(list.name, dated.concat(loose, things.open), finished.concat(got), today, false, { notes, done, tick: LS.isTick(list) });
   }
 
   /**
@@ -115,12 +123,18 @@
 
   /* ---------- Le frasi ---------- */
 
-  /** Quante attività ci sono in un elenco: "5 attività"; senza niente da fare, "3 già fatte". */
-  const countText = ({ open, done }) => (open ? open + ' attività' : done + (done === 1 ? ' già fatta' : ' già fatte'));
+  /** Quante attività ci sono in un elenco: "5 attività"; senza niente da fare, "3 già fatte". Da spuntare: "5 cose", "3 già spuntate". */
+  function countText({ open, done, tick = false }) {
+    if (open) return tick ? CK.countText(open) : open + ' attività';
+    return done + ' già ' + (tick ? 'spuntat' : 'fatt') + (done === 1 ? 'a' : 'e');
+  }
 
-  /** I due pulsanti sotto il testo: "Con la nota", "Con le note (2)"; "Con quella già fatta", "Con quelle già fatte (3)". */
+  /** I due pulsanti sotto il testo: "Con la nota", "Con le note (2)"; "Con quella già fatta", "Con quelle già spuntate (3)". */
   const notesText = count => (count === 1 ? 'Con la nota' : 'Con le note\u00a0(' + count + ')');
-  const doneText = count => (count === 1 ? 'Con quella già fatta' : 'Con quelle già fatte\u00a0(' + count + ')');
+  function doneText(count, tick = false) {
+    const word = tick ? 'spuntat' : 'fatt';
+    return count === 1 ? 'Con quella già ' + word + 'a' : 'Con quelle già ' + word + 'e\u00a0(' + count + ')';
+  }
 
   Aura.send = { SEND, whenText, ofTask, ofList, ofDay, countText, notesText, doneText };
 })(window.Aura = window.Aura || {});

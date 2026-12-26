@@ -155,6 +155,7 @@
     const app = { tasks: [], lists: [], list: null, rest: null, wide: true, added: [], edited: [], planned: [], sent: [], toasts: [], commits: 0, saved: true, prefs: { agendaView: 'month', agendaWideView: 'month', ...prefs } };
     const ui = UI.init({
       getState: () => ({ tasks: app.tasks, lists: app.lists }),
+      stateWith: () => ({ tasks: app.tasks.concat(app.things || []), lists: app.lists }), // anche quelle diventate cose da spuntare (P-016)
       shownList: () => app.list,                  // la lista scelta (P-013, passo 13.2)
       showRest: text => { app.rest = text; },     // la riga che dice quante attività restano fuori
       commit: next => {
@@ -1095,6 +1096,13 @@
     assertEqual([read('r').list, read('p').list], ['casa', 'casa']);
     app.toasts[2].onAction();
     assert(!('list' in read('p')), '«Annulla» toglie il campo, com\'era');
+    // In una lista da spuntare, senza un giorno, è diventata una cosa (P-016): «Annulla» la ritrova
+    dragTo(cardOf(el('agenda-unplanned-list'), 'p'), row('casa'));
+    app.things = [read('p')];
+    app.tasks = app.tasks.filter(item => item.id !== 'p');
+    app.toasts.pop().onAction();
+    assert(read('p') && !('list' in read('p')));
+    app.things = [];
     // «Annulla» non tocca una lista cambiata dopo, da un'altra parte
     app.tasks = app.tasks.map(item => (item.id === 'r' ? { ...item, list: 'lavoro' } : item));
     const commits = app.commits;

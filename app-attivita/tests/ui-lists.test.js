@@ -6,7 +6,7 @@
   'use strict';
 
   const { test, assert, assertEqual } = window.AuraTest;
-  const { listsUI: UI, lists: L, foldsUI: F } = window.Aura;
+  const { listsUI: UI, lists: L, foldsUI: F, checklist: CK } = window.Aura;
 
   const CASA = { id: 'casa', name: 'Casa', color: 'orange', createdAt: 1 };
   const LAVORO = { id: 'lavoro', name: 'Lavoro', color: 'blue', createdAt: 2 };
@@ -35,7 +35,7 @@
   }
 
   /** La riga (aperta), i due fogli e un ctx finto: lo stato in `page.state`, gli avvisi in `page.toasts`, i salvataggi in `page.saves`. */
-  function start({ lists = [], tasks = [] } = {}) {
+  function start({ lists = [], tasks = [], items = [] } = {}) {
     const fold = node('div', { id: 'list-fold' }, [
       node('button', { cls: 'fold__button', attrs: { type: 'button', 'aria-expanded': 'false' } }, [node('span', { id: 'list-value', cls: 'fold__value' })]),
       node('div', { cls: 'fold__body' }, [node('div', { id: 'list-chips' }, [button('list-new', 'Nuova lista')]), node('p', { id: 'list-full', attrs: hidden })])
@@ -43,7 +43,8 @@
     const sheet = node('dialog', { id: 'list-sheet' }, [node('form', { id: 'list-form' }, [
       node('h2', { id: 'list-sheet-title', attrs: { tabindex: '-1' } }),
       node('input', { id: 'list-name', attrs: { type: 'text', name: 'name' } }), node('div', { id: 'list-names' }), node('p', { id: 'err-list-name' }),
-      node('div', { id: 'list-colors' }), node('p', { id: 'list-kept', attrs: hidden }), button('list-delete', 'Elimina lista'),
+      node('div', { id: 'list-colors' }), node('input', { id: 'list-tick', attrs: { type: 'checkbox' } }), node('p', { id: 'list-tick-effect' }),
+      node('p', { id: 'list-kept', attrs: hidden }), button('list-delete', 'Elimina lista'),
       node('button', { id: 'list-submit', attrs: { type: 'submit' } }, [node('span', { id: 'list-submit-icon' }), node('span', { id: 'list-submit-text' })])
     ])]);
     const all = node('dialog', { id: 'lists-sheet' }, [
@@ -53,13 +54,13 @@
     ]);
     const box = node('div', {}, [fold, all, sheet, template()]);
     document.body.appendChild(box);
-    const page = { state: { lists, tasks }, toasts: [], saves: 0, made: [], box, el: id => document.getElementById(id) };
+    const page = { state: { lists, tasks, items }, toasts: [], saves: 0, made: [], box, el: id => document.getElementById(id) };
     const row = F.createFold(fold);
     row.open(); // chiusa, le scelte non prendono il fuoco
     page.ui = UI.init({
       getState: () => page.state,
       commitState: change => {
-        page.state = { ...page.state, ...change };
+        page.state = CK.settle({ ...page.state, ...change }); // come in app.js
         page.saves++;
         page.ui.render();
         return true;
@@ -102,7 +103,7 @@
     });
   }
 
-  const task = (id, list) => ({ id, title: id, done: false, ...(list === undefined ? {} : { list }) });
+  const task = (id, list, extra) => ({ id, title: id, done: false, ...(list === undefined ? {} : { list }), ...extra });
 
   /* ---------- «Lista» nel foglio di un'attività ---------- */
 
@@ -251,6 +252,99 @@
     page.write('Nido');
     page.submit();
     assertEqual([page.saves, page.toasts.map(toast => toast.message)], [0, ['Questa lista non c\'è più']]);
+  });
+
+  /* ---------- Da spuntare (P-016, passo 16.1; docs/da-spuntare.md) ---------- */
+
+  const SPESA = { id: 'spesa', name: 'Spesa', color: 'green', createdAt: 3, tick: true };
+  const open = (page, id) => page.el('lists-rows').querySelector('[data-list="' + id + '"]').click();
+  const effect = page => page.el('list-tick-effect').textContent;
+
+  pageTest('Da spuntare: «Spesa» nasce già così, le altre no, e a mano si cambia', { lists: [CASA] }, page => {
+    const tick = page.el('list-tick');
+    const make = (name, ...clicks) => {
+      page.ui.openList(null);
+      assert(!tick.checked, 'spento all\'apertura');
+      page.write(name);
+      clicks.forEach(() => tick.click());
+    };
+    const last = () => page.state.lists[page.state.lists.length - 1];
+    make('Sp');
+    page.write('Spesa');
+    assertEqual([tick.checked, effect(page)], [true, ''], 'di una lista nuova non cambia niente');
+    page.write('Spese');
+    assert(!tick.checked, 'segue il nome');
+    page.write('Spesa');
+    page.submit();
+    assertEqual([last().name, last().tick], ['Spesa', true]);
+    make('Lavoro');
+    page.submit();
+    assert(!('tick' in last()), 'nelle altre il campo non c\'è');
+    make('Libri', 1);
+    page.write('Film');
+    assert(tick.checked, 'acceso a mano, il nome non lo cambia più');
+    page.submit();
+    assertEqual([last().name, last().tick], ['Film', true]);
+    make('Valigia', 1);
+    page.submit();
+    assertEqual([last().name, last().tick], ['Valigia', false], 'spenta apposta: Aura non lo propone');
+  });
+
+  pageTest('Da spuntare: chi non ha liste trova «Spesa» già così', {}, page => {
+    const { picker } = page.ui;
+    picker.load(null);
+    page.pick('Spesa');
+    assertEqual([picker.current().fresh.tick, picker.withNew([], picker.read())[0].tick], [true, true]);
+    page.pick('Casa');
+    assert(!('tick' in picker.current().fresh));
+  });
+
+  pageTest('Da spuntare: accendendo l\'interruttore il foglio dice che cosa cambia, e «Annulla» rimette tutto', {
+    lists: [CASA], tasks: [task('a', 'casa'), task('b', 'casa', { date: '2026-12-17' }), task('c')]
+  }, page => {
+    page.ui.open();
+    open(page, 'casa');
+    assertEqual([page.el('list-tick').checked, effect(page), page.el('list-kept').textContent], [false, '', 'Se la elimini, le sue attività restano, senza lista.']);
+    page.el('list-tick').click();
+    assertEqual(effect(page), 'La sua attività senza un giorno diventa una cosa da spuntare.');
+    page.el('list-tick').click();
+    assertEqual(effect(page), '');
+    page.el('list-tick').click();
+    page.submit();
+    assertEqual([page.state.tasks.map(entry => entry.id), page.state.items.map(entry => entry.id), page.rows()], [['b', 'c'], ['a'], ['Casa: 2 da spuntare']]);
+    page.toasts[0].onAction();
+    assertEqual([page.state.tasks.map(entry => entry.id).sort(), page.state.items, page.state.lists], [['a', 'b', 'c'], [], [CASA]]);
+  });
+
+  pageTest('Da spuntare: spegnendolo le cose tornano attività, e «Annulla» ritrova anche le spuntate', {
+    lists: [SPESA], items: [{ id: 'latte', list: 'spesa', title: 'Latte', got: null, createdAt: 5 }, { id: 'pane', list: 'spesa', title: 'Pane', got: 9, createdAt: 4 }]
+  }, page => {
+    const { items } = page.state;
+    page.ui.open();
+    assertEqual(page.rows(), ['Spesa: 1 da spuntare']);
+    open(page, 'spesa');
+    page.submit();
+    assertEqual(page.saves, 0, 'aprire e salvare non cambia niente');
+    open(page, 'spesa');
+    page.el('list-tick').click();
+    assertEqual(effect(page), 'La cosa da prendere torna un\'attività. Quella già spuntata se ne va.');
+    page.submit();
+    assertEqual([page.state.tasks.map(entry => entry.title), page.state.items, page.state.lists[0].tick, page.rows()], [['Latte'], [], false, ['Spesa: 1 da fare']]);
+    page.toasts[0].onAction();
+    assertEqual([page.state.tasks, page.state.items.slice().sort((x, y) => y.createdAt - x.createdAt), page.state.lists], [[], items, [SPESA]]);
+  });
+
+  pageTest('Da spuntare: eliminando la lista se ne vanno anche le sue cose, e «Annulla» le rimette', {
+    lists: [SPESA, CASA], tasks: [task('t', 'spesa', { date: '2026-12-17' })],
+    items: [{ id: 'latte', list: 'spesa', title: 'Latte', got: null, createdAt: 5 }, { id: 'altrove', list: 'altra', title: 'Altrove', got: null, createdAt: 4 }]
+  }, page => {
+    page.ui.open();
+    open(page, 'spesa');
+    assertEqual(page.el('list-kept').textContent, 'Se la elimini, se ne va anche la sua cosa; le sue attività restano, senza lista.');
+    page.el('list-delete').click();
+    assertEqual([page.state.lists, page.state.tasks.length, page.state.items.map(entry => entry.id)], [[CASA], 1, ['altrove']]);
+    page.toasts[0].onAction();
+    assertEqual([page.state.lists, page.state.items.map(entry => entry.id).sort()], [[SPESA, CASA], ['altrove', 'latte']]);
   });
 
   /* ---------- Con una lista scelta (passo 13.2) ---------- */

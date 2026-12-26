@@ -17,7 +17,7 @@
    * - colors: gli otto colori, nell'ordine del foglio. La chiave è quella salvata nei dati, il nome lo legge il lettore di
    *   schermo; i colori veri, uno per tema, stanno in css/style.css (`--list-…`);
    * - order: con quale colore nasce una lista nuova, i più diversi tra loro per primi;
-   * - ready: le liste proposte a chi non ne ha.
+   * - ready: le liste proposte a chi non ne ha; `tick`, quella che nasce da spuntare (P-016, js/checklist.js).
    */
   const LISTS = {
     max: 20,
@@ -37,7 +37,7 @@
       { name: 'Casa', color: 'orange' },
       { name: 'Lavoro', color: 'blue' },
       { name: 'Studio', color: 'violet' },
-      { name: 'Spesa', color: 'green' }
+      { name: 'Spesa', color: 'green', tick: true }
     ]
   };
   const ID_MAX = 100; // come gli id dei record della sincronizzazione
@@ -62,19 +62,21 @@
 
   /**
    * Una lista letta dall'archivio, da un backup o da un altro dispositivo, ripulita; null senza un nome o un id. Un colore
-   * che non c'è (di una versione più nuova) resta com'è scritto, e colorOf() ne mostra un altro. I campi sconosciuti
-   * vengono conservati.
+   * che non c'è (di una versione più nuova) resta com'è scritto, e colorOf() ne mostra un altro. `tick` (da spuntare) è
+   * facoltativo: resta solo se è vero o falso. I campi sconosciuti vengono conservati.
    */
   function sanitizeList(raw) {
     if (!isObject(raw) || !isId(raw.id)) return null;
     const name = typeof raw.name === 'string' ? cleanName(raw.name) : '';
     if (!name) return null;
-    return {
+    const list = {
       ...raw,
       name,
       color: typeof raw.color === 'string' && raw.color ? raw.color.slice(0, 20) : LISTS.order[0],
       createdAt: Number.isFinite(raw.createdAt) ? raw.createdAt : 0
     };
+    if (typeof raw.tick !== 'boolean') delete list.tick;
+    return list;
   }
 
   /** L'elenco ripulito: con un id doppio resta la prima, a cui le attività appartengono già. Non un elenco → []. */
@@ -91,6 +93,9 @@
   /* ---------- Le liste ---------- */
 
   const canAdd = lists => lists.length < LISTS.max;
+
+  /** La lista è da spuntare (P-016): `tick` manca finché nessuno ha scelto, ed è falso dopo un «No» alla domanda di Aura. */
+  const isTick = list => Boolean(list) && list.tick === true;
 
   /** La lista con questo id; null se non c'è. */
   function find(lists, id) {
@@ -124,8 +129,8 @@
   }
 
   /**
-   * Controlla il foglio della lista. Restituisce { value: { name, color }, errors }: `errors.name` se il nome manca o se è
-   * già di un'altra lista. `exceptId` è la lista che si modifica.
+   * Controlla il foglio della lista. Restituisce { value: { name, color, tick }, errors }: `errors.name` se il nome manca o
+   * se è già di un'altra lista; `tick` c'è solo se è in `input`. `exceptId` è la lista che si modifica.
    */
   function validateInput(input, lists, exceptId = null) {
     const errors = {};
@@ -135,13 +140,16 @@
       const twin = named(lists, name, exceptId);
       if (twin) errors.name = 'C\'è già una lista «' + twin.name + '».';
     }
-    return { value: { name, color: isColor(input.color) ? input.color : nextColor(lists) }, errors };
+    const value = { name, color: isColor(input.color) ? input.color : nextColor(lists) };
+    if (typeof input.tick === 'boolean') value.tick = input.tick;
+    return { value, errors };
   }
 
   /**
    * L'id di una lista nuova: si ricava dal nome, così «Casa» creata sul telefono e sul computer prima dell'accesso è la
    * stessa lista, e la sincronizzazione non ne fa due. Se quell'id è già di una lista (che intanto ha cambiato nome), o di
-   * un'attività (una «Casa» eliminata: le sue attività non devono ricomparire in quella nuova), un id nuovo.
+   * un'attività o di una cosa da spuntare, tutte in `tasks` (una «Casa» eliminata: quello che aveva non deve ricomparire in
+   * quella nuova), un id nuovo.
    */
   function newId(name, lists, tasks) {
     const id = 'l-' + utils.fingerprint(fold(name));
@@ -156,15 +164,22 @@
     const twin = named(lists, value.name);
     if (twin || !canAdd(lists)) return { lists, list: twin };
     const list = { id: newId(value.name, lists, tasks), name: value.name, color: value.color, createdAt: now };
+    if (typeof value.tick === 'boolean') list.tick = value.tick;
     return { lists: lists.concat(list), list };
   }
 
-  /** Cambia nome e colore. Restituisce { lists, previous, changed }: `previous` è la lista di prima, null se non c'è. */
+  /**
+   * Cambia nome e colore, e se è da spuntare quando `value` ha il campo `tick` (undefined lo toglie, per «Annulla»).
+   * Restituisce { lists, previous, changed }: `previous` è la lista di prima, null se non c'è.
+   */
   function updateList(lists, id, value) {
     const previous = find(lists, id);
     if (!previous) return { lists, previous: null, changed: false };
-    if (previous.name === value.name && previous.color === value.color) return { lists, previous, changed: false };
-    return { lists: lists.map(list => (list === previous ? { ...list, name: value.name, color: value.color } : list)), previous, changed: true };
+    const next = { ...previous, name: value.name, color: value.color };
+    if (has(value, 'tick')) next.tick = value.tick;
+    if (next.tick === undefined) delete next.tick;
+    if (['name', 'color', 'tick'].every(field => next[field] === previous[field])) return { lists, previous, changed: false };
+    return { lists: lists.map(list => (list === previous ? next : list)), previous, changed: true };
   }
 
   /** Toglie una lista: le sue attività restano. Restituisce { lists, removed, index } per restoreList(). */
@@ -176,11 +191,12 @@
 
   /**
    * «Annulla» di una modifica che aveva creato una lista (`created`, dal foglio di un'attività): la toglie, se è ancora
-   * com'è nata e se nessun'altra attività la usa. Senza, o se non si può, restituisce lo stesso elenco.
+   * com'è nata e se nessun'altra attività o cosa da spuntare (tutte in `tasks`) la usa. Senza, o se non si può,
+   * restituisce lo stesso elenco.
    */
   function dropUnused(lists, created, tasks) {
     const list = created ? find(lists, created.id) : null;
-    if (!list || list.name !== created.name || list.color !== created.color || tasks.some(task => task.list === list.id)) return lists;
+    if (!list || ['name', 'color', 'tick'].some(field => list[field] !== created[field]) || tasks.some(task => task.list === list.id)) return lists;
     return lists.filter(item => item !== list);
   }
 
@@ -244,17 +260,17 @@
 
   /* ---------- Le frasi ---------- */
 
-  /** Quante attività da fare ha ogni lista: Map id → numero, con tutte le liste, anche a zero. */
-  function openCounts(lists, tasks) {
+  /** Quante attività da fare, e cose da spuntare (`items`), ha ogni lista: Map id → numero, con tutte le liste, anche a zero. */
+  function openCounts(lists, tasks, items = []) {
     const counts = new Map(lists.map(list => [list.id, 0]));
-    tasks.forEach(task => {
-      if (!task.done && counts.has(task.list)) counts.set(task.list, counts.get(task.list) + 1);
-    });
+    const count = ({ list }) => { if (counts.has(list)) counts.set(list, counts.get(list) + 1); };
+    tasks.forEach(task => { if (!task.done) count(task); });
+    items.forEach(item => { if (item.got === null) count(item); });
     return counts;
   }
 
-  /** «3 da fare», «Niente da fare». */
-  const countText = count => (count ? utils.formatNumber(count) + ' da fare' : 'Niente da fare');
+  /** «3 da fare», «Niente da fare»; di una lista da spuntare «3 da spuntare», «Niente da spuntare». */
+  const countText = (count, tick = false) => (count ? utils.formatNumber(count) : 'Niente') + (tick === true ? ' da spuntare' : ' da fare');
 
   /** Con venti liste, perché non se ne aggiunge un'altra. */
   const fullText = count => 'Hai ' + count + ' liste, il massimo: per farne un\'altra eliminane una';
@@ -277,20 +293,23 @@
   const only = (tasks, list) => (list ? tasks.filter(task => isShown(task, list)) : tasks);
 
   /**
-   * Le scelte: «Tutte» e poi le liste, nell'ordine in cui sono nate, [{ id, name, color, count, pressed }]. Sul telefono
-   * solo quelle con qualcosa da fare, e quella scelta (`chosen`) anche quando ha finito; con `every`, sul computer, tutte:
-   * su una vuota si porta un'attività con il mouse. Un elenco vuoto se non c'è niente da scegliere.
+   * Le scelte: «Tutte» e poi le liste, nell'ordine in cui sono nate, [{ id, name, color, count, pressed }], con `tick` in
+   * quelle da spuntare. Sul telefono solo quelle con qualcosa da fare, quelle da spuntare, che si aprono anche vuote per
+   * scriverci, e quella scelta (`chosen`) anche quando ha finito; con `every`, sul computer, tutte: su una vuota si porta
+   * un'attività con il mouse. Un elenco vuoto se non c'è niente da scegliere. `items` sono le cose da spuntare.
    */
-  function choices(lists, tasks, chosen, { every = false } = {}) {
-    const counts = openCounts(lists, tasks);
-    const shown = lists.filter(list => every || counts.get(list.id) > 0 || list === chosen);
+  function choices(lists, tasks, chosen, { every = false, items = [] } = {}) {
+    const counts = openCounts(lists, tasks, items);
+    const shown = lists.filter(list => every || counts.get(list.id) > 0 || isTick(list) || list === chosen);
     if (!shown.length) return [];
     return [{ id: null, name: 'Tutte', color: null, count: null, pressed: !chosen }]
-      .concat(shown.map(list => ({ id: list.id, name: list.name, color: colorOf(list), count: counts.get(list.id), pressed: list === chosen })));
+      .concat(shown.map(list => ({
+        id: list.id, name: list.name, color: colorOf(list), count: counts.get(list.id), pressed: list === chosen, ...(isTick(list) ? { tick: true } : {})
+      })));
   }
 
-  /** Quello che il lettore di schermo dice di una scelta: «Tutte le attività», «Lavoro, 4 da fare». */
-  const choiceLabel = choice => (choice.id ? choice.name + ', ' + countText(choice.count).toLowerCase() : 'Tutte le attività');
+  /** Quello che il lettore di schermo dice di una scelta: «Tutte le attività», «Lavoro, 4 da fare», «Spesa, 5 da spuntare». */
+  const choiceLabel = choice => (choice.id ? choice.name + ', ' + countText(choice.count, choice.tick).toLowerCase() : 'Tutte le attività');
 
   /** Le attività che con una lista scelta non si vedono: «Altre 6 attività per oggi non sono in «Lavoro»». '' se non ce ne sono. */
   function restText(count, list, when) {
@@ -333,7 +352,7 @@
   }
 
   Aura.lists = {
-    LISTS, cleanName, fold, sanitizeList, sanitizeLists, canAdd, find, named, colorOf, nextColor, colorFor, readyFor,
+    LISTS, cleanName, fold, sanitizeList, sanitizeLists, canAdd, isTick, find, named, colorOf, nextColor, colorFor, readyFor,
     validateInput, addList, updateList, removeList, dropUnused, restoreList, hasField, cleanField, idOf, ofTask, withList,
     recover, openCounts, countText, fullText, summary, isShown, only, choices, choiceLabel, restText, emptyText, placeText,
     dropRefusal, moveTask

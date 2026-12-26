@@ -25,7 +25,8 @@
         task({ id: 'a', title: 'Dentista', date: '2026-11-04', time: '10:00' }),
         task({ id: 'b', title: 'Spesa', done: true, completedAt: NOW - 3600e3, pointsAwarded: 24, extra: 'campo sconosciuto' })
       ],
-      lists: [{ id: 'l', name: 'Casa', color: 'orange', createdAt: 1 }],
+      lists: [{ id: 'l', name: 'Casa', color: 'orange', createdAt: 1, tick: true }],
+      items: [{ id: 'i', list: 'l', title: 'Latte', got: null, createdAt: 2 }],
       rewards: [{ id: 'r', title: 'Pizza del venerdì', emoji: '🍕', cost: 400, createdAt: 1 }],
       stats: {
         totalPoints: 24, bestStreak: 1, milestones: [], days: { '2026-11-03': { done: 1, points: 24 } }, focus: { '2026-11-03': 25 },

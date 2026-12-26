@@ -334,7 +334,7 @@
     }
     if (!answers.length) return;
     const { step, title } = answers.pop();
-    const state = ctx.getState();
+    const state = ctx.stateWith(idsOf([step]));
     const back = undo(state, step);
     const same = back.tasks === state.tasks;
     const changed = same && step.kind !== 'keep'; // intanto è stata completata, spostata o eliminata: resta com'è
@@ -343,6 +343,9 @@
     const last = answers[answers.length - 1];
     move(-1, changed ? { title, text: TEXTS.changed } : last ? wordsOf(last) : { title: '', text: TEXTS.stop }, !changed);
   }
+
+  /** Le attività cambiate da queste risposte: senza data, in una lista da spuntare, sono diventate cose (ctx.stateWith). */
+  const idsOf = given => given.flatMap(step => step.changes.map(change => change.id));
 
   /** `state` ({ tasks, stats }) senza la risposta `step`. */
   function undo(state, step) {
@@ -519,7 +522,7 @@
   }
 
   function undoAll(given) {
-    const state = ctx.getState();
+    const state = ctx.stateWith(idsOf(given));
     const back = given.slice().reverse().reduce((from, step) => ({ ...from, ...undo(from, step) }), state);
     if (back.tasks !== state.tasks) ctx.commit(back.tasks, back.stats);
   }

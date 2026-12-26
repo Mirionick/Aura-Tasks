@@ -50,6 +50,7 @@
       node('p', { id: 'search-intro', text: 'Dove cerca' }),
       node('div', { id: 'search-none', attrs: { hidden: '' } }, [node('p'), node('p')]),
       group('open'),
+      group('things'),
       group('done')
     ]);
     const sheet = node('dialog', { id: 'search-sheet', attrs: { style: 'position:fixed;top:20px;bottom:auto;height:300px;margin:0;padding:0;border:0' } }, [
@@ -62,6 +63,7 @@
     page.ui = UI.init({
       getTasks: () => page.tasks,
       getLists: () => page.lists || [],
+      getItems: () => page.items || [],
       showTask: id => page.calls.push('showTask ' + id),
       focusCard: id => page.calls.push('focusCard ' + id),
       hasScreenKeyboard: () => phone,
@@ -135,6 +137,29 @@
     page.lists = [];
     page.ui.open();
     assertEqual([where(), page.ids()], [plain, ['-', '-']], 'eliminata: come prima');
+  });
+
+  searchTest('le cose da spuntare hanno il loro gruppo, e un tocco ci porta (P-016, passo 16.1)', async page => {
+    const SPESA = { id: 'spesa', name: 'Spesa', color: 'green', createdAt: 1, tick: true };
+    page.lists = [{ ...SPESA, tick: false }];
+    page.items = [{ id: 'dentifricio', list: 'spesa', title: 'Dentifricio', got: null, createdAt: 2 }, { id: 'filo', list: 'spesa', title: 'Filo per i denti', got: 5, createdAt: 1 }];
+    page.ui.open();
+    assertEqual(page.el('intro').textContent, S.TEXTS.withLists.intro);
+    page.lists = [SPESA];
+    page.ui.open();
+    assertEqual(page.el('intro').textContent, S.TEXTS.withLists.introTick, 'e la spiegazione lo dice');
+    page.type('dent');
+    const hits = Array.from(page.el('things').querySelectorAll('.hit'));
+    assertEqual([page.el('things').hidden, page.el('things-count').textContent, hits.map(hit => hit.dataset.hit)], [false, '2', ['dentifricio', 'filo']]);
+    assertEqual([hits[0].querySelector('.hit__title').textContent, hits[0].getAttribute('aria-label'), hits[1].getAttribute('aria-label')],
+      ['Dentifricio', 'Dentifricio, in Spesa', 'Filo per i denti, in Spesa, già spuntata']);
+    await wait(700);
+    assert(page.el('status').textContent.includes('2 da spuntare'), page.el('status').textContent);
+    hits[1].click();
+    assertEqual(page.calls[page.calls.length - 1], 'showTask filo');
+    page.items = [];
+    page.ui.open();
+    assert(page.el('things').hidden);
   });
 
   searchTest('i risultati cambiano a ogni lettera: da fare e completate, con il numero e le parti trovate in evidenza', page => {

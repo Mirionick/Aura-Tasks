@@ -44,7 +44,7 @@
     make('button', 'side-lists-add', side, 'Nuova lista');
     const page = { lists, tasks, wide, chosen: null, filters: true, calls: [], box, el: id => document.getElementById(id) };
     page.ui = UI.init({
-      getState: () => ({ lists: page.lists, tasks: page.tasks }),
+      getState: () => ({ lists: page.lists, tasks: page.tasks, items: page.items || [] }),
       shown: () => page.chosen,
       filters: () => page.filters,
       isWide: () => page.wide,
@@ -93,6 +93,16 @@
     // Nessuna lista ha qualcosa da fare: niente riga
     page.show({ chosen: null, tasks: [task('d'), task('e', 'casa', true)] });
     assertEqual([page.el('focus-lists').hidden, page.el('agenda-lists').hidden, page.seen('focus-lists')], [true, true, []]);
+  });
+
+  filterTest('una lista da spuntare si vede anche vuota, con quante cose mancano (P-016, passo 16.1)', page => {
+    const item = (id, got = null) => ({ id, list: 'spesa', title: id, got, createdAt: 1 });
+    page.show({ lists: [CASA, { ...SPESA, tick: true }] });
+    assertEqual([page.seen('focus-lists'), page.buttons('focus-lists')[2].getAttribute('aria-label')], [['*Tutte', 'Casa 1', 'Spesa'], 'Spesa, niente da spuntare']);
+    page.show({ items: [item('latte'), item('pane'), item('sale', 5)] });
+    assertEqual([page.seen('focus-lists')[2], page.buttons('focus-lists')[2].getAttribute('aria-label')], ['Spesa 2', 'Spesa, 2 da spuntare']);
+    page.show({ wide: true });
+    assertEqual(page.seen('side-lists-rows'), ['*Tutte', 'Casa 1', 'Spesa 2'], 'e così nella barra laterale');
   });
 
   filterTest('i pulsanti si ridisegnano solo quando cambiano, e il fuoco resta sulla sua lista', page => {

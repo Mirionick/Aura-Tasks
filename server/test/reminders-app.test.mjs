@@ -18,7 +18,7 @@ import { createSubscription, createVapidKeys, decryptPayload } from './helpers/p
 const SCHEMA = fileURLToPath(new URL('../schema.sql', import.meta.url));
 const APP_JS = fileURLToPath(new URL('../../app-attivita/js/', import.meta.url));
 const APP_WORKER = fileURLToPath(new URL('../../app-attivita/sw.js', import.meta.url));
-const MODULES = ['utils.js', 'repeat.js', 'steps.js', 'note.js', 'lists.js', 'tasks.js', 'points.js', 'focus.js', 'agenda.js', 'reminders.js', 'morning.js'];
+const MODULES = ['utils.js', 'repeat.js', 'steps.js', 'note.js', 'lists.js', 'tasks.js', 'checklist.js', 'points.js', 'focus.js', 'agenda.js', 'reminders.js', 'morning.js'];
 globalThis.window = globalThis; // i moduli dell'app si appendono a window.Aura
 MODULES.forEach(file => vm.runInThisContext(readFileSync(APP_JS + file, 'utf8'), { filename: 'app-attivita/js/' + file }));
 const { reminders: RM, morning: MO, focus: F, utils, tasks: T } = globalThis.Aura;

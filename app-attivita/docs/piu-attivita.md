@@ -30,7 +30,7 @@ Regole pure in `js/many.js` (`Aura.many`), con i test in `tests/many.test.js`; i
 
 ## Un elenco copiato
 - Trattini, pallini, numeri, caselle e spunte davanti a una riga se ne vanno. Così anche i `>` delle email, il nome e l'ora dei messaggi copiati da WhatsApp e gli asterischi del grassetto.
-- Una riga già spuntata nel suo elenco («[x] latte») non si aggiunge, e così quelle sotto «Già fatte:», che scrive «Invia» ([invia.md](invia.md)). Aura lo dice: «2 righe sono già fatte: non le aggiungo.».
+- Una riga già spuntata nel suo elenco («[x] latte») non si aggiunge, e così quelle sotto «Già fatte:» o «Già spuntate:», che scrive «Invia» ([invia.md](invia.md)). Aura lo dice: «2 righe sono già fatte: non le aggiungo.».
 
 ## Quello che una riga non dice
 - **Il giorno e la lista** si scelgono sotto il campo, in «Giorno e lista, se non li scrivi». Di solito sono «Senza data» e «Nessuna lista».
@@ -40,6 +40,7 @@ Regole pure in `js/many.js` (`Aura.many`), con i test in `tests/many.test.js`; i
 ## Aggiungere e annullare
 - Nascono insieme, nell'ordine in cui sono scritte; i due fogli si chiudono e le card nuove si illuminano. L'avviso dice quante sono e dove sono finite quelle che da lì non si vedono: «Aggiunte 5 attività · 3 in Agenda».
 - **«Annulla» le toglie tutte**, e il testo non si perde: in «Nuova attività» il pulsante dice «Riprendi l'elenco». Se intanto una è stata completata, quella resta, con i suoi punti.
+- **In una lista da spuntare** ([da-spuntare.md](da-spuntare.md)) le righe senza un giorno, una ripetizione o dei passi diventano cose, e una che c'è già non raddoppia: «3 cose aggiunte a «Spesa»». «Annulla» toglie anche loro.
 
 ## Chiudere a metà
 - **Un elenco scritto a mano resta**, con il giorno e la lista scelti, anche chiudendo «Nuova attività»: «Riprendi l'elenco». Dal passo 15.1 di P-015 torna anche se il telefono ha chiuso Aura, per un giorno; chiudendo, un avviso lo riapre ([bozze.md](bozze.md)).

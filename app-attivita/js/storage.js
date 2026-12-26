@@ -8,7 +8,7 @@
 (function (Aura) {
   'use strict';
 
-  const { utils, repeat: RP, steps: ST, note: NT, lists: LS, tasks: T, points: P, focus: F, challenges: CH, suggest: S, assistant: A, avatar: AV, agenda: AG, organize: OR, motivation: MO, rewards: RW, shop: SH, music: MU } = Aura;
+  const { utils, repeat: RP, steps: ST, note: NT, lists: LS, tasks: T, checklist: CK, points: P, focus: F, challenges: CH, suggest: S, assistant: A, avatar: AV, agenda: AG, organize: OR, motivation: MO, rewards: RW, shop: SH, music: MU } = Aura;
 
   const KEY = 'aura-tasks:data';
   const BACKUP_PREFIX = 'aura-tasks:backup-';
@@ -31,7 +31,7 @@
   const isCount = value => Number.isInteger(value) && value >= 0;
 
   function emptyState() {
-    return { version: SCHEMA_VERSION, tasks: [], lists: [], rewards: [], stats: P.emptyStats(), look: SH.defaultLook() };
+    return { version: SCHEMA_VERSION, tasks: [], lists: [], items: [], rewards: [], stats: P.emptyStats(), look: SH.defaultLook() };
   }
 
   /** Porta i dati salvati da versioni precedenti a quella attuale, un passo alla volta. */
@@ -216,6 +216,11 @@
     // Le liste (P-013, passo 13.1): elenco ripulito, vuoto se manca (dati di prima) o se è illeggibile. È un elenco
     // facoltativo in più, quindi la versione dello schema resta 9.
     state.lists = LS.sanitizeLists(state.lists);
+    // Le cose delle liste da spuntare (P-016, passo 16.1): anche questo è un elenco facoltativo in più. Poi quello che in
+    // una di quelle liste è solo una cosa esce dalle attività, e viceversa (Aura.checklist.settle).
+    const settled = CK.settle({ tasks: state.tasks, lists: state.lists, items: CK.sanitizeItems(state.items) });
+    state.tasks = settled.tasks;
+    state.items = settled.items;
     // Premi (v5): elenco ripulito, vuoto se manca (dati di prima della v5) o se è illeggibile.
     state.rewards = RW.sanitizeRewards(state.rewards);
     // Registro mancante (dati appena portati dalla v1) o illeggibile: si ricostruisce dalle attività completate.

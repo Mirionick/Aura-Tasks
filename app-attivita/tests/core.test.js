@@ -270,7 +270,7 @@
   /* ---------- Salvataggio ---------- */
 
   test('storage.parse: nessun dato → elenco vuoto, nessuna lista, nessun premio, registro vuoto e i colori di partenza', () => {
-    const empty = { version: storage.SCHEMA_VERSION, tasks: [], lists: [], rewards: [], stats: P.emptyStats(), look: { aurora: 'aurora', confetti: 'classic', sound: 'none', at: 0 } };
+    const empty = { version: storage.SCHEMA_VERSION, tasks: [], lists: [], items: [], rewards: [], stats: P.emptyStats(), look: { aurora: 'aurora', confetti: 'classic', sound: 'none', at: 0 } };
     assertEqual(storage.parse(null), empty);
     assertEqual(storage.parse(''), empty);
     assertEqual(storage.SCHEMA_VERSION, 9);
@@ -381,7 +381,8 @@
     const state = {
       version: storage.SCHEMA_VERSION,
       tasks: [make({ id: 'a', title: 'Andata e ritorno' }), make({ id: 'b', done: true, completedAt: 9, pointsAwarded: 24 })],
-      lists: [{ id: 'l', name: 'Casa', color: 'orange', createdAt: 3 }],
+      lists: [{ id: 'l', name: 'Casa', color: 'orange', createdAt: 3, tick: true }],
+      items: [{ id: 'i', list: 'l', title: 'Latte', got: null, createdAt: 2 }],
       rewards: [{ id: 'r', title: 'Gelato', emoji: '🍦', cost: 20, createdAt: 3 }],
       stats: {
         totalPoints: 44, bestStreak: 2, milestones: [], days: { '1970-01-01': { done: 1, points: 24 } }, focus: { '1970-01-01': 25 },

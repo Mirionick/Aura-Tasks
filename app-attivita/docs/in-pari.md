@@ -15,7 +15,7 @@ In alto «2 di 8» con la barra, e una riga che all'inizio dice «Puoi fermarti 
 |---|---|
 | «Oggi», «Domani» e i due giorni più utili | l'attività va in quel giorno; sotto c'è quanto è già pieno («3 attività», «libero») |
 | «Altro giorno» | al posto delle risposte compare il calendario dell'Agenda, da oggi in poi |
-| «Senza data» | resta da fare, senza un giorno; per una che si ripete c'è invece **«Salta questa volta»**, con il giorno in cui torna |
+| «Senza data» | resta da fare, senza un giorno (in una lista da spuntare diventa una cosa: [da-spuntare.md](da-spuntare.md)); per una che si ripete c'è invece **«Salta questa volta»**, con il giorno in cui torna |
 | «Già fatta» | si completa come con la spunta: stessi punti, stessa festa |
 | «Elimina» | si elimina |
 

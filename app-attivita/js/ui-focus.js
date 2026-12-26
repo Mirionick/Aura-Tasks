@@ -43,7 +43,7 @@
   /** La scelta che vale adesso: quella detta all'assistente in questo foglio, altrimenti l'ultima salvata. */
   const currentChoice = () => saidChoice || ctx.getPrefs().suggest;
   /** La lista da cui vengono le proposte: quella scelta in Focus e nell'Agenda; null, tutte. */
-  const proposalList = () => (everywhere ? null : ctx.shownList());
+  const proposalList = () => (everywhere ? null : ctx.proposalList());
 
   /**
    * Apre il foglio. Opzioni (dalla striscia): taskId e reason fissano la proposta su quella già scritta nella striscia,
@@ -91,7 +91,7 @@
 
   /** «Solo «Lavoro»», quando in Focus e nell'Agenda è scelta una lista: premuta, le proposte vengono da lei. */
   function syncOnly() {
-    const list = ctx.shownList();
+    const list = ctx.proposalList();
     els.suggestOnly.hidden = !list;
     if (!list) return;
     els.suggestOnlyButton.textContent = 'Solo «' + list.name + '»';
@@ -274,7 +274,7 @@
    */
   function showSuggested({ taskId, reason = null }) {
     const task = ctx.getState().tasks.find(item => item.id === taskId);
-    if (task && !L.isShown(task, ctx.shownList())) everywhere = true;
+    if (task && !L.isShown(task, ctx.proposalList())) everywhere = true;
     first = taskId;
     firstReason = reason;
     forced = null;
@@ -302,7 +302,7 @@
     const { tasks } = ctx.getState();
     const now = Date.now();
     const today = utils.todayISO(now);
-    const list = ctx.shownList();
+    const list = ctx.proposalList();
     const { minutes, energy } = ctx.getPrefs().suggest;
     const { best, fallback } = SG.suggest(tasks, { minutes, energy, today, now, list, random: () => 0.5 });
     if (best) return { title: best.task.title, task: best.task, reason: best.reason };

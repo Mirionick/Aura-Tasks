@@ -245,7 +245,7 @@ dialog .toast { left: 50%; max-width: calc(100vw - 32px); }
 #tab-focus {
   display: grid;
   grid-template-columns: minmax(0, 1fr) var(--side-day-w);
-  grid-template-rows: repeat(6, auto) 1fr;
+  grid-template-rows: repeat(8, auto) 1fr; /* una per ogni blocco che si può vedere insieme agli altri: quelle vuote non occupano niente */
   column-gap: var(--columns-gap);
   align-items: start;
 }
