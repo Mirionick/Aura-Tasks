@@ -1,7 +1,9 @@
 /*
- * Test del foglio «Rimettiamoci in pari» nella pagina (js/ui-catchup.js, P-014 passo 14.2; specifica in docs/in-pari.md): il
- * pulsante «Sistemale», le risposte, «Altro giorno», «Indietro», «Tutte a oggi», «Sei in pari», quello che cambia altrove e la
- * chiusura a metà. Con un foglio finto che ha gli stessi id di quello vero, e l'orologio finto di ctx.now().
+ * Test del foglio che dà un giorno alle attività, nella pagina (js/ui-catchup.js), nei suoi due lavori: «Rimettiamoci in pari»
+ * (P-014, passo 14.2; docs/in-pari.md), con il pulsante «Sistemale», le risposte, «Altro giorno», «Indietro», «Tutte a oggi»,
+ * «Sei in pari», quello che cambia altrove e la chiusura a metà; e «Un giorno per ognuna» (P-015, passo 15.2;
+ * docs/pianificale.md), con i sette giorni, «Senza data», «Scegli tu» e i prossimi giorni alla fine. Con un foglio finto che ha
+ * gli stessi id di quello vero, e l'orologio finto di ctx.now().
  */
 (function () {
   'use strict';
@@ -19,7 +21,7 @@
     ['p', 'catchup-question', 'catchup-ask'], ['div', 'catchup-answers', 'catchup-ask'], ['button', 'catchup-other', 'catchup-answers', 'other'], ['button', 'catchup-none', 'catchup-answers', 'none'],
     ['button', 'fatta', 'catchup-answers', 'done'], ['button', 'elimina', 'catchup-answers', 'remove'], ['div', 'catchup-cal', 'catchup-ask'], ['h3', 'catchup-month', 'catchup-cal'],
     ['button', 'catchup-prev', 'catchup-cal'], ['button', 'catchup-next', 'catchup-cal'], ['div', 'catchup-grid', 'catchup-cal'], ['div', 'catchup-end', 'body'], ['p', 'catchup-praise', 'catchup-end'],
-    ['p', 'catchup-sum', 'catchup-end'], ['p', 'catchup-today', 'catchup-end'], ['p', 'catchup-elsewhere', 'catchup-end'], ['button', 'catchup-organize'], ['button', 'catchup-back'],
+    ['p', 'catchup-sum', 'catchup-end'], ['p', 'catchup-today', 'catchup-end'], ['p', 'catchup-elsewhere', 'catchup-end'], ['ul', 'catchup-week', 'catchup-end'], ['button', 'catchup-organize'], ['button', 'catchup-back'],
     ['button', 'catchup-all'], ['button', 'catchup-done']
   ];
 
@@ -49,10 +51,14 @@
       if (tag === 'h2') node.tabIndex = -1;
       if (answer) node.dataset.answer = answer;
       if (id === 'catchup-other') {
-        page.days = [0, 1, 2, 3].map(() => {
+        page.days = [0, 1, 2, 3, 4, 5, 6].map(() => {
           const day = document.createElement('button');
+          const load = document.createElement('div');
           day.dataset.answer = 'day';
+          load.className = 'day-load';
+          load.appendChild(document.createElement('div'));
           lines(day);
+          day.appendChild(load);
           page[parent].appendChild(day);
           return day;
         });
@@ -110,7 +116,8 @@
     page.get = id => page.state.tasks.find(t => t.id === id);
     page.date = id => page.get(id).date;
     page.at = () => page.text('catchup-count') + ' ' + page.text('catchup-task');
-    page.labels = button => Array.from(button.querySelectorAll('span'), span => span.textContent).join(' / ');
+    page.labels = button => Array.from(button.querySelectorAll('span'), span => span.textContent).join(' / ').replace(/\u00a0/g, ' ');
+    page.choices = () => page.days.filter(day => !day.hidden).map(page.labels);
     page.day = date => page['catchup-grid'].querySelector('.cal__day[data-date="' + date + '"]');
     page.key = (key, target, extra = {}) => {
       const event = new KeyboardEvent('keydown', { key, bubbles: true, cancelable: true, ...extra });
@@ -125,6 +132,31 @@
       const page = start(tasks());
       try {
         if (open) page.ui.open(list);
+        body(page);
+      } finally {
+        page.sheet.remove();
+      }
+    });
+  }
+
+  /** Tre senza data (una con la nota, una di «Lavoro»), con oggi e sabato già un po' pieni e una che si ripete la domenica. */
+  const undated = () => {
+    const added = ago => new Date(2026, 11, 17 - ago, 8).getTime();
+    return [
+      task('Foto', null, { createdAt: added(20), note: 'Quelle <i>\ndel mare', duration: 90 }), task('Report', null, { createdAt: added(3), list: WORK.id }), task('Libro', null, { createdAt: added(0) }),
+      task('Spesa', TODAY, { duration: 240 }), task('Corso', '2026-12-19', { duration: 600 }), task('Chiesa', '2026-12-20', { duration: 60, repeat: { every: 'week', days: [7] }, seriesId: 'Chiesa' })
+    ];
+  };
+
+  function planTest(name, body, { tasks = undated, list = null } = {}) {
+    test('pianificale (pagina): ' + name, () => {
+      const page = start(tasks());
+      page.share = day => (day.querySelector('.day-load').firstElementChild.hidden ? 0 : Number(day.querySelector('.day-load').firstElementChild.style.getPropertyValue('--share')));
+      /** Le righe della fine: «Sab 19 | 1 h 30 min | Foto», e la frase per il lettore di schermo. */
+      page.rows = () => Array.from(page['catchup-week'].children, row => Array.from(row.querySelectorAll('.plan-day__row > :not(.day-load)'), node => node.textContent).join(' | ').replace(/\u00a0/g, ' '));
+      page.spoken = () => Array.from(page['catchup-week'].querySelectorAll('.sr-only'), node => node.textContent.replace(/\u00a0/g, ' '));
+      try {
+        page.ui.plan(list);
         body(page);
       } finally {
         page.sheet.remove();
@@ -150,7 +182,7 @@
     assertEqual([page.at(), page.text('catchup-memo-text'), page.text('catchup-when'), page.text('catchup-duration')],
       ['1 di 4 Idraulico', 'Il rubinetto <i>', 'Era per dom 13 alle 09:30 · 4 giorni fa', '15 min'], 'la nota è testo, non HTML');
     assertEqual([page.text('catchup-repeat-text'), page.text('catchup-list-name'), page.text('catchup-last'), page.text('catchup-question')], [null, null, 'Puoi fermarti quando vuoi.', 'Quando la fai?']);
-    assertEqual(page.days.map(page.labels), ['Oggi / 1 attività', 'Domani / libero', 'Sab 19 / libero', 'Lun 21 / libero']);
+    assertEqual([page.choices(), page.sheet.dataset.job], [['Oggi / 1 attività', 'Domani / libero', 'Sab 19 / libero', 'Lun 21 / libero'], 'late']);
     assertEqual(page.days[2].getAttribute('aria-label'), 'Sabato 19 dicembre, libero');
     assertEqual([page.labels(page['catchup-none']), page['catchup-cal'].hidden, page['catchup-end'].hidden], ['Senza data / ', true, true]);
     assertEqual([page['catchup-back'].getAttribute('aria-disabled'), page.text('catchup-all'), page['catchup-organize'].hidden, page['catchup-done'].hidden], ['true', 'Tutte a oggi (4)', true, true]);
@@ -271,10 +303,12 @@
     assertEqual([page['catchup-ask'].hidden, page['catchup-all'].hidden, page['catchup-organize'].hidden, page['catchup-done'].hidden, page.text('catchup-back')], [true, true, false, false, '']);
     assertEqual([document.activeElement.id, page.calls], ['catchup-title', ['saluta']], 'il fuoco va sul titolo e Aura saluta');
     assertEqual(page.text('catchup-live'), '3 per oggi e 1 per i prossimi giorni. Oggi hai 4 attività, 2 h in tutto.');
+    assertEqual(['tabindex', 'role', 'aria-labelledby'].map(name => page.body.getAttribute(name)), ['0', 'region', 'catchup-title'], 'da leggere e basta: con Tab ci si arriva, per scorrere');
     page['catchup-done'].click();
     assert(page.sheet.open, 'il secondo tocco non chiude quello che è appena arrivato');
     page.tap('catchup-back');
     assertEqual([page.at(), page.text('catchup-title'), page.date('Pacco'), page.date('Idraulico')], ['2 di 4 Report', 'Rimettiamoci in pari', '2026-12-16', '2026-12-19']);
+    assertEqual(['tabindex', 'role', 'aria-labelledby'].some(name => page.body.hasAttribute(name)), false, 'con le risposte ci sono loro');
     page.tap('catchup-all');
     page.tap('catchup-organize');
     assertEqual([page.calls.slice(-2), page.sheet.open, page.toasts], [['chiude', 'organizza'], false, []], 'dalla fine nessun avviso');
@@ -358,4 +392,99 @@
       button.remove();
     }
   });
+
+  /* ---------- «Un giorno per ognuna» (P-015, passo 15.2) ---------- */
+
+  planTest('si apre sulla prima aggiunta, con i sette giorni e quanto è già pieno ognuno', page => {
+    assertEqual([page.sheet.open, page.focused, page.sheet.dataset.job, page.text('catchup-title')], [true, 'catchup-title', 'plan', 'Un giorno per ognuna']);
+    assertEqual([page.at(), page.text('catchup-memo-text'), page.text('catchup-when'), page.text('catchup-duration')], ['1 di 3 Foto', 'Quelle <i>', 'Aggiunta 2 settimane fa', '1 h 30 min'], 'la nota è testo, non HTML');
+    assertEqual(page.choices(), ['Oggi / 4 h', 'Domani / libero', 'Sab 19 / 10 h', 'Dom 20 / 1 h', 'Lun 21 / libero', 'Mar 22 / libero', 'Mer 23 / libero']);
+    assertEqual(page.days.map(page.share), [0.5, 0, 1, 0.125, 0, 0, 0], 'la barra, piena a otto ore');
+    assertEqual([0, 2].map(i => page.days[i].getAttribute('aria-label').replace(/\u00a0/g, ' ')), ['Oggi, già 4 h', 'Sabato 19 dicembre, già 10 h']);
+    assertEqual([page.labels(page['catchup-none']), page.text('catchup-all'), page['catchup-all'].getAttribute('aria-label')], ['Senza data / ', 'Scegli tu (3)', 'Scegli tu (3): ognuna nel giorno più libero']);
+  });
+
+  planTest('un giorno, o senza data: ogni risposta passa alla prossima, e «Indietro» ci ripensa', page => {
+    const before = page.state.tasks;
+    page.tap(page.days[4]);
+    assertEqual([page.date('Foto'), page.commits, page.at(), page.text('catchup-last')], ['2026-12-21', 1, '2 di 3 Report', 'Per lun 21 · Foto']);
+    assertEqual([page.labels(page.days[4]), page.share(page.days[4]), page.text('catchup-when')], ['Lun 21 / 1 h 30 min', 0.188, 'Aggiunta 3 giorni fa'], 'il giorno adesso è più pieno');
+    assertEqual(page.text('catchup-live'), 'Foto: per lun 21. 2 di 3: Report. Aggiunta 3 giorni fa, 30 min, lista Lavoro <b>.');
+    page.tap('catchup-none');
+    assertEqual([page.date('Report'), page.commits, page.at(), page.text('catchup-last')], [null, 1, '3 di 3 Libro', 'Resta senza data · Report'], 'niente da salvare');
+    assertEqual([page.text('catchup-all'), page.text('catchup-when')], [null, 'Aggiunta oggi'], 'per l\'ultima «Scegli tu» non serve');
+    page.ui.refresh();
+    assertEqual(page.at(), '3 di 3 Libro', 'quella lasciata senza data non si richiede');
+    page.tap('catchup-back');
+    assertEqual([page.commits, page.at(), page.text('catchup-last'), page.text('catchup-live').split('.')[0]], [1, '2 di 3 Report', 'Per lun 21 · Foto', '2 di 3: Report']);
+    page.tap('catchup-back');
+    assertEqual([page.commits, page.at(), page.state.tasks], [2, '1 di 3 Foto', before], 'com\'era');
+  });
+
+  planTest('«Scegli tu»: ognuna nel giorno più libero, e i prossimi giorni come sono venuti', page => {
+    page.tap('catchup-all');
+    assertEqual(['Foto', 'Report', 'Libro'].map(page.date), ['2026-12-18', '2026-12-21', '2026-12-22']);
+    assertEqual([page.commits, page.text('catchup-title'), page.text('catchup-sum'), page.text('catchup-today')], [1, 'Ecco i prossimi giorni', '3 per i prossimi giorni.', null]);
+    assertEqual([page['catchup-organize'].hidden, page['catchup-done'].hidden, page.calls, document.activeElement.id], [true, false, ['saluta'], 'catchup-title']);
+    assertEqual(page.rows(), ['Oggi | 4 h', 'Domani | 1 h 30 min | Foto', 'Sab 19 | 10 h', 'Dom 20 | 1 h', 'Lun 21 | 30 min | Report', 'Mar 22 | 30 min | Libro', 'Mer 23 | libero']);
+    assertEqual([page.spoken()[0], page.spoken()[1], page.spoken()[6]], ['Oggi, già 4 h.', 'Domani, già 1 h 30 min. Qui adesso: Foto.', 'Mercoledì 23 dicembre, libero.']);
+    assertEqual(page['catchup-week'].querySelectorAll('.plan-day__row[aria-hidden="true"]').length, 7, 'a voce solo la frase intera');
+    page.tap('catchup-back');
+    assertEqual([['Foto', 'Report', 'Libro'].map(page.date), page.at(), page.text('catchup-title'), page.commits], [[null, null, null], '1 di 3 Foto', 'Un giorno per ognuna', 2], 'tutte insieme');
+  });
+
+  planTest('alla fine anche i giorni più avanti, e quello che non ha avuto un giorno', page => {
+    page.tap('catchup-other');
+    page.tap('catchup-next');
+    page.tap(page.day('2027-01-08'));
+    page.tap('catchup-none');
+    page.tap('fatta');
+    assertEqual([page.text('catchup-title'), page.text('catchup-sum')], ['Ecco i prossimi giorni', '1 per i prossimi giorni, 1 senza data e 1 già fatta.']);
+    assertEqual([page.rows().length, page.rows()[7], page.spoken()[7]], [8, 'Ven 8 gen | Foto', 'Venerdì 8 gennaio 2027. Qui adesso: Foto.']);
+    assertEqual(page['catchup-week'].lastElementChild.querySelectorAll('.day-load').length, 0, 'lì quanto è pieno non si dice');
+    page.tap('catchup-done');
+    assertEqual([page.sheet.open, page.toasts], [false, []]);
+  });
+
+  planTest('con una lista scelta solo le sue, e alla fine quante ne restano fuori', page => {
+    assertEqual([page.at(), page.text('catchup-all')], ['1 di 1 Report', null]);
+    page.tap('catchup-none');
+    assertEqual([page.text('catchup-sum'), page.text('catchup-elsewhere')], ['1 senza data.', 'Fuori da «Lavoro <b>» ne restano 2 senza data.'], 'la sua, lasciata senza data, non conta');
+  }, { list: WORK });
+
+  planTest('chiudere a metà: quelle lasciate senza data non sono sistemate', page => {
+    const before = page.state.tasks;
+    page.tap('catchup-none');
+    page.close();
+    assertEqual([page.toasts.length, page.commits], [0, 0], 'non è cambiato niente: nessun avviso');
+    page.wait();
+    page.ui.plan();
+    assertEqual(page.at(), '1 di 3 Foto', 'riaprendo si richiede tutto');
+    page.tap('catchup-none');
+    page.tap(page.days[1]);
+    page.close();
+    const [toast] = page.toasts;
+    assertEqual([toast.text, toast.action, page.date('Report')], ['Sistemata 1 attività · ne restano 2 senza data', 'Annulla', '2026-12-18']);
+    toast.onAction();
+    assertEqual(page.state.tasks, before);
+  });
+
+  planTest('lo stesso foglio torna a rimettere in pari, con i suoi quattro giorni', page => {
+    page.close();
+    page.state = { ...page.state, tasks: page.state.tasks.concat(task('Idraulico', '2026-12-13'), task('Pacco', '2026-12-16')) };
+    page.wait();
+    page.ui.open();
+    assertEqual([page.sheet.dataset.job, page.text('catchup-title'), page.text('catchup-all'), page['catchup-all'].hasAttribute('aria-label')], ['late', 'Rimettiamoci in pari', 'Tutte a oggi (2)', false]);
+    assertEqual([page.choices().length, page.days.slice(4).every(day => day.hidden)], [4, true]);
+    page.tap('catchup-all');
+    assertEqual([page.text('catchup-title'), page['catchup-week'].hidden, page['catchup-week'].children.length], ['Sei in pari', true, 0]);
+    page.close();
+    page.wait();
+    page.ui.plan();
+    assertEqual([page.sheet.dataset.job, page.choices().length], ['plan', 7]);
+  });
+
+  planTest('senza niente da pianificare il foglio non si apre', page => {
+    assert(!page.sheet.open);
+  }, { tasks: some });
 })();

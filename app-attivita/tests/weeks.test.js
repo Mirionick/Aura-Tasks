@@ -265,6 +265,18 @@
     assertEqual(page().show(THIS).say, 'Questa settimana, 14 – 20 dicembre: una settimana tutta da scrivere.', 'al primo avvio');
   });
 
+  test('weeks.planText: da due attività senza data, guardando questa settimana o la scorsa', () => {
+    const state = page([WORK]).fill(['Email', 'lavoro', '2026-11-24']);
+    const texts = () => ['2026-11-30', LAST, THIS].map(monday => W.planText(state.tasks, monday, TODAY).replace(/\u00a0/g, ' '));
+    state.add('Foto');
+    assertEqual(texts(), ['', '', ''], 'una sola si sistema da sé');
+    state.add('Libro', { list: 'lavoro' });
+    assertEqual(texts(), ['', 'Pianifica 2 attività senza data', 'Pianifica 2 attività senza data']);
+    assertEqual([LAST, THIS].map(monday => Boolean(state.show(monday).plan)), [true, true], 'anche in una settimana vuota');
+    state.add('Dentista', { date: TODAY });
+    assertEqual(texts()[2], 'Pianifica 2 attività senza data', 'chi un giorno ce l\'ha non conta');
+  });
+
   test('weeks: 25 registri a caso, le settimane insieme fanno il totale, e ogni settimana torna con le sue parti', () => {
     let seed = 7;
     const random = max => { seed = (seed * 16807) % 2147483647; return seed % max; };

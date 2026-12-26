@@ -18,6 +18,7 @@ Solo quello che c'è stato: una parte senza niente da dire non si vede.
 - **Due grafici**, uno per le attività e uno per i minuti di focus: una colonna per giorno con il numero sopra, e una stella sul giorno migliore. Sono due perché le due misure non si leggono sulla stessa scala.
 - **Le abitudini** fatte almeno una volta in quella settimana, con i pallini di [«Le tue abitudini»](abitudini.md) sotto il loro giorno e quante volte: «6 su 7».
 - **Per lista**, quante attività di ogni lista, dalla più usata, e in fondo «Senza lista». Senza [liste](liste.md) la parte non c'è.
+- **«Pianifica 4 attività senza data»**, in fondo al foglio, guardando la settimana scorsa o questa, quando sono almeno due: chiude questo foglio e apre quello che dà un giorno a ognuna (P-015, passo 15.2; [pianificale.md](pianificale.md)). Sulle settimane più indietro non c'è: lì si va solo a riguardare.
 
 **Una settimana vuota non è un rimprovero**: «Una settimana di pausa. In questi giorni non c'è niente di segnato, e va bene così.» Quella appena cominciata: «Una settimana tutta da scrivere.»
 
@@ -49,15 +50,15 @@ Dal registro e dalle abitudini, ogni volta che il foglio si apre: niente si tien
 Con tre anni di dati (6.000 completamenti) e il processore rallentato di quattro volte, aprire il foglio costa circa 80 ms e una freccia meno di 40.
 
 ## Codice
-- `js/weeks.js`: `bounds`, `move`, `startWeek` (quali settimane), `entry` (la riga in Motivazione), `isDue` (se proporla), `tiles`, `charts`, `recordText`, `notes`, `emptyText`, `habitRows`, `listRows`, e `describe()`, la settimana pronta da disegnare. Niente DOM, niente localStorage.
-- `js/ui-weeks.js`: `init({ getState, openSheet, setupSheet, setAutofocus })` restituisce `{ open(now), render(now) }`. Il foglio si guarda e basta: non cambia nessun dato.
+- `js/weeks.js`: `bounds`, `move`, `startWeek` (quali settimane), `entry` (la riga in Motivazione), `isDue` (se proporla), `tiles`, `charts`, `recordText`, `notes`, `emptyText`, `habitRows`, `listRows`, `planText` (il pulsante in fondo), e `describe()`, la settimana pronta da disegnare. Niente DOM, niente localStorage.
+- `js/ui-weeks.js`: `init({ getState, openPlan, openSheet, closeSheet, setupSheet, setAutofocus })` restituisce `{ open(now), render(now) }`. Il foglio si guarda e basta: non cambia nessun dato.
 - `js/motivation.js`: `weekFrom(stats, monday)`, una settimana qualsiasi. `js/habits.js`: `histories()`, le abitudini con tutta la loro storia. `js/points.js`: `list` in `eventOf()`, e `keepLists()`.
 - `js/avatar.js` e `js/ui-avatar.js`: il momento «week» della striscia. `js/suggest.js`: `hasOnTime()`.
 - `css/style.css`: `.sky__recap`, `.weeks-nav`, `.week-tile`, `.week-chart`, `.week-col`, `.week-habit`, `.week-list`; il colore dei minuti di focus è `--measure-focus`.
 
 ## Test
-- `tests/weeks.test.js`: quali settimane, anche con il cambio d'ora; la riga; quando proporla; il confronto; i grafici; la settimana migliore; le abitudini, nel giorno per cui erano e anche di mesi fa; le liste, dopo «Svuota» e con una lista eliminata; la settimana vuota; registri a caso, in cui le settimane insieme fanno il totale.
-- `tests/ui-weeks.test.js`, con un foglio finto: che cosa mostra, frecce, tasti e scorrimento, i due capi, quando si ridisegna.
+- `tests/weeks.test.js`: quali settimane, anche con il cambio d'ora; la riga; quando proporla; il confronto; i grafici; la settimana migliore; le abitudini, nel giorno per cui erano e anche di mesi fa; le liste, dopo «Svuota» e con una lista eliminata; la settimana vuota; il pulsante per pianificare; registri a caso, in cui le settimane insieme fanno il totale.
+- `tests/ui-weeks.test.js`, con un foglio finto: che cosa mostra, frecce, tasti e scorrimento, i due capi, quando si ridisegna, il pulsante in fondo.
 - `tests/points.test.js` e `tests/sync.test.js`: `list` nel completamento, quando la lista cambia, e su un altro dispositivo. `tests/avatar.test.js` e `tests/suggest.test.js`: la proposta nella striscia e quando se ne va.
 
 ## Da verificare sull'iPhone

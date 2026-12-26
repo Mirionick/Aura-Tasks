@@ -1,12 +1,13 @@
 /*
  * Test dell'Agenda nella pagina (js/ui-agenda.js e js/ui-drag.js, P-007 passi 7.1 e 7.2, P-012 passo 12.4, P-013 passo
- * 13.2; specifica in docs/tre-modalita.md, docs/computer.md e docs/liste.md): gli spazi liberi, «Prossimi giorni» diviso per
- * giorno e «Da pianificare»; sul computer «La tua giornata» accanto alla lista di Focus, con le ore di oggi disegnate come
- * nell'Agenda, «Mese | Settimana» e la settimana su sette colonne; trascinare una card con il mouse, su un giorno o su una
- * lista della barra laterale; una lista alla volta. Con una scheda Agenda finta che ha
- * gli stessi id di quella vera e con le card finte al posto di quelle di app.js. La finestra larga è finta anche lei
- * (`isWide`, `wideLayout`): la pagina dei test non è larga 1200 px. Per trascinare la scheda finta sta sullo schermo, con
- * qualche regola di stile sua al posto di css/pc.css, perché il mouse finto trovi le card e i giorni (elementFromPoint).
+ * 13.2, P-015 passo 15.2; specifica in docs/tre-modalita.md, docs/computer.md, docs/liste.md e docs/pianificale.md): gli spazi
+ * liberi, «Prossimi giorni» diviso per giorno, «Da pianificare» e quando c'è «Pianificale»; sul computer «La tua giornata»
+ * accanto alla lista di Focus, con le ore di oggi disegnate come nell'Agenda, «Mese | Settimana» e la settimana su sette
+ * colonne; trascinare una card con il mouse, su un giorno o su una lista della barra laterale; una lista alla volta. Con una
+ * scheda Agenda finta che ha gli stessi id di quella vera e con le card finte al posto di quelle di app.js. La finestra
+ * larga è finta anche lei (`isWide`, `wideLayout`): la pagina dei test non è larga 1200 px. Per trascinare la scheda finta
+ * sta sullo schermo, con qualche regola di stile sua al posto di css/pc.css, perché il mouse finto trovi le card e i giorni
+ * (elementFromPoint).
  */
 (function () {
   'use strict';
@@ -20,10 +21,10 @@
   const IDS = [
     'cal-month', 'cal-today', 'cal-prev', 'cal-next', 'cal-grid', 'cal-handle', 'cal-handle-text',
     'agenda-day-title', 'agenda-day-info', 'agenda-day-body', 'agenda-upcoming-info', 'agenda-upcoming-list',
-    'agenda-unplanned-info', 'wk-hint', 'agenda-unplanned-list', 'day-side-info', 'day-side-body',
+    'agenda-unplanned-info', 'wk-hint', 'agenda-plan', 'agenda-unplanned-list', 'day-side-info', 'day-side-body',
     'wk-title', 'month-hint', 'view-month', 'view-week', 'wk-today', 'wk-prev', 'wk-next'
   ];
-  const BUTTONS = ['cal-today', 'cal-prev', 'cal-next', 'cal-handle', 'view-month', 'view-week', 'wk-today', 'wk-prev', 'wk-next'];
+  const BUTTONS = ['cal-today', 'cal-prev', 'cal-next', 'cal-handle', 'agenda-plan', 'view-month', 'view-week', 'wk-today', 'wk-prev', 'wk-next'];
   // Al posto di css/pc.css, per trascinare: la settimana in sette colonne, il calendario in sette, la card che segue il mouse
   // sopra tutto e senza mouse (come in pc.css), e [hidden] che vince sulle regole qui sotto. Tutto piccolo: il punto dove si
   // lascia la card deve stare nella finestra, e quella di Chrome senza testa della CI è di 780 × 380 px.
@@ -86,6 +87,9 @@
     unplanned.id = 'agenda-unplanned';
     unplanned.dataset.dropUnplanned = '';
     unplanned.hidden = true;
+    const unplannedHead = document.createElement('div');
+    unplannedHead.className = 'section__header';
+    unplanned.appendChild(unplannedHead);
     const bar = document.createElement('div');
     bar.id = 'agenda-bar';
     const nav = document.createElement('div');
@@ -101,7 +105,8 @@
       if (BUTTONS.includes(id)) el.type = 'button';
       if (id === 'wk-hint' || id === 'wk-title' || id === 'wk-today') el.hidden = true;
       const home = id.startsWith('cal-') ? cal : id.startsWith('agenda-day') ? day : id.startsWith('agenda-upcoming') ? upcoming
-        : id.startsWith('agenda-unplanned') || id === 'wk-hint' ? unplanned : id === 'wk-today' || id === 'wk-prev' || id === 'wk-next' ? nav
+        : id === 'agenda-unplanned-list' ? unplanned : id === 'agenda-unplanned-info' || id === 'wk-hint' || id === 'agenda-plan' ? unplannedHead
+          : id === 'wk-today' || id === 'wk-prev' || id === 'wk-next' ? nav
           : id === 'wk-title' || id === 'month-hint' || id.startsWith('view-') ? bar : side;
       home.appendChild(el);
     });
@@ -146,7 +151,7 @@
    */
   function start({ visible = false, prefs = {} } = {}) {
     const { box, side } = fixture(visible);
-    const app = { tasks: [], lists: [], list: null, rest: null, wide: true, added: [], edited: [], toasts: [], commits: 0, saved: true, prefs: { agendaView: 'month', agendaWideView: 'month', ...prefs } };
+    const app = { tasks: [], lists: [], list: null, rest: null, wide: true, added: [], edited: [], planned: [], toasts: [], commits: 0, saved: true, prefs: { agendaView: 'month', agendaWideView: 'month', ...prefs } };
     const ui = UI.init({
       getState: () => ({ tasks: app.tasks, lists: app.lists }),
       shownList: () => app.list,                  // la lista scelta (P-013, passo 13.2)
@@ -168,7 +173,8 @@
       isActive: () => false, // niente movimenti
       isWide: () => app.wide,
       wideLayout: () => app.wide,
-      organizeButton: (day, now, options) => (app.organize ? app.organize(day, now, options) : null) // «Organizza» (P-008): di solito nessuno
+      organizeButton: (day, now, options) => (app.organize ? app.organize(day, now, options) : null), // «Organizza» (P-008): di solito nessuno
+      openPlan: list => app.planned.push(list && list.id) // «Pianificale» (P-015, passo 15.2)
     });
     return { ui, app, box, side, el: id => document.getElementById(id) };
   }
@@ -478,6 +484,36 @@
     app.tasks = [];
     ui.render(now);
     assert(el('agenda-unplanned').hidden && !el('agenda-unplanned-list').children.length);
+  });
+
+  monthTest('«Pianificale» (P-015) accanto a «Da pianificare» quando sono almeno due, anche con la settimana; con una lista scelta conta le sue', true, async ({ ui, app, el }) => {
+    const now = todayAt(10);
+    const button = el('agenda-plan');
+    const shown = () => [!button.hidden, button.parentElement.classList.contains('has-catchup'), button.getAttribute('aria-label')];
+    app.lists = [CASA, LAVORO];
+    app.tasks = [task('e', 'Senza giorno', { list: CASA.id }), task('o', 'Di oggi', { date: utils.toISODate(now) })];
+    ui.render(now);
+    assertEqual(shown().slice(0, 2), [false, false], 'per una sola basta «Metti a…»');
+    app.tasks = app.tasks.concat(task('f', 'Un\'altra', { list: CASA.id }), task('g', 'E un\'altra', { list: LAVORO.id }));
+    ui.render(now);
+    assertEqual(shown(), [true, true, 'Pianificale: 3 attività senza data, una alla volta']);
+    button.click();
+    app.list = CASA;
+    ui.render(now);
+    assertEqual(shown(), [true, true, 'Pianificale: 2 attività senza data, una alla volta']);
+    button.click();
+    assertEqual(app.planned, [null, CASA.id]);
+    app.list = LAVORO;
+    ui.render(now);
+    assertEqual(shown().slice(0, 2), [false, false], 'di «Lavoro» ce n\'è una');
+    el('view-week').click();
+    assert(button.hidden);
+    app.list = null;
+    ui.render(now);
+    assertEqual(shown(), [true, true, 'Pianificale: 3 attività senza data, una alla volta'], 'con la settimana');
+    app.tasks = [];
+    ui.render(now);
+    assertEqual(shown().slice(0, 2), [false, false], 'vuota, ma in vista: il pulsante no');
   });
 
   monthTest('con il mese «Da pianificare» sta sotto il calendario, anche vuota; con la settimana e con la finestra stretta torna in fondo', true, async ({ ui, app, el }) => {

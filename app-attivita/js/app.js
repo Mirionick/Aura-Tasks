@@ -236,7 +236,7 @@
   let sideReady = false;
   let agendaCtl = null;   // scheda Agenda a calendario (js/ui-agenda.js), pronta all'avvio
   let organizeCtl = null; // «Organizza» e il foglio «Organizza la giornata» (js/ui-organize.js, P-008), pronti all'avvio
-  let catchUpCtl = null; // «Sistemale» e il foglio «Rimettiamoci in pari» (js/ui-catchup.js, P-014 passo 14.2), pronti all'avvio
+  let catchUpCtl = null; // «Sistemale», «Rimettiamoci in pari» e «Un giorno per ognuna» (js/ui-catchup.js), pronti all'avvio
   let stepsCtl = null; // il foglio «Passi» (js/ui-steps.js, P-009 passo 9.2), pronto all'avvio
   let searchCtl = null; // la lente e il foglio «Cerca» (js/ui-search.js, P-010 passo 10.2), pronti all'avvio
   let manyCtl = null; // il foglio «Più attività» (js/ui-many.js, P-014 passo 14.4), pronto all'avvio
@@ -4323,6 +4323,7 @@
     shownList,
     showRest: text => filterCtl.rest('agenda', text),
     organizeButton: (day, now, options) => organizeCtl.button(day, now, options), // «Organizza» accanto a «In giornata» (P-008, passo 8.1)
+    openPlan: list => catchUpCtl.plan(list), // «Pianificale» accanto a «Da pianificare» (P-015, passo 15.2)
     commit,
     buildTask,
     showToast,
@@ -4345,9 +4346,11 @@
     isActive: () => activeTab === 'motivation',
     openWeeks: () => weeksCtl.open()
   });
-  // «Le tue settimane» (P-013, passo 13.5): il foglio che si apre da lì e dalla striscia di Focus. Si guarda e basta.
-  weeksCtl = WeeksUI.init({ getState: () => state, openSheet, setupSheet, setAutofocus });
-  // «Rimettiamoci in pari» (P-014, passo 14.2): «Sistemale» accanto a «In ritardo» e il foglio con un'attività alla volta.
+  // «Le tue settimane» (P-013, passo 13.5): il foglio che si apre da lì e dalla striscia di Focus. Si guarda e basta; in fondo,
+  // con attività senza data, il pulsante che le pianifica: tutte, anche con una lista scelta, perché il foglio le conta tutte.
+  weeksCtl = WeeksUI.init({ getState: () => state, openPlan: () => catchUpCtl.plan(), openSheet, closeSheet, setupSheet, setAutofocus });
+  // «Rimettiamoci in pari» (P-014, passo 14.2): «Sistemale» accanto a «In ritardo» e il foglio con un'attività alla volta. Lo
+  // stesso foglio dà un giorno a quelle senza data (P-015, passo 15.2).
   const catchUpSheet = byId('catchup-sheet');
   catchUpCtl = CatchUpUI.init({
     getState: () => state,

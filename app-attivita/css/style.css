@@ -2098,7 +2098,8 @@ button {
 .week-tile__label::before,
 .week-col__bar,
 .week-list__name::before,
-.week-list__fill { forced-color-adjust: none; }
+.week-list__fill,
+.day-load__fill { forced-color-adjust: none; }
 @media (max-width: 359px) {
   .week-tile { padding: 12px; }
   .week-tile__value { font-size: calc(19 * var(--px)); } /* «4 h 10 min» su una riga */
@@ -2578,10 +2579,12 @@ button {
    conta tutta la sua altezza, così non sporge sui numeri sotto. */
 .section__header.is-organize-stacked .organize-btn { order: 1; margin: 0; }
 .section__header.is-organize-stacked .section__info { order: 2; margin-left: 0; }
-/* «Sistemale» accanto a «In ritardo» (P-014, passo 14.2): il titolo e sotto i numeri, a destra il pulsante e, se c'è, la
-   stellina di «Organizza». Con abbastanza posto tutto su una riga, come le altre intestazioni; con il testo molto grande i
-   pulsanti vanno sotto. Le misure in rem contano insieme quanto è larga la lista e quanto è grande il testo. */
-.section--overdue { container-type: inline-size; }
+/* «Sistemale» accanto a «In ritardo» (P-014, passo 14.2) e «Pianificale» accanto a «Da pianificare» (P-015, passo 15.2): il
+   titolo e sotto i numeri, a destra il pulsante e, se c'è, la stellina di «Organizza». Con abbastanza posto tutto su una
+   riga, come le altre intestazioni; con il testo molto grande i pulsanti vanno sotto. Le misure in rem contano insieme quanto
+   è larga la lista e quanto è grande il testo. */
+.section--overdue,
+#agenda-unplanned { container-type: inline-size; }
 .section__header.has-catchup { display: grid; grid-template-columns: minmax(0, 1fr) auto; grid-auto-columns: auto; gap: 0 10px; align-items: center; }
 .catchup-btn { padding: 0 12px; }
 .has-catchup .catchup-btn { grid-area: 1 / 2 / span 2; margin: 0; }
@@ -3959,7 +3962,7 @@ button.setting:not(:disabled):active { background: var(--hover); }
 .many-tips .icon { flex: none; width: 18px; height: calc(20 * var(--px)); color: var(--accent-text); }
 .many-tips span { min-width: 0; text-wrap: pretty; overflow-wrap: anywhere; }
 
-/* ---------- «Rimettiamoci in pari» (js/ui-catchup.js; P-014, passo 14.2) ---------- */
+/* ---------- «Rimettiamoci in pari» e «Un giorno per ognuna» (js/ui-catchup.js; P-014, passo 14.2; P-015, passo 15.2) ---------- */
 
 .catchup { display: grid; gap: 12px; }
 /* «2 di 7», la barra e, sotto, che cosa è successo all'attività di prima: una riga sola, il titolo in fondo si accorcia */
@@ -3996,7 +3999,9 @@ button.setting:not(:disabled):active { background: var(--hover); }
 .catchup-card__title { margin: 0; font-size: calc(18 * var(--px)); font-weight: 700; line-height: 1.3; overflow-wrap: anywhere; text-wrap: pretty; }
 .catchup-card__when { color: var(--text-2); font-size: calc(14 * var(--px)); }
 .catchup-question { margin-bottom: -4px; font-size: calc(15 * var(--px)); font-weight: 700; }
-.catchup-answers { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+.catchup-answers,
+.catchup-answers__last { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+.catchup-answers__last { grid-column: 1 / -1; }
 .catchup-answer {
   display: flex;
   flex-wrap: wrap;
@@ -4026,6 +4031,18 @@ button.setting:not(:disabled):active { background: var(--hover); }
   .catchup-answer--done:hover { background: var(--low-soft); filter: brightness(.97); }
   .catchup-answer--delete:hover { background: var(--danger-soft); }
 }
+/* Quanto è già pieno un giorno: la barra è piena a otto ore (js/planner.js). Solo dando un giorno a quelle senza data */
+.day-load { flex-basis: 100%; height: 4px; border-radius: 2px; background: var(--accent-soft); }
+.day-load__fill { display: block; width: calc(100% * var(--share)); min-width: 4px; height: 100%; border-radius: 2px; background: var(--accent); }
+.catchup-answer .day-load { margin: 4px 9px 1px; }
+[data-job="late"] .day-load { display: none; }
+/* Allora i giorni sono sette, su tre colonne; su due quando il testo è così grande che «2 h 30 min» non ci starebbe più */
+.catchup-sheet .sheet__body { container-type: inline-size; }
+[data-job="plan"] .catchup-answers { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+@container (max-width: 15.5rem) {
+  [data-job="plan"] .catchup-answers { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  [data-job="plan"] #catchup-none { grid-column: 1 / -1; }
+}
 /* «Altro giorno»: il calendario dell'Agenda; i giorni passati si vedono spenti */
 .catchup-cal { margin: 0 -6px; }
 .catchup-cal .cal__month { margin: 0; }
@@ -4035,6 +4052,18 @@ button.setting:not(:disabled):active { background: var(--hover); }
 .catchup-end__sum { font-size: calc(17 * var(--px)); font-weight: 700; line-height: 1.35; }
 .catchup-end__praise { color: var(--accent-text); font-size: calc(15 * var(--px)); font-weight: 700; }
 .catchup-end__text { color: var(--text-2); font-size: calc(15 * var(--px)); }
+/* I prossimi giorni come sono venuti: il giorno, la sua barra e quanto è pieno; sotto, le attività appena messe lì */
+.plan-week { justify-self: stretch; margin: 8px 0 0; padding: 0; list-style: none; text-align: left; }
+.plan-day { padding: 8px 0; border-top: 1px solid var(--border); }
+.plan-day__row { display: grid; grid-template-columns: 4.9em minmax(0, 1fr) 5.6em; align-items: center; gap: 2px 12px; font-size: calc(14 * var(--px)); line-height: 1.35; }
+.plan-day__name { font-weight: 700; }
+.plan-day__load { color: var(--text-2); font-variant-numeric: tabular-nums; text-align: right; }
+.plan-day__task { grid-column: 2 / -1; min-width: 0; color: var(--accent-text); font-weight: 600; overflow-wrap: anywhere; }
+@container (max-width: 15.5rem) {
+  .plan-day__row { grid-template-columns: minmax(0, 1fr) auto; }
+  .plan-day .day-load { grid-row: 2; grid-column: 1 / -1; }
+  .plan-day__task { grid-column: 1 / -1; }
+}
 /* «Indietro» resta sempre al suo posto, a sinistra, anche quando è da solo */
 .catchup-footer { display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 3fr); gap: 8px; }
 .catchup-footer .btn { margin: 0; padding: 0 8px; font-size: calc(16 * var(--px-ui)); }

@@ -1,7 +1,7 @@
 /*
  * Test del foglio «Le tue settimane» nella pagina (js/ui-weeks.js, P-013 passo 13.5; specifica in docs/settimane.md): che
- * cosa mostra, le frecce, i tasti e lo scorrimento di lato, una settimana vuota, e quando si ridisegna. Con un foglio finto
- * che ha gli stessi id di quello vero.
+ * cosa mostra, le frecce, i tasti e lo scorrimento di lato, una settimana vuota, il pulsante per pianificare quelle senza
+ * data (P-015, passo 15.2) e quando si ridisegna. Con un foglio finto che ha gli stessi id di quello vero.
  */
 (function () {
   'use strict';
@@ -14,7 +14,7 @@
     ['h2', 'weeks-sheet-title'], ['button', 'weeks-prev'], ['span', 'weeks-when'], ['span', 'weeks-range'], ['button', 'weeks-next'], ['p', 'weeks-live'], ['div', 'weeks-body'],
     ['div', 'weeks', 'weeks-body'], ['div', 'weeks-empty', 'weeks'], ['p', 'weeks-empty-title', 'weeks-empty'], ['p', 'weeks-empty-text', 'weeks-empty'], ['ul', 'week-tiles', 'weeks'],
     ['p', 'week-record', 'weeks'], ['span', 'week-record-text', 'week-record'], ['p', 'week-notes', 'weeks'], ['div', 'week-charts', 'weeks'], ['section', 'week-habits', 'weeks'],
-    ['ul', 'week-habits-list', 'week-habits'], ['section', 'week-lists', 'weeks'], ['ul', 'week-lists-list', 'week-lists']
+    ['ul', 'week-habits-list', 'week-habits'], ['section', 'week-lists', 'weeks'], ['ul', 'week-lists-list', 'week-lists'], ['footer', 'weeks-footer'], ['button', 'weeks-plan', 'weeks-footer']
   ];
 
   const task = (id, fields) => ({
@@ -54,7 +54,9 @@
       getState: () => page.state,
       setupSheet: dialog => { page.ready = dialog; },
       setAutofocus: (dialog, target) => { page.focused = target; },
-      openSheet: dialog => { dialog.open = true; }
+      openSheet: dialog => { dialog.open = true; },
+      closeSheet: dialog => { dialog.open = false; },
+      openPlan: () => { page.planned = !sheet.open; } // «Un giorno per ognuna» si apre quando questo è già chiuso
     });
     page.text = id => page[id].textContent;
     page.texts = (selector, root = sheet) => Array.from(root.querySelectorAll(selector), node => node.textContent);
@@ -133,6 +135,21 @@
     assertEqual(page.text('weeks-live'), 'Questa settimana, 14 – 20 dicembre: una settimana tutta da scrivere.');
     page['weeks-prev'].click();
     assert(page['weeks-empty'].hidden && !page['week-tiles'].hidden);
+  });
+
+  weeksTest('in fondo, guardando questa settimana o la scorsa, il pulsante che pianifica quelle senza data', life, page => {
+    assertEqual([page['weeks-footer'].hidden, page.text('weeks-plan')], [true, ''], 'senza niente da pianificare non c\'è');
+    page.state = { ...page.state, tasks: page.state.tasks.concat(task('x'), task('y')) };
+    page.ui.render(NOW);
+    const shown = () => [page['weeks-footer'].hidden, page.text('weeks-plan').replace(/\u00a0/g, ' ')];
+    assertEqual(shown(), [false, 'Pianifica 2 attività senza data']);
+    page['weeks-prev'].click();
+    assertEqual([page.text('weeks-when'), shown()], ['2 settimane fa', [true, '']], 'più indietro si va solo a riguardare');
+    page.key('ArrowRight');
+    page.key('ArrowRight');
+    assertEqual([page.text('weeks-when'), shown()[0]], ['Questa settimana', false]);
+    page['weeks-plan'].click();
+    assertEqual([page.sheet.open, page.planned], [false, true], 'questo foglio si chiude e si apre l\'altro');
   });
 
   weeksTest('a foglio aperto segue i dati, e si ridisegna solo se è cambiato qualcosa', life, page => {

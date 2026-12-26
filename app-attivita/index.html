@@ -46,6 +46,7 @@
   <script src="js/later.js" defer></script>
   <script src="js/organize.js" defer></script>
   <script src="js/catchup.js" defer></script>
+  <script src="js/planner.js" defer></script>
   <script src="js/search.js" defer></script>
   <script src="js/motivation.js" defer></script>
   <script src="js/habits.js" defer></script>
@@ -494,6 +495,8 @@
           <span class="section__info" id="agenda-unplanned-info"></span>
           <!-- Con la settimana sul computer, solo con il mouse o il trackpad (css/pc.css) -->
           <p class="wk-hint" id="wk-hint" hidden>Trascina un'attività su un giorno: c'è sempre «Annulla».</p>
+          <!-- Da due attività in su (P-015, passo 15.2): il foglio che dà un giorno a ognuna, una alla volta (js/ui-catchup.js) -->
+          <button class="catchup-btn" id="agenda-plan" type="button" aria-haspopup="dialog" hidden>Pianificale</button>
         </div>
         <ul class="task-list" id="agenda-unplanned-list"></ul>
       </section>
@@ -1295,6 +1298,10 @@
           </section>
         </div>
       </div>
+      <!-- Guardando questa settimana o quella passata, con almeno due attività senza data: il foglio che dà un giorno a ognuna -->
+      <footer class="sheet__footer" id="weeks-footer" hidden>
+        <button class="btn btn--soft btn--block" id="weeks-plan" type="button"></button>
+      </footer>
     </div>
   </dialog>
 
@@ -1979,7 +1986,9 @@
 
   <!-- «Rimettiamoci in pari» (P-014, passo 14.2; js/ui-catchup.js, specifica in docs/in-pari.md): le attività in ritardo, una
        alla volta. Si apre da «Sistemale», accanto a «In ritardo», e dalla striscia di Focus. Le risposte, il calendario di
-       «Altro giorno» e la fine stanno nello stesso foglio e si danno il cambio. I quattro giorni li scrive js/catchup.js. -->
+       «Altro giorno» e la fine stanno nello stesso foglio e si danno il cambio. I giorni li scrive js/catchup.js.
+       Lo stesso foglio dà un giorno a quelle senza data (P-015, passo 15.2; docs/pianificale.md): si apre da «Pianificale»,
+       accanto a «Da pianificare», e da «Le tue settimane»; allora i giorni sono sette e li scrive js/planner.js. -->
   <dialog class="sheet sheet--small catchup-sheet" id="catchup-sheet" aria-labelledby="catchup-title">
     <div class="sheet__panel">
       <header class="sheet__header">
@@ -2020,19 +2029,25 @@
           </div>
           <p class="catchup-question" id="catchup-question"></p>
           <div class="catchup-answers" id="catchup-answers" role="group" aria-labelledby="catchup-question">
-            <button class="catchup-answer" type="button" data-answer="day"><span class="catchup-answer__label"></span> <span class="catchup-answer__note"></span></button>
-            <button class="catchup-answer" type="button" data-answer="day"><span class="catchup-answer__label"></span> <span class="catchup-answer__note"></span></button>
-            <button class="catchup-answer" type="button" data-answer="day"><span class="catchup-answer__label"></span> <span class="catchup-answer__note"></span></button>
-            <button class="catchup-answer" type="button" data-answer="day"><span class="catchup-answer__label"></span> <span class="catchup-answer__note"></span></button>
+            <!-- In ritardo quattro giorni, con quante attività hanno già; senza data sette, con le ore già piene e la barra -->
+            <button class="catchup-answer" type="button" data-answer="day"><span class="catchup-answer__label"></span> <span class="catchup-answer__note"></span> <span class="day-load" aria-hidden="true"><span class="day-load__fill"></span></span></button>
+            <button class="catchup-answer" type="button" data-answer="day"><span class="catchup-answer__label"></span> <span class="catchup-answer__note"></span> <span class="day-load" aria-hidden="true"><span class="day-load__fill"></span></span></button>
+            <button class="catchup-answer" type="button" data-answer="day"><span class="catchup-answer__label"></span> <span class="catchup-answer__note"></span> <span class="day-load" aria-hidden="true"><span class="day-load__fill"></span></span></button>
+            <button class="catchup-answer" type="button" data-answer="day"><span class="catchup-answer__label"></span> <span class="catchup-answer__note"></span> <span class="day-load" aria-hidden="true"><span class="day-load__fill"></span></span></button>
+            <button class="catchup-answer" type="button" data-answer="day"><span class="catchup-answer__label"></span> <span class="catchup-answer__note"></span> <span class="day-load" aria-hidden="true"><span class="day-load__fill"></span></span></button>
+            <button class="catchup-answer" type="button" data-answer="day"><span class="catchup-answer__label"></span> <span class="catchup-answer__note"></span> <span class="day-load" aria-hidden="true"><span class="day-load__fill"></span></span></button>
+            <button class="catchup-answer" type="button" data-answer="day"><span class="catchup-answer__label"></span> <span class="catchup-answer__note"></span> <span class="day-load" aria-hidden="true"><span class="day-load__fill"></span></span></button>
             <button class="catchup-answer" type="button" data-answer="other" id="catchup-other"><span class="catchup-answer__label">Altro giorno</span></button>
-            <!-- «Senza data»; per un'attività che si ripete diventa «Salta questa volta», con il giorno in cui torna -->
+            <!-- «Senza data»; per un'attività in ritardo che si ripete diventa «Salta questa volta», con il giorno in cui torna -->
             <button class="catchup-answer" type="button" data-answer="none" id="catchup-none"><span class="catchup-answer__label"></span> <span class="catchup-answer__note"></span></button>
-            <button class="catchup-answer catchup-answer--done" type="button" data-answer="done">
-              <svg class="icon" aria-hidden="true" focusable="false"><use href="#i-check"></use></svg><span class="catchup-answer__label">Già fatta</span>
-            </button>
-            <button class="catchup-answer catchup-answer--delete" type="button" data-answer="remove">
-              <svg class="icon" aria-hidden="true" focusable="false"><use href="#i-trash"></use></svg><span class="catchup-answer__label">Elimina</span>
-            </button>
+            <div class="catchup-answers__last">
+              <button class="catchup-answer catchup-answer--done" type="button" data-answer="done">
+                <svg class="icon" aria-hidden="true" focusable="false"><use href="#i-check"></use></svg><span class="catchup-answer__label">Già fatta</span>
+              </button>
+              <button class="catchup-answer catchup-answer--delete" type="button" data-answer="remove">
+                <svg class="icon" aria-hidden="true" focusable="false"><use href="#i-trash"></use></svg><span class="catchup-answer__label">Elimina</span>
+              </button>
+            </div>
           </div>
           <!-- «Altro giorno»: lo stesso calendario dell'Agenda, un mese alla volta; i giorni passati non si scelgono -->
           <div class="catchup-cal" id="catchup-cal" hidden>
@@ -2049,13 +2064,15 @@
             <div class="cal__grid" id="catchup-grid" role="group" aria-labelledby="catchup-month"></div>
           </div>
         </div>
-        <!-- La fine: Aura saluta, quante per oggi e quante per i giorni dopo, e la giornata da organizzare se c'è qualcosa da mettere in fila -->
+        <!-- La fine: Aura saluta, quante per oggi e quante per i giorni dopo. Rimettendosi in pari, la giornata da organizzare se c'è
+             qualcosa da mettere in fila; pianificando, i prossimi sette giorni come sono venuti -->
         <div class="catchup-end" id="catchup-end" hidden>
           <span class="avatar avatar--tour" id="catchup-face" aria-hidden="true"></span>
           <p class="catchup-end__praise" id="catchup-praise"></p>
           <p class="catchup-end__sum" id="catchup-sum"></p>
           <p class="catchup-end__text" id="catchup-today"></p>
           <p class="catchup-end__text" id="catchup-elsewhere"></p>
+          <ul class="plan-week" id="catchup-week" hidden></ul>
         </div>
       </div>
       <footer class="sheet__footer catchup-footer">

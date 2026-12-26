@@ -9,7 +9,7 @@
 (function (Aura) {
   'use strict';
 
-  const { utils, lists: LS, points: P, agenda: AG, motivation: Mo, habits: H } = Aura;
+  const { utils, lists: LS, points: P, agenda: AG, planner: PL, motivation: Mo, habits: H } = Aura;
 
   /** «La tua settimana migliore» si dice solo con almeno altre due settimane in cui è stato completato qualcosa. */
   const RECORD_OVER = 2;
@@ -211,13 +211,23 @@
   /* ---------- Tutto insieme ---------- */
 
   /**
+   * In fondo, guardando questa settimana o la scorsa, se ci sono almeno due attività senza data (P-015, passo 15.2):
+   * "Pianifica 4 attività senza data". '' se non serve: più indietro si va solo a riguardare.
+   */
+  function planText(tasks, monday, today) {
+    const count = PL.waiting(tasks).length;
+    return monday >= addWeeks(AG.mondayOf(today), -1) && count >= PL.PLAN.min ? PL.weekText(count) : '';
+  }
+
+  /**
    * La settimana del lunedì `monday`, pronta da disegnare. `histories` è la storia delle abitudini (vedi habitRows).
    * - range, when: «7 – 13 dicembre», «Settimana scorsa»; hasBefore, hasAfter: se le frecce portano da qualche parte;
    * - tiles, record, notes, charts, habits, lists: le parti del foglio, vuote se non c'è niente da dire;
    * - empty: titolo e frase al posto delle parti, se la settimana è vuota; altrimenti null;
+   * - plan: il testo del pulsante in fondo (planText), vuoto se non serve;
    * - say: quello che il lettore di schermo dice arrivandoci con una freccia.
    */
-  function describe({ stats, lists }, monday, today, histories) {
+  function describe({ tasks = [], stats, lists }, monday, today, histories) {
     const { first, last } = bounds(stats, today);
     const week = { ...Mo.weekFrom(stats, monday), isCurrent: monday === last };
     const found = hasAny(week);
@@ -237,9 +247,13 @@
       habits: found ? habitRows(histories, week, today) : [],
       lists: listRows(stats, lists, week),
       empty,
+      plan: planText(tasks, monday, today),
       say: when + ', ' + range + ': ' + (empty ? empty.title.toLowerCase() : numbers.map(tile => tile.value + ' ' + tile.label).join(' e ')) + '.'
     };
   }
 
-  Aura.weeks = { bounds, move, startWeek, entry, isDue, whenText, compareText, tiles, charts, isRecord, recordText, notes, emptyText, habitRows, listRows, describe };
+  Aura.weeks = {
+    bounds, move, startWeek, entry, isDue, whenText, compareText, tiles, charts, isRecord, recordText, notes, emptyText, habitRows, listRows,
+    planText, describe
+  };
 })(window.Aura = window.Aura || {});
