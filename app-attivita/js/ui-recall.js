@@ -25,7 +25,8 @@
    * - typed(): il titolo è cambiato, si guarda tra un attimo; look(): si guarda subito, senza proporre titoli;
    * - settle(): prima di salvare, quello che aspettava;
    * - lift() e back(said): prima e dopo che la frase riscriva i campi. Tra le due i campi sono come senza il ricordo;
-   *   `said` ({ duration, energy, list }) sono quelli che dice la frase, e valgono loro.
+   *   `said` ({ duration, energy, list }) sono quelli che dice la frase, e valgono loro;
+   * - without(field): com'è un campo senza il ricordo, che vale solo per quel titolo (come lo dà la sua read()).
    */
   function create(els, ctx) {
     let active = false;
@@ -195,7 +196,9 @@
       else if (step < 0) (from || els.inputs[els.inputs.length - 1]).focus();
     });
 
-    return { reset, own: setOwn, typed, look: () => update(false), settle: () => { if (timer) update(false); }, lift, back };
+    const without = field => (field in given ? under[field] : ctx.fields[field].read());
+
+    return { reset, own: setOwn, typed, look: () => update(false), settle: () => { if (timer) update(false); }, lift, back, without };
   }
 
   Aura.recallUI = { create, WAIT };

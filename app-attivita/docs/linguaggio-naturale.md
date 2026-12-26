@@ -9,6 +9,7 @@
 - **Il giorno già scelto resta**, se la frase non ne dice un altro (P-011, passo 11.2): in Agenda, sul 24, «Nuova attività» propone il 24, e «cena alle 20» è il 24 alle 20:00. Così «ogni due settimane», «ogni mese» e «ogni anno» partono da quel giorno. Vale per un giorno dopo oggi; con oggi, o senza un giorno, un'ora già passata è di domani.
 - **La lista detta** («nella lista Casa»; P-013, passo 13.3) si sceglie da sola nella riga «Lista», anche se in Focus ne è scelta un'altra; togliendo le parole torna quella di prima, e una scelta a mano dopo la frase resta. La riga lo dice: "Capito: Domani · lista «Casa»".
 - **I link e le frasi lunghe vanno nella nota** (P-010, passo 10.4; vedi [condividi.md](condividi.md)): un indirizzo web esce dal titolo, e un titolo oltre i 120 caratteri si accorcia mentre la frase intera va nella nota. La riga lo dice: "Capito: Domani · link nella nota".
+- **Più frasi insieme** (P-014, passo 14.4): «Più di una», accanto al campo, apre un foglio con un'attività per riga; incollando qui un elenco si apre da solo ([piu-attivita.md](piu-attivita.md)).
 - **Campo "Ora"**: selettore nativo, più il chip "Nessuna". È spento finché non c'è un giorno, e togliere il giorno svuota l'ora.
 - L'orario compare sulla card con l'icona della sveglia.
 

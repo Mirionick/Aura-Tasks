@@ -7,7 +7,7 @@
 (function (Aura) {
   'use strict';
 
-  const { note: NT, repeat: RP, tasks: T, nlp } = Aura;
+  const { utils, note: NT, repeat: RP, tasks: T, lists: LS, nlp } = Aura;
 
   const TITLE_MAX = T.LIMITS.titleMax;
   const TEXT_MAX = 20000; // di un testo condiviso si guarda l'inizio: in una nota ci stanno mille caratteri
@@ -150,6 +150,38 @@
     return { ...parsed, date, title: shorten(title), whole, ...intoNote(note, lines, found) };
   }
 
+  /** I campi del foglio (stringhe, come in Aura.tasks.validateInput) con sopra quello che dice una frase: solo dove dice qualcosa. */
+  function over(fields, said) {
+    const next = { ...fields };
+    if (said.title) next.title = said.title;
+    if (said.duration) next.duration = String(said.duration);
+    if (said.energy) next.energy = said.energy;
+    if (said.date) next.date = said.date;
+    if (said.time) next.time = said.time;
+    if (said.repeat) next.repeat = said.repeat;
+    if (said.alert && said.alert.lead !== null) next.lead = said.alert.lead;
+    if (said.alert && said.alert.alerts) next.alerts = said.alert.alerts;
+    return next;
+  }
+
+  /**
+   * "Capito: Domani · alle 10:00 · 30 min · energia alta · lista «Lavoro» · link nella nota": che cosa dice una frase, sotto il
+   * suo campo. `untimed` sta al posto dell'avviso quando manca l'ora, che gli serve ('' se c'è).
+   */
+  function summary(said, { today, lists = [], untimed = '' }) {
+    const parts = [];
+    if (said.date) parts.push(utils.formatDateLabel(said.date, today));
+    if (said.repeat) parts.push(RP.label(said.repeat).toLowerCase());
+    if (said.time) parts.push('alle ' + said.time);
+    if (said.duration) parts.push(utils.formatDuration(said.duration));
+    if (said.energy) parts.push('energia ' + T.ENERGY[said.energy].label.toLowerCase());
+    if (said.alert) parts.push(untimed || Aura.reminders.alertText(said.alert));
+    if (said.list) parts.push('lista «' + LS.find(lists, said.list).name + '»');
+    if (said.whole && !said.left) parts.push('tutta la frase nella nota');
+    else if (said.links) parts.push(said.links === 1 ? 'link nella nota' : said.links + ' link nella nota');
+    return parts.length ? 'Capito: ' + parts.join(' · ') : 'Lo uso come titolo.';
+  }
+
   /** Lo stesso testo, senza badare a maiuscole, segni e spazi: «Guarda: Torta!» e «guarda torta». */
   function same(a, b) {
     const plain = text => text.toLowerCase().replace(/[^\p{L}\p{N}]+/gu, ' ').trim();
@@ -238,5 +270,5 @@
     return all[n % all.length];
   }
 
-  Aura.phrase = { TEXTS, hasLink, parse, complete, share, example };
+  Aura.phrase = { TEXTS, hasLink, wordsOf, parse, over, summary, complete, share, example };
 })(window.Aura = window.Aura || {});
