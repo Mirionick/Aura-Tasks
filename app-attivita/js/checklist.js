@@ -401,7 +401,7 @@
 
   /* ---------- Le frasi ---------- */
 
-  const plural = (count, one, many) => (count === 1 ? one : many.replace('%', utils.formatNumber(count)));
+  const plural = (count, one, many) => (count === 1 ? one : many.replace(/%/g, utils.formatNumber(count)));
 
   /** «1 cosa», «5 cose». */
   const countText = count => plural(count, '1 cosa', '% cose');
