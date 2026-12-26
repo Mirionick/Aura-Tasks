@@ -1,8 +1,8 @@
 /*
- * Test del foglio «Che cosa sa fare Aura» (js/ui-guide.js, P-017 passo 17.1; specifica in docs/guida.md): gli argomenti che
- * si aprono, la ricerca, «Prova», «Mostrami» (il foglio sopra, il punto della pagina, l'avviso che riporta alla guida) e il
- * bordo che segna le cose. Con un foglio finto che ha gli stessi id di quello vero. Dove porta ogni «Mostrami» nell'app vera
- * lo sa app.js: i nomi li controlla la CI, il resto le prove nel browser.
+ * Test del foglio «Che cosa sa fare Aura» (js/ui-guide.js, P-017 passi 17.1 e 17.2; specifica in docs/guida.md): gli argomenti
+ * che si aprono, la ricerca, «Prova», «Mostrami» (il foglio sopra, il punto della pagina, l'avviso che riporta alla guida), il
+ * bordo che segna le cose e le domande arrivate da fuori: da Aura, da Siri, da «Cerca». Con un foglio finto che ha gli stessi id
+ * di quello vero. Dove porta ogni «Mostrami» nell'app vera lo sa app.js: i nomi li controlla la CI, il resto le prove nel browser.
  */
 (function () {
   'use strict';
@@ -57,6 +57,9 @@
     const input = node('input', { id: 'guide-input', attrs: { type: 'text' } });
     const body = node('div', { id: 'guide-body', attrs: { style: 'height:240px;overflow:auto' } }, [
       node('p', { id: 'guide-status' }),
+      node('div', { id: 'guide-asked', attrs: { hidden: '' } }, [
+        node('span', { id: 'guide-asked-text' }), node('button', { id: 'guide-asked-add', attrs: { type: 'button' } })
+      ]),
       node('div', { id: 'guide-none', attrs: { hidden: '' } }, [node('p', { id: 'guide-none-title' })]),
       node('section', { id: 'guide-results', attrs: { hidden: '' } }, [node('ul', { id: 'guide-found' })]),
       node('div', { id: 'guide-topics' })
@@ -307,6 +310,85 @@
     page.type('xyzzy');
     await wait(760);
     assertEqual(page.el('status').textContent, 'Nessuna voce');
+  });
+
+  /* ---------- Le domande arrivate da fuori (passo 17.2) ---------- */
+
+  const entryOf = title => [].concat(...G.TOPICS.map(topic => topic.entries)).find(entry => entry.title === title);
+
+  guideTest('con una domanda si apre già con le risposte, prima quella giusta', page => {
+    page.places.later = PLACE(page);
+    page.ui.open({ query: 'come faccio a rimandare un\'attività?' });
+    assertEqual([page.input.value, page.found()[0]], ['come faccio a rimandare un\'attività?', REMIND]);
+    assert(page.el('topics').hidden && !page.el('clear').hidden && page.el('asked').hidden);
+    assertEqual(page.autofocus.id, 'guide-sheet-title', 'la tastiera del telefono non copre la risposta');
+    page.sheet.close();
+    page.ui.open({ query: 'che cosa sai fare?' });
+    assert(page.el('results').hidden && page.el('none').hidden && !page.el('topics').hidden, 'a chi chiede di tutto, tutti gli argomenti');
+  });
+
+  guideTest('su una voce si apre lì: il suo argomento aperto, e lei segnata', page => {
+    page.ui.open({ entry: 'rimandare' });
+    assert(page.isOpen(1) && !page.isOpen(0) && page.input.value === '');
+    assert(page.entry(REMIND).classList.contains('is-shown') && document.activeElement === page.entry(REMIND));
+    page.sheet.close();
+    page.ui.open({ entry: 'non-esiste' });
+    assert(page.topics().every((el, index) => !page.isOpen(index)), 'una voce che qui non c\'è: la guida dall\'inizio');
+  });
+
+  guideTest('una domanda di Siri dice da dove viene, e si può mettere tra le attività; se si scrive altro, non più', page => {
+    const asked = { label: 'Da Siri', add: () => page.calls.push('aggiungi') };
+    page.ui.open({ query: 'come annullo?', asked });
+    assertEqual([page.el('asked').hidden, page.el('asked-text').textContent], [false, 'Da Siri']);
+    page.el('asked-add').click();
+    assertEqual(page.calls, ['aggiungi']);
+    assert(page.sheet.open, 'la guida resta sotto');
+    page.type('siri');
+    assert(page.el('asked').hidden, 'non è più quella domanda');
+    page.ui.open({ query: 'come annullo?', asked });
+    page.el('clear').click();
+    assert(page.el('asked').hidden && page.input.value === '');
+    page.ui.open({ query: '', asked });
+    assert(!page.el('asked').hidden && !page.el('topics').hidden, '«che cosa sai fare?»: tutti gli argomenti, e la stessa riga');
+    page.ui.open();
+    assert(page.el('asked').hidden, 'aperta dalle Impostazioni non c\'è');
+  });
+
+  guideTest('che cosa risponde ad Aura, a Siri e a «Cerca»: solo le voci di questo dispositivo', page => {
+    assertEqual(page.ui.read('come rimando un\'attività?').hits[0].entry.id, 'rimandare');
+    assertEqual([page.ui.read('come uso siri?'), page.ui.read('rimanda il dentista'), page.ui.read('tema')], [null, null, null]);
+    assertEqual([page.ui.sure('tema').hits[0].entry.id, page.ui.sure('siri')], ['tema', null]);
+    assertEqual(page.ui.canShow(entryOf(REMIND)), false);
+    page.places.later = PLACE(page);
+    assertEqual([page.ui.canShow(entryOf(REMIND)), page.ui.canShow(entryOf('Tornare indietro'))], [true, false]);
+  }, { here: {} });
+
+  guideTest('«Mostrami» da un altro foglio lo chiude e porta lì; l\'avviso apre la guida su quella voce', async page => {
+    page.places.later = PLACE(page);
+    page.under.show();
+    assertEqual(page.ui.show(entryOf(REMIND), page.under), true);
+    await wait(60);
+    assertEqual([page.calls, page.under.open], [['vai', 'chiudi tutto'], false]);
+    assert(page.spot.classList.contains('is-shown') && document.activeElement === page.spot);
+    const [toast] = page.toasts;
+    assertEqual([toast.text, toast.action, toast.kind], ['Un po\' verso sinistra', 'Apri la guida', 'guide']);
+    toast.onAction();
+    assert(page.sheet.open && page.isOpen(1) && page.entry(REMIND).classList.contains('is-shown'));
+  });
+
+  guideTest('«Mostrami» da un altro foglio, se la cosa sta in un foglio: si chiude quello e si apre lei', page => {
+    page.places.note = () => ({ open: () => page.calls.push('apri il foglio'), target: () => page.spot });
+    page.under.id = 'suggest-sheet';
+    page.under.show();
+    assertEqual(page.ui.show(entryOf('Tenerci accanto una nota'), page.under), true);
+    assertEqual([page.calls, page.under.open, page.toasts.length], [['chiudi suggest-sheet', 'apri il foglio'], false, 0]);
+    assert(page.spot.classList.contains('is-shown'));
+  });
+
+  guideTest('«Mostrami» da un altro foglio, se intanto la cosa non c\'è più: non si chiude niente', page => {
+    page.under.show();
+    assertEqual(page.ui.show(entryOf(REMIND), page.under), false);
+    assertEqual([page.calls, page.toasts, page.under.open], [[], [], true]);
   });
 
   /* ---------- Il bordo ---------- */

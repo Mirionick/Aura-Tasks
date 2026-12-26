@@ -54,6 +54,7 @@
   <script src="js/send.js" defer></script>
   <script src="js/search.js" defer></script>
   <script src="js/guide.js" defer></script>
+  <script src="js/ask.js" defer></script>
   <script src="js/motivation.js" defer></script>
   <script src="js/habits.js" defer></script>
   <script src="js/weeks.js" defer></script>
@@ -2398,7 +2399,7 @@
       <form class="search" id="search-form" role="search" novalidate>
         <svg class="icon search__icon" aria-hidden="true" focusable="false"><use href="#i-search"></use></svg>
         <!-- type="text" e non "search": con "search" Esc svuoterebbe il campo invece di chiudere il foglio -->
-        <input class="input search__input" id="search-input" type="text" role="searchbox" placeholder="Titolo, nota o passo" aria-label="Cerca: titolo, nota o passo" aria-describedby="search-intro" enterkeyhint="search" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false">
+        <input class="input search__input" id="search-input" type="text" role="searchbox" placeholder="Titolo, nota o passo" aria-label="Cerca: titolo, nota o passo" aria-describedby="search-intro search-tip" enterkeyhint="search" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false">
         <button class="icon-btn search__clear" id="search-clear" type="button" aria-label="Cancella la ricerca" hidden>
           <svg class="icon" aria-hidden="true" focusable="false"><use href="#i-close"></use></svg>
         </button>
@@ -2406,6 +2407,7 @@
       <div class="sheet__body search__body" id="search-body">
         <p class="sr-only" id="search-status" role="status"></p>
         <p class="sheet-intro" id="search-intro">Cerca nel titolo, nella nota e nei passi, tra le attività da fare e quelle completate.</p>
+        <p class="sheet-intro" id="search-tip">Puoi anche chiedere come si fa una cosa: «come cambio il tema?»</p>
         <div class="search__none" id="search-none" hidden>
           <p class="search__none-title"></p>
           <p class="search__none-hint"></p>
@@ -2424,6 +2426,11 @@
           <h3 class="section__title search__title" id="search-done-title">Completate <span class="badge" id="search-done-count">0</span></h3>
           <ul class="search__list" id="search-done-list"></ul>
           <button class="btn btn--soft btn--block search__more" id="search-done-more" type="button" hidden>Mostra altre<span class="sr-only"> completate</span></button>
+        </section>
+        <!-- Se quello che si scrive parla dell'app, le voci della guida che rispondono (P-017, passo 17.2) -->
+        <section class="search__group" id="search-guide" aria-labelledby="search-guide-title" hidden>
+          <h3 class="section__title search__title" id="search-guide-title">Nella guida</h3>
+          <ul class="search__list" id="search-guide-list"></ul>
         </section>
       </div>
     </div>
@@ -2448,6 +2455,11 @@
       </form>
       <div class="sheet__body search__body" id="guide-body">
         <p class="sr-only" id="guide-status" role="status"></p>
+        <!-- Una domanda arrivata da Siri (P-017, passo 17.2). Se non lo era, il pulsante la mette tra le attività -->
+        <div class="guide-asked" id="guide-asked" hidden>
+          <p class="sheet-note"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-mic"></use></svg><span id="guide-asked-text"></span></p>
+          <button class="btn btn--soft btn--small" id="guide-asked-add" type="button" aria-haspopup="dialog">Aggiungila alle attività</button>
+        </div>
         <div class="search__none" id="guide-none" hidden>
           <p class="search__none-title" id="guide-none-title"></p>
           <p class="search__none-hint">Prova con un'altra parola, o guarda gli argomenti qui sotto.</p>
@@ -2552,6 +2564,7 @@
           </h3>
           <p class="panel__text" id="siri-text">Di' «Ehi Siri, Aura» e detta l'impegno: quando apri Aura lo trovi già compilato, da confermare.</p>
           <p class="panel__text" id="siri-things" hidden></p>
+          <p class="panel__text" id="siri-ask">Se non sai come si fa una cosa, chiedila a lei: «come faccio a rimandare un'attività?». Quando apri Aura, risponde la guida.</p>
           <p class="panel__text" id="siri-share">Con lo stesso codice le mandi anche un link o un testo da un'altra app, con «Condividi».</p>
           <p class="status" id="siri-status" data-tone="warn" role="status" hidden></p>
           <button class="btn btn--primary btn--block" id="siri-setup" type="button">

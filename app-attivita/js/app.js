@@ -1316,7 +1316,7 @@
   let toastTimer = null;    // chiusura automatica (o pulizia del testo dopo la chiusura)
   let announceTimer = null; // riscrittura del testo per i lettori di schermo
   let toastHandler = null;
-  let toastKind = null;     // 'update' mentre si vede l'avviso della versione nuova (vedi offerUpdate)
+  let toastKind = null;     // l'avviso che si vede, se conta quale: 'update' (offerUpdate), 'steps' (checkStep) o 'guide' (js/ui-guide.js)
   // La versione nuova con l'app rimasta aperta (vedi «Service worker», più sotto): sta qui perché la usano anche avvisi e fogli
   const updates = { checkedAt: 0, ready: false, offeredAt: 0, retry: null };
 
@@ -1377,7 +1377,9 @@
     els.toast.classList.remove('is-visible');
     toastTimer = setTimeout(() => {
       els.toastText.textContent = '';
-      tellThings(); // quello che aspettava il suo turno (P-016, passo 16.3)
+      // Quello che aspettava il suo turno: un'altra domanda a Siri, o che cosa si è fatto nelle liste da spuntare
+      if (remote.inbox.length) showNextInboxItem();
+      else tellThings();
     }, M.ms('move'));
   }
 
@@ -3426,6 +3428,7 @@
   const ASSISTANT_BUSY = '(assistente)'; // al posto di un id in inboxShowing: l'assistente sta gestendo la coda
   let inboxCheckedAt = 0;
   let inboxShowing = null; // id della frase mostrata adesso nel foglio "Nuova attività"
+  let inboxAsked = null; // id della domanda a cui sta rispondendo la guida (P-017, passo 17.2)
   let inboxShown = 0; // frasi già mostrate in questa serie, per "2 di 3"
   // Frasi che l'assistente non ha gestito (IA che non risponde, quota finita, non capita): vanno nel foglio di sempre,
   // e quando il foglio si chiude escono dalla coda come prima. Non si riprovano con l'IA.
@@ -3453,6 +3456,12 @@
   }
 
   /**
+   * Una domanda sull'app detta a Siri («come faccio a rimandare un'attività?»; P-017, passo 17.2): risponde la guida, anche con
+   * l'assistente spento, e al server non torna niente. Claude non ne fa, e con un link non è una domanda.
+   */
+  const isQuestion = item => item.source !== 'claude' && !PH.hasLink(item.text) && Boolean(guideCtl.read(item.text));
+
+  /**
    * Le frasi in coda sulle cose da spuntare («latte, pane e uova nella spesa», «ho preso il latte»; P-016, passo 16.3). Le
    * capiscono le regole (Aura.spoken), anche senza internet e con l'assistente spento, e si fanno subito, tutte insieme: lo
    * dice un avviso, con «Annulla». Prima di svuotare una lista l'avviso chiede. A «che cosa manca nella spesa?» risponde
@@ -3460,7 +3469,7 @@
    * un'attività.
    */
   function takeThings() {
-    const waiting = remote.inbox.filter(item => !inboxForSheet.has(item.id));
+    const waiting = remote.inbox.filter(item => !inboxForSheet.has(item.id) && !isQuestion(item));
     if (!waiting.length) return;
     const now = Date.now();
     const answers = !assistantCtl.takesSiri();
@@ -3515,10 +3524,11 @@
   /**
    * Le frasi in coda, se non c'è già un foglio aperto. Quelle sulle cose da spuntare si fanno subito (takeThings). Le altre
    * con l'assistente acceso (e internet) passano prima da lui; quelle che non gestisce, e tutte con l'assistente spento, si
-   * aprono una alla volta nel foglio "Nuova attività".
+   * aprono una alla volta nel foglio "Nuova attività". Per ultime le domande sull'app, nella guida: così «Mostrami» porta a
+   * vedere una cosa e nessun foglio la copre. Con più domande la seconda aspetta che se ne vada l'avviso di «Mostrami».
    */
   function showNextInboxItem() {
-    if (inboxShowing || !remote.inbox.length || document.querySelector('dialog[open]')) return;
+    if (inboxShowing || inboxAsked || !remote.inbox.length || toastKind === 'guide' || document.querySelector('dialog[open]')) return;
     takeThings();
     if (!remote.inbox.length) {
       tellThings();
@@ -3534,7 +3544,7 @@
         const alertForNew = said.alert && said.title && !assistantCtl.knowsAlert(item);
         if (PH.hasLink(item.text) || said.repeat || alertForNew) inboxForSheet.add(item.id);
       });
-      const items = remote.inbox.filter(item => !inboxForSheet.has(item.id));
+      const items = remote.inbox.filter(item => !inboxForSheet.has(item.id) && !isQuestion(item));
       if (items.length && document.readyState !== 'complete') {
         // Le richieste all'IA partono dopo il caricamento: il primo disegno resta senza attese.
         window.addEventListener('load', () => setTimeout(showNextInboxItem, 0), { once: true });
@@ -3556,11 +3566,27 @@
         return;
       }
     }
-    const item = remote.inbox[0];
+    const item = remote.inbox.find(each => !isQuestion(each)) || remote.inbox[0];
     const total = inboxShown + remote.inbox.length;
-    inboxShowing = item.id;
     const label = R.inboxLabel(item, inboxShown + 1, total, Date.now()); // «Da Siri», «Da Claude · 1 di 3»
-    openAddSheet(item.text, label, null, null, R.saidAt(item, Date.now()));
+    const openInSheet = () => {
+      inboxShowing = item.id;
+      openAddSheet(item.text, label, null, null, R.saidAt(item, Date.now()));
+    };
+    if (!isQuestion(item)) {
+      openInSheet();
+      return;
+    }
+    inboxAsked = item.id;
+    guideCtl.open({ query: guideCtl.read(item.text).all ? '' : item.text, asked: { label, add: openInSheet } });
+  }
+
+  /** Una frase della casella si è vista: esce dalla coda. */
+  function inboxSeen(id) {
+    if (!remote.inbox.some(item => item.id === id)) return;
+    inboxShown++;
+    inboxForSheet.delete(id);
+    markInboxDone([id]);
   }
 
   /** Frasi gestite: escono dalla coda e restano tra quelle già viste, così il server non le ridà. */
@@ -3597,9 +3623,12 @@
     if (dialog === els.addSheet && inboxShowing && inboxShowing !== ASSISTANT_BUSY) {
       const id = inboxShowing;
       inboxShowing = null;
-      inboxShown++;
-      inboxForSheet.delete(id);
-      markInboxDone([id]);
+      inboxSeen(id);
+    }
+    if (inboxAsked && !guideCtl.host()) {
+      const id = inboxAsked;
+      inboxAsked = null;
+      inboxSeen(id);
     }
     if (!remote.inbox.length) {
       inboxShown = 0;
@@ -4367,6 +4396,8 @@
     completeTask,
     onDelete,
     openAddSheet,
+    guide: () => guideCtl, // le domande sull'app, a cui risponde la guida (P-017, passo 17.2)
+    tryExample: openExample,
     showToast,
     showTask,
     showList: showFocus,
@@ -4626,6 +4657,7 @@
     getItems: () => state.items,
     showTask,
     focusCard: focusFound,
+    guide: () => guideCtl, // le voci «Nella guida» (P-017, passo 17.2)
     hasScreenKeyboard: () => !finePointer.matches,
     openSheet,
     closeSheet,

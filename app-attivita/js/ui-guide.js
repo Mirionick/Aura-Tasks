@@ -1,14 +1,14 @@
 /*
- * Aura Tasks — il foglio «Che cosa sa fare Aura» (P-017, passo 17.1; specifica in docs/guida.md): gli argomenti, che si
- * aprono con un tocco, e in cima un campo che cerca tra tutte le voci. «Prova» apre un esempio già scritto; «Mostrami» porta
- * dove sta la cosa e la segna per un momento, e da lì un avviso riporta alla guida, com'era. Da sola la guida non salva e non
- * cambia niente. I testi e la ricerca sono in js/guide.js; dove porta ogni pulsante lo dice app.js. I testi passano solo da
- * textContent.
+ * Aura Tasks — il foglio «Che cosa sa fare Aura» (P-017; specifica in docs/guida.md): gli argomenti, che si aprono con un
+ * tocco, e in cima un campo che cerca tra tutte le voci. «Prova» apre un esempio già scritto; «Mostrami» porta dove sta la
+ * cosa e la segna per un momento, e da lì un avviso riporta alla guida, com'era. Alle domande fatte ad Aura, a Siri o in
+ * «Cerca» (passo 17.2) rispondono le stesse voci. Da sola la guida non salva e non cambia niente. I testi e la ricerca sono in
+ * js/guide.js e js/ask.js; dove porta ogni pulsante lo dice app.js. I testi passano solo da textContent.
  */
 (function (Aura) {
   'use strict';
 
-  const { guide: G, motion: M, foldsUI: FoldsUI, searchUI: SearchUI } = Aura;
+  const { guide: G, ask: K, motion: M, foldsUI: FoldsUI, searchUI: SearchUI } = Aura;
 
   const SPEAK_MS = 700; // come in «Cerca»: il lettore dello schermo sente quante voci ci sono quando si smette di scrivere
   const FOUND_MAX = 12; // le voci trovate che si vedono: di più non aiutano a scegliere
@@ -18,6 +18,7 @@
   const TEXTS = {
     here: 'È qui',
     back: 'Torna alla guida',
+    open: 'Apri la guida',
     source: 'Un esempio della guida: cambialo, aggiungilo o chiudi'
   };
 
@@ -72,7 +73,13 @@
    * - attempt(say): «Prova», l'esempio in «Nuova attività»;
    * - hasScreenKeyboard(), showToast, openSheet, closeSheet, closeAllSheets, setupSheet e setAutofocus.
    * Restituisce:
-   * - open(): il foglio dall'inizio, con gli argomenti chiusi;
+   * - open({ query, entry, asked }): il foglio, dall'inizio e con gli argomenti chiusi. Con `query`, una domanda, ha già le
+   *   risposte; con `entry`, l'id di una voce, è aperto lì. `asked`, { label, add }: la domanda viene da fuori, e potrebbe non
+   *   esserlo; `label` dice da dove («Da Siri»), add() la mette tra le attività;
+   * - read(text): che cosa risponde a una frase detta ad Aura o a Siri, e sure(text): a quello che si scrive in «Cerca»
+   *   (Aura.ask), con le voci che valgono qui e adesso;
+   * - canShow(entry) e show(entry, from): «Mostrami» da un altro foglio, `from`, che si chiude. Falso se intanto lì non c'è
+   *   più niente da mostrare;
    * - host(): il foglio, se è aperto, per gli avvisi di quello che gli si apre sopra; altrimenti null;
    * - refresh(): quello che si può mostrare può essere cambiato, per esempio tornando da un altro foglio.
    */
@@ -89,12 +96,18 @@
     const results = byId('guide-results');
     const found = byId('guide-found');
     const list = byId('guide-topics');
+    const askedRow = byId('guide-asked');
+    const askedText = byId('guide-asked-text');
     const topicTemplate = byId('guide-topic-template');
     const entryTemplate = byId('guide-entry-template');
     let topics = [];
-    let lines = []; // le voci nel foglio, tra gli argomenti e tra quelle trovate: { entry, when, show }
-    let left = null; // da dove si è usciti con «Mostrami»: { top, button }
+    let lines = []; // le voci nel foglio, tra gli argomenti e tra quelle trovate: { entry, node, when, show }
+    let left = null; // da dove si è usciti con «Mostrami»: { top, button }; null se non dalla guida
+    let addAsked = null; // mette tra le attività la domanda arrivata da fuori
     let timer = null;
+
+    const topicsHere = () => G.topicsFor(ctx.here());
+    const canShow = entry => Boolean(entry.go && ctx.place(entry.go));
 
     /* ---------- Disegno ---------- */
 
@@ -112,8 +125,12 @@
       say.addEventListener('click', () => ctx.attempt(entry.say));
       when.textContent = entry.when || '';
       show.querySelector('.sr-only').textContent = ': ' + entry.title; // «Mostrami» da solo, tra tanti uguali, non dice che cosa
-      show.addEventListener('click', () => go(entry, show));
-      lines.push({ entry, when, show });
+      show.addEventListener('click', () => {
+        if (go(entry, sheet, show)) return;
+        refresh(); // cambiata intanto, da un altro dispositivo o da Siri
+        heading.focus({ preventScroll: true });
+      });
+      lines.push({ entry, node, when, show });
       return node;
     }
 
@@ -124,15 +141,16 @@
       node.querySelector('.fold__name').textContent = topic.title;
       entries.id = 'guide-topic-' + topic.id;
       entries.append(...topic.entries.map(entry => buildEntry(entry)));
-      FoldsUI.createFold(node).show(topic.hint);
-      node.querySelector('.fold__button').setAttribute('aria-controls', entries.id);
-      return node;
+      const fold = FoldsUI.createFold(node);
+      fold.show(topic.hint);
+      fold.button.setAttribute('aria-controls', entries.id);
+      return { root: node, fold };
     }
 
     /** «Mostrami» c'è se adesso c'è qualcosa da mostrare; altrimenti la voce dice quando compare. */
     function refresh() {
       lines.forEach(({ entry, when, show }) => {
-        const can = Boolean(entry.go && ctx.place(entry.go));
+        const can = canShow(entry);
         show.hidden = !can;
         when.hidden = can || !entry.when;
       });
@@ -147,11 +165,12 @@
       if (text) timer = setTimeout(() => { status.textContent = text; }, SPEAK_MS);
     }
 
-    /** Le voci trovate al posto degli argomenti, che tornano svuotando il campo o quando non si trova niente. */
+    /** Le voci trovate al posto degli argomenti, che tornano svuotando il campo, quando non si trova niente o a chi chiede di tutto. */
     function search() {
       const query = input.value.replace(/\s+/g, ' ').trim();
-      const hits = G.find(query, topics).slice(0, FOUND_MAX);
-      const missing = !hits.length && query.length > 2; // con una o due lettere si sta ancora cominciando
+      const { all, hits: every } = K.search(query, topics);
+      const hits = every.slice(0, FOUND_MAX);
+      const missing = !all && !hits.length && query.length > 2; // con una o due lettere si sta ancora cominciando
       lines = lines.filter(({ show }) => !found.contains(show));
       found.replaceChildren(...hits.map(({ topic, entry }) => buildEntry(entry, topic.title)));
       results.hidden = !hits.length;
@@ -166,24 +185,26 @@
 
     /* ---------- «Mostrami» ---------- */
 
-    function go(entry, button) {
+    /**
+     * «Mostrami» da un foglio, la guida o un altro. Sopra la guida gli altri fogli si aprono, e chiudendoli si torna lì; un
+     * foglio che non è lei si chiude. Falso se adesso non c'è niente da mostrare.
+     */
+    function go(entry, from, button = null) {
       const place = ctx.place(entry.go);
-      if (!place) { // cambiata intanto, da un altro dispositivo o da Siri
-        refresh();
-        heading.focus({ preventScroll: true });
-        return;
-      }
+      if (!place) return false;
       if (place.open) {
+        if (from !== sheet) ctx.closeSheet(from);
         place.open();
         if (place.target) mark(place.target());
-        return;
+        return true;
       }
-      left = { top: body.scrollTop, button };
-      const under = place.host ? [sheet] : Array.from(document.querySelectorAll('dialog.sheet[open]'));
+      left = button && { top: body.scrollTop, button };
+      const under = place.host ? [from] : Array.from(document.querySelectorAll('dialog.sheet[open]'));
       place.enter();
-      if (place.host) ctx.closeSheet(sheet);
+      if (place.host) ctx.closeSheet(from);
       else ctx.closeAllSheets();
       whenClosed(under).then(() => arrive(place, entry));
+      return true;
     }
 
     function arrive(place, entry) {
@@ -193,7 +214,8 @@
         mark(target, place.focus ? place.focus() : target);
         if (place.show) place.show();
       }
-      ctx.showToast(there ? entry.at || TEXTS.here : entry.when, { host: place.host, action: TEXTS.back, duration: BACK_MS, onAction: back });
+      const next = left ? { action: TEXTS.back, onAction: back } : { action: TEXTS.open, onAction: () => open({ entry: entry.id }) };
+      ctx.showToast(there ? entry.at || TEXTS.here : entry.when, { kind: 'guide', host: place.host, duration: BACK_MS, ...next });
     }
 
     /* ---------- Il foglio ---------- */
@@ -206,15 +228,29 @@
       fit();
     }
 
-    function open() {
-      topics = G.topicsFor(ctx.here());
+    /** La domanda viene da fuori: la riga che lo dice, con il pulsante per chi non stava chiedendo niente. */
+    function setAsked(asked) {
+      askedRow.hidden = !asked;
+      askedText.textContent = asked ? asked.label : '';
+      addAsked = asked && asked.add;
+    }
+
+    function open({ query = '', entry = null, asked = null } = {}) {
+      topics = topicsHere();
       lines = [];
       left = null;
-      input.value = '';
-      list.replaceChildren(...topics.map(buildTopic));
+      input.value = query;
+      const folds = topics.map(buildTopic);
+      list.replaceChildren(...folds.map(({ root }) => root));
+      setAsked(asked);
       search();
       show(heading);
       body.scrollTop = 0;
+      if (!entry) return;
+      const at = topics.findIndex(topic => topic.entries.some(({ id }) => id === entry));
+      if (at < 0) return;
+      folds[at].fold.open();
+      mark(lines.find(line => line.entry.id === entry).node);
     }
 
     /** «Torna alla guida»: com'era, con il fuoco sul «Mostrami» da cui si era partiti. */
@@ -224,11 +260,18 @@
       body.scrollTop = left.top;
     }
 
+    /** Quello che c'è nel campo è cambiato: non è più la domanda arrivata da fuori. */
+    function changed() {
+      setAsked(null);
+      search();
+    }
+
     ctx.setupSheet(sheet);
-    input.addEventListener('input', search);
+    input.addEventListener('input', changed);
+    byId('guide-asked-add').addEventListener('click', () => addAsked());
     clear.addEventListener('click', () => {
       input.value = '';
-      search();
+      changed();
       input.focus({ preventScroll: true });
     });
     // Invio: la prima voce trovata; sul telefono («cerca») si chiude la tastiera, che ne copriva metà
@@ -240,7 +283,15 @@
     });
     sheet.addEventListener('close', () => { if (!sheet.open) speak(''); });
 
-    return { open, refresh, host: () => (sheet.open ? sheet : null) };
+    return {
+      open,
+      read: text => K.read(text, topicsHere()),
+      sure: text => K.sure(text, topicsHere()),
+      canShow,
+      show: (entry, from) => go(entry, from),
+      host: () => (sheet.open ? sheet : null),
+      refresh
+    };
   }
 
   Aura.guideUI = { init, mark, TEXTS, MARK_MS };

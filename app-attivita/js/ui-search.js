@@ -1,7 +1,8 @@
 /*
  * Aura Tasks — il foglio «Cerca» (P-010, passo 10.2; specifica in docs/cerca.md): la lente nell'intestazione, il campo e i
  * risultati, che cambiano a ogni lettera. Un tocco su un risultato chiude il foglio e porta alla card (app.js, showTask);
- * un'attività completata più volte ha una riga sola, e «12 volte» apre le altre lì sotto.
+ * un'attività completata più volte ha una riga sola, e «12 volte» apre le altre lì sotto. In fondo, se quello che si scrive
+ * parla dell'app («tema», «come rimando un'attività?»), le voci della guida che rispondono (P-017, passo 17.2).
  * Che cosa si trova, in che ordine e con quali parole in evidenza lo decide js/search.js; qui solo la pagina, sempre con
  * textContent. app.js passa ciò che serve con Aura.searchUI.init().
  */
@@ -12,6 +13,7 @@
   const SVG = 'http://www.w3.org/2000/svg';
   // Il lettore dello schermo sente quanti risultati ci sono quando si smette di scrivere, non a ogni lettera
   const SPEAK_MS = 700;
+  const GUIDE_MAX = 3; // le voci della guida: di più nasconderebbero i risultati
 
   function icon(name, cls) {
     const svg = document.createElementNS(SVG, 'svg');
@@ -80,6 +82,17 @@
     button.replaceChildren(text, ...(go ? [icon('i-arrow-right', 'hit__go')] : []));
   }
 
+  /** Una voce della guida: il titolo e la risposta, che si legge già qui. Un tocco la apre nella guida. */
+  function fillEntry(line, { id, title, text }) {
+    const button = buttonIn(line, 'hit');
+    const words = document.createElement('span');
+    words.className = 'hit__text';
+    words.append(span('hit__title', title), ' ', span('hit__answer', text));
+    button.dataset.entry = id;
+    button.setAttribute('aria-haspopup', 'dialog');
+    button.replaceChildren(words, icon('i-arrow-right', 'hit__go'));
+  }
+
   /** «12 volte», accanto a un'attività completata più volte: apre e chiude le altre. `count` 1: il pulsante non c'è. */
   function fillTimes(line, { key, count, title, open }) {
     if (count === 1) {
@@ -114,8 +127,8 @@
   /**
    * `ctx` viene da app.js: getTasks(), getLists() e getItems(), le attività, le liste e le cose da spuntare di adesso;
    * showTask(id), che porta alla card nella sua scheda, o alla cosa nella sua lista; focusCard(id), il fuoco della tastiera
-   * lì sopra, a foglio chiuso; hasScreenKeyboard(), se si scrive con la tastiera del telefono; openSheet, closeSheet,
-   * setupSheet e setAutofocus. Restituisce:
+   * lì sopra, a foglio chiuso; guide(), la guida (js/ui-guide.js); hasScreenKeyboard(), se si scrive con la tastiera del
+   * telefono; openSheet, closeSheet, setupSheet e setAutofocus. Restituisce:
    * - open(): apre il foglio, con la ricerca di prima ancora scritta e selezionata;
    * - sync(): dopo ogni modifica dei dati, anche da un altro dispositivo, a foglio aperto rifà i risultati.
    */
@@ -128,6 +141,7 @@
     const body = byId('search-body');
     const status = byId('search-status');
     const intro = byId('search-intro');
+    const tip = byId('search-tip'); // si può anche chiedere come si fa una cosa: risponde la guida
     const none = byId('search-none');
     const groups = ['open', 'things', 'done'].map(key => ({
       key,
@@ -137,6 +151,8 @@
       more: byId('search-' + key + '-more'),
       shown: S.LIMITS.page
     }));
+    const guide = byId('search-guide');
+    const guideList = byId('search-guide-list');
     const opened = new Map(); // le righe aperte con «12 volte»: la loro `key` e quante altre volte si vedono
     const plain = { hint: input.placeholder, label: input.getAttribute('aria-label'), intro: intro.textContent };
     let timer = null;
@@ -188,12 +204,9 @@
     }
 
     /** Le righe restano le stesse da un disegno all'altro (una per attività), così il fuoco della tastiera non si perde. */
-    function drawGroup(group, rows, words, now) {
-      group.root.hidden = rows.length === 0;
-      group.count.textContent = rows.length;
-      group.more.hidden = rows.length <= group.shown;
-      const old = new Map(Array.from(group.list.children, line => [line.dataset.line, line]));
-      rows.slice(0, group.shown).flatMap(row => linesOf(row, words, now)).forEach(({ id, fill }, index) => {
+    function drawLines(list, lines) {
+      const old = new Map(Array.from(list.children, line => [line.dataset.line, line]));
+      lines.forEach(({ id, fill }, index) => {
         let line = old.get(id);
         old.delete(id);
         if (!line) {
@@ -201,9 +214,24 @@
           line.dataset.line = id;
         }
         fill(line);
-        if (group.list.children[index] !== line) group.list.insertBefore(line, group.list.children[index] || null);
+        if (list.children[index] !== line) list.insertBefore(line, list.children[index] || null);
       });
       old.forEach(line => line.remove());
+    }
+
+    function drawGroup(group, rows, words, now) {
+      group.root.hidden = rows.length === 0;
+      group.count.textContent = rows.length;
+      group.more.hidden = rows.length <= group.shown;
+      drawLines(group.list, rows.slice(0, group.shown).flatMap(row => linesOf(row, words, now)));
+    }
+
+    /** Quello che risponde la guida, o niente. Restituisce quante righe sono. */
+    function drawGuide(asked) {
+      const entries = !asked ? [] : asked.all ? [{ id: '', ...S.TEXTS.guide }] : asked.hits.slice(0, GUIDE_MAX).map(({ entry }) => entry);
+      guide.hidden = !entries.length;
+      drawLines(guideList, entries.map(entry => ({ id: entry.id, fill: line => fillEntry(line, entry) })));
+      return entries.length;
     }
 
     /** I risultati di quello che c'è scritto adesso. Restituisce quanti sono, detto per il lettore dello schermo. */
@@ -217,16 +245,19 @@
       };
       const now = new Date();
       const found = rows.open.length + rows.things.length + rows.done.length;
+      const asked = words.length ? ctx.guide().sure(input.value) : null;
+      const answers = drawGuide(asked);
       clear.hidden = !input.value;
-      intro.hidden = words.length > 0;
-      none.hidden = !words.length || found > 0;
+      intro.hidden = tip.hidden = words.length > 0;
+      none.hidden = !words.length || found > 0 || Boolean(asked && asked.question); // a una domanda risponde solo la guida
       if (!none.hidden) {
         const text = S.noneText(input.value, words);
         none.firstElementChild.textContent = text.title;
         none.lastElementChild.textContent = text.hint;
+        none.lastElementChild.hidden = answers > 0;
       }
       groups.forEach(group => drawGroup(group, rows[group.key], words, now));
-      return words.length ? S.countText(rows.open.length, rows.done.length, rows.things.length) : '';
+      return words.length ? S.countText(rows.open.length, rows.done.length, rows.things.length, answers) : '';
     }
 
     /** Una riga svuotata e riscritta si sente anche quando il numero è quello di prima. */
@@ -334,7 +365,9 @@
     });
     sheet.addEventListener('keydown', onKeydown);
     body.addEventListener('click', event => {
-      const hit = event.target.closest('.hit');
+      const entry = event.target.closest('[data-entry]');
+      if (entry) ctx.guide().open({ entry: entry.dataset.entry });
+      const hit = event.target.closest('[data-hit]');
       if (hit) go(hit.dataset.hit);
       const times = event.target.closest('.hit-times');
       if (times) toggleTimes(times.dataset.key);

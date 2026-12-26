@@ -27,7 +27,9 @@
       label: 'Cerca: titolo, nota, passo o lista',
       intro: 'Cerca nel titolo, nella nota, nei passi e nel nome della lista, tra le attività da fare e quelle completate.',
       introTick: 'Cerca nel titolo, nella nota, nei passi e nel nome della lista, tra le attività da fare, le cose da spuntare e quelle già fatte.'
-    }
+    },
+    // Nel gruppo «Nella guida» (P-017, passo 17.2), a chi chiede che cosa si può fare: la riga che apre la guida dall'inizio
+    guide: { title: 'Che cosa sa fare Aura', text: 'Tutte le funzioni, con esempi da provare.' }
   };
 
   /* ---------- Il testo da confrontare ---------- */
@@ -315,12 +317,13 @@
   }
 
   /** Quanti risultati, uno per riga, per il lettore dello schermo: «3 da fare, 2 da spuntare, 1 completata»; «Nessun risultato». */
-  function countText(open, done, things = 0) {
-    if (!open && !done && !things) return 'Nessun risultato';
+  function countText(open, done, things = 0, guide = 0) {
+    if (!open && !done && !things && !guide) return 'Nessun risultato';
     const list = [];
     if (open) list.push(open + ' da fare');
     if (things) list.push(things + ' da spuntare');
     if (done) list.push(done + (done === 1 ? ' completata' : ' completate'));
+    if (guide) list.push(guide + ' nella guida');
     return list.join(', ');
   }
 
