@@ -4,7 +4,8 @@
  * con il dito o con ← e → della tastiera. Si apre dalla riga in fondo a «La tua settimana» (js/ui-motivation.js) e dalla
  * striscia di Focus, quando Aura la propone (js/ui-avatar.js).
  * Tocca la pagina come app.js, che con init() gli passa quello che serve: lo stato e i fogli. La logica sta in js/weeks.js;
- * qui solo il disegno. Il foglio si guarda e basta: non cambia nessun dato.
+ * qui solo il disegno. Il foglio si guarda e basta: non cambia nessun dato. Con attività senza data, un pulsante in fondo
+ * porta a quello che dà un giorno a ognuna (js/ui-catchup.js; P-015, passo 15.2).
  */
 (function (Aura) {
   'use strict';
@@ -71,6 +72,8 @@
     fill(els.charts, view.charts.map(chartOf), els.charts);
     fill(els.habitsList, view.habits.map(habitOf), els.habits);
     fill(els.listsList, view.lists.map(listOf), els.lists);
+    els.footer.hidden = !view.plan;
+    els.plan.textContent = view.plan;
     return view;
   }
 
@@ -207,6 +210,11 @@
     if (Math.abs(dx) >= SWIPE.min && Math.abs(dx) >= Math.abs(dy) * SWIPE.ratio) go(dx < 0 ? 1 : -1);
   }
 
+  function onPlan() {
+    ctx.closeSheet(els.sheet);
+    ctx.openPlan();
+  }
+
   /* ---------- Avvio ---------- */
 
   function init(context) {
@@ -232,11 +240,14 @@
       habits: byId('week-habits'),
       habitsList: byId('week-habits-list'),
       lists: byId('week-lists'),
-      listsList: byId('week-lists-list')
+      listsList: byId('week-lists-list'),
+      footer: byId('weeks-footer'),
+      plan: byId('weeks-plan')
     });
     ctx.setupSheet(els.sheet);
     els.prev.addEventListener('click', () => go(-1));
     els.next.addEventListener('click', () => go(1));
+    els.plan.addEventListener('click', onPlan);
     els.sheet.addEventListener('keydown', onKey);
     els.body.addEventListener('pointerdown', onPointerDown);
     els.body.addEventListener('pointerup', onPointerUp);

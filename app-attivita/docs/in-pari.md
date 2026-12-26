@@ -2,7 +2,7 @@
 
 Passo 14.2 di [P-014](../../docs/proposte/P-014.md). Chi torna dopo qualche giorno trova «In ritardo» piena, e sistemarla chiedeva tre tocchi per ogni attività: aprire il foglio, scegliere un giorno, salvare. Adesso le attività arrivano **una alla volta, e a ognuna basta un tocco**.
 
-Regole pure in `js/catchup.js` (`Aura.catchUp`), con i test in `tests/catchup.test.js`; il foglio in `js/ui-catchup.js` (`Aura.catchUpUI`), con i test in `tests/ui-catchup.test.js`; la proposta nella striscia in `js/avatar.js` e `js/ui-avatar.js` ([aura-volto.md](aura-volto.md)).
+Regole pure in `js/catchup.js` (`Aura.catchUp`), con i test in `tests/catchup.test.js`; il foglio in `js/ui-catchup.js` (`Aura.catchUpUI`), con i test in `tests/ui-catchup.test.js`; la proposta nella striscia in `js/avatar.js` e `js/ui-avatar.js` ([aura-volto.md](aura-volto.md)). Dal passo 15.2 di P-015 lo stesso foglio dà un giorno anche alle attività senza data: «Pianificale» ([pianificale.md](pianificale.md)).
 
 ## Da dove si apre
 - **«Sistemale»**, accanto a «In ritardo» in Focus, quando lì le attività sono almeno due. Per una sola basta il gesto sulla card ([rimandare.md](rimandare.md)). Con una lista scelta ([liste.md](liste.md)) conta e apre solo le sue.
@@ -47,7 +47,7 @@ Niente di nuovo nelle attività. In `aura-tasks:prefs`, campo `avatar`, c'è `la
 
 ## Codice
 - `js/catchup.js`: quali attività (`overdue`), se proporlo (`isDue`), i giorni (`usefulDays`, `dayChoices`), le risposte (`move`, `skip`, `remove`, `moveAll`), che restituiscono `{ tasks, step }`, e `revert`, che da uno `step` rimette tutto com'era. Poi le frasi. Niente DOM.
-- `js/ui-catchup.js`: `button(count)` per «Sistemale», `open(lista)` e `refresh()`, che `app.js` chiama a ogni disegno: se l'attività che si vede è cambiata altrove (un altro dispositivo, un'altra scheda, la mezzanotte), si va avanti da soli.
+- `js/ui-catchup.js`: `button(count)` per «Sistemale», `open(lista)`, `plan(lista)` per l'altro lavoro ([pianificale.md](pianificale.md)) e `refresh()`, che `app.js` chiama a ogni disegno: se l'attività che si vede è cambiata altrove (un altro dispositivo, un'altra scheda, la mezzanotte), si va avanti da soli.
 - `js/app.js`: `addCatchUpButton()`; `completeLate()` per «Già fatta»; `uncomplete()` e `praise()`, usciti da `celebrate()` perché servono anche qui; `commitUnder()`, che ripete nel foglio l'avviso di un salvataggio non riuscito.
 - `js/ui-agenda.js` dà al foglio i giorni del calendario (`Aura.agendaUI.dayButton` e `blankCell`).
 

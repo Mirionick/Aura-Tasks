@@ -3,7 +3,7 @@
  * Il calendario del mese (o della settimana del giorno scelto) con i puntini; sotto, il giorno scelto con «In giornata» e
  * «Con orario» (spazi liberi con il «+», linea dell'ora, sovrapposizioni) e le attività che si ripetono e tornano quel
  * giorno («Torna: …», P-005 passo 5.3), «Prossimi giorni» diviso per giorno (P-012, passo 12.4) e «Da pianificare» con
- * «Metti a…».
+ * «Metti a…» e, da due attività in su, «Pianificale» (P-015, passo 15.2): il foglio sta in js/ui-catchup.js.
  * Sul computer, con la finestra larga (P-007, passo 7.1), anche «La tua giornata» accanto alla lista di Focus: le ore di
  * oggi, disegnate allo stesso modo (vedi docs/computer.md). Lì l'Agenda ha anche «Mese | Settimana»: con «Mese», «Da
  * pianificare» sta sotto il calendario; con «Settimana» i sette giorni stanno uno accanto all'altro. Con il mouse le card
@@ -18,7 +18,7 @@
 (function (Aura) {
   'use strict';
 
-  const { utils, tasks: T, lists: L, agenda: A, motion: M, repeat: R, dragUI: D } = Aura;
+  const { utils, tasks: T, lists: L, agenda: A, planner: PL, motion: M, repeat: R, dragUI: D } = Aura;
 
   const byId = id => document.getElementById(id);
   const SVG = 'http://www.w3.org/2000/svg';
@@ -478,6 +478,7 @@
     els.unplanned.hidden = false;
     els.wkHint.hidden = false;
     els.unplannedInfo.textContent = countText(list);
+    drawPlan(list.length);
     const spot = focusSpot(els.unplannedList);
     if (list.length) els.unplannedList.replaceChildren(...list.map(task => weekItem(task, now)));
     else {
@@ -712,6 +713,7 @@
     els.wkHint.hidden = true;
     els.unplanned.hidden = !list.length && !ctx.wideLayout();
     els.unplannedInfo.textContent = countText(list);
+    drawPlan(list.length);
     if (!list.length) {
       els.unplannedList.replaceChildren(...(els.unplanned.hidden ? [] : [unplannedEmpty()]));
       return;
@@ -725,6 +727,14 @@
       }
       return node;
     }));
+  }
+
+  /** «Pianificale» (P-015, passo 15.2), accanto a «Da pianificare» quando lì ci sono almeno due attività (`count`). */
+  function drawPlan(count) {
+    const hidden = count < PL.PLAN.min;
+    els.plan.hidden = hidden;
+    els.plan.parentElement.classList.toggle('has-catchup', !hidden);
+    els.plan.setAttribute('aria-label', 'Pianificale: ' + count + ' attività senza data, una alla volta');
   }
 
   /** «Da pianificare» vuota, sul computer con il mese: lo dice e, dove c'è un mouse (css/pc.css), dice che cosa ci si fa. */
@@ -1110,6 +1120,7 @@
       unplanned: byId('agenda-unplanned'),
       unplannedInfo: byId('agenda-unplanned-info'),
       unplannedList: byId('agenda-unplanned-list'),
+      plan: byId('agenda-plan'),
       side: byId('day-side'),
       sideInfo: byId('day-side-info'),
       sideBody: byId('day-side-body'),
@@ -1142,6 +1153,7 @@
     els.wkPrev.addEventListener('click', () => go(-1));
     els.wkNext.addEventListener('click', () => go(1));
     els.wkToday.addEventListener('click', goToday);
+    els.plan.addEventListener('click', () => ctx.openPlan(ctx.shownList()));
     // Trascinare con il mouse, sul computer: una card su un altro giorno, su «Da pianificare» o su una lista
     dragCtl = D.init({
       root: els.main,

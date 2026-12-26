@@ -511,6 +511,12 @@ dialog .toast { left: 50%; max-width: calc(100vw - 32px); }
 @media (any-pointer: fine) {
   .wk-hint { display: block; }
 }
+/* Con «Pianificale» (style.css) qui il posto c'è: titolo, numeri, il suggerimento e in fondo il pulsante, su una riga. Con il
+   testo grande va a capo solo il suggerimento */
+#agenda-unplanned.is-week .has-catchup { grid-template-columns: auto auto minmax(0, 1fr) auto; gap: 0 12px; align-items: baseline; }
+#agenda-unplanned.is-week .has-catchup .section__info { grid-area: 1 / 2; }
+#agenda-unplanned.is-week .has-catchup .wk-hint { grid-area: 1 / 3; text-align: right; text-wrap: balance; }
+#agenda-unplanned.is-week .has-catchup .catchup-btn { grid-area: 1 / 4; margin: -8px 0; }
 
 /* ---------- Trascinare con il mouse (js/ui-drag.js) ---------- */
 

@@ -189,8 +189,8 @@
     return total;
   }
 
-  /** Quante attività hanno avuto una risposta. */
-  const answered = steps => steps.reduce((sum, step) => sum + (step.kind === 'done' ? 1 : step.changes.length), 0);
+  /** Quante attività hanno avuto una risposta. Senza cambiamenti ce n'è comunque una: «Già fatta», o lasciata senza data. */
+  const answered = steps => steps.reduce((sum, step) => sum + (step.changes.length || 1), 0);
 
   /** Alla fine: "3 per oggi, 2 per i prossimi giorni, 1 senza data e 1 già fatta." */
   function summaryText(steps, today) {
@@ -212,9 +212,12 @@
     return list.length ? 'Oggi hai ' + list.length + ' attività, ' + utils.formatDuration(T.totalMinutes(list)) + ' in tutto.' : '';
   }
 
-  /** Con una lista scelta, quelle in ritardo che non sono sue: "Fuori da «Lavoro» ne restano 2 in ritardo." '' se non ce ne sono. */
-  function elsewhereText(count, list) {
-    return count ? 'Fuori da «' + list.name + '» ne ' + (count === 1 ? 'resta 1' : 'restano ' + count) + ' in ritardo.' : '';
+  /**
+   * Con una lista scelta, quelle in ritardo che non sono sue: "Fuori da «Lavoro» ne restano 2 in ritardo." '' se non ce ne
+   * sono. `how`: come sono, per js/planner.js «senza data».
+   */
+  function elsewhereText(count, list, how = 'in ritardo') {
+    return count ? 'Fuori da «' + list.name + '» ne ' + (count === 1 ? 'resta 1 ' : 'restano ' + count + ' ') + how + '.' : '';
   }
 
   /** L'avviso dopo aver chiuso il foglio prima della fine: "Sistemate 3 attività · ne restano 4". */
