@@ -20,11 +20,11 @@
 (function (Aura) {
   'use strict';
 
-  const { utils, repeat: RP, steps: ST, note: NT, lists: LS, tasks: T, nlp, phrase: PH, recall: RC, many: MN, draft: DR, points: P, focus: F, motivation: Mo, rewards: RW, shop: SH, challenges: C, agenda: A, later: Later, send: SD, checklist: CK, spoken: SP, storage, sync: S, theme,
+  const { utils, repeat: RP, steps: ST, note: NT, lists: LS, tasks: T, nlp, phrase: PH, recall: RC, many: MN, draft: DR, points: P, focus: F, motivation: Mo, rewards: RW, shop: SH, challenges: C, agenda: A, later: Later, send: SD, checklist: CK, usual: US, habits: HB, spoken: SP, storage, sync: S, theme,
     reminders: RM, morning: MO, remote: R, motion: M, settings: Settings, focusUI: FocusUI, assistantUI: AssistantUI, avatarUI: AvatarUI, settingsUI: SettingsUI,
     agendaUI: AgendaUI, motivationUI: MotivationUI, habitsUI: HabitsUI, weeksUI: WeeksUI, historyUI: HistoryUI, listsUI: ListsUI, listFilterUI: ListFilterUI, checklistUI: ChecklistUI, rewardsUI: RewardsUI, challengesUI: ChallengesUI, shopUI: ShopUI,
     musicUI: MusicUI, swipeUI: SwipeUI, soundUI: SoundUI, claudeUI: ClaudeUI, accountUI: AccountUI, syncUI: SyncUI,
-    computerUI: ComputerUI, organizeUI: OrganizeUI, catchUpUI: CatchUpUI, stepsUI: StepsUI, foldsUI: FoldsUI, noteUI: NoteUI, recallUI: RecallUI, manyUI: ManyUI, draftUI: DraftUI, sendUI: SendUI, searchUI: SearchUI, update: U } = Aura;
+    computerUI: ComputerUI, organizeUI: OrganizeUI, catchUpUI: CatchUpUI, stepsUI: StepsUI, foldsUI: FoldsUI, noteUI: NoteUI, recallUI: RecallUI, manyUI: ManyUI, draftUI: DraftUI, sendUI: SendUI, searchUI: SearchUI, guideUI: GuideUI, update: U } = Aura;
 
   const byId = id => document.getElementById(id);
   const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
@@ -248,6 +248,7 @@
   let manyCtl = null; // il foglio «Più attività» (js/ui-many.js, P-014 passo 14.4), pronto all'avvio
   let draftCtl = null; // quello che si stava scrivendo, da riprendere (js/ui-draft.js, P-015 passo 15.1), pronto all'avvio
   let sendCtl = null; // il foglio «Invia» (js/ui-send.js, P-015 passo 15.3), pronto all'avvio
+  let guideCtl = null; // la guida «Che cosa sa fare Aura» (js/ui-guide.js, P-017 passo 17.1), pronta all'avvio
   let stepsToastId = null; // l'attività dell'avviso «Tutti i passi fatti», mentre si vede (vedi syncSteps)
   let motivationCtl = null; // livello, «La tua settimana» e «I tuoi numeri» (js/ui-motivation.js), pronti all'avvio
   let habitsCtl = null;     // «Le tue abitudini», la card in Motivazione (js/ui-habits.js, P-011 passo 11.5), pronta all'avvio
@@ -579,6 +580,7 @@
     if (listsCtl) listsCtl.render(); // e così le liste nel foglio di un'attività e in «Le tue liste»
     if (manyCtl) manyCtl.refresh(); // e «Più attività», se è aperto, le righe capite
     if (focusCtl) focusCtl.tickSuggestion(); // e «Cosa faccio adesso?», se è aperto, il motivo: «Comincia tra 9 minuti»
+    if (guideCtl && guideCtl.host()) guideCtl.refresh(); // e la guida, se è aperta, quello che adesso può mostrare
     renderedPassed = T.passedCount(state.tasks, now);
 
     // Se l'elemento che aveva il focus è stato ridisegnato, il focus resta nella lista (utile da tastiera).
@@ -1625,6 +1627,7 @@
     els.editSend.hidden = true;
     recall.reset(!editing);
     sharedList = '';
+    exampleLook = '';
     manyCtl.reset();
   }
 
@@ -1693,6 +1696,13 @@
     if (isList(params.text)) sharedList = params.text; // un elenco: «Più di una» parte da lì
   }
 
+  /** «Prova» nella guida (P-017, passo 17.1): il foglio con un esempio già scritto, da guardare, cambiare o aggiungere. */
+  function openExample(say) {
+    openAddSheet(say);
+    showSource(GuideUI.TEXTS.source, '#i-guide');
+    exampleLook = JSON.stringify(lookOfSheet());
+  }
+
   /** Apre il foglio per modificare un'attività, già compilato. Anche le completate: i loro punti non cambiano. */
   function openEditSheet(id, { part = null } = {}) {
     const task = state.tasks.find(t => t.id === id);
@@ -1750,6 +1760,7 @@
   /* ---------- Quello che si stava scrivendo (P-015, passo 15.1; js/draft.js, js/ui-draft.js) ---------- */
 
   let sheetBefore = null; // «Modifica attività» com'era all'apertura: si riprende solo quello che è cambiato
+  let exampleLook = ''; // un esempio della guida com'era all'apertura (lookOfSheet): chiuso così, non c'è niente da riprendere
 
   /** Il foglio com'è scritto adesso. */
   function lookOfSheet() {
@@ -1768,6 +1779,7 @@
       const task = state.tasks.find(t => t.id === editingId);
       return task ? DR.clean({ id: task.id, done: task.done, at, fromTime: dayFromTime, ...DR.changes(sheetBefore, look) }) : null;
     }
+    if (exampleLook && exampleLook === JSON.stringify(look)) return null;
     // Se la frase vale ancora si tengono i campi di prima di lei, e riprendendola si rilegge; quello che Aura si ricorda
     // dell'ultima volta non si tiene: torna con il titolo
     const { fields, note, list } = phraseBase || {
@@ -1865,10 +1877,14 @@
     return true;
   }
 
-  /** Il foglio si chiude avendo salvato, o perché l'attività non c'è più: non c'è niente da riprendere. `titles`: quelle aggiunte. */
+  /**
+   * Il foglio si chiude avendo salvato, o perché l'attività non c'è più: non c'è niente da riprendere. `titles`: quelle
+   * aggiunte. Aperto dalla guida, si chiude anche lei: così si vede l'attività nuova, con il suo avviso.
+   */
   function closeSaved(titles = []) {
     draftCtl.done(editingId ? { id: editingId, saved: DR.changes(sheetBefore, lookOfSheet()) } : { titles });
-    closeSheet(els.addSheet);
+    if (guideCtl && guideCtl.host()) closeAllSheets();
+    else closeSheet(els.addSheet);
   }
 
   /* ---------- «Invia» (P-015, passo 15.3; js/send.js, js/ui-send.js) ---------- */
@@ -4496,6 +4512,7 @@
     showPart,
     closeAllSheets,
     openAssistant: part => assistantCtl.openSheet(part),
+    openGuide: () => guideCtl.open(),
     openTour: () => avatarCtl.openTour(),
     openRemote: openRemoteSheet,
     openClaude: () => claudeCtl.open(),
@@ -4597,7 +4614,7 @@
     },
     focusHeading: () => els.addHeading.focus({ preventScroll: true }),
     many: manyCtl,
-    showToast,
+    showToast: (text, options) => showToast(text, { host: guideCtl.host(), ...options }), // sopra la guida, se si è partiti da lì
     locks: navigator.locks
   });
 
@@ -4734,7 +4751,7 @@
 
   // Scorrimento sulle card da fare (P-005, passo 5.2; P-014, passo 14.1): verso destra come la spunta, verso sinistra a
   // domani e, fino in fondo, come «Elimina».
-  SwipeUI.init({
+  const swipeCtl = SwipeUI.init({
     root: els.main,
     canSwipe: id => {
       const task = state.tasks.find(t => t.id === id);
@@ -4753,6 +4770,129 @@
     onLater,
     onDelete: (id, slideX) => onDelete(id, { slideX }),
     vibrate
+  });
+
+  /* La guida «Che cosa sa fare Aura» (P-017, passo 17.1): dove porta «Mostrami» di ogni voce (js/guide.js). Ogni funzione dà
+     il posto di adesso, come lo vuole js/ui-guide.js, oppure null se lì non c'è niente da mostrare. */
+
+  /** Un punto di una scheda. Vale se, aprendola, si vede: a nasconderlo può essere solo la scheda chiusa. */
+  function inTab(tab, find, more = {}) {
+    const el = find();
+    const hidden = el && el.closest('[hidden]');
+    if (!el || (hidden && hidden !== TABS[tab].section)) return null;
+    return { enter: () => showTab(tab, { animate: false }), target: find, ...more };
+  }
+
+  /**
+   * Un punto di Focus o dell'Agenda che dipende dalla lista scelta: se con lei non c'è, si guarda in «Tutte». Se non c'è
+   * neanche lì, lo dice l'avviso (js/ui-guide.js).
+   */
+  function inAnyList(tab, find, more) {
+    const place = inTab(tab, find, more);
+    if (place || !shownList() || !state.tasks.some(task => !task.done)) return place;
+    const enter = () => {
+      setPrefs({ onlyList: null });
+      render();
+      showTab(tab, { animate: false });
+    };
+    return { enter, target: find, ...more };
+  }
+
+  /** Una riga delle Impostazioni, che stanno sotto la guida. */
+  const inSettings = target => ({
+    host: byId('settings-sheet'),
+    enter: () => { if (!byId('settings-sheet').open) settingsCtl.open(); },
+    target: () => target
+  });
+
+  /** Un foglio, che si apre sopra la guida; `target`, se c'è, è quello da segnare lì dentro. */
+  const sheetOf = (open, target) => () => ({ open, target });
+  const newTask = target => sheetOf(() => openAddSheet(), target);
+
+  const inSections = selector => els.sections.querySelector(selector);
+
+  /** La prima attività di Focus: con il dito fa vedere il gesto (`side`), con il mouse segna il pulsante (`selector`). */
+  const onCard = (side, selector) => inAnyList('focus', () => inSections(finePointer.matches ? selector : '.task'), {
+    focus: () => inSections(finePointer.matches && side === 'done' ? '.check__input' : finePointer.matches ? selector : '.task__edit'),
+    show: finePointer.matches ? null : () => later(M.ms('move'), () => { if (inSections('.task')) swipeCtl.show(inSections('.task'), side); })
+  });
+
+  /** La lista da spuntare che si sta guardando, o la prima che c'è. */
+  const tickList = () => (LS.isTick(shownList()) ? shownList() : state.lists.find(LS.isTick));
+
+  const guidePlaces = {
+    many: newTask(() => byId('many-open')),
+    note: newTask(() => els.noteOpen),
+    steps: newTask(() => stepsFold.button),
+    suggest: () => inTab('focus', () => byId('suggest-button')),
+    chat: () => inTab('focus', () => byId('aura-avatar')),
+    done: () => onCard('done', '.check__box'),
+    later: () => onCard('later', '.task__later'),
+    card: () => inAnyList('focus', () => inSections('.task'), { focus: () => inSections('.task__edit') }),
+    catchup: () => inAnyList('focus', () => inSections('.catchup-btn')),
+    // Sul computer sta in «La tua giornata», accanto all'elenco
+    organize: () => inAnyList('focus', () => (computerCtl.isWide() ? byId('day-side').querySelector('.organize-btn') : inSections('.organize-btn'))),
+    music: () => inSettings(byId('setting-music')),
+    calendar: () => inTab('agenda', () => byId('cal').hidden ? byId('wk') : byId('cal')),
+    plan: () => inAnyList('agenda', () => byId('agenda-plan')),
+    day: () => inAnyList('agenda', () => byId('agenda-send').firstElementChild),
+    week: () => inTab('agenda', () => byId('view-week')),
+    reminders: sheetOf(() => openRemoteSheet()),
+    morning: sheetOf(() => openRemoteSheet('morning')),
+    siri: sheetOf(() => openRemoteSheet('siri')),
+    share: sheetOf(() => openRemoteSheet('siri'), () => byId(byId('siri-details').hidden ? 'siri-share' : 'siri-share-steps')),
+    lists: sheetOf(() => listsCtl.open()),
+    // Senza una lista da spuntare, il foglio di una lista nuova: i nomi pronti ci sono già, e «Spesa» accende «Da spuntare»
+    shopping: () => {
+      const list = tickList();
+      if (list) return { enter: () => showFocus(list.id), target: () => byId('tick-form') };
+      return LS.canAdd(state.lists) ? { open: () => listsCtl.openList(null), target: () => byId('list-tick').closest('.switch-row') } : null;
+    },
+    usual: () => {
+      const list = tickList();
+      return list && US.of(state.items, list.id, Date.now()).length ? { enter: () => showFocus(list.id), target: () => byId('usual') } : null;
+    },
+    assistant: sheetOf(() => assistantCtl.openSheet()),
+    claude: sheetOf(() => claudeCtl.open()),
+    stats: () => ({ enter: () => showTab('motivation', { animate: false }), target: () => els.rewards }),
+    challenges: () => inTab('motivation', () => byId('challenges')),
+    goal: () => inTab('motivation', () => byId('goal-button')),
+    // La card si disegna solo aprendo la scheda (js/ui-habits.js): prima si guarda se c'è almeno un'abitudine
+    habits: () => (HB.list(state.tasks, state.stats, utils.todayISO()).length
+      ? { enter: () => showTab('motivation', { animate: false }), target: () => byId('habits') } : null),
+    weeks: () => inTab('motivation', () => byId('sky-recap')),
+    shop: () => inTab('motivation', () => byId('shop')),
+    prizes: () => inTab('motivation', () => byId('prizes')),
+    history: () => inTab('motivation', () => els.history),
+    search: () => ({ enter: () => {}, target: () => byId('search-button') }), // la lente c'è in tutte le schede
+    backup: sheetOf(openBackupSheet),
+    privacy: sheetOf(() => settingsCtl.openPrivacy()),
+    account: sheetOf(() => accountCtl.open()),
+    theme: () => inSettings(document.querySelector('.settings--theme')),
+    computer: () => (computerCtl.isWide() ? { open: () => computerCtl.open() } : null), // sul telefono non c'è niente da installare
+    keys: sheetOf(() => computerCtl.openKeys())
+  };
+
+  guideCtl = GuideUI.init({
+    here: () => {
+      const server = R.availability() === 'ok';
+      const mouse = finePointer.matches;
+      return {
+        server, mouse,
+        voice: server && assistantCtl.voiceCanRecord(),
+        wide: computerCtl.isWide(),
+        browser: !mouse && !computerCtl.installInfo().standalone
+      };
+    },
+    place: go => guidePlaces[go](),
+    attempt: openExample,
+    hasScreenKeyboard: () => !finePointer.matches,
+    showToast,
+    openSheet,
+    closeSheet,
+    closeAllSheets,
+    setupSheet,
+    setAutofocus
   });
 
   syncTabs(); // Focus, oppure l'ultima scheda se Aura è stata usata negli ultimi 30 minuti

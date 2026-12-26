@@ -323,6 +323,36 @@ class AppFiles(FakeApp):
         self.assertEqual(runner.check_app_files(), "APP_FILES non trovato in sw.js")
 
 
+class Guide(FakeApp):
+    """La guida «Che cosa sa fare Aura» nomina solo quello che nell'app c'è (P-017, passo 17.1)."""
+
+    PAGE = '<symbol id="i-plus"></symbol><button>Più di una</button><!-- <button>Vecchio</button> -->'
+    APP = "  const guidePlaces = {\n    many: () => open(),\n    // un commento\n    card: () => ({\n      enter: () => {}\n    })\n  };\n  const x = 'Un\\'ora prima';"
+
+    def check(self, text: str = "Con «Più di una» e «Un\\'ora prima».", go: str = "many", icon: str = "plus", app: str = APP) -> str | None:
+        self.write("index.html", self.PAGE)
+        self.write("js/app.js", app)
+        self.write("js/ui-guide.js", "const x = 'Solo qui';")
+        self.write("js/guide.js", f"/* «Commento» */\n// «Altro commento»\nconst T = [{{ icon: '{icon}', text: '{text}', go: '{go}' }}, {{ go: 'card' }}];")
+        return runner.check_guide()
+
+    def test_accetta_i_nomi_che_ci_sono(self) -> None:
+        self.assertIsNone(self.check())
+        self.assertIsNone(self.check("Di' «latte e pane», poi «Condividi» in Safari."))  # una frase, e un pulsante che non è di Aura
+
+    def test_ferma_un_pulsante_che_non_c_e_piu(self) -> None:
+        for name in ("Vecchio", "Più di", "Solo qui"):  # nei commenti, solo un pezzo, nella guida stessa
+            self.assertIn(f"«{name}»", self.check(f"Tocca «{name}»."))
+
+    def test_ferma_un_posto_che_manca_o_che_nessuno_usa(self) -> None:
+        self.assertIn("go: 'nota'", self.check(go="nota"))
+        self.assertIn("many: è tra i guidePlaces", self.check(go="card"))
+        self.assertIn("go: 'many'", self.check(app="  const x = 'Un\\'ora prima';"))
+
+    def test_ferma_un_argomento_senza_icona(self) -> None:
+        self.assertIn("icon: 'stella'", self.check(icon="stella"))
+
+
 class RealApp(unittest.TestCase):
     """I file veri del repository passano i controlli."""
 
@@ -343,6 +373,9 @@ class RealApp(unittest.TestCase):
 
     def test_i_file_per_aprirsi_senza_rete_ci_sono_tutti(self) -> None:
         self.assertIsNone(runner.check_app_files())
+
+    def test_la_guida_nomina_solo_quello_che_c_e(self) -> None:
+        self.assertIsNone(runner.check_guide())
 
 
 if __name__ == "__main__":

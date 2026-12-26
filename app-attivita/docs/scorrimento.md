@@ -34,6 +34,9 @@ Regole pure in `js/swipe.js` (`Aura.swipe`), con i test in `tests/swipe.test.js`
 - **Verso sinistra**, «Domani»: l'attività passa al giorno scritto, e la card va dove adesso si trova ([rimandare.md](rimandare.md)).
 - **Verso sinistra fino in fondo**, come «Elimina» nel foglio: la card continua verso sinistra e sfuma, le altre salgono al suo posto, «Attività eliminata» con «Annulla», che la rimette dov'era.
 
+## Il gesto mostrato dalla guida
+Nella guida ([guida.md](guida.md)), «Mostrami» di «Completarla» e di «Rimandarla a domani» fa vedere il gesto sulla prima card di Focus (P-017, passo 17.1): la card scorre da sola, verso destra per il 45% della sua larghezza o verso sinistra quanto basta per leggere il giorno, aspetta un momento e torna al suo posto, in poco meno di due secondi. **All'attività non succede niente.** Se intanto si appoggia un dito, comanda lui. Con «Riduci movimento» la card resta ferma, e con il mouse al posto del gesto si segna il pulsante.
+
 ## Accessibilità e movimento
 - Lo sfondo è solo per gli occhi (`aria-hidden`): la tastiera e il lettore di schermo usano la spunta e il foglio dell'attività.
 - Contrasto del testo «Fatto», «Domani» ed «Elimina» di almeno 4,5 a 1, sul colore tenue e su quello pieno, nei due temi: nel tema chiaro testo bianco sul pieno, nel tema scuro testo scuro (`--on-swipe`).
@@ -43,6 +46,7 @@ Regole pure in `js/swipe.js` (`Aura.swipe`), con i test in `tests/swipe.test.js`
 ## Codice
 - `js/swipe.js`: `accepts` (dito o penna), `atEdge` (bordi), `lock` (direzione), `offset` (dove sta la card), `side`, `atEnd` (in fondo a sinistra), `laterFrom` (da dove vale «Domani»), `stage` (che cosa succede lasciando), `velocity`, `decide` (al rilascio) e `track`, un gesto intero passo per passo, con `rest()` per il dito che si ferma. Le misure sono in `LIMITS`. Niente DOM.
 - `js/ui-swipe.js`: un solo ascoltatore per tipo di evento (`pointerdown`, `pointermove`, `pointerup`, `pointercancel`, e il clic in cattura) su `#main`, per tutte le liste, che si ridisegnano a ogni cambio. Se la lista si ridisegna sotto il dito (un minuto nuovo, un'altra scheda del browser), il gesto finisce senza fare niente. Un dito fermo non manda più eventi: dopo 100 ms ci pensa un timer (`waitForRest`), e in fondo compare «Elimina». Quanto è lunga la scritta del giorno si misura una volta, quando compare.
+- `show(card, lato)` di `js/ui-swipe.js`: il gesto mostrato dalla guida, con lo stesso sfondo dietro la card e senza passare da `decide`.
 - `js/motion.js`: l'opzione `slideX` di `play()`, perché il fantasma della card eliminata continui il gesto (con `ease-out`); senza, l'eliminazione con il cestino o dal foglio scivola di 28 px a destra come prima.
 - `js/app.js`: `onDelete(id, slideX)` e `onLater(id, slideX)` restituiscono se hanno fatto qualcosa; avvio di `Aura.swipeUI`. Il calendario dell'Agenda, che già si scorre di lato, e il carosello della musica stanno fuori dalle card: nessun conflitto.
 - Niente dati nuovi: lo schema resta alla versione 7, il backup è uguale, al server non va niente.

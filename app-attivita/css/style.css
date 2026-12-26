@@ -447,6 +447,7 @@ button {
 }
 
 :focus-visible { outline: 2px solid var(--accent-text); outline-offset: 2px; }
+.hero :focus-visible { outline-color: var(--hero-text); } /* sul viola dell'intestazione l'accento non si vede */
 [tabindex="-1"]:focus { outline: none; }
 /* Un riquadro che scorre (il testo della Privacy): il contorno sta dentro, perché il foglio taglia quello che sporge */
 .sheet__body[tabindex="0"]:focus-visible { outline-offset: -2px; }
@@ -1658,7 +1659,8 @@ button {
   .task:hover .task__later,
   .task:hover .task__delete,
   .task .task__delete:focus-visible { opacity: 1; }
-  .task__later:focus-visible { opacity: 1; }
+  .task__later:focus-visible,
+  .task__later.is-shown { opacity: 1; }
   .task:hover .task__later-pill { pointer-events: auto; }
   .task:has(:focus-visible) .task__delete { opacity: 1; } /* da sola: un browser che non conosce :has() scarterebbe anche le altre */
   .task:has(:focus-visible) .task__later { opacity: 1; }
@@ -3969,6 +3971,66 @@ button.setting:not(:disabled):active { background: var(--hover); }
 .search__none-title { margin: 0; font-size: calc(17 * var(--px)); font-weight: 750; overflow-wrap: anywhere; text-wrap: balance; }
 .search__none-hint { margin: 6px auto 0; color: var(--text-2); font-size: calc(15 * var(--px)); text-wrap: pretty; }
 
+/* Foglio «Che cosa sa fare Aura» (P-017, passo 17.1; js/ui-guide.js; docs/guida.md): il campo in cima è quello di «Cerca», gli
+   argomenti sono righe che si aprono, con il nome e, sotto, che cosa c'è dentro */
+.guide-topic { margin: 0; font: inherit; }
+.guide-topics { margin-bottom: 0; }
+.guide-topics .fold__button { gap: 12px; padding-block: 10px; }
+.guide-topics .fold__text { flex-flow: column nowrap; align-items: flex-start; gap: 1px; }
+.guide-list { margin: 0; padding: 0; list-style: none; }
+.guide-topics .guide-list { padding: 0 14px; border-top: 1px solid var(--border); }
+.guide-list--found { border: 1.5px solid var(--field-border); border-radius: 14px; background: var(--field-bg); padding: 0 14px; }
+.guide-entry { padding: 14px 0 16px; }
+.guide-entry + .guide-entry { border-top: 1px solid var(--border); }
+.guide-entry__topic { margin-bottom: 2px; color: var(--accent-text); font-size: calc(13.5 * var(--px)); font-weight: 650; }
+.guide-entry__title { margin: 0; font-size: calc(16 * var(--px)); font-weight: 700; line-height: 1.35; overflow-wrap: anywhere; text-wrap: pretty; }
+.guide-entry__text { margin-top: 4px; color: var(--text-2); font-size: calc(15 * var(--px)); line-height: 1.45; text-wrap: pretty; }
+.guide-entry__when { margin-top: 8px; color: var(--text-2); font-size: calc(14 * var(--px)); line-height: 1.4; text-wrap: pretty; }
+/* L'esempio è lui il pulsante: la frase, come la si direbbe, e «Prova» */
+.guide-entry__say {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 2px 14px;
+  width: 100%;
+  min-height: var(--tap);
+  margin: 10px 0 0;
+  padding: 10px 14px;
+  border: 1px solid transparent;
+  border-radius: 12px;
+  background: var(--accent-soft);
+  color: var(--text);
+  font-size: calc(15 * var(--px));
+  line-height: 1.4;
+  text-align: left;
+  transition: background-color var(--dur-color) var(--ease-out), transform var(--dur-tap) var(--ease-out);
+}
+.guide-entry__say:active { transform: scale(.98); }
+.guide-entry__words { flex: 1 1 calc(150 * var(--px)); min-width: 0; overflow-wrap: anywhere; text-wrap: pretty; }
+.guide-entry__try { color: var(--accent-text); font-weight: 700; }
+.guide-entry__show { margin-top: 10px; }
+.guide-entry__say:focus-visible { outline: 2px solid var(--accent-text); outline-offset: 2px; }
+@media (hover: hover) {
+  .guide-entry__say:hover { filter: brightness(.97); }
+}
+/* Quello che «Mostrami» sta mostrando: un bordo intorno per un momento (MARK_MS in js/ui-guide.js, che lo fa anche sfumare) */
+.is-shown,
+.is-shown:focus { outline: 3px solid var(--accent-text); outline-offset: 3px; }
+:where(.is-shown) { border-radius: 14px; } /* chi ha già i suoi angoli li tiene */
+.hero .is-shown { outline-color: var(--hero-text); }
+.hero .icon-btn.is-shown { outline-offset: 1px; } /* sotto, a 4 px, c'è la pillola della serie: lo coprirebbe */
+/* A cavallo dell'intestazione, una fascia del colore della superficie stacca il bordo dal viola */
+.suggest-cta.is-shown,
+.avatar-btn.is-shown,
+.cal.is-shown { outline-offset: 2px; box-shadow: 0 0 0 7px var(--surface); }
+/* Dentro: overflow: hidden, o il bordo dello schermo, lo taglierebbe */
+.fold__button.is-shown,
+.usual.is-shown { outline-offset: -3px; }
+.task.is-shown .task__edit:focus-visible::after { outline: none; } /* con la tastiera: un bordo alla volta */
+.task__later.is-shown { outline: none; } /* sulla pillola: il pulsante comincia prima, con la sfumatura */
+.task__later.is-shown .task__later-pill { outline: 3px solid var(--accent-text); outline-offset: 2px; }
+
 /* Foglio «Organizza la giornata» (P-008, passo 8.1): il giorno, «la tua giornata» con i due orari, poi il piano in
    ordine d'ora come «Con orario» (l'ora a sinistra). Le attività hanno la spunta, quadrata per non sembrare il «Fatto»
    delle card; gli impegni sono in grigio, tratteggiati come gli spazi liberi, e senza spunta. */
@@ -5457,6 +5519,7 @@ button.setting:not(:disabled):active { background: var(--hover); }
   .sheet[open] { animation-name: dialog-in; }
   .sheet.is-closing { animation-name: dialog-out; }
   .sheet.search-sheet { height: min(640px, calc(100vh - 48px)); }
+  .sheet.guide-sheet,
   .sheet.weeks-sheet { height: min(760px, calc(100vh - 48px)); }
   .sheet.many-sheet { height: min(760px, calc(100vh - 48px)); }
   .sheet__footer { padding-bottom: 18px; }
