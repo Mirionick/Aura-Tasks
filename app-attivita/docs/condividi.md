@@ -66,7 +66,7 @@ Nel foglio «Promemoria e Siri», sotto «Come creare il Comando Rapido», c'è 
 - **Le scorciatoie dell'icona** (`shortcuts` nel manifest), con il tasto destro sul computer o tenendo premuta l'icona su Android: «Nuova attività» (`./?add=`), «Cerca» (`./?open=search`) e «Agenda» (`./?open=agenda`). Su iPhone non esistono. Le tre icone, 192 × 192, sono in `icons/shortcut-*.png`.
 - «Aura sul computer», nelle Impostazioni, lo dice in una riga ([computer.md](computer.md)).
 - Chi ha già installato Aura vede queste novità quando il browser rilegge il manifest, di solito entro un giorno.
-- **I parametri** (`add`, `task`, `open`, `title`, `text`, `url`) li legge `openFromLink()` all'avvio e li toglie subito dall'indirizzo: ricaricando, il foglio non si riapre.
+- **I parametri** (`add`, `task`, `open`, `title`, `text`, `url`) li legge `takeLink()` all'avvio e li toglie subito dall'indirizzo: ricaricando, non si legge due volte. Il foglio aperto da un link, se si stava ancora guardando, torna com'era ([bozze.md](bozze.md)).
 
 ## Che cosa passa dalla rete
 Con `share_target` e con `?add=` il testo arriva **nell'indirizzo** della pagina. Fino alla versione 51 il Service Worker chiedeva al sito proprio quell'indirizzo, e ne teneva una copia per ogni testo.
@@ -93,7 +93,7 @@ Con `share_target` e con `?add=` il testo arriva **nell'indirizzo** della pagina
 - `js/phrase.js`: `TEXTS` (le tre frasi di «non ci sta tutto»), `hasLink(text)`, `parse(text, now, { note, today, chosen, lists })` (`now` è quando la frase è stata detta, `today` il giorno di adesso da cui comincia una ripetizione, `chosen` il giorno già scelto nel foglio, `lists` le liste che ci sono), `share({ title, text, url }, now, { lists })` ed `example(n, lists)`, l'esempio nel campo vuoto (P-011, passo 11.1; con una lista, P-013, passo 13.3). `parse` e `share` danno i campi di `Aura.nlp.parseTaskText()` con `note` (tutta la nota), `added` (la parte arrivata), `links` (quanti link ci sono entrati) e `left` (che cosa non ci sta); `parse` anche `whole`, vero se nella nota c'è tutta la frase; `share` dà `{ phrase }` quando il testo è una frase. Niente DOM, niente rete.
 - `js/note.js`: `tidy` (la pulizia, senza il limite dei 1000 caratteri), `addresses` (gli indirizzi web di un testo, con il posto dove stanno), `distinct`; `links()` è fatta con loro. `cut` ora è pubblica.
 - `js/ui-note.js`: `write(text, left)`, `text()` e `left()` del campo del foglio.
-- `js/app.js`: `openShared()`; `openAddSheet()` riceve anche quello che è stato condiviso; `applyPhrase()` con `withSaid()` e `noteBase()`; `phraseSummary()`; `openFromLink()` con tutti i parametri; `showNextInboxItem()` tiene nel foglio le frasi con un link.
+- `js/app.js`: `openShared()`; `openAddSheet()` riceve anche quello che è stato condiviso; `applyPhrase()` con `withSaid()` e `noteBase()`; `phraseSummary()`; `takeLink()` e `openLink()` con tutti i parametri; `showNextInboxItem()` tiene nel foglio le frasi con un link.
 - `sw.js`: `siteRequest()`; `js/phrase.js` e le tre icone tra i file offline. `manifest.webmanifest`: `share_target` e `shortcuts`.
 - `index.html`: l'icona `i-share`, `#inbox-note-icon`, la seconda guida di Siri, i testi sulla privacy, la riga in «Aura sul computer».
 - `.github/scripts/run-frontend-tests.py`: `check_privacy_shared()` e `check_app_files()` (i file per aprirsi senza rete ci sono tutti, esistono e nessuno è ripetuto).

@@ -47,7 +47,7 @@
   /** Il foglio finto e quello che app.js farebbe: `page.added` sono gli elenchi salvati, `page.toasts` gli avvisi. */
   function start({ lists = [CASA, LAVORO], tasks = [] } = {}) {
     const root = el('div');
-    const page = { root, lists, tasks, added: [], toasts: [], back: 0, note: '', closed: 0 };
+    const page = { root, lists, tasks, added: [], toasts: [], back: 0, note: '', closed: 0, changes: 0 };
     const openText = el('span');
     openText.id = 'many-open-text';
     const sheet = el('dialog', 'sheet');
@@ -79,6 +79,7 @@
       getLists: () => page.lists,
       add: (tasks, text) => page.added.push({ tasks, text }),
       alertNote: () => page.note,
+      onChange: () => { page.changes++; },
       showToast: (text, options) => page.toasts.push({ text, ...options }),
       openSheet: node => node.showModal(),
       closeSheet: () => { page.closed++; }, // chiude sfumando: finché non è finito il foglio è ancora aperto
@@ -425,5 +426,46 @@
     assertEqual([page.text.value, page.button()], ['uno\ndue', 'Aggiungi 2 attività']);
     page.submit();
     assertEqual(page.added.length, 2);
+  });
+
+  /* ---------- Tenerlo anche se il telefono chiude Aura (P-015, passo 15.1) ---------- */
+
+  manyTest('l\'elenco a metà si può mettere da parte e riprendere, con il giorno e la lista', page => {
+    assertEqual(page.ui.read(), null);
+    page.ui.open({ seed: 'dentista' });
+    assertEqual(page.ui.read(), { text: 'dentista\n', day: '', list: null, open: true }, 'a foglio aperto anche quello preso da «Nuova attività»');
+    page.close();
+    assertEqual(page.ui.read(), null, 'mai toccato: non resta');
+    page.ui.open();
+    page.write('uno\ndue');
+    page.today.click();
+    page.list('Casa').click();
+    page.close();
+    const kept = page.ui.read();
+    assertEqual(kept, { text: 'uno\ndue', day: utils.todayISO(), list: CASA.id, open: false });
+    page.ui.open();
+    page.submit();
+    assertEqual(page.ui.read(), null, 'aggiunto');
+    page.close();
+    page.ui.load(kept);
+    assertEqual([page.open.textContent, page.ui.read()], ['Riprendi l\'elenco', kept]);
+    page.ui.open();
+    assertEqual([page.text.value, page.pressed('many-days'), page.pressed('many-lists'), page.button()], ['uno\ndue', ['today'], ['Casa'], 'Aggiungi 2 attività']);
+  });
+
+  manyTest('dice quando cambia qualcosa: aprendo, scrivendo, scegliendo, togliendo, chiudendo', page => {
+    const changed = work => {
+      const before = page.changes;
+      work();
+      return page.changes > before;
+    };
+    assert(changed(() => page.ui.open()), 'aperto');
+    assert(changed(() => page.write('uno\ndue')), 'scritto');
+    assert(changed(() => page.tomorrow.click()), 'un giorno');
+    assert(changed(() => page.list('Casa').click()), 'una lista');
+    assert(changed(() => page.remover(0).click()), 'una riga tolta');
+    assert(changed(() => page.toasts[0].onAction()), 'e rimessa');
+    assert(changed(() => page.close()), 'chiuso');
+    assert(changed(() => page.ui.keep('uno')), 'tornato dopo «Annulla»');
   });
 })();

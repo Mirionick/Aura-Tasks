@@ -26,7 +26,8 @@
    * - settle(): prima di salvare, quello che aspettava;
    * - lift() e back(said): prima e dopo che la frase riscriva i campi. Tra le due i campi sono come senza il ricordo;
    *   `said` ({ duration, energy, list }) sono quelli che dice la frase, e valgono loro;
-   * - without(field): com'è un campo senza il ricordo, che vale solo per quel titolo (come lo dà la sua read()).
+   * - without(field): com'è un campo senza il ricordo, che vale solo per quel titolo (come lo dà la sua read());
+   * - picked(): { own, said }, i campi scelti a mano e quelli detti dalla frase ({ duration, energy, list }, a true).
    */
   function create(els, ctx) {
     let active = false;
@@ -198,7 +199,7 @@
 
     const without = field => (field in given ? under[field] : ctx.fields[field].read());
 
-    return { reset, own: setOwn, typed, look: () => update(false), settle: () => { if (timer) update(false); }, lift, back, without };
+    return { reset, own: setOwn, typed, look: () => update(false), settle: () => { if (timer) update(false); }, lift, back, without, picked: () => ({ own: { ...own }, said: { ...said } }) };
   }
 
   Aura.recallUI = { create, WAIT };

@@ -246,6 +246,19 @@
     assertEqual(seen, ['Spesa al mercato', 'Spesa online', 'Spedire il pacco', 'Spedire il pacco', 'Spesa online', 'Spesa al mercato', 'campo']);
   });
 
+  withSheet('dice che cosa si è scelto a mano e che cosa ha detto la frase', () => [mercato()], sheet => {
+    const picked = () => Object.values(sheet.ui.picked()).map(part => Object.keys(part).filter(field => part[field]));
+    assertEqual(picked(), [[], []]);
+    sheet.ui.own('energy');
+    sheet.ui.lift();
+    sheet.ui.back({ duration: true, energy: false, list: false });
+    assertEqual(picked(), [['energy'], ['duration']], 'prima quelli scelti a mano');
+    sheet.ui.picked().own.list = true;
+    assertEqual(picked()[0], ['energy'], 'è una copia');
+    sheet.ui.reset(true);
+    assertEqual(picked(), [[], []], 'a ogni foglio si ricomincia');
+  });
+
   /* ---------- La nota e i passi ---------- */
 
   withSheet('la nota e i passi di allora si aggiungono con un tocco, da fare', () => [valigia()], sheet => {

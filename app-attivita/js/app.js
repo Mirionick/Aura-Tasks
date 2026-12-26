@@ -20,11 +20,11 @@
 (function (Aura) {
   'use strict';
 
-  const { utils, repeat: RP, steps: ST, note: NT, lists: LS, tasks: T, nlp, phrase: PH, recall: RC, many: MN, points: P, focus: F, motivation: Mo, rewards: RW, shop: SH, challenges: C, agenda: A, later: Later, storage, sync: S, theme,
+  const { utils, repeat: RP, steps: ST, note: NT, lists: LS, tasks: T, nlp, phrase: PH, recall: RC, many: MN, draft: DR, points: P, focus: F, motivation: Mo, rewards: RW, shop: SH, challenges: C, agenda: A, later: Later, storage, sync: S, theme,
     reminders: RM, morning: MO, remote: R, motion: M, settings: Settings, focusUI: FocusUI, assistantUI: AssistantUI, avatarUI: AvatarUI, settingsUI: SettingsUI,
     agendaUI: AgendaUI, motivationUI: MotivationUI, habitsUI: HabitsUI, weeksUI: WeeksUI, historyUI: HistoryUI, listsUI: ListsUI, listFilterUI: ListFilterUI, rewardsUI: RewardsUI, challengesUI: ChallengesUI, shopUI: ShopUI,
     musicUI: MusicUI, swipeUI: SwipeUI, soundUI: SoundUI, claudeUI: ClaudeUI, accountUI: AccountUI, syncUI: SyncUI,
-    computerUI: ComputerUI, organizeUI: OrganizeUI, catchUpUI: CatchUpUI, stepsUI: StepsUI, foldsUI: FoldsUI, noteUI: NoteUI, recallUI: RecallUI, manyUI: ManyUI, searchUI: SearchUI, update: U } = Aura;
+    computerUI: ComputerUI, organizeUI: OrganizeUI, catchUpUI: CatchUpUI, stepsUI: StepsUI, foldsUI: FoldsUI, noteUI: NoteUI, recallUI: RecallUI, manyUI: ManyUI, draftUI: DraftUI, searchUI: SearchUI, update: U } = Aura;
 
   const byId = id => document.getElementById(id);
   const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
@@ -143,6 +143,10 @@
     alertsHint: byId('alerts-hint'),
     leadChips: byId('lead-chips'),
     leadOther: byId('lead-other'),
+    draftRow: byId('draft-row'),
+    draftResume: byId('draft-resume'),
+    draftText: byId('draft-text'),
+    draftDrop: byId('draft-drop'),
     inboxNote: byId('inbox-note'),
     inboxNoteText: byId('inbox-note-text'),
     inboxNoteIcon: byId('inbox-note-icon'),
@@ -236,6 +240,7 @@
   let stepsCtl = null; // il foglio «Passi» (js/ui-steps.js, P-009 passo 9.2), pronto all'avvio
   let searchCtl = null; // la lente e il foglio «Cerca» (js/ui-search.js, P-010 passo 10.2), pronti all'avvio
   let manyCtl = null; // il foglio «Più attività» (js/ui-many.js, P-014 passo 14.4), pronto all'avvio
+  let draftCtl = null; // quello che si stava scrivendo, da riprendere (js/ui-draft.js, P-015 passo 15.1), pronto all'avvio
   let stepsToastId = null; // l'attività dell'avviso «Tutti i passi fatti», mentre si vede (vedi syncSteps)
   let motivationCtl = null; // livello, «La tua settimana» e «I tuoi numeri» (js/ui-motivation.js), pronti all'avvio
   let habitsCtl = null;     // «Le tue abitudini», la card in Motivazione (js/ui-habits.js, P-011 passo 11.5), pronta all'avvio
@@ -1548,7 +1553,7 @@
     focusAfterEdit = null;
     els.form.reset();
     setErrors({});
-    els.inboxNote.hidden = true;
+    showSource('');
     els.editNote.hidden = true;
     els.editActions.hidden = !editing;
     els.phraseField.hidden = editing;
@@ -1583,6 +1588,13 @@
     manyCtl.reset();
   }
 
+  /** La riga in cima al foglio, che dice da dove viene quello che c'è già scritto; '' la toglie, anche dalla descrizione del foglio. */
+  function showSource(text, icon) {
+    els.inboxNoteText.textContent = text;
+    if (icon) els.inboxNoteIcon.setAttribute('href', icon);
+    els.inboxNote.hidden = !text;
+  }
+
   /**
    * Apre il foglio vuoto, oppure già compilato da una frase (dal link ?add= o dalla casella di Siri).
    * `note` è la riga sopra la frase, per esempio "Da Siri · 1 di 2". `preset` ({ date, time }) scrive già giorno e ora:
@@ -1602,9 +1614,7 @@
       phraseAt = saidAt;
       els.dateInput.min = utils.todayISO(saidAt); // «domani», detto l'altro ieri, è ieri
     }
-    els.inboxNoteText.textContent = note || '';
-    els.inboxNote.hidden = !note;
-    els.inboxNoteIcon.setAttribute('href', shared ? '#i-share' : '#i-mic');
+    if (note) showSource(note, shared ? '#i-share' : '#i-mic');
     if (preset) {
       els.dateInput.value = preset.date || '';
       els.timeInput.value = preset.time || '';
@@ -1629,6 +1639,7 @@
     openSheet(els.addSheet);
     noteField.fit(); // l'altezza della nota si misura con il foglio aperto
     showPart(els.addSheet, null);
+    draftCtl.opened({ propose: !phrase && !shared }); // vuoto: la riga dice quello che si stava scrivendo l'ultima volta
   }
 
   /**
@@ -1689,6 +1700,132 @@
     openSheet(els.addSheet);
     noteField.fit(); // l'altezza della nota si misura con il foglio aperto
     showPart(els.addSheet, onSteps ? els.stepsFold : null);
+    sheetBefore = lookOfSheet();
+    draftCtl.opened({ task });
+  }
+
+  /* ---------- Quello che si stava scrivendo (P-015, passo 15.1; js/draft.js, js/ui-draft.js) ---------- */
+
+  let sheetBefore = null; // «Modifica attività» com'era all'apertura: si riprende solo quello che è cambiato
+
+  /** Il foglio com'è scritto adesso. */
+  function lookOfSheet() {
+    return {
+      fields: readFields(),
+      note: { text: noteField.text(), left: noteField.left() },
+      steps: stepsEditor.read(),
+      list: listsCtl.picker.current()
+    };
+  }
+
+  /** Quello che c'è nel foglio, da riprendere se si chiude senza salvare (Aura.draft.clean); null se niente da tenere. */
+  function readDraft(at) {
+    const look = lookOfSheet();
+    if (editingId) {
+      const task = state.tasks.find(t => t.id === editingId);
+      return task ? DR.clean({ id: task.id, done: task.done, at, fromTime: dayFromTime, ...DR.changes(sheetBefore, look) }) : null;
+    }
+    // Se la frase vale ancora si tengono i campi di prima di lei, e riprendendola si rilegge; quello che Aura si ricorda
+    // dell'ultima volta non si tiene: torna con il titolo
+    const { fields, note, list } = phraseBase || {
+      ...look,
+      fields: { ...look.fields, duration: recall.without('duration'), energy: recall.without('energy') },
+      list: recall.without('list')
+    };
+    return DR.clean({
+      at, fields, note, list,
+      name: els.title.value,
+      steps: look.steps,
+      picked: recall.picked(),
+      fromTime: dayFromTime,
+      phrase: els.phraseField.hidden ? null : { text: els.phrase.value, at: phraseAt, live: Boolean(phraseBase), title: phraseTitle, note: phraseNote },
+      source: els.inboxNote.hidden ? null : { text: els.inboxNoteText.textContent, icon: els.inboxNoteIcon.getAttribute('href') },
+      item: inboxShowing === ASSISTANT_BUSY ? null : inboxShowing,
+      seed: sharedList
+    });
+  }
+
+  /**
+   * Riscrive una bozza nel foglio, già aperto: una nuova attività com'era, o in «Modifica attività» quello che era cambiato.
+   * `blank`: nel foglio non c'era ancora scritto niente. Il giorno e l'ora con cui si è aperto (uno spazio libero dell'Agenda)
+   * restano, se la bozza non ha un giorno suo.
+   */
+  function writeDraft(draft, { blank = false } = {}) {
+    const { date, time } = readFields();
+    if (!draft.id) resetAddSheet(false);
+    const fields = { ...readFields(), ...draft.fields };
+    if (blank && !draft.id && !fields.date) Object.assign(fields, { date, time });
+    if (fields.date && fields.date < els.dateInput.min) els.dateInput.min = fields.date; // scritta ieri, per ieri: si vede com'è
+    writeFields(fields);
+    if (draft.fromTime && els.dateInput.value >= utils.todayISO()) {
+      dayFromTime = true;
+      syncTime();
+    }
+    if (draft.note) noteField.write(draft.note.text, draft.note.left);
+    if (draft.steps) stepsEditor.load(draft.steps, { checks: Boolean(draft.id) });
+    if (draft.list) listsCtl.picker.say(null, DR.listNow(draft.list, state.lists));
+    if (!draft.id) writeDraftPhrase(draft);
+    syncFolds();
+    noteField.fit();
+    showPart(els.addSheet, null);
+  }
+
+  /** La frase di una bozza, e quello che le sta intorno: da dove veniva, che cosa si era scelto a mano, i valori dell'ultima volta. */
+  function writeDraftPhrase({ at, phrase, picked, source, seed }) {
+    sharedList = seed;
+    if (source) showSource(DR.sourceText(source), source.icon);
+    els.phraseField.hidden = !phrase;
+    if (!phrase) { // «Fai di nuovo»
+      recall.reset(false);
+      return;
+    }
+    Object.keys(picked.own).filter(field => picked.own[field]).forEach(recall.own);
+    els.phrase.value = phrase.text;
+    phraseAt = phrase.at || at; // «domani», scritto ieri sera, è oggi
+    if (phrase.live) {
+      applyPhrase();
+    } else {
+      phraseTitle = phrase.title;
+      phraseNote = phrase.note;
+      els.phraseSummary.textContent = phraseSummary(PH.parse(phrase.text, new Date(phraseAt), phraseOptions()));
+      recall.back(picked.said);
+    }
+    phraseAt = phrase.at; // cambiandola si conta da adesso, tranne una detta a Siri
+    recall.look();
+  }
+
+  /** Il fuoco dopo aver ripreso: sul computer si continua a scrivere, sul telefono si vede tutto il foglio (openAddSheet). */
+  function focusDraft({ phrase }) {
+    const field = phrase && phrase.live ? els.phrase : els.title;
+    (finePointer.matches ? field : els.addHeading).focus({ preventScroll: true });
+    if (finePointer.matches) field.setSelectionRange(field.value.length, field.value.length);
+  }
+
+  /**
+   * Riapre il foglio con una bozza (`sheet`) e, con `many`, «Più attività» sopra. `back`: riaprendo Aura, che si era chiusa
+   * mentre si scriveva; il foglio dice perché è lì. false se non si può più: l'attività non c'è, o intanto è stata completata.
+   */
+  function reopenDraft({ sheet, many, back = false }) {
+    const id = sheet && sheet.id;
+    if (id && !DR.latest([sheet], state.tasks.find(t => t.id === id) || {})) return false;
+    const queued = back && sheet && remote.inbox.some(item => item.id === sheet.item); // la frase di Siri è ancora nella casella
+    if (queued) inboxShowing = sheet.item;
+    if (id) openEditSheet(id);
+    else openAddSheet();
+    if (!els.addSheet.open) return false;
+    if (sheet) writeDraft(sheet);
+    draftCtl.opened({ propose: false });
+    if (queued && sheet.source) showSource(sheet.source.text, sheet.source.icon);
+    else if (sheet && back && els.inboxNote.hidden) showSource(DR.TEXTS.back[id ? 'edit' : 'task'], '#i-restore');
+    if (sheet) focusDraft(sheet);
+    if (many) manyCtl.open();
+    return true;
+  }
+
+  /** Il foglio si chiude avendo salvato, o perché l'attività non c'è più: non c'è niente da riprendere. `titles`: quelle aggiunte. */
+  function closeSaved(titles = []) {
+    draftCtl.done(editingId ? { id: editingId, saved: DR.changes(sheetBefore, lookOfSheet()) } : { titles });
+    closeSheet(els.addSheet);
   }
 
   /**
@@ -1705,7 +1842,7 @@
       editedId = id;
       if (!commitFromSheet(result.tasks, result.tasks.find(t => t.id === id))) return;
     }
-    closeSheet(els.addSheet);
+    closeSaved();
     focusCtl.startFocus(id); // dentro il tocco: sblocca anche il suono di fine
   }
 
@@ -1722,13 +1859,13 @@
     const edited = T.updateTask(state.tasks, id, value);
     const skipped = T.skipOccurrence(edited.tasks, id, today);
     if (!skipped.previous) {
-      closeSheet(els.addSheet);
+      closeSaved();
       return;
     }
     editedId = id;
     const saved = commitFromSheet(skipped.tasks, skipped.previous);
     focusAfterEdit = saved ? id : null;
-    closeSheet(els.addSheet);
+    closeSaved();
     if (!saved) return;
     const previousDate = skipped.previous.date;
     const where = nowIn(skipped.previous, state.tasks.find(t => t.id === id), today);
@@ -1757,7 +1894,7 @@
     const next = neighborOf(id);
     if (onDelete(id, { delay: M.ms('exit') })) focusAfterEdit = next || id; // sola: onSheetClosed() non la trova, e va all'inizio
     else if (!state.tasks.some(task => task.id === id)) showToast('Questa attività non c\'è più'); // eliminata in un'altra scheda
-    closeSheet(els.addSheet);
+    closeSaved();
   }
 
   /**
@@ -1768,7 +1905,7 @@
   function onAgainFromEdit() {
     const task = state.tasks.find(t => t.id === editingId);
     if (!task) {
-      closeSheet(els.addSheet);
+      closeSaved();
       showToast('Questa attività non c\'è più'); // eliminata in un'altra scheda
       return;
     }
@@ -1782,14 +1919,13 @@
     listsCtl.picker.load(null, LS.find(state.lists, fields.list));
     noteField.write(fields.note);
     stepsEditor.load(fields.steps, { checks: false });
-    els.inboxNoteText.textContent = RC.againText(task, utils.todayISO());
-    els.inboxNoteIcon.setAttribute('href', '#i-again');
-    els.inboxNote.hidden = false;
+    showSource(RC.againText(task, utils.todayISO()), '#i-again');
     syncFolds();
     noteField.fit();
     showPart(els.addSheet, null);
     M.slideIn(els.form.querySelector('.sheet__body'), 24);
     els.addHeading.focus({ preventScroll: true }); // il lettore dello schermo dice che adesso è «Nuova attività»
+    draftCtl.opened({ propose: false });
   }
 
   /* ---------- «Più attività» (P-014, passo 14.4) ---------- */
@@ -1846,7 +1982,7 @@
     const lists = fresh && added.some(task => LS.idOf(task) === fresh.id) ? listsHere() : listsBefore;
     added.forEach(task => highlighted.add(task.id));
     const saved = commitState({ tasks: state.tasks.concat(added), lists }, { delay: M.ms('exit') });
-    closeSheet(els.addSheet);
+    closeSaved(added.map(task => task.title));
     if (!saved) return;
     if (isFirst) storage.requestPersistence();
     const today = utils.todayISO();
@@ -2280,7 +2416,7 @@
     const isFirst = state.tasks.length === 0;
     highlighted.add(task.id);
     const saved = commitFromSheet(state.tasks.concat(task), task);
-    closeSheet(els.addSheet);
+    closeSaved([task.title]);
     if (!saved) return;
     if (isFirst) storage.requestPersistence();
     // Finita dove non si vede (per esempio domani, vista da Focus, o in una lista che non è quella scelta): l'avviso dice
@@ -2362,7 +2498,7 @@
   function saveEdit(id, value) {
     const result = T.updateTask(state.tasks, id, value);
     if (!result.changed) {
-      closeSheet(els.addSheet);
+      closeSaved();
       if (!result.previous) showToast('Questa attività non c\'è più'); // eliminata in un'altra scheda
       return;
     }
@@ -2371,7 +2507,7 @@
     const saved = commitFromSheet(result.tasks, result.tasks.find(t => t.id === id));
     // Il pulsante che aveva aperto il foglio è stato ridisegnato: chiuso il foglio, il focus va sulla card nuova.
     focusAfterEdit = saved ? id : null;
-    closeSheet(els.addSheet);
+    closeSaved();
     if (!saved) return;
     const before = T.editableFields(result.previous);
     const edited = state.tasks.find(t => t.id === id);
@@ -3183,6 +3319,7 @@
   function onSheetClosed(dialog) {
     if (els.toast.parentNode === dialog) document.body.appendChild(els.toast); // l'avviso resta, nella pagina
     if (updates.ready) setTimeout(offerUpdate, 400); // l'avviso della versione nuova, se nel frattempo è pronta
+    if (dialog === els.addSheet && draftCtl) draftCtl.closed(); // chiuso senza salvare: l'avviso con «Riprendi»
     if (assistantCtl) assistantCtl.sheetClosed(dialog);
     if (settingsCtl) settingsCtl.sync(); // tornando a «Impostazioni» da un altro foglio, le righe sono aggiornate
     if (avatarCtl && activeTab === 'focus') avatarCtl.shown(); // senza fogli sopra, la riga con il volto si vede
@@ -3443,7 +3580,7 @@
    * arrivano da «Condividi» di un'altra app, ?open=search e ?open=agenda dalle scorciatoie dell'icona (share_target e
    * shortcuts nel manifest; P-010, passo 10.4). I parametri spariscono dall'indirizzo.
    */
-  function openFromLink() {
+  function takeLink() {
     const given = {};
     try {
       const params = new URLSearchParams(location.search);
@@ -3451,14 +3588,17 @@
         if (params.has(name)) given[name] = params.get(name);
         params.delete(name);
       });
-      if (!Object.keys(given).length) return;
+      if (!Object.keys(given).length) return null;
       const query = params.toString();
       // Così ricaricando la pagina il foglio non si riapre.
       history.replaceState(history.state, '', location.pathname + (query ? '?' + query : '') + location.hash);
     } catch (err) {
       // Da file:// alcuni browser non permettono di cambiare l'indirizzo: il foglio si apre lo stesso.
     }
-    const { add, task, open, title, text, url } = given;
+    return given;
+  }
+
+  function openLink({ add, task, open, title, text, url }) {
     if (task) showReminder(task);
     if (open === 'agenda') showTab('agenda');
     if (open === 'today') showDay();
@@ -3689,12 +3829,14 @@
   els.form.addEventListener('change', forgetPhraseBase);
   els.form.addEventListener('click', event => {
     const button = event.target.closest('button');
-    // Aprire una riga o «Più attività» per guardarle non è una modifica, e un titolo già usato completa la frase
-    if (button && !button.matches('.fold__button, .used, #many-open')) phraseBase = null;
+    // Aprire una riga o «Più attività» per guardarle, chiudere il foglio e riprendere una bozza non sono modifiche, e un titolo
+    // già usato completa la frase
+    if (button && !button.matches('.fold__button, .used, #many-open, .draft > button, [data-close]')) phraseBase = null;
   });
   // Il titolo, i passi, il giorno, l'ora, la ripetizione e gli avvisi pesano con la nota: l'avviso «troppo grande» li segue
   ['input', 'change', 'click'].forEach(type => els.form.addEventListener(type, event => {
     if (event.target !== els.noteInput) noteField.check();
+    draftCtl.touched();
   }));
 
   els.remoteButton.addEventListener('click', () => openRemoteSheet());
@@ -4130,11 +4272,36 @@
     getLists: listsHere,
     add: addMany,
     alertNote: () => (remote.reminders.enabled ? '' : RM.OFF_HINT),
+    onChange: () => { if (draftCtl) draftCtl.manyChanged(); },
     showToast,
     openSheet,
     closeSheet,
     setupSheet,
     setAutofocus
+  });
+  // Quello che si stava scrivendo (P-015, passo 15.1): l'avviso con «Riprendi», la riga in cima al foglio, e il foglio che
+  // si riapre se il telefono aveva chiuso Aura.
+  draftCtl = DraftUI.create({
+    sheet: els.addSheet, row: els.draftRow, resume: els.draftResume, text: els.draftText, drop: els.draftDrop
+  }, {
+    read: readDraft,
+    write: (draft, how) => {
+      writeDraft(draft, how);
+      M.slideIn(els.form.querySelector('.sheet__body'), 24);
+      focusDraft(draft);
+    },
+    reopen: reopenDraft,
+    moving: change => {
+      const field = els.title.closest('.field');
+      const from = field.getBoundingClientRect().top;
+      change();
+      const moved = from - field.getBoundingClientRect().top;
+      Array.from(field.parentNode.children).forEach(block => M.shiftIn(block, moved));
+    },
+    focusHeading: () => els.addHeading.focus({ preventScroll: true }),
+    many: manyCtl,
+    showToast,
+    locks: navigator.locks
   });
 
   // «Cerca» (P-010, passo 10.2): la lente nell'intestazione, C sul computer. Cerca nello stato in memoria e porta alla
@@ -4300,10 +4467,16 @@
   if (targets && targets.streak.classList.contains('is-lit')) M.flash(targets.streak, 'is-flickering');
   if (loaded.warning) showToast(loaded.warning, { duration: 8000 });
   focusCtl.resume(); // un focus rimasto aperto riprende, anche dopo aver ricaricato la pagina
-  openFromLink();
+  const link = takeLink();
+  if (link) {
+    draftCtl.rest(); // chi arriva da un link vuole quello: quello che stava scrivendo lo dice la riga del foglio
+    openLink(link);
+  }
   accountCtl.resume(); // di ritorno da Google: il codice dopo il «#» diventa la sessione dell'account
   syncCtl.run(); // con l'accesso già fatto: quello che è cambiato sugli altri dispositivi
   syncRemoteBadges();
-  showNextInboxItem(); // frasi di Siri già ritirate ma non ancora viste (anche offline)
+  // Se il telefono aveva chiuso Aura mentre si scriveva, il foglio torna com'era; poi le frasi di Siri già ritirate ma non
+  // ancora viste (anche offline)
+  draftCtl.start(showNextInboxItem);
   refreshRemote({ force: true });
 })(window.Aura = window.Aura || {});

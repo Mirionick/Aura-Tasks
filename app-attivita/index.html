@@ -34,6 +34,7 @@
   <script src="js/phrase.js" defer></script>
   <script src="js/recall.js" defer></script>
   <script src="js/many.js" defer></script>
+  <script src="js/draft.js" defer></script>
   <script src="js/points.js" defer></script>
   <script src="js/focus.js" defer></script>
   <script src="js/challenges.js" defer></script>
@@ -95,6 +96,7 @@
   <script src="js/ui-folds.js" defer></script>
   <script src="js/ui-recall.js" defer></script>
   <script src="js/ui-many.js" defer></script>
+  <script src="js/ui-draft.js" defer></script>
   <script src="js/ui-lists.js" defer></script>
   <script src="js/ui-list-filter.js" defer></script>
   <script src="js/ui-search.js" defer></script>
@@ -744,7 +746,7 @@
   </div>
 
   <!-- Foglio "Nuova attività" -->
-  <dialog class="sheet" id="add-sheet" aria-labelledby="add-sheet-title">
+  <dialog class="sheet" id="add-sheet" aria-labelledby="add-sheet-title" aria-describedby="draft-text inbox-note-text">
     <form class="sheet__panel" id="add-form" novalidate autocomplete="off">
       <header class="sheet__header">
         <h2 class="sheet__title" id="add-sheet-title" tabindex="-1">Nuova attività</h2>
@@ -754,11 +756,21 @@
       </header>
 
       <div class="sheet__body">
+        <!-- Quello che si stava scrivendo e non si è salvato (P-015, passo 15.1; js/ui-draft.js): un tocco e torna nel foglio -->
+        <div class="draft" id="draft-row" hidden>
+          <button class="draft__resume" id="draft-resume" type="button">
+            <svg class="icon" aria-hidden="true" focusable="false"><use href="#i-restore"></use></svg>
+            <span class="draft__text" id="draft-text"></span>
+          </button>
+          <button class="icon-btn draft__drop" id="draft-drop" type="button">
+            <svg class="icon" aria-hidden="true" focusable="false"><use href="#i-close"></use></svg>
+          </button>
+        </div>
         <!-- Frase arrivata dalla casella del Comando Rapido di Siri, "Da Siri · 1 di 2", o testo condiviso da un'altra app
              (P-010, passo 10.4), con l'icona di «Condividi» -->
         <p class="sheet-note" id="inbox-note" hidden>
           <svg class="icon" aria-hidden="true" focusable="false"><use id="inbox-note-icon" href="#i-mic"></use></svg>
-          <span id="inbox-note-text">Da Siri</span>
+          <span id="inbox-note-text"></span>
         </p>
         <!-- Modifica di un'attività già completata: i punti assegnati non cambiano -->
         <p class="sheet-note" id="edit-note" hidden>

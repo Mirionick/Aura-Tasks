@@ -41,7 +41,7 @@ Regole pure in `js/many.js` (`Aura.many`), con i test in `tests/many.test.js`; i
 - **«Annulla» le toglie tutte**, e il testo non si perde: in «Nuova attività» il pulsante dice «Riprendi l'elenco». Se intanto una è stata completata, quella resta, con i suoi punti.
 
 ## Chiudere a metà
-- **Un elenco scritto a mano resta**, con il giorno e la lista scelti, anche chiudendo «Nuova attività»: «Riprendi l'elenco». Vale finché l'app è aperta: sul dispositivo non si salva.
+- **Un elenco scritto a mano resta**, con il giorno e la lista scelti, anche chiudendo «Nuova attività»: «Riprendi l'elenco». Dal passo 15.1 di P-015 torna anche se il telefono ha chiuso Aura, per un giorno; chiudendo, un avviso lo riapre ([bozze.md](bozze.md)).
 - **Un elenco incollato e non toccato** torna nel campo da cui veniva, su una riga, come lo avrebbe incollato il browser.
 - **Il testo preso da «Nuova attività» e non toccato** se ne va da qui, e resta lì com'era.
 
@@ -56,7 +56,7 @@ Regole pure in `js/many.js` (`Aura.many`), con i test in `tests/many.test.js`; i
 - I pulsanti sono alti almeno 44 px, contando la zona intorno. Con «Riduci movimento» le righe compaiono e basta.
 
 ## Dati
-Niente di nuovo: sono attività come le altre, e si sincronizzano come le altre. Il testo dell'elenco lo legge l'app sul dispositivo: non va al server né all'IA.
+Niente di nuovo: sono attività come le altre, e si sincronizzano come le altre. Il testo dell'elenco lo legge l'app sul dispositivo: non va al server né all'IA. Lasciato a metà, resta nel browser per un giorno ([bozze.md](bozze.md), «Dati»).
 
 ## Codice
 - `js/many.js`: le righe (`lines`), come si leggono (`read`, con una memoria delle frasi già lette, così scrivendo se ne rilegge una), le attività (`create`), se un testo incollato è un elenco (`isList`), una riga tolta e rimessa (`without`, `back`) e le frasi. Niente DOM.
