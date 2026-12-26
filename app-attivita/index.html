@@ -33,6 +33,7 @@
   <script src="js/checklist.js" defer></script>
   <script src="js/aisles.js" defer></script>
   <script src="js/nlp.js" defer></script>
+  <script src="js/spoken.js" defer></script>
   <script src="js/phrase.js" defer></script>
   <script src="js/recall.js" defer></script>
   <script src="js/many.js" defer></script>
@@ -1189,6 +1190,7 @@
         </div>
         <!-- Con una lista da spuntare e senza un giorno (P-016, passo 16.1): va tra le sue cose, e non tra le attività -->
         <p class="field__hint tick-hint" id="tick-hint" aria-live="polite"></p>
+        <p class="field__hint tick-hint tick-hint--names" id="tick-names"></p>
       </div>
 
       <footer class="sheet__footer">
@@ -2482,6 +2484,7 @@
             Comando Rapido di Siri
           </h3>
           <p class="panel__text" id="siri-text">Di' «Ehi Siri, Aura» e detta l'impegno: quando apri Aura lo trovi già compilato, da confermare.</p>
+          <p class="panel__text" id="siri-things" hidden></p>
           <p class="panel__text">Con lo stesso codice le mandi anche un link o un testo da un'altra app, con «Condividi».</p>
           <p class="status" id="siri-status" data-tone="warn" role="status" hidden></p>
           <button class="btn btn--primary btn--block" id="siri-setup" type="button">
@@ -2933,7 +2936,7 @@
           </label>
           <p class="fixed-row">
             <svg class="icon" aria-hidden="true" focusable="false"><use href="#i-lock"></use></svg>
-            Completare ed eliminare: sempre con il tuo tocco
+            Completare ed eliminare attività: sempre con il tuo tocco
           </p>
           <!-- La domanda della sera (P-002, passo 2; docs/aura-volto.md): la risposta resta sul telefono -->
           <label class="switch-row">

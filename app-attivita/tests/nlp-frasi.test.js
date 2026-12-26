@@ -814,7 +814,27 @@ table('gli avvisi, gli esempi di P-011 per il passo 11.3', [
     ['chiamare Carla lista casa', 'Chiamare Carla', '', 'lista Casa'],
     ['visita dal dottore lista casa', 'Visita dal dottore', '', 'lista Casa'],
     ['corriere lista lavoro', 'Corriere', '', 'lista Lavoro'],
+    ['birre lista spesa', 'Birre', '', 'lista Spesa'],
+    ['crema solare lista spesa', 'Crema solare', '', 'lista Spesa'],
+    ['caricatore del cellulare lista casa', 'Caricatore del cellulare', '', 'lista Casa'],
+    ['latte e olive nere lista spesa', 'Latte e olive nere', '', 'lista Spesa'],
   ]);
+
+  table('il sale fino e lo zucchero fino non dicono fino a quando', [
+    ['sale fino nella lista spesa', 'Sale fino', '', 'lista Spesa'],
+    ['comprare sale fino domani', 'Comprare sale fino', '30/10'],
+    ['comprare zucchero fino alle 18', 'Comprare zucchero fino', '29/10 18:00'],
+    ['saldi fino a domani', 'Saldi fino a domani', ''],
+  ]);
+
+  test('Frasi: un infinito si distingue dai nomi e dagli aggettivi che gli somigliano', () => {
+    const { isVerb } = window.Aura.nlp;
+    const verbs = 'comprare prendere finire portarlo comprarne ricordarmi dirle proporre raccogliere togliere scegliere'.split(' ');
+    const nouns = ('birre carne pere mare bicchiere cameriere tagliere cavaliere solare cellulare micellare nere cenere venere torri perle vermi carlo parti versi lanterne ' +
+      'latte pane mandorle mandarini zucchero').split(' ');
+    assertEqual(verbs.filter(word => !isVerb(word)), [], 'verbi');
+    assertEqual(nouns.filter(isVerb), [], 'nomi e aggettivi');
+  });
 
   table('le liste, con il giorno, l\'ora, i minuti, le ripetizioni e gli avvisi', [
     ['domani alle 10 chiamare Rossi nella lista lavoro', 'Chiamare Rossi', '30/10 10:00', 'lista Lavoro'],
@@ -930,6 +950,7 @@ table('gli avvisi, gli esempi di P-011 per il passo 11.3', [
       'quante cose ho ancora nella lista lavoro?', 'e nella lista lavoro?', 'nella lista lavoro?', 'lista lavoro?', 'allora, cosa ho nella lista lavoro?', 'ok Aura, apri la lista lavoro'], 'Lavoro');
     each(['cosa devo fare domani nella lista lavoro', 'che cosa ho nella lista lavoro domani?', 'e domani nella lista lavoro?'], 'Lavoro 30/10');
     each(['lista della spesa', 'la lista della spesa', '#spesa'], 'Spesa e basta');
+    each(['che cosa mi serve nella lista della spesa?', 'cosa devo acquistare nella lista spesa', 'cosa serve ancora nella lista spesa?', 'manca qualcosa nella lista della spesa?'], 'Spesa');
     each(['sposta il dentista nella lista Casa', 'puoi spostare il dentista nella lista casa?', 'spostami il dentista nella lista casa', 'ok aura, per favore sposta il dentista nella lista casa',
       'sposta nella lista casa il dentista', 'trasferisci il dentista nella lista casa, grazie', 'sposta il dentista nella lista casa per favore'], '→ Casa: il dentista');
     each(['sposta il dentista di domani nella lista casa'], '→ Casa: il dentista, 30/10');

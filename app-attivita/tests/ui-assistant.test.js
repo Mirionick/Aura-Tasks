@@ -2,10 +2,10 @@
  * Test del foglio «Aura» nella pagina (js/ui-assistant.js): le frasi che aprono «Organizza la giornata» (P-008, passo
  * 8.2; specifica in docs/organizza-giornata.md, «Dirlo ad Aura»), i passi proposti, nel foglio «Aura» e per il
  * pulsante «Dividi in passi» (P-009, passo 9.4; docs/passi.md), gli avvisi di un'attività che c'è già (P-011, passo
- * 11.3; docs/assistente.md) e le liste (P-013, passo 13.3; docs/liste.md). Con un foglio finto che ha gli stessi id di
- * quello vero, fuori dallo schermo, con il server, il microfono e il resto dell'app finti: ogni richiesta al server passa
- * da Aura.remote.api.chat, che qui conta le chiamate. Alla fine di ogni test tutto torna com'era, anche la memoria
- * dell'assistente nel localStorage.
+ * 11.3; docs/assistente.md), le liste (P-013, passo 13.3; docs/liste.md) e le cose da spuntare dette a parole (P-016,
+ * passo 16.3; docs/a-parole.md). Con un foglio finto che ha gli stessi id di quello vero, fuori dallo schermo, con il
+ * server, il microfono e il resto dell'app finti: ogni richiesta al server passa da Aura.remote.api.chat, che qui conta le
+ * chiamate. Alla fine di ogni test tutto torna com'era, anche la memoria dell'assistente nel localStorage.
  */
 (function () {
   'use strict';
@@ -87,9 +87,19 @@
       };
       // Come in app.js: in una lista da spuntare (P-016) un'attività che è solo una cosa sta in `app.items`
       const commitState = change => {
-        const { tasks, items } = Aura.checklist.settle({ tasks: app.tasks, items: app.items, lists: app.lists, ...change });
-        Object.assign(app, { tasks, items, commits: app.commits + 1 });
-        return true;
+        const { tasks, items, lists } = Aura.checklist.settle({ tasks: app.tasks, items: app.items, lists: app.lists, ...change });
+        Object.assign(app, { tasks, items, lists, commits: app.commits + 1 });
+        return !app.full;
+      };
+      // Come in js/ui-checklist.js: un ordine sulle cose da spuntare, e come tornare indietro
+      const obey = order => {
+        const stateNow = () => ({ ...Aura.storage.emptyState(), tasks: app.tasks, items: app.items, lists: app.lists });
+        const before = stateNow();
+        const { did, items, lists } = Aura.spoken.apply(before, order, Date.now());
+        if (items === before.items && lists === before.lists) return { did, saved: true, undo: null };
+        const saved = commitState({ items, lists });
+        const after = stateNow();
+        return { did, saved, undo: saved ? () => commitState(Aura.spoken.takeBack(stateNow(), before, after)) : null };
       };
       try {
         const ui = Aura.assistantUI.init({
@@ -100,6 +110,7 @@
           getState: () => ({ tasks: app.tasks, lists: app.lists, items: app.items }),
           stateWith: ids => ({ lists: app.lists, ...Aura.checklist.asTasks(app, ids) }),
           commitState,
+          obey,
           shownList: () => app.list, // la lista scelta in Focus e nell'Agenda (P-013): di solito nessuna
           proposalList: () => app.list,
           commit: tasks => commitState({ tasks }),
@@ -598,5 +609,127 @@
     await send(el, 'latte nella lista casa');
     press(asks(el)[0], 'Aggiungi');
     assertEqual([first(el), asks(el)[0].querySelector('.ask__done').textContent], ['Aggiungo «Latte» · Senza data, in «Casa»?', 'Aggiunta.']);
+  });
+
+  /* ---------- Le cose da spuntare dette a parole (P-016, passo 16.3) ---------- */
+
+  const SPESA = { id: 'spesa', name: 'Spesa', color: 'green', createdAt: 3, tick: true };
+  const thing = (id, title, got = null, list = 'spesa') => ({ id, list, title, got, createdAt: 1 });
+  const now = app => app.items.map(item => (item.got === null ? '' : '✓ ') + item.title);
+  const done = el => asks(el)[0].querySelector('.ask__done').textContent;
+
+  assistantTest('«latte, pane e uova nella spesa»: tre cose, subito, senza il server, e «Annulla» le toglie', async ({ app, prefs, el }) => {
+    prefs.assistant.autoAdd = true;
+    app.lists = [CASA, SPESA];
+    await send(el, 'latte, pane e uova nella spesa');
+    assertEqual([now(app), app.chats, app.commits, el('assist-input').value], [['Latte', 'Pane', 'Uova'], [], 1, '']);
+    assertEqual([texts(el), labels(asks(el)[0]), app.spoken], [['In «Spesa» ho messo Latte, Pane e Uova'], ['Annulla'], ['In «Spesa» ho messo Latte, Pane e Uova.']]);
+    press(asks(el)[0], 'Annulla');
+    assertEqual([now(app), done(el)], [[], 'Annullata.']);
+    // Quello che c'è già si dice, e non è una riga da annullare
+    app.items = [thing('l', 'Latte')];
+    await send(el, 'comprare il latte');
+    assertEqual([now(app), texts(el), el('assist-say').textContent], [['Latte'], [], 'C\'era già Latte in «Spesa».']);
+    // Le attività restano attività: queste vanno al server
+    app.answer = milk;
+    await send(el, 'comprare il latte domani');
+    assertEqual(app.payloads.map(({ message }) => message), ['comprare il latte domani']);
+  });
+
+  assistantTest('se Aura non può aggiungere da sola, un tocco; la «Spesa» che non c\'è nasce', async ({ app, el }) => {
+    app.lists = [CASA];
+    await send(el, 'latte e pane nella spesa');
+    assertEqual([app.commits, texts(el), labels(asks(el)[0])], [0, ['Creo la lista «Spesa» e ci metto Latte e Pane?'], ['Aggiungi', 'No']]);
+    press(asks(el)[0], 'Aggiungi');
+    assertEqual([now(app), app.lists.map(list => list.name), done(el)], [['Latte', 'Pane'], ['Casa', 'Spesa'], 'Ho creato la lista «Spesa» e ci ho messo Latte e Pane.']);
+    press(asks(el)[0], 'Annulla');
+    assertEqual([now(app), app.lists.map(list => list.name)], [[], ['Casa']]);
+    await send(el, 'latte e pane nella spesa');
+    press(asks(el)[0], 'No');
+    assertEqual([app.lists.length, done(el)], [1, 'Va bene, lascio com\'è.']);
+    assertEqual(app.chats, []);
+  });
+
+  assistantTest('«ho preso il latte», «e anche le uova», «togli il pane», e quale delle due', async ({ app, el }) => {
+    app.lists = [SPESA];
+    app.items = [thing('l', 'Latte'), thing('p', 'Pane'), thing('u', 'Uova'), thing('b', 'Yogurt bianco'), thing('f', 'Yogurt alla fragola')];
+    await send(el, 'ho preso il latte');
+    assertEqual([texts(el), now(app).slice(0, 3)], [['In «Spesa» ho spuntato Latte'], ['✓ Latte', 'Pane', 'Uova']], 'anche con i permessi spenti');
+    await send(el, 'e anche le uova');
+    assertEqual(now(app).slice(0, 3), ['✓ Latte', 'Pane', '✓ Uova']);
+    press(asks(el)[0], 'Annulla');
+    assertEqual(now(app).slice(0, 3), ['✓ Latte', 'Pane', 'Uova'], 'solo l\'ultimo ordine');
+    await send(el, 'togli il pane');
+    assertEqual([texts(el), now(app).includes('Pane')], [['Da «Spesa» ho tolto Pane'], false]);
+    await send(el, 'ho preso lo yogurt');
+    assertEqual([texts(el), labels(asks(el)[0]), app.spoken[3]], [['Quale «Yogurt»?'], ['Yogurt bianco', 'Yogurt alla fragola', 'Nessuno'], 'Quale «Yogurt»?']);
+    press(asks(el)[0], 'Yogurt alla fragola');
+    assertEqual([done(el), now(app).slice(-2)], ['In «Spesa» ho spuntato Yogurt alla fragola.', ['Yogurt bianco', '✓ Yogurt alla fragola']]);
+    // Dopo aver parlato d'altro «e anche» non continua più quell'ordine: decide il server
+    app.answer = () => ({ say: 'Va bene.', context: null, actions: [], dropped: 0, left: 40 });
+    await send(el, 'buongiorno');
+    await send(el, 'e anche la lampada');
+    assertEqual(app.payloads.map(({ message }) => message), ['buongiorno', 'e anche la lampada']);
+  });
+
+  assistantTest('«svuota la spesa»: prima chiede, e poi si può tornare indietro', async ({ app, prefs, el }) => {
+    Object.assign(prefs.assistant, { autoAdd: true, autoEdit: true });
+    app.lists = [SPESA];
+    app.items = [thing('l', 'Latte'), thing('p', 'Pane', 5)];
+    await send(el, 'svuota la spesa');
+    assertEqual([app.commits, texts(el), labels(asks(el)[0]), app.spoken[0]], [0, ['Svuoto «Spesa»? Ci sono 2 cose.'], ['Svuota', 'No'], 'Svuoto «Spesa»? Ci sono 2 cose.']);
+    press(asks(el)[0], 'Svuota');
+    assertEqual([now(app), done(el)], [[], 'Da «Spesa» ho tolto Latte e Pane.']);
+    press(asks(el)[0], 'Annulla');
+    assertEqual(now(app), ['Latte', '✓ Pane']);
+  });
+
+  assistantTest('le domande sulla spesa: che cosa manca, e se c\'è una cosa', async ({ app, el }) => {
+    app.lists = [SPESA];
+    app.items = [thing('l', 'Latte'), thing('p', 'Pane', 5)];
+    await send(el, 'c\'è il latte?');
+    assertEqual([texts(el), labels(asks(el)[0]), app.spoken[0]], [['In «Spesa» c\'è Latte, da prendere'], [], 'In «Spesa» c\'è Latte, da prendere.']);
+    await send(el, 'e il pane?');
+    assertEqual([asks(el).length, el('assist-say').textContent], [0, 'Pane ha già la spunta.']);
+    await send(el, 'cosa devo comprare?');
+    assertEqual([listed(asks(el)[0]), app.commits, app.chats], [['Latte'], 0, []]);
+    await send(el, 'aggiungi anche il burro');
+    assertEqual(texts(el), ['Metto Burro in «Spesa»?'], 'continua dalla lista chiesta');
+  });
+
+  assistantTest('i nomi delle cose da spuntare non vanno al server, nemmeno con la frase dopo', async ({ app, prefs, el }) => {
+    prefs.assistant.autoAdd = true;
+    app.lists = [SPESA];
+    await send(el, 'latte e pane nella spesa');
+    await send(el, 'ho preso il latte');
+    app.answer = () => ({ say: 'Va bene.', context: null, actions: [], dropped: 0, left: 40 });
+    await send(el, 'grazie mille');
+    const sent = JSON.stringify(app.payloads);
+    assert(app.payloads.length === 1 && !/latte|pane|spesa/i.test(sent), sent);
+    assertEqual(app.payloads[0].recent.map(({ said, reply }) => [said, reply]), [
+      ['Cose da spuntare', 'Ho messo 2 cose in una lista da spuntare.'], ['Cose da spuntare', 'Ho spuntato 1 cosa.']
+    ]);
+  });
+
+  assistantTest('da Siri: quello che è già fatto nelle liste da spuntare si dice con il resto, e si annulla insieme', async ({ ui, app, prefs, el }) => {
+    Object.assign(prefs.assistant, { autoAdd: true, autoEdit: true });
+    app.lists = [SPESA, LAVORO];
+    const did = { kind: 'add', list: 'spesa', born: false, names: ['Latte'], same: [], left: 0, already: [], missing: [], which: [], every: false };
+    const back = [];
+    const things = () => ({ did: [did], from: ['siri'], undo: [() => back.push('cose')] });
+    app.answer = milk;
+    assertEqual(await ui.handleSiri([siri('s1', 'chiamare il lattaio')], things()), { done: ['s1'], fallback: [], told: true });
+    assertEqual([app.toasts.length, app.toasts[0].text, app.toasts[0].duration], [1, 'Da Siri: aggiunta «Latte» · Senza data. In «Spesa» ho messo Latte', 7000]);
+    app.toasts[0].onAction();
+    assertEqual([app.tasks, back], [[], ['cose']]);
+    // Con una risposta da leggere, una riga nel foglio «Aura»
+    app.tasks = [todo('Report', 'lavoro')];
+    assertEqual((await ui.handleSiri([siri('s2', 'cosa c\'è nella lista lavoro?')], things())).told, true);
+    assertEqual([texts(el)[0], labels(asks(el)[0])], ['Da Siri: in «Spesa» ho messo Latte', ['Annulla']]);
+    press(asks(el)[0], 'Annulla');
+    assertEqual(back.length, 2);
+    // Se la frase non si capisce, non lo dice qui: lo dirà l'avviso di app.js
+    app.answer = null;
+    assertEqual((await ui.handleSiri([siri('s3', 'chiamare Rossi')], things())).told, false);
   });
 })();

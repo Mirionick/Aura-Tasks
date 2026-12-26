@@ -71,7 +71,7 @@ Passo 13.3. «Comprare il latte nella lista Spesa», «aggiungi alla lista della
 - **Solo le liste che ci sono.** Maiuscole, accenti e segni non contano, e un'emoji in fondo al nome si può lasciare fuori. Se la lista non c'è, le parole restano nel titolo, intere.
 - **Nel foglio** la riga «Capito: …» la dice («Capito: Domani · lista «Casa»»), e «Lista» la mostra già scelta. La lista detta vale più di quella scelta in Focus; tolte le parole torna quella di prima; una scelta a mano dopo la frase resta.
 - **Quando la lista è la cosa da fare** le parole restano: «fare la lista della spesa», «stampa lista lavoro». «Lista della spesa», e basta, è un'attività di «Spesa».
-- **Come si scopre**: l'esempio nel campo vuoto a volte è «latte nella lista Spesa», solo per chi ha una delle liste pronte; e in «Le tue liste» una riga lo ricorda, con il nome della prima: «In una frase, anche con Siri, basta dire «nella lista Casa».»
+- **Come si scopre**: l'esempio nel campo vuoto a volte è «latte nella lista Spesa», solo per chi ha una delle liste pronte; e in «Le tue liste» una riga lo ricorda, con il nome della prima: «In una frase, anche con Siri, basta dire «nella lista Casa».» Con una spesa o una valigia da spuntare aggiunge due esempi: «latte e pane nella spesa» e «ho preso il latte» ([a-parole.md](a-parole.md)).
 
 ### Dette ad Aura
 Scritte nel foglio «Aura», a voce o con «Ehi Siri, Aura» quando l'assistente è acceso. **Le capisce l'app**, e il nome della lista non va al server ([assistente.md](assistente.md), «Liste»).

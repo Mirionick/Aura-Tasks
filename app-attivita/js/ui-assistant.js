@@ -13,11 +13,13 @@
  * «Dividi in passi» (P-009, passo 9.4): il pulsante del foglio dell'attività chiede qui i passi (splitSteps), e i passi
  * proposti in risposta a un messaggio aspettano «Aggiungi i passi» nel foglio «Aura».
  * Le liste (P-013, passo 13.3): le capiscono le regole. Il loro nome si toglie dalla frase prima di mandarla al server.
+ * Le cose da spuntare (P-016, passo 16.3): le capiscono le regole di js/spoken.js. La frase resta sul dispositivo, e nella
+ * memoria breve, che va al server con il messaggio dopo, c'è solo quante sono.
  */
 (function (Aura) {
   'use strict';
 
-  const { utils, lists: L, assistant: A, suggest: SG, storage, remote: R, reminders: RM, motion: M, nlp } = Aura;
+  const { utils, lists: L, checklist: CK, spoken: SP, assistant: A, suggest: SG, storage, remote: R, reminders: RM, motion: M, nlp } = Aura;
 
   const byId = id => document.getElementById(id);
   const els = {};
@@ -40,7 +42,9 @@
     inboxAsk: 'serve un tuo tocco.', // dopo «Da Siri: », «Da Claude: » o «Da Siri e da Claude: »
     changed: 'Non si può più annullare: l\'attività è cambiata.',
     gone: 'Questa attività non c\'è più.',
-    organizePast: 'Posso organizzare oggi o i giorni che vengono.'
+    organizePast: 'Posso organizzare oggi o i giorni che vengono.',
+    things: 'Cose da spuntare', // nella memoria breve, al posto della frase
+    unsaved: 'Non sono riuscita a salvare.'
   };
 
   /* ---------- Stato ---------- */
@@ -433,23 +437,40 @@
     return true;
   }
 
+  /** La frase con la lista da spuntare detta per intero: «dentista nella spesa» → «nella lista «Spesa»» (Aura.spoken.explicit). */
+  const explicit = text => SP.explicit(text, ctx.getState().lists, new Date());
+
   /** Che cosa si manda di una frase: senza il nome della lista, se ne dice una (P-013, passo 13.3; Aura.assistant.withoutList). */
-  const toSend = text => A.withoutList(text, ctx.getState());
+  const toSend = text => A.withoutList(explicit(text), ctx.getState());
+
+  /** Che cosa chiede una frase sulle cose da spuntare (Aura.spoken.read); null se dice altro. `last`, nella chat, è l'ordine di prima. */
+  function readThings(text, at, last = null) {
+    const { tasks, lists, items } = ctx.getState();
+    const list = ctx.shownList();
+    return SP.read(text, { tasks, lists, items, now: new Date(at), shown: list && list.id, last });
+  }
 
   /**
-   * Una frase su una lista a cui rispondono le regole («che cosa ho nella lista Lavoro?», «sposta il dentista nella lista
-   * Casa»; Aura.assistant.listReply), senza il server. `at` è quando la frase è stata detta. null se dice altro.
+   * Una frase su una lista a cui rispondono le regole («che cosa ho nella lista Lavoro?», «cosa devo comprare?», «sposta il
+   * dentista nella lista Casa»; Aura.assistant.listReply), senza il server. `at` è quando è stata detta. null se dice altro.
    */
-  function listReply(text, at) {
+  function listReply(text, at, last) {
     const { tasks, lists, items } = ctx.getState();
-    return A.listReply(text, { tasks, lists, items, memory: store.memory, now: Date.now(), at });
+    const now = Date.now();
+    const asked = readThings(text, at, last);
+    if (asked && asked.kind === 'ask') {
+      const list = L.find(lists, asked.list);
+      return { kind: 'answer', list: list.id, last: SP.lastOf(asked, at), plain: false, answer: A.listAnswer(tasks, list, { today: utils.todayISO(now), items }) };
+    }
+    return A.listReply(explicit(text), { tasks, lists, items, memory: store.memory, now, at });
   }
 
   /** Un messaggio scritto o detto su una lista (listReply): vero se lo era, e allora la risposta c'è già. */
   function listFromText(text, typed, origin) {
     const at = Date.now();
-    const local = listReply(text, at);
+    const local = listReply(text, at, lastThings);
     if (!local) return false;
+    lastThings = local.last || null;
     if (typed) {
       els.input.value = '';
       setHeard('');
@@ -469,8 +490,73 @@
 
   /** Uno scambio nella memoria breve, che torna al modello con il messaggio dopo: senza i nomi delle liste. */
   function remember(text, reply, did) {
-    store.memory = A.addExchange(store.memory, { said: toSend(text).text, reply, did }, Date.now());
+    keepExchange({ said: toSend(text).text, reply, did });
+  }
+
+  function keepExchange(exchange) {
+    store.memory = A.addExchange(store.memory, exchange, Date.now());
     save();
+  }
+
+  // L'ordine appena dato nella chat sulle cose da spuntare, per «e anche il pane» (Aura.spoken.lastOf); null se si è parlato d'altro
+  let lastThings = null;
+
+  /**
+   * Un messaggio sulle cose da spuntare («latte, pane e uova nella spesa», «ho preso il latte», «c'è il pane?»; P-016, passo
+   * 16.3): vero se lo era. Lo capiscono le regole, senza il server, e si fa subito: una riga con «Annulla». Chiedono un tocco
+   * svuotare una lista, un nome che può essere più di una cosa e, se Aura non può farlo da sola, un'aggiunta. A «che cosa
+   * manca?» risponde listFromText().
+   */
+  function thingsFromText(text, typed, origin) {
+    const order = readThings(text, Date.now(), lastThings);
+    if (!order || order.kind === 'ask') return false;
+    if (typed) {
+      els.input.value = '';
+      setHeard('');
+    }
+    const { lists } = ctx.getState();
+    if (SP.needsYes(order) || (order.kind === 'add' && !prefs().autoAdd)) {
+      const question = SP.askText(order, lists);
+      els.asks.replaceChildren(row(question, finish => [
+        button(order.kind === 'add' ? 'Aggiungi' : 'Svuota', 'btn--soft', () => finish(obeyed(order))),
+        button('No', 'btn--ghost', () => finish({ message: 'Va bene, lascio com\'è.' }))
+      ]));
+      setSay('');
+      lastThings = null; // si continua da quello che è fatto
+      keepExchange({ said: TEXTS.things, reply: 'Aspetto una conferma.', did: [] });
+      if (voiceCtl) voiceCtl.reply(question, { spoken: origin === 'voice' });
+    } else {
+      const { did, undo: back } = ctx.obey(order);
+      const now = ctx.getState().lists; // con la lista nata adesso
+      lastThings = SP.lastOf(did, Date.now());
+      const done = SP.doneText(did, now);
+      els.asks.replaceChildren(
+        ...(done ? [back ? doneRow(done, back) : row(done, () => [])] : []),
+        ...did.which.map(which => whichRow(order, which))
+      );
+      setSay(SP.restText(did, now));
+      keepExchange({ said: TEXTS.things, reply: SP.recallText(did), did: [] });
+      if (voiceCtl) voiceCtl.reply(SP.tellText(did, now), { spoken: origin === 'voice' });
+    }
+    focusCtl.refreshSuggestion();
+    syncSheet(); // il campo vuoto: torna il microfono
+    return true;
+  }
+
+  /** Fa un ordine sulle cose da spuntare al tocco su un pulsante: com'è andata, per la riga. */
+  function obeyed(order) {
+    const { did, saved, undo: back } = ctx.obey(order);
+    const { lists } = ctx.getState();
+    if (!saved) return { message: TEXTS.unsaved };
+    return { message: [SP.doneText(did, lists), SP.restText(did, lists)].filter(Boolean).join('. ').replace(/[^.]$/, '$&.'), undo: back };
+  }
+
+  /** «Quale «Yogurt»?»: un pulsante per ogni cosa che si chiama così. */
+  function whichRow(order, which) {
+    const { items } = ctx.getState();
+    return row(SP.whichText(which), finish => which.ids.map(id => button(CK.find(items, id).title, 'btn--soft', () => {
+      finish(obeyed({ ...order, ids: [id], already: [], missing: [], which: [] }));
+    })).concat(button('Nessuno', 'btn--ghost', () => finish({ message: 'Va bene, lascio com\'è.' }))));
   }
 
   /**
@@ -500,7 +586,9 @@
   /** `origin`: 'text' (scritto nel campo) oppure 'voice' (capito da una registrazione: il campo non si tocca). */
   async function sendMessage(text, { origin = 'text' } = {}) {
     const typed = origin !== 'voice';
-    if (organizeFromText(text, typed) || listFromText(text, typed, origin) || alertFromText(text, typed, origin)) return;
+    if (thingsFromText(text, typed, origin) || listFromText(text, typed, origin)) return;
+    lastThings = null;
+    if (organizeFromText(text, typed) || alertFromText(text, typed, origin)) return;
     if (typed) setHeard('');
     busy = true;
     listening = false;
@@ -740,7 +828,7 @@
     // Un'aggiunta o una modifica: come le automatiche, ma fuori dall'elenco «Cosa ha fatto l'assistente»
     const applied = A.applyAuto(tasks, [entry], { now: Date.now() });
     if (!applied.log.length) return { message: 'Era già così.' };
-    if (!ctx.commit(applied.tasks)) return { message: 'Non sono riuscita a salvare.' };
+    if (!ctx.commit(applied.tasks)) return { message: TEXTS.unsaved };
     focusCtl.refreshSuggestion();
     return {
       message: entry.kind === 'add' ? 'Aggiunta' + outsideNote(applied.log) + '.' : 'Fatto.',
@@ -761,7 +849,7 @@
     if (result.status === 'gone') return { message: TEXTS.gone };
     if (result.status === 'full') return { message: 'Non ci stanno altri passi: al massimo ' + Aura.steps.LIMITS.sheetMax + '.' };
     if (result.status === 'same') return { message: 'Ha già questi passi.' };
-    if (!ctx.commit(result.tasks)) return { message: 'Non sono riuscita a salvare.' };
+    if (!ctx.commit(result.tasks)) return { message: TEXTS.unsaved };
     const all = result.added === entry.steps.length;
     return {
       message: all ? 'Aggiunti.' : (result.added === 1 ? 'Aggiunto 1 passo su ' : 'Aggiunti ' + result.added + ' passi su ') + entry.steps.length + '.',
@@ -786,8 +874,10 @@
    * vanno nel foglio «Nuova attività» già compilato, come prima: senza internet, a quota finita, con un errore, con una
    * risposta non valida o non capita, e quando l'unica azione è un'aggiunta che aspetta un tocco. Anche «lista della spesa» e
    * basta (P-013): detta a Siri è una cosa da fare, non una domanda.
+   * `things` è quello che le frasi sulle cose da spuntare hanno già fatto (takeThings() di app.js: { did, from, undo }), o
+   * null: qui lo dice la stessa riga, o lo stesso avviso, di tutto il resto. `told` è vero se l'ha detto.
    */
-  async function handleSiri(items) {
+  async function handleSiri(items, things = null) {
     const done = [];
     const fallback = [];
     const autoLog = [];
@@ -856,26 +946,37 @@
     }
     const today = utils.todayISO(Date.now());
     const { lists } = ctx.getState();
+    const ticked = things ? SP.noticeText(things.did, lists) : '';
+    const untick = () => things.undo.reduce((ok, back) => back() && ok, true);
     if (asks.length || answers.length) {
       // Serve un tocco, o c'è una risposta da leggere: il foglio «Aura», e le azioni già fatte come righe con «Annulla»
       // (un avviso in basso starebbe sotto il foglio).
       focusCtl.openSuggest(); // l'apertura azzera frase e righe (sheetOpening), poi arrivano quelle della casella
       els.asks.replaceChildren(
         ...autoLog.map(entry => doneRow(A.summarizeDone([entry], today, entry.origin, lists) + outsideNote([entry]), () => undo([entry], { quiet: true }))),
+        ...(things && things.undo.length ? [doneRow(A.fromPrefix(A.inboxOrigin(things.from)) + ticked, untick)] : []),
         ...answers.filter(({ answer }) => answer.rows.length).map(({ answer, list }) => listRow(answer, list)),
         ...asks.map(entry => askRow(entry, today))
       );
       const from = asks.length ? A.fromPrefix(A.inboxOrigin(autoLog.map(entry => entry.origin).concat(askedFrom))) + TEXTS.inboxAsk : '';
       const empty = answers.filter(({ answer }) => !answer.rows.length).map(({ answer }) => answer.say);
-      setSay([from, silentAlert(autoLog.concat(asks))].concat(empty).filter(Boolean).join(' '));
+      const rest = things && !things.undo.length ? utils.capitalize(ticked).replace(/[^?.]$/, '$&.') : '';
+      setSay([from, silentAlert(autoLog.concat(asks)), rest].concat(empty).filter(Boolean).join(' '));
     } else if (autoLog.length) {
-      const from = A.inboxOrigin(autoLog.map(entry => entry.origin));
+      const from = A.inboxOrigin(autoLog.map(entry => entry.origin).concat(things ? things.from : []));
       const silent = silentAlert(autoLog);
-      const summary = [A.summarizeDone(autoLog, today, from, lists) + outsideNote(autoLog), silent].filter(Boolean).join('. ');
-      ctx.showToast(summary, { action: 'Annulla', duration: silent ? 7000 : 0, onAction: () => undo(autoLog) });
+      const summary = [A.summarizeDone(autoLog, today, from, lists) + outsideNote(autoLog), silent, utils.capitalize(ticked)].filter(Boolean).join('. ');
+      ctx.showToast(summary, {
+        action: 'Annulla',
+        duration: silent || things ? 7000 : 0,
+        onAction: () => {
+          undo(autoLog);
+          if (things) untick();
+        }
+      });
     }
     renderStrip();
-    return { done, fallback };
+    return { done, fallback, ...(things ? { told: asks.length > 0 || answers.length > 0 || autoLog.length > 0 } : {}) };
   }
 
   /* ---------- Foglio «Assistente» ---------- */

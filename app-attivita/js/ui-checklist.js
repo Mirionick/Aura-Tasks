@@ -10,7 +10,7 @@
 (function (Aura) {
   'use strict';
 
-  const { checklist: CK, aisles: AI, lists: L, note: NT, motion: M, noteUI: NoteUI } = Aura;
+  const { checklist: CK, aisles: AI, spoken: SP, lists: L, note: NT, motion: M, noteUI: NoteUI } = Aura;
 
   const byId = id => document.getElementById(id);
   const finePointer = window.matchMedia('(pointer: fine)');
@@ -263,7 +263,7 @@
 
   function onAdd(event) {
     event.preventDefault();
-    const names = CK.split(els.field.value);
+    const names = SP.names(els.field.value, ctx.shown());
     els.field.value = '';
     if (names.length) addNames(names);
     els.field.focus({ preventScroll: true });
@@ -491,6 +491,42 @@
     else keepFocus();
   }
 
+  /* ---------- Dette a parole (passo 16.3; js/spoken.js) ---------- */
+
+  /**
+   * Salva quello che hanno fatto uno o più ordini detti a parole. Quello che si vede si illumina, e quello spuntato passa
+   * subito tra le spuntate. Restituisce { saved, undo }, con `undo` per tornare indietro (null se non c'è niente da annullare).
+   */
+  function keep(before, { items, lists }) {
+    if (items === before.items && lists === before.lists) return { saved: true, undo: null };
+    const old = new Set(before.items);
+    const changed = items.filter(item => !old.has(item)).map(item => item.id);
+    changed.forEach(id => staying.delete(id));
+    noteText = '';
+    const saved = ctx.commitState({ items, lists });
+    if (saved && !before.tasks.length && !before.items.length) ctx.requestPersistence();
+    changed.forEach(id => { if (rows.has(id)) M.flash(rows.get(id).row, 'is-new'); });
+    const after = ctx.getState();
+    return { saved, undo: saved ? () => ctx.commitState(SP.takeBack(ctx.getState(), before, after)) : null };
+  }
+
+  /** Fa un ordine (Aura.spoken.read). Restituisce { did, saved, undo }. */
+  function obey(order) {
+    const before = ctx.getState();
+    const { did, ...next } = SP.apply(before, order, Date.now());
+    return { did, ...keep(before, next) };
+  }
+
+  /**
+   * Le frasi della casella, { id, text, at }: fa quelle che parlano di cose da spuntare, tutte con un salvataggio solo
+   * (Aura.spoken.follow). Restituisce { done, left, saved, undo }.
+   */
+  function follow(phrases, takes) {
+    const before = ctx.getState();
+    const { state, done, left } = SP.follow(phrases, before, { now: Date.now(), takes });
+    return { done, left, ...keep(before, state) };
+  }
+
   /* ---------- Per app.js ---------- */
 
   /** Il campo, pronto per scrivere: dal pulsante «Aggiungi» del telefono. */
@@ -620,7 +656,7 @@
     byId('tick-delete').addEventListener('click', onDelete);
     ctx.setupSheet(els.sheet);
     els.sheet.addEventListener('close', onSheetClose);
-    return { render, focusField, reveal, focusItem };
+    return { render, focusField, reveal, focusItem, obey, follow };
   }
 
   Aura.checklistUI = { init };

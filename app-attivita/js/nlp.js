@@ -71,7 +71,12 @@
   const START = '(^|[\\s;(\\["«“' + HOLE + ']|,(?!\\d))'; // la virgola di «1,5 ore» è dentro un numero
   const END = '(?=$|[\\s;!?)\\]"»”…' + HOLE + ']|[,.:](?!\\d))';
 
-  const LIMIT = /(?:^|\s)fino(?:\s+(?:a|ad|al|alla|alle|allo)(?:\s+(?:il|la|ore))?|\s+all')?\s*$/;
+  // «Fino alle 18», «fino a venerdì»: dicono quando finisce, non quando è. Il sale fino e lo zucchero fino sono cose
+  const LIMIT = /(?:^|\s)(sale\s+|zucchero\s+)?fino(?:\s+(?:a|ad|al|alla|alle|allo)(?:\s+(?:il|la|ore))?|\s+all')?\s*$/;
+  const isLimit = left => {
+    const match = LIMIT.exec(left);
+    return Boolean(match) && !match[1];
+  };
 
   const compiled = new Map();
   /** La regex di uno schema. Negli schemi uno spazio vale «uno o più spazi». */
@@ -115,8 +120,7 @@
             piece.start = end - length;
             return claim(piece, end - length, end, false);
           };
-          // «Fino alle 18», «fino a venerdì»: dicono quando finisce, non quando è
-          if (!LIMIT.test(work.slice(0, start)) && (!accept || accept(piece))) return piece;
+          if (!isLimit(work.slice(0, start)) && (!accept || accept(piece))) return piece;
           regex.lastIndex = match.index + 1;
         }
         return null;
@@ -1073,13 +1077,21 @@
     'nostr[ae]|vostr[ae]|loro|di|dell[ae]|dall[ae]|nell[ae]|all[ae]|sull[ae]|da|in|a|con|per|tra|fra|senza|su|ogni|qualche|come|e|o|fate|scrivi|prepara|stampa|manda|invia|' +
     'spedisci|compila|rivedi|verifica|aggiorna|finisci|completa|crea|guarda|cerca|trova|dai|togli|cancella|elimina|svuota|sistema|copia|' +
     'chiedi|condividi|apri|mostra|chiudi|correggi|consegna|scarica|salva|(?:ri)?(?:fai|fa|controlla|leggi|ordina))$');
-  const VERB = /^(?!(?:pere|mare|gare|carne|carni|lettere|camere|polvere|tessere|carl[oa]|carmela)$|[a-z]*iere$)[a-z]+(?:[aei]r(?:e|mi|ti|si|ci|vi|lo|la|li|le|ne|gli|cela|cele|melo|mela|telo|tela)|rre)$/;
+  const LIKE_VERB = /^(?!(?![a-z]*[oe]gliere$)[a-z]*iere$)[a-z]+(?:[aei]r(?:e|mi|ti|si|ci|vi|lo|la|li|le|ne|gli|cela|cele|melo|mela|telo|tela)|rre)$/;
+  // Finiscono come un infinito, da solo o con «mi», «lo», «ne», ma sono nomi e aggettivi; e così quelli in «-iere», a parte
+  // «togliere», «scegliere» e i loro simili
+  const NOT_VERB = new Set(('pere mare gare carne carni lettere camere polvere tessere carlo carla carmela birre barre carre pancarre chitarre torre torri terre serre guerre azzurre zanzare ' +
+    'tartare cenere venere genere alveare altare cellulare collare capillare anticalcare antizanzare solare micellare polare lunare oculare nucleare familiare alimentare popolare ' +
+    'muscolare particolare singolare nere vere intere sere fodere opere sfere cere tempere vipere pantere libere povere perle perla merlo merla tarli vermi germi armi marmi schermi ' +
+    'arti parti quarti sarti scarti reparti certi aperti coperti esperti concerti deserti versi diversi persi marci cervi nervi interne esterne lanterne moderne').split(' '));
+  /** Un infinito («comprare», «portarlo»), e non un nome che gli somiglia («carne», «bicchiere», «solare»). */
+  const isVerb = word => LIKE_VERB.test(word) && !NOT_VERB.has(word);
   const BEFORE_NOUN = /^(?:il|lo|la|i|gli|le|un|uno|una|del|dell[oae]|dei|degli|al|all[oae]|ai|agli|con|col|\d+)$/;
 
   /** True se «lista», detta senza «nella» né «alla», è la cosa da fare e non il posto dove metterla. `left` è quello che c'è prima. */
   function isThing(left) {
     const [, before = '', word] = /(?:^|[^a-z0-9'])(?:([a-z0-9]+)\s+)?([a-z']+)\s+$/.exec(left) || [];
-    return Boolean(word) && (LIST_THING.test(word) || (VERB.test(word) && !VERB.test(before) && !BEFORE_NOUN.test(before)));
+    return Boolean(word) && (LIST_THING.test(word) || (isVerb(word) && !isVerb(before) && !BEFORE_NOUN.test(before)));
   }
 
   /**
@@ -1429,7 +1441,7 @@
   /** Le parole di una domanda su una lista: tolti la lista e il giorno non ne resta un'altra, e almeno una è tra le prime. */
   const LIST_ASKS = /^(?:che|cos[ae]?|quali|quant[eio]|come?|attivita|impegni|mostr(?:a|ami|armi|i)|ved(?:i|ere|iamo)|legg(?:i|imi|ere|ermi)|apr(?:i|imi|ire|irmi)|elenc(?:a|ami|armi|hi)|dimmi)$/;
   const LIST_ASK_WORDS = new Set(('ho hai abbiamo c ci sono sta stanno va manca mancano mi resta restano rimane rimangono devo dobbiamo fare faccio ' +
-    'comprare prendere da di ancora messa segnato scritto dentro tutto tutte quello fammi fai farmi puoi potresti vorrei voglio sapere dire dirmi ' +
+    'comprare acquistare prendere mettere portare serve servono qualcosa da di ancora messa segnato scritto dentro tutto tutte quello fammi fai farmi puoi potresti vorrei voglio sapere dire dirmi ' +
     'un po il la le l gli i').split(' '));
   // Le parole di cortesia e di passaggio: «no, nella lista Casa», «ok Aura, per favore sposta…»
   const FILLERS = ['ehi', 'hey', 'ok', 'okay', 'si', 'no', 'anzi', 'allora', 'invece', 'meglio', 'e', 'poi', 'scusa', 'scusami', 'senti', 'dai', 'aura', 'per', 'favore',
@@ -1504,5 +1516,5 @@
     return ORGANIZE_PHRASE.test(scan.rest().replace(/\s+/g, ' ').trim()) ? { date: day ? day.date : utils.todayISO(now) } : null;
   }
 
-  Aura.nlp = { parseTaskText, parseDetails, alertFor, alertIntent, takeList, listIntent, organizeIntent };
+  Aura.nlp = { fold, isVerb, parseTaskText, parseDetails, alertFor, alertIntent, takeList, listIntent, organizeIntent };
 })(window.Aura = window.Aura || {});

@@ -261,6 +261,12 @@
   const open = (page, id) => page.el('lists-rows').querySelector('[data-list="' + id + '"]').click();
   const effect = page => page.el('list-tick-effect').textContent;
 
+  pageTest('Da spuntare: in fondo a «Le tue liste» c\'è come si dicono le cose', { lists: [CASA, SPESA] }, page => {
+    page.ui.open();
+    assertEqual(page.el('lists-say').textContent,
+      'In una frase, anche con Siri, basta dire «nella lista Casa». Per le cose da spuntare anche «latte e pane nella spesa» e «ho preso il latte».');
+  });
+
   pageTest('Da spuntare: «Spesa» nasce già così, le altre no, e a mano si cambia', { lists: [CASA] }, page => {
     const tick = page.el('list-tick');
     const make = (name, ...clicks) => {
