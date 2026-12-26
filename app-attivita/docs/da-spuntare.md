@@ -2,6 +2,8 @@
 
 Passo 16.1 di [P-016](../../docs/proposte/P-016.md). Dieci cose da comprare, nella lista «Spesa», prima erano dieci attività da 30 minuti: cinque per schermata, cinque ore in più in cima a Focus, «Latte» tra le proposte di «Cosa faccio adesso?». Adesso **una lista può essere «Da spuntare»**: si scrivono i nomi, anche tutti insieme, e al supermercato un tocco li spunta.
 
+La spesa si divide anche per reparto, da sola: è un'altra pagina, [reparti.md](reparti.md) (passo 16.2).
+
 Per chi non ne ha Aura è quella di prima, con un interruttore in più nel foglio della lista ([liste.md](liste.md)).
 
 Le regole stanno in `js/checklist.js` (`Aura.checklist`, senza DOM), con i test in `tests/checklist.test.js`; la pagina in `js/ui-checklist.js` (`Aura.checklistUI`), con i test in `tests/ui-checklist.test.js`.
@@ -17,7 +19,7 @@ Scelta la lista in Focus, in cima c'è un campo: «Aggiungi: latte, pane, uova»
 - **Il testo resta com'è scritto**: «6 uova» non è un'ora, e «domenica» non è un giorno. Cambia solo la prima lettera, che diventa maiuscola.
 - **Un elenco incollato**, una cosa per riga, entra subito, con «Annulla». I segni davanti alle righe spariscono, una riga come «Spesa:» è un titolo, e quelle sotto «Già spuntate:» restano fuori.
 - **Una cosa che c'è già non raddoppia**: «latte» e «2 l di latte» sono la stessa, e vale la quantità scritta per ultima. Se è spuntata torna da prendere; se c'è già lo dice la riga sotto il campo: «Già in lista: Latte.» I numeri che fanno parte del nome contano: «Toy Story 2» e «Toy Story 3» sono due film.
-- **L'ultima scritta è la prima**, sotto il campo; quelle scritte insieme restano nel loro ordine.
+- **L'ultima scritta è la prima**, sotto il campo; quelle scritte insieme restano nel loro ordine. In ordine di reparto vale dentro ogni reparto, e la riga sotto il campo dice dov'è finita.
 - Un nome arriva a 120 caratteri, una lista a 300 cose, contando le spuntate: oltre, le spuntate da più tempo lasciano il posto.
 
 ## Spuntare
@@ -28,7 +30,7 @@ Scelta la lista in Focus, in cima c'è un campo: «Aggiungi: latte, pane, uova»
 - **Spuntate tutte**, la lista lo dice: «Hai spuntato tutto 🎉».
 
 ## Cambiarne una
-I tre puntini aprono un foglio piccolo: il nome, una nota («quello senza lattosio», anche con un link) e la lista. «Elimina» la toglie, con «Annulla». Spostata in una lista che non si spunta, diventa un'attività senza un giorno, e il foglio lo dice prima.
+I tre puntini aprono un foglio piccolo: il nome, il reparto se la lista è divisa così, una nota («quello senza lattosio», anche con un link) e la lista. «Elimina» la toglie, con «Annulla». Spostata in una lista che non si spunta, diventa un'attività senza un giorno, e il foglio lo dice prima.
 
 ## Una cosa o un'attività
 **In una lista da spuntare è una cosa quello che non ha altro**: da fare, senza un giorno, senza una ripetizione e senza passi. «Fare la spesa, sabato alle 10» resta un'attività, con il suo avviso, sotto le cose della stessa lista. Lo stesso succede dappertutto:
@@ -50,6 +52,7 @@ I tre puntini aprono un foglio piccolo: il nome, una nota («quello senza lattos
 
 ## Dati
 - **`items`**, accanto a `lists`: `{ id, list, title, got, createdAt }`, con `got` l'istante in cui è stata spuntata o `null`. Facoltativi: `note`, e `was`, quello che aveva l'attività da cui viene (durata ed energia, se non sono quelle di sempre, e i campi che questa versione non conosce), per tornare com'era.
+- Per i reparti la cosa può avere anche `aisle` e `away`, e la lista `aisles`: [reparti.md](reparti.md).
 - **`tick`** nella lista: `true` se è da spuntare, `false` se non lo è più o se alla domanda si è risposto di no; manca finché nessuno ha scelto.
 - La versione resta la 9. Una versione di prima dell'app conserva `items` e `tick` senza capirli, e fino all'aggiornamento le cose non le mostra.
 - **Le cose stanno fuori da `tasks`** perché tutto quello che conta, propone o premia legge `tasks`: così non le vede, senza un'eccezione in ogni punto.
@@ -69,7 +72,7 @@ I tre puntini aprono un foglio piccolo: il nome, una nota («quello senza lattos
 - Righe, puntini e pulsanti si toccano in 44 px. Con «Riduci movimento» le righe cambiano posto senza scivolare.
 
 ## Codice
-- `js/checklist.js`: i nomi (`split`, `keyOf`, `cleanTitle`), le liste che di solito si spuntano (`looksTick`), le cose di una lista (`ofList`, `add`, `setGot`, `update`, `remove`, `reset`, `undo`), il passaggio da attività a cosa e viceversa (`isThing`, `fromTask`, `toTask`, `settle`, `asTasks`, `switchEffect`), la pulizia dei dati letti (`sanitizeItems`) e le frasi.
+- `js/checklist.js`: i nomi (`split`, `keyOf`, `cleanTitle`), le liste che di solito si spuntano (`looksTick`), le cose di una lista (`ofList`, `add`, `setGot`, `update`, `remove`, `drop`, `reset`, `undo`), il passaggio da attività a cosa e viceversa (`isThing`, `fromTask`, `toTask`, `settle`, `asTasks`, `switchEffect`), la pulizia dei dati letti (`sanitizeItems`) e le frasi.
 - `js/ui-checklist.js`: `init(contesto)` → `render`, `focusField`, `reveal(id)` e `focusItem(id)`. La stessa riga resta da un disegno all'altro, con il suo fuoco e il suo movimento.
 - `js/app.js`: `stateWith(ids)` dà lo stato per un «Annulla», con le cose che erano attività di nuovo tra le attività; `addThing()` è «Nuova attività» quando è solo una cosa; `proposalList()` la lista di cui proporre le attività, che non è mai una da spuntare.
 

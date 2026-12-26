@@ -31,7 +31,7 @@ Già fatte:
 - **Un giorno già passato non si scrive**: a chi riceve interessa che è da fare. La durata, l'energia e gli avvisi restano fuori, perché riguardano chi li ha scelti.
 - **I passi** ([passi.md](passi.md)) stanno sotto, con una casella: «☐ Spazzolino». Di una lista o di un giorno solo quelli da fare; di un'attività sola tutti, anche quelli già fatti («☑ Documenti»).
 - **In una lista** prima quelle con un giorno, in ordine, poi le altre come sono state aggiunte. **In un giorno** prima quelle senza ora, come nell'Agenda.
-- **Una lista da spuntare** (P-016, passo 16.1) ha sotto le attività le sue cose, nell'ordine in cui si vedono. Si contano così («5 cose»), e quelle già spuntate, tutte e non solo degli ultimi sette giorni, si aggiungono con «Con quelle già spuntate (2)», sotto «Già spuntate:».
+- **Una lista da spuntare** (P-016, passo 16.1) ha sotto le attività le sue cose, nell'ordine in cui si vedono: anche per reparto ([reparti.md](reparti.md)), senza i nomi dei reparti. Si contano così («5 cose»), e quelle già spuntate, tutte e non solo degli ultimi sette giorni, si aggiungono con «Con quelle già spuntate (2)», sotto «Già spuntate:».
 
 ## Il foglio
 - **Il messaggio sta in un campo**: si legge tutto, e si cambia come si vuole. Le attività restano come sono. Cresce con il testo fino a dodici righe, poi scorre.

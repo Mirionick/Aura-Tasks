@@ -1,8 +1,8 @@
 /*
  * Test delle liste da spuntare nella pagina (js/ui-checklist.js, P-016 passo 16.1; specifica in docs/da-spuntare.md): le
  * righe, spuntare senza che niente si sposti sotto il dito, scrivere e incollare, le due azioni sulle spuntate, le card di
- * «Tutte», la domanda di Aura e il foglio di una cosa. Con elementi finti che hanno gli stessi id di quelli veri; la logica
- * è in checklist.test.js.
+ * «Tutte», la domanda di Aura e il foglio di una cosa; e la spesa divisa per reparto (passo 16.2, docs/reparti.md). Con
+ * elementi finti che hanno gli stessi id di quelli veri; la logica è in checklist.test.js e aisles.test.js.
  */
 (function () {
   'use strict';
@@ -10,7 +10,8 @@
   const { test, assert, assertEqual } = window.AuraTest;
   const { checklistUI: UI, checklist: CK, lists: L } = window.Aura;
 
-  const SPESA = { id: 'spesa', name: 'Spesa', color: 'green', createdAt: 1, tick: true };
+  const SPESA = { id: 'spesa', name: 'Spesa', color: 'green', createdAt: 1, tick: true, aisles: false }; // un elenco solo
+  const MARKET = { ...SPESA, aisles: true }; // in ordine di reparto
   const VALIGIA = { id: 'valigia', name: 'Valigia', color: 'blue', createdAt: 2, tick: true };
   const CASA = { id: 'casa', name: 'Casa', color: 'orange', createdAt: 3 };
   const item = (id, title, extra) => ({ id, list: 'spesa', title, got: null, createdAt: 100, ...extra });
@@ -45,18 +46,27 @@
       node('div#tick-offer', {}, node('h2#tick-offer-title'), node('p#tick-offer-text'), button('button#tick-offer-yes', 'Sì'), button('button#tick-offer-no', 'No')),
       node('section#tick', {}, node('h2#tick-title'),
         node('form#tick-form', {}, node('input#tick-field', { type: 'text' }), node('button#tick-add', { type: 'submit' })),
-        node('p#tick-note'), node('p#tick-live'), node('ul#tick-open'),
+        node('p#tick-note'), node('p#tick-live'), node('ul#tick-open'), node('div#tick-aisles'),
         node('div#tick-empty', {}, node('p#tick-empty-title'), node('p#tick-empty-text'))),
       node('section#tick-lists', {}, node('ul#tick-cards')),
       node('details#ticked', { open: '' }, node('summary', { 'data-flip': 'ticked' }, node('span#ticked-count')), node('ul#tick-got'),
         button('button#tick-reset', 'Rimettile tutte'), button('button#tick-clear', 'Togli le spuntate')));
     const sheet = node('dialog#tick-sheet', {}, node('form#tick-edit', {},
-      node('h2#tick-sheet-title', { tabindex: '-1' }), node('input#tick-name', { type: 'text' }), node('p#err-tick-name'), node('textarea#tick-memo'), node('ul#tick-links'),
+      node('h2#tick-sheet-title', { tabindex: '-1' }), node('input#tick-name', { type: 'text' }), node('p#err-tick-name'),
+      node('div#tick-aisle', {}, node('div#tick-aisle-fold', {}, node('button.fold__button', { type: 'button', 'aria-expanded': 'false' }, node('span.fold__value')),
+        node('div.fold__body', { hidden: '' }, node('div#tick-aisle-chips')))), node('textarea#tick-memo'), node('ul#tick-links'),
       node('fieldset#tick-where', {}, node('div#tick-where-chips'), node('p#tick-where-hint')), button('button#tick-delete', 'Elimina'), node('button', { type: 'submit' }, 'Salva')));
     const row = node('li.tick-row', {}, node('label', {}, node('input.check__input', { type: 'checkbox' }),
       node('span', {}, node('span.tick-row__title'), ' ', node('span.tick-row__note'))), button('button.tick-row__more'));
     const card = node('li', {}, node('button.tick-card', { type: 'button' }, node('span.tick-card__name'), ' ', node('span.tick-card__count'), node('span.tick-card__preview')));
-    const box = node('div', {}, main, sheet, template('tick-row-template', row), template('tick-card-template', card));
+    const icon = id => {
+      const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+      svg.appendChild(document.createElementNS('http://www.w3.org/2000/svg', 'use')).id = id;
+      return svg;
+    };
+    sheet.querySelector('.fold__button').prepend(icon('tick-aisle-icon'));
+    const aisle = node('div.aisle', {}, node('h3.aisle__title', {}, icon(''), node('span.aisle__name')), node('ul.tick-list'), node('p.aisle__hint', { hidden: '' }));
+    const box = node('div', {}, main, sheet, template('tick-row-template', row), template('tick-card-template', card), template('tick-aisle-template', aisle));
     document.body.appendChild(box);
     const el = id => document.getElementById(id);
     const page = { state: { lists, tasks, items }, chosen, toasts: [], saves: 0, buzz: 0, kept: 0, asked: [], box, main, sheet, el, full: false };
@@ -89,8 +99,9 @@
       showPart: () => {}
     });
     page.ui.render();
-    page.rows = id => Array.from(el(id).children, li => li.querySelector('.tick-row__title').textContent);
-    page.both = () => [page.rows('tick-open'), page.rows('tick-got')];
+    page.rows = id => Array.from(el(id).querySelectorAll('.tick-row'), li => li.querySelector('.tick-row__title').textContent);
+    page.both = () => [page.rows('tick-open').concat(page.rows('tick-aisles')), page.rows('tick-got')];
+    page.aisles = () => Array.from(el('tick-aisles').children, part => [part.querySelector('.aisle__name').textContent].concat(Array.from(part.querySelectorAll('.tick-row__title'), title => title.textContent)));
     page.row = title => Array.from(main.querySelectorAll('.tick-row')).find(li => li.querySelector('.tick-row__title').textContent === title);
     page.tap = title => page.row(title).querySelector('input').click();
     page.titles = () => page.state.items.map(entry => (entry.got === null ? '' : '✓ ') + entry.title);
@@ -109,6 +120,16 @@
     page.edit = title => page.row(title).querySelector('.tick-row__more').click();
     page.save = () => el('tick-edit').dispatchEvent(new Event('submit', { cancelable: true }));
     page.pick = name => Array.from(el('tick-where-chips').children).find(chip => chip.textContent === name).click();
+    page.aisle = name => Array.from(el('tick-aisle-chips').children).find(chip => chip.textContent === name).click();
+    page.fold = () => {
+      const value = sheet.querySelector('.fold__value');
+      const pressed = Array.from(el('tick-aisle-chips').children).filter(chip => chip.getAttribute('aria-pressed') === 'true').map(chip => chip.textContent);
+      return [el('tick-aisle').hidden, value.textContent, value.classList.contains('is-set'), pressed];
+    };
+    page.rename = text => {
+      el('tick-name').value = text;
+      el('tick-name').dispatchEvent(new Event('input'));
+    };
     return page;
   }
 
@@ -357,6 +378,113 @@
     page.el('tick-delete').focus();
     page.el('tick-delete').click();
     assertEqual([page.both()[0], document.activeElement === page.main], [[], true], 'era l\'unica: non c\'è una riga accanto');
+  });
+
+  /* ---------- In ordine di reparto ---------- */
+
+  const market = () => [item('latte', 'Latte', { createdAt: 104 }), item('regalo', 'Regalo', { createdAt: 103 }), item('mele', 'Mele', { createdAt: 102 }), item('uova', 'Uova', { createdAt: 101 }), item('sale', 'Sale', { got: 90 })];
+
+  pageTest('in ordine di reparto: ogni cosa sotto il nome del suo', { lists: [MARKET, CASA], items: market() }, page => {
+    const { el } = page;
+    assertEqual([page.aisles(), page.rows('tick-open'), page.rows('tick-got')], [[['Frutta e verdura', 'Mele'], ['Latte, uova e frigo', 'Latte', 'Uova'], ['Altro', 'Regalo']], [], ['Sale']]);
+    const [first, , other] = el('tick-aisles').children;
+    const title = first.querySelector('.aisle__title');
+    assertEqual([first.querySelector('ul').getAttribute('aria-labelledby') === title.id, title.id !== '', title.querySelector('use').getAttribute('href')], [true, true, '#i-aisle-produce']);
+    const hint = part => part.querySelector('.aisle__hint');
+    assertEqual([hint(first).hidden, hint(other).hidden, hint(other).textContent.startsWith('Con i tre puntini')], [true, false, true], 'come si sposta, solo sotto «Altro»');
+    page.state = { ...page.state, items: market().concat(item('v', 'Colla', { list: 'valigia', aisle: 'other' })) };
+    page.ui.render();
+    assert(hint(other).hidden, 'chi l\'ha già fatto, anche in un\'altra lista, lo sa');
+  });
+
+  pageTest('in ordine di reparto: se è tutto in «Altro» l\'elenco è uno solo', { lists: [MARKET, CASA], items: [item('a', 'Regalo', { createdAt: 102 }), item('b', 'Biglietto')] }, page => {
+    assertEqual([page.aisles(), page.rows('tick-open')], [[], ['Regalo', 'Biglietto']]);
+    const row = page.row('Regalo');
+    page.write('pane');
+    assertEqual([page.aisles(), page.rows('tick-open'), page.row('Regalo') === row], [[['Pane', 'Pane'], ['Altro', 'Regalo', 'Biglietto']], [], true]);
+  });
+
+  pageTest('in ordine di reparto: spuntando la riga resta dov\'è, poi un reparto vuoto se ne va', { lists: [MARKET, CASA], items: market() }, async page => {
+    const [first, second] = page.el('tick-aisles').children;
+    page.tap('Mele');
+    page.tap('Latte');
+    assertEqual(page.aisles().map(part => part.length), [2, 3, 2], 'non si è mosso niente');
+    await later(1750);
+    assertEqual([page.aisles(), page.rows('tick-got')], [[['Latte, uova e frigo', 'Uova'], ['Altro', 'Regalo']], ['Latte', 'Mele', 'Sale']]);
+    assert(page.el('tick-aisles').firstElementChild === second, 'gli altri sono quelli di prima');
+    page.tap('Mele');
+    await later(1750);
+    assertEqual(page.aisles()[0], ['Frutta e verdura', 'Mele']);
+    assert(page.el('tick-aisles').firstElementChild !== first, 'tornato, è nuovo: quello di prima è servito per uscire');
+  });
+
+  pageTest('in ordine di reparto: sotto il campo si legge dove è finita', { lists: [MARKET, CASA], items: market() }, async page => {
+    const note = () => page.el('tick-note').textContent;
+    page.write('focaccia');
+    assertEqual([note(), page.aisles()[1]], ['In «Pane»: Focaccia.', ['Pane', 'Focaccia']]);
+    assert(page.row('Focaccia').classList.contains('is-new'));
+    await later(80);
+    assertEqual(page.el('tick-live').textContent, 'In «Pane»: Focaccia.', 'e lo dice il lettore di schermo');
+    page.write('sale, latte');
+    assertEqual(note(), 'In «Dispensa»: Sale. Già in lista: Latte.');
+    page.write('pere, shampoo, vino');
+    assertEqual(note(), '3 cose aggiunte, ognuna nel suo reparto.');
+    page.write('latte');
+    assertEqual(note(), 'Già in lista: Latte.');
+  });
+
+  pageTest('in ordine di reparto: dal foglio si sceglie un altro reparto, e la volta dopo ci torna da sola', { lists: [MARKET, VALIGIA, CASA], items: market() }, page => {
+    page.edit('Regalo');
+    assertEqual(page.fold(), [false, 'Altro', false, ['Altro']]);
+    page.rename('Mele rosse');
+    assertEqual([page.fold(), page.el('tick-aisle-icon').getAttribute('href')], [[false, 'Frutta e verdura', false, ['Frutta e verdura']], '#i-aisle-produce'], 'segue il nome');
+    page.rename('Regalo');
+    page.aisle('Casa e pulizie');
+    assertEqual(page.fold(), [false, 'Casa e pulizie', true, ['Casa e pulizie']]);
+    page.rename('Regalo per Luca');
+    assertEqual(page.fold()[1], 'Casa e pulizie', 'scelto a mano, il nome non lo cambia più');
+    page.save();
+    assertEqual([page.aisles()[2], page.last().message, page.state.items.find(entry => entry.id === 'regalo').aisle], [['Casa e pulizie', 'Regalo per Luca'], 'Adesso è in «Casa e pulizie»', 'home']);
+    page.last().onAction();
+    assertEqual([page.aisles()[2], 'aisle' in page.state.items.find(entry => entry.id === 'regalo')], [['Altro', 'Regalo'], false]);
+    page.edit('Regalo');
+    page.aisle('Casa e pulizie');
+    page.save();
+    page.edit('Regalo');
+    page.el('tick-delete').click();
+    assertEqual([page.aisles().length, page.last().message, page.state.items.find(entry => entry.id === 'regalo').away], [2, 'Eliminato: Regalo', true]);
+    page.write('regalo');
+    assertEqual([page.aisles()[2], page.el('tick-note').textContent], [['Casa e pulizie', 'Regalo'], 'In «Casa e pulizie»: Regalo.']);
+    page.edit('Regalo');
+    page.aisle('Altro');
+    assertEqual(page.fold(), [false, 'Altro', false, ['Altro']], 'quello di Aura: non è più una scelta');
+    page.save();
+    assertEqual([page.aisles()[2], 'aisle' in page.state.items.find(entry => entry.id === 'regalo')], [['Altro', 'Regalo'], false]);
+  });
+
+  pageTest('in ordine di reparto: la riga «Reparto» c\'è solo se la lista è così', { lists: [MARKET, VALIGIA, CASA], items: market() }, page => {
+    page.edit('Latte');
+    assertEqual(page.fold()[0], false);
+    page.pick('Valigia');
+    assertEqual(page.fold()[0], true);
+    page.pick('Spesa');
+    page.save();
+    assertEqual([page.saves, page.toasts.length], [0, 0], 'guardare e basta non cambia niente');
+    page.edit('Latte');
+    page.rename('Latte per il corpo');
+    page.save();
+    assertEqual(page.last().message, 'Adesso è in «Igiene e salute»', 'anche se a spostarla è il nome');
+  });
+
+  pageTest('in ordine di reparto: «Elimina» porta il fuoco sulla riga accanto, anche di un altro reparto', { lists: [MARKET, CASA], items: market() }, page => {
+    page.edit('Mele');
+    page.el('tick-delete').click();
+    assertEqual(page.aisles()[0], ['Latte, uova e frigo', 'Latte', 'Uova']);
+    assert(document.activeElement === page.row('Latte').querySelector('input'));
+  });
+
+  pageTest('in ordine di reparto: anche nella card di «Tutte»', { lists: [MARKET, CASA], items: market(), chosen: null }, page => {
+    assertEqual(page.el('tick-cards').textContent, 'Spesa 4 coseMele, Latte, Uova, Regalo');
   });
 
   /* ---------- Da «Cerca» ---------- */

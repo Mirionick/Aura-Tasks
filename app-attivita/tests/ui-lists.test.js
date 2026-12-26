@@ -44,6 +44,7 @@
       node('h2', { id: 'list-sheet-title', attrs: { tabindex: '-1' } }),
       node('input', { id: 'list-name', attrs: { type: 'text', name: 'name' } }), node('div', { id: 'list-names' }), node('p', { id: 'err-list-name' }),
       node('div', { id: 'list-colors' }), node('input', { id: 'list-tick', attrs: { type: 'checkbox' } }), node('p', { id: 'list-tick-effect' }),
+      node('div', { id: 'list-aisles-field', attrs: hidden }, [node('input', { id: 'list-aisles', attrs: { type: 'checkbox' } })]),
       node('p', { id: 'list-kept', attrs: hidden }), button('list-delete', 'Elimina lista'),
       node('button', { id: 'list-submit', attrs: { type: 'submit' } }, [node('span', { id: 'list-submit-icon' }), node('span', { id: 'list-submit-text' })])
     ])]);
@@ -290,6 +291,42 @@
     assertEqual([last().name, last().tick], ['Valigia', false], 'spenta apposta: Aura non lo propone');
   });
 
+  pageTest('In ordine di reparto: la spesa sì, le altre da spuntare no, e a mano si cambia', { lists: [CASA] }, page => {
+    const [tick, aisles, field] = ['list-tick', 'list-aisles', 'list-aisles-field'].map(page.el);
+    const last = () => page.state.lists[page.state.lists.length - 1];
+    page.ui.openList(null);
+    page.write('Lavoro');
+    assert(field.hidden, 'in una lista di attività non c\'è');
+    page.write('Spesa');
+    assertEqual([field.hidden, aisles.checked], [false, true]);
+    page.submit();
+    assertEqual([last().tick, 'aisles' in last(), CK.byAisle(last())], [true, false, true], 'lo dice il nome: non c\'è niente da salvare');
+    page.ui.open();
+    open(page, last().id);
+    assertEqual([field.hidden, aisles.checked], [false, true]);
+    aisles.click();
+    page.submit();
+    assertEqual([last().aisles, CK.byAisle(last()), page.toasts[page.toasts.length - 1].action], [false, false, 'Annulla']);
+    page.toasts[page.toasts.length - 1].onAction();
+    assertEqual(['aisles' in last(), CK.byAisle(last())], [false, true]);
+    page.ui.openList(null);
+    page.write('Valigia');
+    assertEqual([field.hidden, aisles.checked], [false, false]);
+    aisles.click();
+    page.write('Zaino');
+    assert(aisles.checked, 'acceso a mano, il nome non lo cambia più');
+    tick.click();
+    assert(field.hidden, 'se non si spunta, i reparti non servono');
+    page.submit();
+    assertEqual([last().tick, 'aisles' in last()], [false, false]);
+    page.ui.openList(null);
+    page.write('Mercatino');
+    tick.click();
+    aisles.click();
+    page.submit();
+    assertEqual([last().tick, last().aisles], [true, true]);
+  });
+
   pageTest('Da spuntare: chi non ha liste trova «Spesa» già così', {}, page => {
     const { picker } = page.ui;
     picker.load(null);
@@ -317,7 +354,8 @@
   });
 
   pageTest('Da spuntare: spegnendolo le cose tornano attività, e «Annulla» ritrova anche le spuntate', {
-    lists: [SPESA], items: [{ id: 'latte', list: 'spesa', title: 'Latte', got: null, createdAt: 5 }, { id: 'pane', list: 'spesa', title: 'Pane', got: 9, createdAt: 4 }]
+    lists: [SPESA], items: [{ id: 'latte', list: 'spesa', title: 'Latte', got: null, createdAt: 5 }, { id: 'pane', list: 'spesa', title: 'Pane', got: 9, createdAt: 4 },
+      { id: 'colla', list: 'spesa', title: 'Colla', got: 8, createdAt: 3, aisle: 'home', away: true }]
   }, page => {
     const { items } = page.state;
     page.ui.open();

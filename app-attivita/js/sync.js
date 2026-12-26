@@ -282,12 +282,14 @@
 
   /**
    * Una cosa da spuntare (P-016): campo per campo. Tolta da una parte e cambiata dall'altra, resta se è da prendere: una
-   * riga in più si spunta, una che manca si dimentica. Spuntata, invece, vince la cancellazione.
+   * riga in più si spunta, una che manca si dimentica. Spuntata, invece, vince la cancellazione. Vale come tolta anche quella
+   * di cui resta il ricordo del reparto (`away`).
    */
   function mergeItem(base, local, remote) {
-    if (local !== null && remote !== null) return mergeFields(base || {}, local, remote);
-    const left = local || remote;
-    return left && own(left, 'got') === null ? left : null;
+    const gone = [local, remote].map(item => item === null || own(item, 'away') === true);
+    if (gone[0] === gone[1]) return local === null || remote === null ? null : mergeFields(base || {}, local, remote);
+    const [left, removed] = gone[0] ? [remote, local] : [local, remote];
+    return own(left, 'got') === null ? left : removed;
   }
 
   /** I dati di prima: per ogni giorno e per ogni numero il più alto dei due (vale anche per i campi di un giorno). */
@@ -336,15 +338,32 @@
   }
 
   /**
+   * Una cosa scritta sia qui sia altrove, con lo stesso id perché la lista e il nome sono gli stessi: vale quella
+   * dell'account, con la nota e il reparto di qui se non ne ha. Se nell'account resta solo il ricordo di una tolta (`away`),
+   * qui ne serve ancora: resta quella di qui, nel reparto che si era scelto.
+   */
+  function adoptItem(local, remote) {
+    const back = own(remote, 'away') === true && own(local, 'got') === null;
+    const result = { ...(back ? local : remote) };
+    ['note', 'aisle'].forEach(field => {
+      const value = own(back ? remote : local, field);
+      if (!has(result, field) && typeof value === 'string') put(result, field, value);
+    });
+    return result;
+  }
+
+  /**
    * Un record senza base, qui e nell'account (primo accesso, o nato insieme qui e altrove, come la volta dopo di una
    * ripetizione): non si sa chi l'ha cambiato, quindi vale quello dell'account; `legacy` prende il più alto. Un'attività
    * completata qui e da fare nell'account resta completata (completamento, istante e punti di qui): è nata da fare da
    * tutte e due le parti, quindi il completamento è una modifica di qui, e un completamento non si perde. Per lo stesso
    * motivo un passo spuntato qui e da fare nell'account resta spuntato (Aura.steps.adopt, P-009); se l'attività
    * dell'account non ha il campo dei passi, quello della nota (P-010) o quello della lista (P-013), resta quello di qui.
+   * Per le cose da spuntare vedi adoptItem().
    */
   function adopt(kind, id, local, remote) {
     if (kind === 'legacy') return maxLegacy(id, local, remote);
+    if (kind === 'item' && isObject(local) && isObject(remote)) return adoptItem(local, remote);
     if (kind !== 'task' || !isObject(local) || !isObject(remote)) return remote;
     let result = remote;
     if (local.done === true && remote.done !== true) {

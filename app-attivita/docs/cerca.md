@@ -1,6 +1,6 @@
 # «Cerca» (passo 10.2 realizzato, gratuito; da provare sull'iPhone)
 
-Passo 10.2 di [P-010](../../docs/proposte/P-010.md): una **lente** in cima all'app trova un'attività per una parola del titolo, della nota o di un passo, o per il nome della sua lista (P-013, passo 13.2), anche tra quelle completate. Trova anche le cose delle liste da spuntare (P-016, passo 16.1; [da-spuntare.md](da-spuntare.md)). «Quando sono andato dal dentista?», «dov'era il codice del cancello?»: basta un pezzo di parola. Sono regole dell'app: funzionano senza internet, senza l'assistente e senza il server.
+Passo 10.2 di [P-010](../../docs/proposte/P-010.md): una **lente** in cima all'app trova un'attività per una parola del titolo, della nota o di un passo, o per il nome della sua lista (P-013, passo 13.2), anche tra quelle completate. Trova anche le cose delle liste da spuntare (P-016, passo 16.1; [da-spuntare.md](da-spuntare.md)), non quelle tolte di cui Aura ricorda il reparto. «Quando sono andato dal dentista?», «dov'era il codice del cancello?»: basta un pezzo di parola. Sono regole dell'app: funzionano senza internet, senza l'assistente e senza il server.
 
 Regole pure in `js/search.js` (`Aura.search`), con i test in `tests/search.test.js`; la lente e il foglio in `js/ui-search.js` (`Aura.searchUI`), con i test in `tests/ui-search.test.js`. In `index.html` il pulsante `#search-button`, il foglio `#search-sheet` e l'icona `i-search`.
 

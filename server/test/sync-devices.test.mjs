@@ -71,7 +71,7 @@ function withChallenges(before, now) {
 }
 
 /** Quante volte sono successe le cose difficili, per controllare che la prova a caso le faccia davvero. */
-const counts = { conflicts: 0, lost: 0, dropped: 0, races: 0 };
+const counts = { conflicts: 0, lost: 0, dropped: 0, races: 0, remembered: 0 };
 
 /**
  * Un dispositivo: i suoi dati, il suo localStorage (finto), la sua rete, il suo account (null = senza accesso).
@@ -616,6 +616,64 @@ test('le cose da spuntare: scritte su due dispositivi sono una sola, e tolta di 
   assert.equal(content(phone.state), content(pc.state));
 });
 
+test('i reparti della spesa: quello scelto a mano arriva dappertutto, e di una cosa tolta resta il ricordo', async () => {
+  const srv = server();
+  const acc = srv.account('uno');
+  const phone = device(acc);
+  const pc = device(acc);
+  const both = [phone, pc];
+  const { lists, list } = LS.addList([], LS.LISTS.ready.find(item => item.name === 'Spesa'), NOW);
+  phone.apply({ lists });
+  const colla = CK.add(phone.state, list.id, ['Colla'], NOW).added[0];
+  phone.apply({ items: CK.add(phone.state, list.id, ['Colla'], NOW).items });
+  await settleAll(both);
+  const thing = dev => CK.find(dev.state.items, colla);
+  const change = (dev, value) => dev.apply({ items: CK.update(dev.state.items, colla, { title: 'Colla', ...value }) });
+  const remove = dev => dev.apply({ items: CK.remove(dev.state.items, [colla]) });
+  const same = (expected, message) => both.forEach(dev => {
+    const { got, aisle, away, note } = thing(dev);
+    assert.deepEqual([got !== null, aisle, Boolean(away), note], expected, message);
+  });
+  // Spostata qui, spuntata là
+  change(phone, { aisle: 'other' });
+  pc.apply({ items: CK.setGot(pc.state.items, colla, true, NOW + 1) });
+  await settleAll(both);
+  same([true, 'other', false, undefined], 'tutte e due');
+  // Tolta: non si vede più da nessuna parte, e il reparto resta
+  remove(phone);
+  await settleAll(both);
+  same([true, 'other', true, undefined]);
+  both.forEach(dev => assert.deepEqual(CK.visible(dev.state.items), []));
+  // Riscritta là, torna nel suo reparto anche qui
+  pc.apply({ items: CK.add(pc.state, list.id, ['colla'], NOW + 2).items });
+  await settleAll(both);
+  same([false, 'other', false, undefined]);
+  // Tolta qui e con una nota messa là: è da prendere, quindi resta
+  remove(phone);
+  change(pc, { note: 'stick' });
+  await settleAll(both);
+  same([false, 'other', false, 'stick']);
+  // Tolta qui e spuntata là: resta tolta, con il suo ricordo
+  remove(phone);
+  pc.apply({ items: CK.setGot(pc.state.items, colla, true, NOW + 3) });
+  await settleAll(both);
+  same([true, 'other', true, undefined]);
+  // Un dispositivo nuovo, che non ne sa niente, la scrive: serve, quindi torna da prendere, e nel suo reparto
+  const tablet = device(acc);
+  tablet.apply({ lists });
+  tablet.apply({ items: CK.add(tablet.state, list.id, ['colla'], NOW + 4).items });
+  assert.equal(tablet.state.items[0].id, colla);
+  await settleAll([tablet, ...both]);
+  same([false, 'other', false, undefined]);
+  assert.equal(content(tablet.state), content(phone.state));
+  // La lista senza più i reparti: la scelta passa, e le cose non cambiano
+  const { name, color } = list;
+  phone.apply({ lists: LS.updateList(phone.state.lists, list.id, { name, color, aisles: false }).lists });
+  await settleAll(both);
+  both.forEach(dev => assert.equal(CK.byAisle(LS.find(dev.state.lists, list.id)), false));
+  assert.equal(content(phone.state), content(pc.state));
+});
+
 /* ---------- Convergenza ---------- */
 
 /** Numeri a caso ripetibili (mulberry32). */
@@ -684,8 +742,8 @@ function randomLists(dev, random) {
 }
 
 /**
- * Le cose da spuntare (P-016) cambiate a caso: scritte, spuntate, rimesse, cambiate, tolte; e ogni tanto una lista che
- * diventa da spuntare o smette. I nomi sono pochi, così due dispositivi scrivono spesso le stesse.
+ * Le cose da spuntare (P-016) cambiate a caso: scritte, spuntate, rimesse, cambiate (anche di reparto), tolte; e ogni tanto
+ * una lista che diventa da spuntare o smette. I nomi sono pochi, così due dispositivi scrivono spesso le stesse.
  */
 function randomThings(dev, random) {
   const { lists, items } = dev.state;
@@ -699,14 +757,16 @@ function randomThings(dev, random) {
     return;
   }
   const list = pick(ticked.slice().sort(byId));
-  const mine = items.filter(item => item.list === list.id).sort(byId);
+  const mine = CK.visible(items).filter(item => item.list === list.id).sort(byId);
   const names = ['Latte', 'Pane', '6 uova', 'Mele', 'Burro', 'Sale', 'Vino', 'Farina'];
   let next = items;
-  if (roll < 0.45 || !mine.length) next = CK.add(dev.state, list.id, [pick(names), pick(names)], dev.now).items;
-  else if (roll < 0.75) next = CK.setGot(items, pick(mine).id, random() < 0.7, dev.now);
-  else if (roll < 0.87) next = CK.update(items, pick(mine).id, random() < 0.5 ? { note: randomNote(random) } : { title: pick(names) + ' ' + Math.floor(random() * 9), list: pick(lists).id });
-  else if (roll < 0.94) next = CK.remove(items, mine.filter(item => item.got !== null).map(item => item.id));
+  if (roll < 0.36 || !mine.length) next = CK.add(dev.state, list.id, [pick(names), pick(names)], dev.now).items;
+  else if (roll < 0.62) next = CK.setGot(items, pick(mine).id, random() < 0.7, dev.now);
+  else if (roll < 0.70) next = CK.update(items, pick(mine).id, random() < 0.5 ? { note: randomNote(random) } : { title: pick(names) + ' ' + Math.floor(random() * 9), list: pick(lists).id });
+  else if (roll < 0.82) mine.forEach(item => { if (random() < 0.5) next = CK.update(next, item.id, { aisle: pick(['home', 'other', 'home', null]) }); });
+  else if (roll < 0.95) next = CK.remove(items, random() < 0.5 ? [pick(mine).id] : mine.filter(item => item.got !== null).map(item => item.id));
   else next = CK.reset(items, list.id);
+  counts.remembered += Math.max(0, next.length - CK.visible(next).length - (items.length - CK.visible(items).length));
   dev.apply({ items: next });
 }
 
@@ -848,7 +908,9 @@ test('convergenza: 3 dispositivi, 500 azioni a caso con sincronizzazioni a caso 
       withSteps += state.tasks.filter(task => ST.of(task).length).length;
       withNote += state.tasks.filter(task => NT.of(task)).length;
       withList += state.tasks.filter(task => LS.ofTask(state.lists, task)).length;
-      things += state.items.filter(item => LS.isTick(LS.find(state.lists, item.list))).length;
+      const inLists = state.items.filter(item => LS.isTick(LS.find(state.lists, item.list)));
+      things += CK.visible(inLists).length;
+      inLists.filter(item => item.away).forEach(item => assert.ok(item.got !== null && item.aisle && !item.note, label + ': ricordo di ' + item.title));
       assert.equal(CK.settle(state), state, label + ': attività e cose, ognuna al suo posto');
       assert.equal(state.stats.totalPoints, P.deriveTotal(state.stats), label + ': totale');
       // Il server ha esattamente i record dei dati.
@@ -870,4 +932,5 @@ test('convergenza: 3 dispositivi, 500 azioni a caso con sincronizzazioni a caso 
   assert.ok(withNote >= 100, 'attività con una nota alla fine: ' + withNote);
   assert.ok(withList >= 100, 'attività in una lista alla fine: ' + withList);
   assert.ok(things >= 50, 'cose da spuntare alla fine: ' + things);
+  assert.ok(made.remembered >= 10, 'cose tolte con il ricordo del reparto: ' + made.remembered);
 });

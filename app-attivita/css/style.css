@@ -1516,6 +1516,13 @@ button {
 .tick-row.is-got .tick-row__title { color: var(--text-3); text-decoration: line-through; }
 .tick-row.is-got .tick-row__note { color: var(--text-3); }
 
+/* In ordine di reparto (passo 16.2): il nome del reparto sopra il suo elenco */
+.aisle { margin-top: 15px; }
+.aisle__title { display: flex; align-items: center; gap: 7px; margin: 0 5px 6px; color: var(--text-2); font-size: calc(14 * var(--px)); font-weight: 700; line-height: 1.3; }
+.aisle__icon { width: calc(18 * var(--px-ui)); height: calc(18 * var(--px-ui)); color: var(--list); }
+.aisle .tick-list { margin-top: 0; }
+.aisle__hint { margin: 7px 5px 0; color: var(--text-2); font-size: calc(13.5 * var(--px)); text-wrap: pretty; }
+
 .tick-empty { padding: 26px 16px 4px; text-align: center; }
 .tick-empty__title { font-size: calc(18 * var(--px)); font-weight: 800; text-wrap: balance; }
 .tick-empty__text { max-width: 32ch; margin: 5px auto 0; color: var(--text-2); font-size: calc(15 * var(--px)); text-wrap: balance; }

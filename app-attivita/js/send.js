@@ -7,7 +7,7 @@
 (function (Aura) {
   'use strict';
 
-  const { utils, repeat: RP, steps: ST, note: NT, tasks: T, lists: LS, agenda: A, checklist: CK } = Aura;
+  const { utils, repeat: RP, steps: ST, note: NT, tasks: T, lists: LS, agenda: A, checklist: CK, aisles: AI } = Aura;
 
   const SEND = { recent: 7 }; // di una lista, quelle già fatte da mandare sono degli ultimi sette giorni
   const INDENT = '  ';        // la nota e i passi stanno sotto la loro attività
@@ -101,7 +101,7 @@
     const finished = mine.filter(task => task.done && Number.isFinite(task.completedAt) && utils.todayISO(task.completedAt) >= from);
     const things = CK.ofList(items, list.id);
     const got = things.got.map(({ title, got: completedAt }) => ({ title, completedAt }));
-    return listed(list.name, dated.concat(loose, things.open), finished.concat(got), today, false, { notes, done, tick: LS.isTick(list) });
+    return listed(list.name, dated.concat(loose, AI.inOrder(list, things.open)), finished.concat(got), today, false, { notes, done, tick: LS.isTick(list) });
   }
 
   /**

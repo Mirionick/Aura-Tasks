@@ -831,18 +831,18 @@
     const big = make({ title: 'Fare la spesa grande', list: SPESA.id, date: TODAY, time: '18:00' });
     const ask = (message, tasks, things) => A.listReply(message, { tasks, lists, items: things, memory: [], now: NOW }).answer;
     assertEqual(ask('che cosa ho nella lista della spesa?', [], items), {
-      say: 'In «Spesa» hai 2 cose da spuntare:', rows: ['Latte', 'Pane'], more: '',
-      reply: 'In «Spesa» hai 2 cose da spuntare: Latte; Pane.', recall: 'Hai 2 cose da spuntare.', did: []
-    });
+      say: 'In «Spesa» hai 2 cose da spuntare:', rows: ['Pane', 'Latte'], more: '',
+      reply: 'In «Spesa» hai 2 cose da spuntare: Pane; Latte.', recall: 'Hai 2 cose da spuntare.', did: []
+    }, 'nell\'ordine dei reparti, come in Focus');
     const both = ask('cosa ho oggi nella lista spesa?', [big], items);
-    assertEqual([both.say, both.rows], ['In «Spesa» hai 1 attività per oggi e 2 cose da spuntare:', ['Fare la spesa grande · Oggi alle 18:00', 'Latte', 'Pane']], 'un giorno le cose non ce l\'hanno');
+    assertEqual([both.say, both.rows], ['In «Spesa» hai 1 attività per oggi e 2 cose da spuntare:', ['Fare la spesa grande · Oggi alle 18:00', 'Pane', 'Latte']], 'un giorno le cose non ce l\'hanno');
     assertEqual([both.recall, both.did], ['Hai 1 attività per oggi e 2 cose da spuntare: Fare la spesa grande, oggi alle 18:00.', []]);
     const many = Array.from({ length: 13 }, (_, i) => thing('Cosa ' + i, { createdAt: 50 - i }));
     const long = ask('che cosa ho nella lista spesa?', [], many);
     assertEqual([long.rows.length, long.rows[9], long.more, long.recall], [10, 'Cosa 9', 'e altre 3', 'Hai 13 cose da spuntare.']);
     assertEqual(ask('che cosa ho nella lista spesa?', [], []).say, 'In «Spesa» non hai niente da spuntare.');
     // Quello che c'è già, per ora, si spunta nella lista: la risposta la mostra
-    assertEqual(ask('togli il latte dalla lista della spesa', [], items).rows, ['Latte', 'Pane']);
+    assertEqual(ask('togli il latte dalla lista della spesa', [], items).rows, ['Pane', 'Latte']);
   });
 
   test('assistente: «sposta il dentista nella lista Casa» lo fanno le regole, se si capisce quale attività è', () => {
