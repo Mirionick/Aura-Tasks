@@ -32,6 +32,7 @@ Dall'altra app arrivano un titolo, un testo e un indirizzo, ognuno facoltativo; 
 - **Con un titolo** (una pagina, un articolo): è il titolo dell'attività, com'è scritto. Giorno, ora e lista non si leggono, perché «10 cose da fare domani a Roma» non è un impegno di domani. Il testo e il link vanno nella nota; un testo che ripete solo il titolo no, e un link che c'è due volte conta una volta.
 - **Senza titolo, su una riga**: è una frase, e finisce in «Scrivi in una frase», come se la si fosse scritta.
 - **Senza titolo, di più righe** (un messaggio): la prima riga fa da titolo e si legge come una frase. Le righe dopo che dicono **solo** quando («venerdì alle 20:30»), quanto dura o in quale lista va («nella lista casa») riempiono i campi; le altre vanno nella nota, con i loro a capo. Una riga che dice il giorno insieme ad altro («Ci vediamo domani alle 10 in ufficio») resta nella nota: il giorno si mette a mano.
+- **Un elenco** si legge allo stesso modo, e diventa un'attività con il resto nella nota. Per averne una per riga basta toccare «Più di una»: il foglio «Più attività» parte da quell'elenco ([piu-attivita.md](piu-attivita.md)).
 
 | Arriva | Titolo | Quando | Nota |
 |---|---|---|---|

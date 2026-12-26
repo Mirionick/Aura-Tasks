@@ -307,6 +307,37 @@
     assertEqual(complete('', 'Spesa'), null);
   });
 
+  /* ---------- Quello che ha capito, nel foglio e a parole (P-014, passo 14.4) ---------- */
+
+  test('Frase: over mette nei campi solo quello che la frase dice', () => {
+    const fields = { title: 'Prima', duration: '45', energy: 'low', date: '2026-12-20', time: '08:00', repeat: null, alerts: 2, lead: 60 };
+    assertEqual(PH.over(fields, parse('')), fields, 'una frase vuota non dice niente');
+    assertEqual(PH.over(fields, parse('cinema domani')), { ...fields, title: 'Cinema', date: '2026-12-18' });
+    assertEqual(PH.over(fields, parse('1 ora, energia alta')), { ...fields, duration: '60', energy: 'high' });
+    assertEqual(PH.over(fields, parse('corso ogni lunedì alle 21, avvisami un giorno prima')), {
+      ...fields, title: 'Corso', date: '2026-12-21', time: '21:00', repeat: { every: 'week', days: [1] }, lead: 1440
+    });
+    assertEqual(fields.title, 'Prima', 'i campi di partenza non cambiano');
+  });
+
+  test('Frase: summary dice che cosa ha capito, e «Lo uso come titolo.» se non c\'è altro', () => {
+    const lists = [{ id: 'l-casa', name: 'Casa', color: 'blue', createdAt: 1 }];
+    const says = (text, untimed) => PH.summary(PH.parse(text, NOW, { lists }), { today: '2026-12-17', lists, untimed });
+    const words = {
+      'chiamare Sara': 'Lo uso come titolo.',
+      'chiamare Sara domani alle 10': 'Capito: Domani · alle 10:00',
+      'palestra ogni lunedì alle 18 1 ora energia alta': 'Capito: lun 21 dic · ogni lunedì · alle 18:00 · 1 h · energia alta',
+      'bucato #casa': 'Capito: lista «Casa»',
+      'treno domani alle 9 avvisami un\'ora prima': 'Capito: Domani · alle 09:00 · avviso un\'ora prima'
+    };
+    words['leggere ' + LINK] = 'Capito: link nella nota';
+    words['leggere ' + LINK + ' e www.trenitalia.com'] = 'Capito: 2 link nella nota';
+    words[LONG] = 'Capito: Domani · alle 10:00 · tutta la frase nella nota';
+    Object.keys(words).forEach(text => assertEqual(says(text), words[text], text));
+    assertEqual(says('treno domani avvisami un\'ora prima', 'per l\'avviso scegli l\'ora'), 'Capito: Domani · per l\'avviso scegli l\'ora');
+    assertEqual(says('treno domani', 'per l\'avviso scegli l\'ora'), 'Capito: Domani', 'solo se parla dell\'avviso');
+  });
+
   /* ---------- Sempre ---------- */
 
   test('Frase e Condividi: con testi a caso la nota ci sta sempre, è già pulita e ha solo link interi', () => {

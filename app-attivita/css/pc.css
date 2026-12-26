@@ -222,6 +222,22 @@ body { padding-left: var(--side-w); }
 .toast { left: calc(var(--side-w) + (100% - var(--side-w)) / 2); bottom: 28px; max-width: calc(100vw - var(--side-w) - 32px); }
 dialog .toast { left: 50%; max-width: calc(100vw - 32px); }
 
+/* ---------- «Più attività»: il testo a sinistra, com'è stato capito a destra ---------- */
+
+/* Le due colonne scorrono da sole, e il campo prende tutta l'altezza: si scrive come in una pagina */
+.sheet.many-sheet { max-width: 920px; }
+.many-sheet .many { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 0; padding: 10px 0 0; overflow: hidden; }
+.many__write { display: flex; flex-direction: column; min-height: 0; padding: 0 22px 18px; overflow-y: auto; }
+.many__field { display: flex; flex: 1 0 auto; flex-direction: column; }
+.many-input { flex: 1 0 calc(8 * 1.4em + 27px); height: 0; max-height: none; field-sizing: fixed; }
+.many__choices { flex: none; margin-bottom: 0; }
+.many__read { min-height: 0; padding: 0 22px 18px; border-left: 1px solid var(--border); overflow-y: auto; }
+.many-sheet .sheet__footer { display: flex; justify-content: flex-end; }
+.many-sheet .sheet__footer .btn { width: calc(50% - 22px); }
+/* «Riga tolta» accanto al pulsante, nella metà libera: non copre niente */
+.sheet.many-sheet .toast { left: 25%; bottom: max(20px, var(--covered, 0px) + 10px); max-width: calc(50% - 44px); }
+.sheet.many-sheet.is-lifted .toast { bottom: calc(14px + var(--covered, 0px)); }
+
 /* ---------- Focus: la lista e «La tua giornata» ---------- */
 
 /* Le righe della lista sono al massimo sei (la riga di Aura, la musica, le sezioni, Focus vuoto, «Completate oggi»);

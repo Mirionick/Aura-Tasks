@@ -68,6 +68,7 @@
       title: 'Avvisi e fogli',
       rows: [
         { keys: [['mod', 'Z']], text: '«Annulla», finché si vede l\'avviso' },
+        { keys: [['mod', 'Invio']], text: 'Aggiunge l\'elenco di «Più attività»' },
         { keys: [['Esc']], text: 'Chiude il foglio aperto' }
       ]
     }

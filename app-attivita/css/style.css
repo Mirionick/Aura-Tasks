@@ -2934,6 +2934,16 @@ button {
 @media (hover: hover) {
   .note-open:hover { text-decoration: underline; text-underline-offset: 3px; }
 }
+/* «Più di una» (P-014, passo 14.4), a destra di «Scrivi in una frase» come «Nota» qui sopra, ma nella riga: con il testo grande
+   su uno schermo stretto va a capo, invece di finire sulla scritta. Nella pagina viene dopo la frase (order) */
+.field--phrase { display: flex; flex-wrap: wrap; justify-content: space-between; column-gap: 12px; }
+.field--phrase > .phrase,
+.field--phrase > .field__hint { order: 1; flex: 1 1 100%; min-width: 0; }
+.note-open.many-open { position: relative; z-index: 1; align-self: flex-start; margin-bottom: 8px; } /* z-index: con «order» il campo si disegna dopo */
+@media (pointer: coarse) { /* sopra c'è subito l'intestazione del foglio: i 44 px per il dito arrivano sul bordo del campo */
+  .note-open.many-open::before { bottom: -13px; height: max(49px, 100% + 21px); }
+}
+
 /* Aura si ricorda (P-014, passo 14.3; js/ui-recall.js), sotto il titolo di una nuova attività: che cosa ha ripreso
    dall'ultima volta, il pulsante per la nota e i passi di allora e, mentre si scrive, i titoli già usati */
 .recall { display: flex; gap: 6px; margin: 10px 2px 0; color: var(--text-2); font-size: calc(14 * var(--px)); line-height: 1.4; outline: none; animation: fold-in var(--dur-move) var(--ease-out); }
@@ -3852,6 +3862,74 @@ button.setting:not(:disabled):active { background: var(--hover); }
 .organize-note + .organize-note { margin-top: 6px; }
 .organize-sheet .sheet__footer { display: grid; gap: 8px; } /* uno dei due pulsanti può essere nascosto: niente margine in più */
 .organize-sheet .sheet__footer .btn + .btn { margin-top: 0; }
+
+/* ---------- «Più attività» (js/ui-many.js; P-014, passo 14.4) ---------- */
+
+/* Alto uguale qualunque cosa ci si scriva: il campo resta fermo, mentre l'elenco capito cresce sotto di lui. Compare sfumando,
+   come «Cerca», perché la tastiera del telefono si apre subito */
+.sheet.many-sheet { height: calc(100vh - env(safe-area-inset-top, 0px) - 16px); height: calc(100dvh - env(safe-area-inset-top, 0px) - 16px); }
+.many-sheet[open] { animation-name: dialog-in; }
+.many-sheet.is-closing { animation-name: dialog-out; }
+/* --covered: quanto la tastiera copre il foglio (js/ui-many.js). Se c'è posto, il pulsante le sale sopra (.is-lifted); altrimenti
+   il foglio scorre fin sopra di lei: --covered-body è quanto ne copre senza contare il pulsante */
+.many-sheet .many { padding-bottom: calc(18px + var(--covered-body, 0px)); scroll-padding-bottom: calc(12px + var(--covered-body, 0px)); }
+.many-sheet.is-lifted .sheet__panel { padding-bottom: var(--covered, 0px); }
+.many-sheet.is-lifted .sheet__footer { padding-bottom: 12px; }
+/* «Riga tolta» dentro il foglio, sopra «Aggiungi 5 attività» o sopra la tastiera; più preciso di «.sheet .toast», più giù */
+.sheet.many-sheet .toast { position: absolute; bottom: max(92px + env(safe-area-inset-bottom, 0px), var(--covered, 0px) + 10px); max-width: calc(100% - 32px); }
+.sheet.many-sheet.is-lifted .toast { bottom: calc(90px + var(--covered, 0px)); }
+
+.many-input { min-height: calc(4 * 1.4em + 27px); } /* quattro righe, come quelle di esempio */
+.many__field { margin-bottom: 16px; }
+.many__hint { min-height: 1.5em; } /* il posto c'è anche quando non ha niente da dire: sotto non si muove niente */
+.many__choices { margin-bottom: 18px; }
+/* «Altro giorno» è una chip come le altre: vuota è un calendario, scelto un giorno lo dice */
+.many-day { gap: 7px; justify-content: center; min-width: 48px; min-height: var(--tap); margin: 0; padding: 0 12px; border-radius: 999px; font-size: calc(15 * var(--px)); }
+.many-day .icon { width: 19px; height: 19px; }
+.many-day .date-picker__label { font-variant-numeric: tabular-nums; }
+.many-day .date-picker__label:empty { display: none; }
+/* Le liste in una riga sola, che scorre di lato fino ai bordi del foglio; dove c'è il mouse vanno a capo */
+.many-lists { display: flex; gap: 8px; margin: 6px -22px 0; padding: 4px 22px; overflow-x: auto; overscroll-behavior-x: contain; scrollbar-width: none; }
+.many-lists::-webkit-scrollbar { display: none; }
+.many-lists .chip { flex: none; }
+@media (min-width: 700px) {
+  .many-lists { flex-wrap: wrap; margin: 10px 0 0; padding: 0; overflow: visible; }
+}
+
+.many__read { position: relative; } /* riferimento del livello dei fantasmi (.motion-ghosts) */
+.many__heading { margin: 0 2px 2px; }
+.many-list { margin: 0; padding: 0; list-style: none; }
+.many-row { display: flex; align-items: center; gap: 4px; border-top: 1px solid var(--border); background: var(--surface-raised); }
+.many-row:first-child,
+.many-row--title,
+.many-row--title + .many-row { border-top-color: transparent; }
+.many-row__main { flex: 1; min-width: 0; min-height: 52px; padding: 8px 2px; border: 0; border-radius: 10px; background: none; color: inherit; text-align: left; }
+.many-row__title { display: block; font-size: calc(15.5 * var(--px)); font-weight: 600; line-height: 1.35; overflow-wrap: anywhere; }
+.many-row__meta { display: flex; flex-wrap: wrap; align-items: center; gap: 2px 10px; margin-top: 2px; color: var(--text-2); font-size: calc(13 * var(--px)); line-height: 1.4; }
+.many-row__how { min-width: 0; font-variant-numeric: tabular-nums; }
+.many-row__list { min-width: 0; font-weight: 650; }
+.many-row__list.list-mark[data-color] { gap: 6px; }
+.many-row__list.list-mark[data-color]::before { width: 9px; height: 9px; }
+.many-row__name { min-width: 0; overflow-wrap: anywhere; }
+.many-row__missing { color: var(--medium); font-weight: 600; }
+.many-row__meta > :empty { display: none; }
+.many-row .many-row__remove { margin-right: -10px; color: var(--text-3); } /* più preciso di .icon-btn; la × finisce dove finisce il campo */
+.many-row__remove .icon { width: 18px; height: 18px; }
+@media (hover: hover) {
+  .many-row__main:hover { background: var(--hover); }
+}
+/* Un titolo dell'elenco: vale per le righe sotto, e non si aggiunge */
+.many-row--title .many-row__main { min-height: var(--tap); padding-block: 16px 4px; }
+.many-row--title .many-row__title { color: var(--text-2); font-size: calc(12.5 * var(--px)); font-weight: 700; letter-spacing: .04em; text-transform: uppercase; }
+.many-row--title:first-child .many-row__main { padding-top: 8px; }
+/* Un'ora o una durata che non è di nessuna: si vede, ma non si aggiunge */
+.many-row--lost .many-row__title { color: var(--text-2); font-weight: 500; }
+
+/* Senza niente di scritto, al posto dell'elenco: che cosa si può fare */
+.many-tips { display: grid; gap: 12px; margin: 4px 2px 0; padding: 0; color: var(--text-2); font-size: calc(14 * var(--px)); line-height: 1.45; list-style: none; }
+.many-tips li { display: flex; gap: 10px; }
+.many-tips .icon { flex: none; width: 18px; height: calc(20 * var(--px)); color: var(--accent-text); }
+.many-tips span { min-width: 0; text-wrap: pretty; overflow-wrap: anywhere; }
 
 /* ---------- «Rimettiamoci in pari» (js/ui-catchup.js; P-014, passo 14.2) ---------- */
 
@@ -5127,6 +5205,7 @@ button.setting:not(:disabled):active { background: var(--hover); }
   .sheet.is-closing { animation-name: dialog-out; }
   .sheet.search-sheet { height: min(640px, calc(100vh - 48px)); }
   .sheet.weeks-sheet { height: min(760px, calc(100vh - 48px)); }
+  .sheet.many-sheet { height: min(760px, calc(100vh - 48px)); }
   .sheet__footer { padding-bottom: 18px; }
   .sheet--small .sheet__body { padding-bottom: 22px; }
   .hero__date { font-size: calc(34 * var(--px)); }

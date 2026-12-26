@@ -20,11 +20,11 @@
 (function (Aura) {
   'use strict';
 
-  const { utils, repeat: RP, steps: ST, note: NT, lists: LS, tasks: T, nlp, phrase: PH, recall: RC, points: P, focus: F, motivation: Mo, rewards: RW, shop: SH, challenges: C, agenda: A, later: Later, storage, sync: S, theme,
+  const { utils, repeat: RP, steps: ST, note: NT, lists: LS, tasks: T, nlp, phrase: PH, recall: RC, many: MN, points: P, focus: F, motivation: Mo, rewards: RW, shop: SH, challenges: C, agenda: A, later: Later, storage, sync: S, theme,
     reminders: RM, morning: MO, remote: R, motion: M, settings: Settings, focusUI: FocusUI, assistantUI: AssistantUI, avatarUI: AvatarUI, settingsUI: SettingsUI,
     agendaUI: AgendaUI, motivationUI: MotivationUI, habitsUI: HabitsUI, weeksUI: WeeksUI, historyUI: HistoryUI, listsUI: ListsUI, listFilterUI: ListFilterUI, rewardsUI: RewardsUI, challengesUI: ChallengesUI, shopUI: ShopUI,
     musicUI: MusicUI, swipeUI: SwipeUI, soundUI: SoundUI, claudeUI: ClaudeUI, accountUI: AccountUI, syncUI: SyncUI,
-    computerUI: ComputerUI, organizeUI: OrganizeUI, catchUpUI: CatchUpUI, stepsUI: StepsUI, foldsUI: FoldsUI, noteUI: NoteUI, recallUI: RecallUI, searchUI: SearchUI, update: U } = Aura;
+    computerUI: ComputerUI, organizeUI: OrganizeUI, catchUpUI: CatchUpUI, stepsUI: StepsUI, foldsUI: FoldsUI, noteUI: NoteUI, recallUI: RecallUI, manyUI: ManyUI, searchUI: SearchUI, update: U } = Aura;
 
   const byId = id => document.getElementById(id);
   const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
@@ -235,6 +235,7 @@
   let catchUpCtl = null; // «Sistemale» e il foglio «Rimettiamoci in pari» (js/ui-catchup.js, P-014 passo 14.2), pronti all'avvio
   let stepsCtl = null; // il foglio «Passi» (js/ui-steps.js, P-009 passo 9.2), pronto all'avvio
   let searchCtl = null; // la lente e il foglio «Cerca» (js/ui-search.js, P-010 passo 10.2), pronti all'avvio
+  let manyCtl = null; // il foglio «Più attività» (js/ui-many.js, P-014 passo 14.4), pronto all'avvio
   let stepsToastId = null; // l'attività dell'avviso «Tutti i passi fatti», mentre si vede (vedi syncSteps)
   let motivationCtl = null; // livello, «La tua settimana» e «I tuoi numeri» (js/ui-motivation.js), pronti all'avvio
   let habitsCtl = null;     // «Le tue abitudini», la card in Motivazione (js/ui-habits.js, P-011 passo 11.5), pronta all'avvio
@@ -249,7 +250,7 @@
   let soundCtl = null;      // suoni del focus: «Suono» nel focus e l'ascolto di prova nel negozio (js/ui-sound.js)
   let renderedDay = null;
   let renderedPassed = 0; // attività di oggi con l'ora già passata all'ultimo disegno: quando cambia si ridisegna
-  let highlightId = null; // attività appena aggiunta, da evidenziare al prossimo disegno
+  let highlighted = new Set(); // attività appena aggiunte, da evidenziare al prossimo disegno
   let editedId = null; // attività appena modificata: solo il bagliore, senza l'entrata
   const busy = new Set(); // attività in animazione: i doppi tocchi vengono ignorati
   const pendingDone = new Set(); // spuntate, in attesa di essere completate alla fine dell'animazione della spunta
@@ -547,13 +548,14 @@
     if (catchUpCtl) catchUpCtl.refresh(); // e «Rimettiamoci in pari» va avanti, se l'attività che si vede è cambiata altrove
     if (searchCtl) searchCtl.sync(); // e il foglio «Cerca», se è aperto, i risultati
     if (listsCtl) listsCtl.render(); // e così le liste nel foglio di un'attività e in «Le tue liste»
+    if (manyCtl) manyCtl.refresh(); // e «Più attività», se è aperto, le righe capite
     if (focusCtl) focusCtl.tickSuggestion(); // e «Cosa faccio adesso?», se è aperto, il motivo: «Comincia tra 9 minuti»
     renderedPassed = T.passedCount(state.tasks, now);
 
     // Se l'elemento che aveva il focus è stato ridisegnato, il focus resta nella lista (utile da tastiera).
     if (hadFocus && !els.main.contains(document.activeElement)) els.main.focus({ preventScroll: true });
     renderedDay = today;
-    highlightId = null;
+    highlighted = new Set();
     editedId = null;
     syncBadge();
     syncMorning();
@@ -819,7 +821,7 @@
     node.dataset.flip = 'task:' + task.id;
     node.classList.toggle('is-done', task.done);
     node.classList.toggle('task--pending', pending);
-    if (task.id === highlightId) node.classList.add('task--new');
+    if (highlighted.has(task.id)) node.classList.add('task--new');
     else if (task.id === editedId) node.classList.add('task--edited');
 
     const checkbox = node.querySelector('.check__input');
@@ -1577,6 +1579,8 @@
     stepsSplit.reset(); // niente nota, e una risposta chiesta prima non tocca il foglio nuovo
     els.editAgain.hidden = true;
     recall.reset(!editing);
+    sharedList = '';
+    manyCtl.reset();
   }
 
   /**
@@ -1609,7 +1613,7 @@
     syncEnergyHint();
     syncDate(); // l'ora resta solo con un giorno valido
     if (shared && shared.title) {
-      writeFields(withSaid(readFields(), shared));
+      writeFields(PH.over(readFields(), shared));
       if (shared.list) listsCtl.picker.say(shared.list);
       noteField.write(shared.note, shared.left);
       recall.back(saidBy(shared));
@@ -1634,6 +1638,7 @@
   function openShared(params, note) {
     const shared = PH.share(params, new Date(), { lists: state.lists });
     openAddSheet(shared.phrase, note, null, note || shared.title ? shared : null);
+    if (isList(params.text)) sharedList = params.text; // un elenco: «Più di una» parte da lì
   }
 
   /** Apre il foglio per modificare un'attività, già compilato. Anche le completate: i loro punti non cambiano. */
@@ -1787,6 +1792,80 @@
     els.addHeading.focus({ preventScroll: true }); // il lettore dello schermo dice che adesso è «Nuova attività»
   }
 
+  /* ---------- «Più attività» (P-014, passo 14.4) ---------- */
+
+  let sharedList = ''; // un elenco arrivato da «Condividi»
+
+  const isList = text => MN.isList(text, { now: new Date(), lists: state.lists, tasks: state.tasks });
+
+  /** Le liste, con in più quella pronta («Casa») scelta nel foglio e che ancora non c'è: nasce con la prima attività. */
+  function listsHere() {
+    const { fresh } = listsCtl.picker.current();
+    return fresh ? listsCtl.picker.withNew(state.lists, fresh.id) : state.lists;
+  }
+
+  /**
+   * «Più di una»: il foglio «Più attività», sopra questo (js/ui-many.js). Parte da quello che c'è già scritto, e dal giorno e
+   * dalla lista scelti qui; non da quelli che dicono la frase o l'ultima volta, che valgono per la loro riga.
+   */
+  function openMany(options = {}) {
+    const base = phraseBase ? phraseBase.fields.date : els.dateInput.value;
+    const { chosen } = phraseBase ? phraseBase.list : recall.without('list');
+    manyCtl.open({ day: dayFromTime ? '' : base, list: chosen, seed: sharedList || els.phrase.value || els.title.value, ...options });
+  }
+
+  /**
+   * Un elenco incollato nella frase o nel titolo di una nuova attività apre «Più attività», già scritto. Chi lo chiude senza
+   * toccarlo trova nel campo quello che ci avrebbe messo il browser: lo stesso testo, in una riga.
+   */
+  function onPasteList(event) {
+    const pasted = event.clipboardData ? event.clipboardData.getData('text/plain') : '';
+    if (els.phraseField.hidden || !isList(pasted)) return;
+    event.preventDefault();
+    const input = event.currentTarget;
+    const { selectionStart: from, selectionEnd: to } = input;
+    openMany({
+      seed: '',
+      pasted,
+      onBack: () => {
+        const room = input.maxLength - input.value.length + (to - from);
+        input.setRangeText(MN.inline(pasted).slice(0, Math.max(0, room)), from, to, 'end');
+        input.dispatchEvent(new Event('input', { bubbles: true }));
+      }
+    });
+  }
+
+  /**
+   * Aggiunge le attività di «Più attività», tutte insieme, e chiude «Nuova attività». L'avviso dice quante sono e dove sono
+   * finite quelle che da qui non si vedono; «Annulla» le toglie tutte, e il testo torna sotto «Riprendi l'elenco».
+   */
+  function addMany(added, text) {
+    const isFirst = state.tasks.length === 0;
+    const listsBefore = state.lists;
+    const { fresh } = listsCtl.picker.current();
+    const lists = fresh && added.some(task => LS.idOf(task) === fresh.id) ? listsHere() : listsBefore;
+    added.forEach(task => highlighted.add(task.id));
+    const saved = commitState({ tasks: state.tasks.concat(added), lists }, { delay: M.ms('exit') });
+    closeSheet(els.addSheet);
+    if (!saved) return;
+    if (isFirst) storage.requestPersistence();
+    const today = utils.todayISO();
+    const away = task => (isVisibleIn(task, activeTab, today) ? LS.placeText(state.lists, task) : 'in ' + TABS[T.tabOf(task, today)].name);
+    const shown = added.filter(task => isShownIn(task, activeTab, today));
+    showToast(MN.addedText(added.length, added.filter(task => !shown.includes(task)).map(away)), {
+      action: 'Annulla',
+      duration: 7000,
+      onAction: () => {
+        const ids = new Set(added.map(task => task.id));
+        const tasks = state.tasks.filter(task => !ids.has(task.id) || task.done); // una già completata resta, con i suoi punti
+        const born = lists === listsBefore ? null : fresh;
+        manyCtl.keep(text);
+        commitState({ tasks, lists: LS.dropUnused(state.lists, born, tasks) });
+      }
+    });
+    if (shown.length) revealTask(shown[0].id);
+  }
+
   /* ---------- Frase libera ---------- */
 
   /** Che cosa si può dire nella frase; la lista solo se ce n'è una, perché vale solo una lista che c'è già (passo 13.3). */
@@ -1844,20 +1923,6 @@
     stepsSplit.sync(); // un titolo dalla frase o dall'attività da modificare: «Dividi in passi» può comparire
   }
 
-  /** I valori dei campi con sopra quello che dice una frase (Aura.phrase.parse): solo dove dice qualcosa. */
-  function withSaid(fields, said) {
-    const next = { ...fields };
-    if (said.title) next.title = said.title;
-    if (said.duration) next.duration = String(said.duration);
-    if (said.energy) next.energy = said.energy;
-    if (said.date) next.date = said.date;
-    if (said.time) next.time = said.time;
-    if (said.repeat) next.repeat = said.repeat;
-    if (said.alert && said.alert.lead !== null) next.lead = said.alert.lead;
-    if (said.alert && said.alert.alerts) next.alerts = said.alert.alerts;
-    return next;
-  }
-
   /** La nota del foglio senza quello che ci ha messo la frase, se è ancora lì in fondo: la frase lo riscrive. */
   function noteBase() {
     const text = noteField.text();
@@ -1875,7 +1940,7 @@
     if (!phraseBase) phraseBase = { fields: readFields(), note: noteBase(), list: listsCtl.picker.current() };
     const { fields, note, list } = phraseBase;
     const said = PH.parse(els.phrase.value, new Date(phraseAt || Date.now()), phraseOptions());
-    writeFields(withSaid(fields, said));
+    writeFields(PH.over(fields, said));
     listsCtl.picker.say(said.list, list);
     noteField.write(said.note, said.left || note.left);
     phraseNote = said.added;
@@ -1909,20 +1974,11 @@
     stepsSplit.sync();
   }
 
-  /** "Capito: Domani · alle 10:00 · 30 min · energia alta · lista «Lavoro» · link nella nota". */
-  function phraseSummary(parsed) {
+  /** La riga sotto la frase: che cosa si può dire o, scrivendo, che cosa ha capito Aura (Aura.phrase.summary). */
+  function phraseSummary(said) {
     if (!els.phrase.value.trim()) return phraseHint();
-    const parts = [];
-    if (parsed.date) parts.push(utils.formatDateLabel(parsed.date, utils.todayISO()));
-    if (parsed.repeat) parts.push(RP.label(parsed.repeat).toLowerCase());
-    if (parsed.time) parts.push('alle ' + parsed.time);
-    if (parsed.duration) parts.push(utils.formatDuration(parsed.duration));
-    if (parsed.energy) parts.push('energia ' + T.ENERGY[parsed.energy].label.toLowerCase());
-    if (parsed.alert) parts.push(utils.isTime(els.timeInput.value) ? RM.alertText(parsed.alert) : 'per l\'avviso scegli l\'ora');
-    if (parsed.list) parts.push('lista «' + LS.find(state.lists, parsed.list).name + '»');
-    if (parsed.whole && !parsed.left) parts.push('tutta la frase nella nota');
-    else if (parsed.links) parts.push(parsed.links === 1 ? 'link nella nota' : parsed.links + ' link nella nota');
-    return parts.length ? 'Capito: ' + parts.join(' · ') : 'Lo uso come titolo.';
+    const untimed = utils.isTime(els.timeInput.value) ? '' : 'per l\'avviso scegli l\'ora';
+    return PH.summary(said, { today: utils.todayISO(), lists: state.lists, untimed });
   }
 
   function syncDuration() {
@@ -2222,7 +2278,7 @@
 
     const task = T.createTask(value, Date.now());
     const isFirst = state.tasks.length === 0;
-    highlightId = task.id;
+    highlighted.add(task.id);
     const saved = commitFromSheet(state.tasks.concat(task), task);
     closeSheet(els.addSheet);
     if (!saved) return;
@@ -3304,7 +3360,7 @@
     if (!isVisibleIn(task, activeTab, today)) showTab(T.tabOf(task, today), { animate: false });
     if (activeTab !== 'motivation') showListOf(task);
     if (activeTab === 'agenda' && agendaCtl) agendaCtl.aimAt(task);
-    highlightId = task.id;
+    highlighted.add(task.id);
     if (activeTab === 'motivation' && historyCtl) historyCtl.openTo(task.id); // «Completate» si apre sul suo giorno
     render();
     revealTask(task.id);
@@ -3623,6 +3679,8 @@
   });
 
   els.phrase.addEventListener('input', applyPhrase);
+  [els.phrase, els.title].forEach(input => input.addEventListener('paste', onPasteList));
+  byId('many-open').addEventListener('click', () => openMany());
   // Una modifica fatta a mano diventa la nuova base: la frase non la riporta indietro.
   const forgetPhraseBase = event => {
     if (event.target !== els.phrase) phraseBase = null;
@@ -3631,8 +3689,8 @@
   els.form.addEventListener('change', forgetPhraseBase);
   els.form.addEventListener('click', event => {
     const button = event.target.closest('button');
-    // Aprire una riga per guardarla non è una modifica, e un titolo già usato completa la frase
-    if (button && !button.matches('.fold__button, .used')) phraseBase = null;
+    // Aprire una riga o «Più attività» per guardarle non è una modifica, e un titolo già usato completa la frase
+    if (button && !button.matches('.fold__button, .used, #many-open')) phraseBase = null;
   });
   // Il titolo, i passi, il giorno, l'ora, la ripetizione e gli avvisi pesano con la nota: l'avviso «troppo grande» li segue
   ['input', 'change', 'click'].forEach(type => els.form.addEventListener(type, event => {
@@ -4060,6 +4118,19 @@
     checkStep,
     openEdit: id => openEditSheet(id, { part: 'steps' }),
     focusCard,
+    openSheet,
+    closeSheet,
+    setupSheet,
+    setAutofocus
+  });
+
+  // «Più attività» (P-014, passo 14.4): il foglio che si apre da «Più di una», in «Nuova attività», o incollandoci un elenco.
+  manyCtl = ManyUI.init({
+    getTasks: () => state.tasks,
+    getLists: listsHere,
+    add: addMany,
+    alertNote: () => (remote.reminders.enabled ? '' : RM.OFF_HINT),
+    showToast,
     openSheet,
     closeSheet,
     setupSheet,

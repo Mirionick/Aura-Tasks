@@ -33,6 +33,7 @@
   <script src="js/nlp.js" defer></script>
   <script src="js/phrase.js" defer></script>
   <script src="js/recall.js" defer></script>
+  <script src="js/many.js" defer></script>
   <script src="js/points.js" defer></script>
   <script src="js/focus.js" defer></script>
   <script src="js/challenges.js" defer></script>
@@ -93,6 +94,7 @@
   <script src="js/ui-steps.js" defer></script>
   <script src="js/ui-folds.js" defer></script>
   <script src="js/ui-recall.js" defer></script>
+  <script src="js/ui-many.js" defer></script>
   <script src="js/ui-lists.js" defer></script>
   <script src="js/ui-list-filter.js" defer></script>
   <script src="js/ui-search.js" defer></script>
@@ -108,6 +110,8 @@
     <symbol id="i-clock" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5"/><path d="M12 7.5V12l3 2"/></symbol>
     <symbol id="i-repeat" viewBox="0 0 24 24"><path d="M17 2.5l3.5 3.5L17 9.5"/><path d="M3.5 11.5V10a4 4 0 0 1 4-4h13"/><path d="M7 21.5L3.5 18 7 14.5"/><path d="M20.5 12.5V14a4 4 0 0 1-4 4h-13"/></symbol>
     <symbol id="i-steps" viewBox="0 0 24 24"><path d="M3.5 6.5l1.75 1.75L8.5 5M11.5 6.5h9M11.5 12h9M11.5 17.5h9"/><circle cx="6" cy="12" r="1.25"/><circle cx="6" cy="17.5" r="1.25"/></symbol>
+    <!-- Più attività insieme (P-014): righe, e un più in fondo -->
+    <symbol id="i-lines" viewBox="0 0 24 24"><path d="M4 6h16M4 12h8M4 18h8M17.5 12.5v7M14 16h7"/></symbol>
     <symbol id="i-note" viewBox="0 0 24 24"><path d="M7 3.5h7L19 8.5V19a1.5 1.5 0 0 1-1.5 1.5H7A1.5 1.5 0 0 1 5.5 19V5A1.5 1.5 0 0 1 7 3.5z"/><path d="M9 12h6M9 15.5h4"/></symbol>
     <symbol id="i-tag" viewBox="0 0 24 24"><path d="M12.6 3.5H5A1.5 1.5 0 0 0 3.5 5v7.6a2 2 0 0 0 .6 1.4l6.2 6.2a2 2 0 0 0 2.8 0l7.1-7.1a2 2 0 0 0 0-2.8L14 4.1a2 2 0 0 0-1.4-.6z"/><circle cx="8.2" cy="8.2" r="1.3"/></symbol>
     <symbol id="i-skip" viewBox="0 0 24 24"><path d="M4.5 16.5a7.5 7.5 0 0 1 15 0"/><path d="M16.5 14l3 3 3-3"/><circle cx="12" cy="18.5" r=".8"/></symbol>
@@ -763,7 +767,7 @@
         </p>
 
         <!-- Frase libera: nlp.js la capisce e compila i campi sotto, che restano modificabili. Nascosta in modifica. -->
-        <div class="field" id="phrase-field">
+        <div class="field field--phrase" id="phrase-field">
           <label class="field__label" for="task-phrase">Scrivi in una frase</label>
           <div class="phrase">
             <svg class="icon phrase__icon" aria-hidden="true" focusable="false"><use href="#i-sparkle"></use></svg>
@@ -772,6 +776,12 @@
                    aria-describedby="phrase-summary">
           </div>
           <p class="field__hint" id="phrase-summary" aria-live="polite">Giorno, ora, durata ed energia: i campi sotto si compilano da soli.</p>
+          <!-- «Più di una» (P-014, passo 14.4; js/ui-many.js): apre il foglio #many-sheet. Si vede a destra di «Scrivi in una
+               frase», ma con Tab e con il lettore dello schermo viene dopo la frase, come «Nota» dopo il titolo -->
+          <button class="note-open many-open" id="many-open" type="button" aria-haspopup="dialog">
+            <svg class="icon" aria-hidden="true" focusable="false"><use href="#i-lines"></use></svg>
+            <span id="many-open-text">Più di una</span>
+          </button>
         </div>
 
         <div class="field field--title">
@@ -1079,6 +1089,80 @@
         <button class="btn btn--primary btn--block" type="submit">
           <svg class="icon" aria-hidden="true" focusable="false"><use id="add-submit-icon" href="#i-plus"></use></svg>
           <span id="add-submit-text">Aggiungi attività</span>
+        </button>
+      </footer>
+    </form>
+  </dialog>
+
+  <!-- «Più attività» (P-014, passo 14.4; js/ui-many.js, specifica in docs/piu-attivita.md), sopra «Nuova attività»: una riga
+       per attività, scritta o incollata, e come Aura le ha capite. Sul computer l'elenco capito sta accanto (css/pc.css) -->
+  <dialog class="sheet many-sheet" id="many-sheet" aria-labelledby="many-title">
+    <form class="sheet__panel" id="many-form" novalidate autocomplete="off">
+      <header class="sheet__header">
+        <h2 class="sheet__title" id="many-title" tabindex="-1">Più attività</h2>
+        <button class="icon-btn" type="button" data-close aria-label="Chiudi">
+          <svg class="icon" aria-hidden="true" focusable="false"><use href="#i-close"></use></svg>
+        </button>
+      </header>
+
+      <div class="sheet__body many" id="many-body">
+        <div class="many__write">
+          <div class="field many__field">
+            <label class="field__label" for="many-text">Una per riga</label>
+            <textarea class="input note-input many-input" id="many-text" rows="4" maxlength="20000"
+                      placeholder="Dentista martedì alle 15&#10;Comprare il latte&#10;Palestra domani, 1 ora" autocapitalize="sentences"
+                      aria-describedby="many-error many-hint"></textarea>
+            <p class="field__error" id="many-error" hidden></p>
+            <p class="field__hint many__hint" id="many-hint" aria-live="polite"></p>
+          </div>
+
+          <fieldset class="field many__choices">
+            <legend class="field__label" id="many-legend">Giorno, se non lo scrivi</legend>
+            <div class="chips" id="many-days">
+              <button class="chip" type="button" data-day="none" aria-pressed="true">Senza data</button>
+              <button class="chip" type="button" data-day="today" aria-pressed="false">Oggi</button>
+              <button class="chip" type="button" data-day="tomorrow" aria-pressed="false">Domani</button>
+              <span class="date-picker many-day" id="many-day">
+                <svg class="icon" aria-hidden="true" focusable="false"><use href="#i-calendar"></use></svg>
+                <span class="date-picker__label" id="many-day-label" aria-hidden="true"></span>
+                <input class="date-picker__input" id="many-date" type="date" aria-label="Scegli un altro giorno">
+              </span>
+            </div>
+            <div class="many-lists" id="many-lists" role="group" aria-label="Lista" hidden></div>
+          </fieldset>
+        </div>
+
+        <section class="many__read" id="many-read" aria-labelledby="many-heading">
+          <div id="many-found" hidden>
+            <h3 class="field__label many__heading" id="many-heading">Le ho capite così</h3>
+            <!-- Le righe, dal modello #many-row-template: un solo punto per Tab, poi le frecce -->
+            <ul class="many-list" id="many-list"></ul>
+            <p class="organize-note" id="many-last" hidden></p>
+            <p class="organize-note" id="many-ticked" hidden></p>
+            <p class="organize-note" id="many-alerts" hidden></p>
+          </div>
+          <ul class="many-tips" id="many-tips">
+            <li>
+              <svg class="icon" aria-hidden="true" focusable="false"><use href="#i-calendar"></use></svg>
+              <span>«Domani», da solo su una riga, vale per tutte quelle sotto.</span>
+            </li>
+            <!-- Solo con una lista: «Casa:», da solo su una riga, le mette nella lista «Casa».» -->
+            <li id="many-tip-list" hidden>
+              <svg class="icon" aria-hidden="true" focusable="false"><use href="#i-tag"></use></svg>
+              <span></span>
+            </li>
+            <li>
+              <svg class="icon" aria-hidden="true" focusable="false"><use href="#i-note"></use></svg>
+              <span>Un elenco copiato da un messaggio o dalle note va bene così com'è.</span>
+            </li>
+          </ul>
+        </section>
+      </div>
+
+      <footer class="sheet__footer">
+        <button class="btn btn--primary btn--block" type="submit">
+          <svg class="icon" aria-hidden="true" focusable="false"><use href="#i-plus"></use></svg>
+          <span id="many-submit-text">Aggiungi attività</span>
         </button>
       </footer>
     </form>
@@ -2812,6 +2896,25 @@
       <svg class="icon" aria-hidden="true" focusable="false"><use href="#i-history"></use></svg>
       <span class="used__title"></span>
     </button>
+  </template>
+
+  <!-- Una riga dell'elenco capito, in «Più attività» (js/ui-many.js): un'attività, un titolo, oppure un'ora di nessuna. Un tocco
+       porta alla sua riga nel testo, la × la toglie -->
+  <template id="many-row-template">
+    <li class="many-row">
+      <button class="many-row__main" type="button" tabindex="-1">
+        <span class="sr-only">Correggi</span>
+        <span class="many-row__title"></span>
+        <span class="many-row__meta">
+          <span class="many-row__how"></span>
+          <span class="many-row__list list-mark"><span class="sr-only">Lista:</span> <span class="many-row__name"></span></span>
+          <span class="many-row__missing"></span>
+        </span>
+      </button>
+      <button class="icon-btn many-row__remove" type="button" tabindex="-1">
+        <svg class="icon" aria-hidden="true" focusable="false"><use href="#i-close"></use></svg>
+      </button>
+    </li>
   </template>
 
   <!-- Un passo nel foglio dell'attività (P-009, passo 9.1; js/ui-steps.js): la spunta (solo modificando un'attività da

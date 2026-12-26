@@ -137,7 +137,7 @@
     const ARROW = { '←': 'ArrowLeft', '→': 'ArrowRight' };
     const actions = [];
     C.SHORTCUTS.forEach(group => group.rows.forEach(row => row.keys.forEach(combo => {
-      if (combo[0] === 'Esc') return; // Esc chiude i fogli da sé, come oggi
+      if (combo[0] === 'Esc' || combo[1] === 'Invio') return; // Esc chiude i fogli da sé; Ctrl+Invio lo sente «Più attività» (js/ui-many.js)
       const press = combo[0] === 'mod' ? key(combo[1].toLowerCase(), { ctrlKey: true }) : key(ARROW[combo[0]] || combo[0]);
       const action = run(press, { tab: group.title === 'In Agenda' ? 'agenda' : 'focus', undo: true });
       assert(action !== null, combo.join('+') + ' non fa niente');

@@ -110,6 +110,7 @@ Passo 7.3. Valgono solo con la disposizione del computer (da 1200 px), quando il
 | `←`, `→`, in Agenda | Con «Mese» il giorno prima e quello dopo, anche nel mese prima o dopo (il calendario scivola); con «Settimana» la settimana prima e quella dopo, come le frecce della barra. Tenute premute continuano |
 | `T`, in Agenda | Oggi, come il pulsante «Oggi» |
 | `Ctrl+Z` (`⌘Z` sul Mac) | «Annulla» dell'avviso, finché si vede |
+| `Ctrl+Invio` (`⌘+Invio`) | Dentro «Più attività», aggiunge l'elenco ([piu-attivita.md](piu-attivita.md)); la sente quel foglio, anche con le scorciatoie spente |
 | `Esc` | Chiude il foglio aperto, come sempre |
 
 - **Quando non valgono** (`shortcut()` restituisce `null` e il tasto fa quello che fa sempre): con l'interruttore spento, anche `Ctrl+Z`; con la finestra stretta; con il fuoco in un campo di testo, una data, un'ora, una scelta a tendina o un testo modificabile (lì `Ctrl+Z` annulla quello che si è scritto); con un foglio aperto (`dialog[open]`), compreso quello delle scorciatoie; durante un trascinamento; mentre si compone un carattere (`isComposing`, per esempio con le tastiere del cinese o del giapponese); quando un altro ha già usato il tasto (`defaultPrevented`); con Alt, e con Ctrl o ⌘ tranne `Ctrl+Z` (o `⌘Z`) da solo: con Maiuscolo è «Ripeti», con AltGr un'altra cosa.

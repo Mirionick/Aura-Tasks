@@ -132,6 +132,14 @@
     assertEqual(sheet.sheet(), ['10', 'high', SPESA.id]);
   });
 
+  withSheet('com\'è un campo senza il ricordo: serve a «Più attività», dove ogni riga ha il suo', () => [mercato()], sheet => {
+    sheet.now('Spesa al mercato');
+    assertEqual([sheet.sheet(), sheet.ui.without('duration'), sheet.ui.without('list')], [USED, '30', { chosen: null }]);
+    sheet.values.list = CASA.id;
+    sheet.ui.own('list');
+    assertEqual(sheet.ui.without('list'), { chosen: CASA.id }, 'la lista scelta a mano resta');
+  });
+
   withSheet('la frase vince sul ricordo, e quando non lo dice più il ricordo torna', () => [mercato()], sheet => {
     const phrase = (title, said, change = () => {}) => {
       sheet.ui.lift();
