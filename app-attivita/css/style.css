@@ -2934,6 +2934,17 @@ button {
 @media (hover: hover) {
   .note-open:hover { text-decoration: underline; text-underline-offset: 3px; }
 }
+/* Aura si ricorda (P-014, passo 14.3; js/ui-recall.js), sotto il titolo di una nuova attività: che cosa ha ripreso
+   dall'ultima volta, il pulsante per la nota e i passi di allora e, mentre si scrive, i titoli già usati */
+.recall { display: flex; gap: 6px; margin: 10px 2px 0; color: var(--text-2); font-size: calc(14 * var(--px)); line-height: 1.4; outline: none; animation: fold-in var(--dur-move) var(--ease-out); }
+.recall .icon { flex: none; width: 16px; height: calc(20 * var(--px)); color: var(--accent-text); }
+.recall span { min-width: 0; overflow-wrap: anywhere; }
+.btn.recall-more { min-height: var(--tap); border: 1px solid transparent; margin-top: 8px; padding-block: 8px; line-height: 1.3; text-align: left; animation: fold-in var(--dur-move) var(--ease-out); } /* più specifico di .btn--small, che viene prima */
+.used-titles { margin-top: 10px; animation: fold-in var(--dur-move) var(--ease-out); }
+.used { display: inline-flex; align-items: center; gap: 6px; max-width: 100%; padding-left: 11px; }
+.used .icon { flex: none; width: 18px; height: 18px; color: var(--accent-text); }
+.used__title { min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+
 /* Il campo cresce con il testo, da 2 a 8 righe, poi scorre. Dove il browser non lo fa da solo ci pensa js/ui-note.js */
 .note-input {
   display: block;
@@ -3476,6 +3487,7 @@ button {
 .edit-actions { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; margin-bottom: 8px; }
 .sheet__footer .edit-actions .btn { min-height: 52px; margin-top: 0; padding: 0 16px; font-size: calc(16 * var(--px-ui)); white-space: nowrap; }
 .edit-actions__focus { flex: 1; }
+.sheet__footer .edit-actions .edit-actions__again { padding: 0 12px; } /* accanto a «Elimina» anche a 320 px */
 
 /* Foglio «Impostazioni» (js/ui-settings.js): un indice a gruppi. Ogni riga ha icona, nome, stato di adesso e freccia */
 .settings {

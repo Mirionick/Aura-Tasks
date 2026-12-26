@@ -285,6 +285,28 @@
     ['chiamare Sara', 'ilpost.it', 'scrivi a sara', 'www', 'http://', ''].forEach(text => assertEqual(PH.hasLink(text), false, text));
   });
 
+  /* ---------- Un titolo già usato (P-014, passo 14.3) ---------- */
+
+  test('Frase: complete mette il titolo già usato al posto di quello che si sta scrivendo', () => {
+    const complete = (text, title) => PH.complete(text, title, NOW, { today: '2026-12-17' });
+    [
+      ['spes', 'Spesa al mercato', 'Spesa al mercato'],
+      ['spes domani alle 18', 'Spesa al mercato', 'Spesa al mercato domani alle 18'],
+      ['domani alle 18 SPES', 'Spesa al mercato', 'domani alle 18 Spesa al mercato'],
+      ['pal 45 min energia alta', 'Palestra', 'Palestra 45 min energia alta'],
+      ['domani: spes', 'Spesa al mercato', 'domani: Spesa al mercato']
+    ].forEach(([text, title, expected]) => assertEqual(complete(text, title), expected, text));
+  });
+
+  test('Frase: complete non tocca una frase in cui quel titolo cambierebbe', () => {
+    const complete = (text, title) => PH.complete(text, title, NOW, { today: '2026-12-17' });
+    assertEqual(complete('riun', 'Riunione del lunedì'), null, 'metterebbe un giorno');
+    assertEqual(complete('corsa', 'Corsa di 30 minuti'), null, 'metterebbe una durata');
+    assertEqual(complete('iph', 'iPhone di Marta'), null, 'diventerebbe «IPhone»');
+    assertEqual(complete('domani alle 18', 'Spesa'), null, 'nessun titolo scritto');
+    assertEqual(complete('', 'Spesa'), null);
+  });
+
   /* ---------- Sempre ---------- */
 
   test('Frase e Condividi: con testi a caso la nota ci sta sempre, è già pulita e ha solo link interi', () => {

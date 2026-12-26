@@ -20,11 +20,11 @@
 (function (Aura) {
   'use strict';
 
-  const { utils, repeat: RP, steps: ST, note: NT, lists: LS, tasks: T, nlp, phrase: PH, points: P, focus: F, motivation: Mo, rewards: RW, shop: SH, challenges: C, agenda: A, later: Later, storage, sync: S, theme,
+  const { utils, repeat: RP, steps: ST, note: NT, lists: LS, tasks: T, nlp, phrase: PH, recall: RC, points: P, focus: F, motivation: Mo, rewards: RW, shop: SH, challenges: C, agenda: A, later: Later, storage, sync: S, theme,
     reminders: RM, morning: MO, remote: R, motion: M, settings: Settings, focusUI: FocusUI, assistantUI: AssistantUI, avatarUI: AvatarUI, settingsUI: SettingsUI,
     agendaUI: AgendaUI, motivationUI: MotivationUI, habitsUI: HabitsUI, weeksUI: WeeksUI, historyUI: HistoryUI, listsUI: ListsUI, listFilterUI: ListFilterUI, rewardsUI: RewardsUI, challengesUI: ChallengesUI, shopUI: ShopUI,
     musicUI: MusicUI, swipeUI: SwipeUI, soundUI: SoundUI, claudeUI: ClaudeUI, accountUI: AccountUI, syncUI: SyncUI,
-    computerUI: ComputerUI, organizeUI: OrganizeUI, catchUpUI: CatchUpUI, stepsUI: StepsUI, foldsUI: FoldsUI, noteUI: NoteUI, searchUI: SearchUI, update: U } = Aura;
+    computerUI: ComputerUI, organizeUI: OrganizeUI, catchUpUI: CatchUpUI, stepsUI: StepsUI, foldsUI: FoldsUI, noteUI: NoteUI, recallUI: RecallUI, searchUI: SearchUI, update: U } = Aura;
 
   const byId = id => document.getElementById(id);
   const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
@@ -85,6 +85,7 @@
     submitText: byId('add-submit-text'),
     editActions: byId('edit-actions'),
     editDelete: byId('edit-delete'),
+    editAgain: byId('edit-again'),
     editFocus: byId('edit-focus'),
     editNote: byId('edit-note'),
     editNoteText: byId('edit-note-text'),
@@ -96,6 +97,13 @@
     noteField: byId('note-field'),
     noteInput: byId('task-note'),
     noteOptional: byId('note-optional'),
+    recallLine: byId('recall-line'),
+    recallText: byId('recall-text'),
+    recallMore: byId('recall-more'),
+    recallMoreText: byId('recall-more-text'),
+    recallUsed: byId('recall-used'),
+    recallTemplate: byId('used-title-template'),
+    recallLive: byId('recall-live'),
     noteLeft: byId('note-left'),
     noteLeftLive: byId('note-left-live'),
     noteLinks: byId('note-links'),
@@ -1497,6 +1505,29 @@
     }
   });
 
+  // Aura si ricorda (P-014, passo 14.3; js/ui-recall.js): un titolo già usato riporta la durata, l'energia e la lista
+  // dell'ultima volta, finché non si scelgono a mano o non le dice la frase; mentre si scrive, i titoli già usati
+  const recall = RecallUI.create({
+    line: els.recallLine, text: els.recallText, more: els.recallMore, moreText: els.recallMoreText,
+    used: els.recallUsed, template: els.recallTemplate, live: els.recallLive, inputs: [els.phrase, els.title]
+  }, {
+    getState: () => state,
+    title: () => els.title.value,
+    fields: {
+      duration: { read: () => els.duration.value, write: value => { els.duration.value = value; syncDuration(); setError('duration', null); } },
+      energy: { read: () => els.form.elements.energy.value, write: pickEnergy },
+      // Un id, o la riga «Lista» com'era prima (js/ui-lists.js)
+      list: { read: () => listsCtl.picker.current(), write: value => (typeof value === 'string' ? listsCtl.picker.say(value) : listsCtl.picker.say(null, value)) }
+    },
+    room: () => ({ note: !noteField.text(), steps: stepsEditor.filled() === 0 }),
+    useTitle,
+    addExtras: ({ note, steps }) => {
+      if (note) noteField.write(note);
+      if (steps.length) stepsEditor.load(steps, { checks: false });
+    },
+    focusTitle: writing => (writing ? els.title : els.addHeading).focus({ preventScroll: true })
+  });
+
   /**
    * Con l'accesso fatto: l'attività com'è scritta nel foglio passerebbe i 4 KB di un record del server, e resterebbe solo
    * su questo dispositivo (P-010, «Peso»). Senza accesso non c'è niente da dire.
@@ -1526,6 +1557,7 @@
     phraseBase = null;
     phraseAt = null;
     phraseNote = '';
+    phraseTitle = '';
     els.phraseSummary.textContent = phraseHint();
     els.phrase.placeholder = 'Es. ' + PH.example(phraseExample++, state.lists);
     repeatRule = null;
@@ -1543,6 +1575,8 @@
     listsCtl.picker.load(null);
     [listFold, alertsFold, repeatFold, stepsFold].forEach(fold => fold.close()); // quello che è scelto lo dicono le righe, anche chiuse
     stepsSplit.reset(); // niente nota, e una risposta chiesta prima non tocca il foglio nuovo
+    els.editAgain.hidden = true;
+    recall.reset(!editing);
   }
 
   /**
@@ -1556,7 +1590,10 @@
   function openAddSheet(phrase, note, preset, shared, saidAt) {
     resetAddSheet(false);
     editingId = null;
-    if (!phrase && !shared && activeTab !== 'motivation') listsCtl.picker.load(null, shownList());
+    if (!phrase && !shared && activeTab !== 'motivation') {
+      listsCtl.picker.load(null, shownList());
+      if (shownList()) recall.own('list'); // la lista che si sta guardando vale più di quella dell'ultima volta
+    }
     if (saidAt) {
       phraseAt = saidAt;
       els.dateInput.min = utils.todayISO(saidAt); // «domani», detto l'altro ieri, è ieri
@@ -1575,11 +1612,13 @@
       writeFields(withSaid(readFields(), shared));
       if (shared.list) listsCtl.picker.say(shared.list);
       noteField.write(shared.note, shared.left);
+      recall.back(saidBy(shared));
     }
     if (phrase) {
       els.phrase.value = phrase;
       applyPhrase();
     }
+    recall.look(); // un titolo arrivato da fuori: il foglio si apre già compilato
     // Sul computer si scrive subito; sul telefono prima si vede tutto il modulo (la tastiera ne coprirebbe metà).
     // Con una frase già capita si mostra il risultato, da controllare prima di "Aggiungi".
     setAutofocus(els.addSheet, finePointer.matches && !phrase && !shared ? els.title : els.addHeading);
@@ -1635,7 +1674,8 @@
       els.editNoteText.textContent = 'Completata · ' + (points === 1 ? 'il suo punto non cambia' : 'i suoi ' + utils.formatNumber(points) + ' punti non cambiano');
       els.editNote.hidden = false;
     }
-    els.editFocus.hidden = task.done; // «Inizia focus» solo per le attività da fare
+    els.editFocus.hidden = task.done; // «Inizia focus» solo per le attività da fare, «Fai di nuovo» solo per le altre
+    els.editAgain.hidden = !task.done;
     syncFolds();
     // «Modifica passi» nel foglio «Passi» (P-009, passo 9.2): il foglio si apre su «Passi», già aperta, con il fuoco sulla riga
     const onSteps = part === 'steps' && !task.done;
@@ -1715,6 +1755,38 @@
     closeSheet(els.addSheet);
   }
 
+  /**
+   * «Fai di nuovo» nel foglio di un'attività completata (P-014, passo 14.3): lo stesso foglio diventa «Nuova attività», con
+   * il titolo, la durata e l'energia che ci sono scritti adesso, la lista, la nota e i passi, tutti da fare. Si sceglie il
+   * giorno e si aggiunge; quella completata resta nella storia com'è, con i suoi punti.
+   */
+  function onAgainFromEdit() {
+    const task = state.tasks.find(t => t.id === editingId);
+    if (!task) {
+      closeSheet(els.addSheet);
+      showToast('Questa attività non c\'è più'); // eliminata in un'altra scheda
+      return;
+    }
+    const { title, duration, energy } = readFields();
+    const fields = RC.again(task, state.lists);
+    resetAddSheet(false);
+    recall.reset(false); // c'è già tutto
+    editingId = null;
+    els.phraseField.hidden = true;
+    writeFields({ ...fields, title, duration, energy, date: '', time: '', repeat: null });
+    listsCtl.picker.load(null, LS.find(state.lists, fields.list));
+    noteField.write(fields.note);
+    stepsEditor.load(fields.steps, { checks: false });
+    els.inboxNoteText.textContent = RC.againText(task, utils.todayISO());
+    els.inboxNoteIcon.setAttribute('href', '#i-again');
+    els.inboxNote.hidden = false;
+    syncFolds();
+    noteField.fit();
+    showPart(els.addSheet, null);
+    M.slideIn(els.form.querySelector('.sheet__body'), 24);
+    els.addHeading.focus({ preventScroll: true }); // il lettore dello schermo dice che adesso è «Nuova attività»
+  }
+
   /* ---------- Frase libera ---------- */
 
   /** Che cosa si può dire nella frase; la lista solo se ce n'è una, perché vale solo una lista che c'è già (passo 13.3). */
@@ -1722,6 +1794,7 @@
   let phraseBase = null; // valori dei campi prima della frase: la frase li sovrascrive solo dove dice qualcosa
   let phraseAt = null;   // quando è stata detta la frase (ms), per una frase di Siri o di Claude; null se si scrive adesso
   let phraseNote = '';   // quello che la frase ha messo in fondo alla nota: cambiando la frase, cambia anche lui
+  let phraseTitle = '';  // il titolo che dice la frase
   let phraseExample = Math.floor(Date.now() / 86400000); // l'esempio nel campo vuoto: un altro ogni giorno, e a ogni apertura
 
   function readFields() {
@@ -1742,11 +1815,21 @@
     };
   }
 
+  function checkEnergy(energy) {
+    const radio = els.form.querySelector('input[name="energy"][value="' + energy + '"]');
+    if (radio) radio.checked = true;
+  }
+
+  function pickEnergy(energy) {
+    checkEnergy(energy);
+    syncEnergyHint();
+    stepsSplit.sync(); // come la durata
+  }
+
   function writeFields(values) {
     els.title.value = values.title;
     els.duration.value = values.duration;
-    const radio = els.form.querySelector('input[name="energy"][value="' + values.energy + '"]');
-    if (radio) radio.checked = true;
+    checkEnergy(values.energy);
     els.dateInput.value = values.date;
     els.timeInput.value = values.time;
     dayFromTime = false;
@@ -1782,17 +1865,48 @@
     return { text: text.slice(0, -phraseNote.length).trimEnd(), left: '' };
   }
 
+  /** I campi, tra quelli che Aura si ricorda, che una frase ha detto: valgono più dell'ultima volta. */
+  const saidBy = said => ({ duration: Boolean(said.duration), energy: Boolean(said.energy), list: Boolean(said.list) });
+
+  const phraseOptions = () => ({ note: phraseBase ? phraseBase.note.text : '', today: utils.todayISO(), chosen: phraseBase ? phraseBase.fields.date : null, lists: state.lists });
+
   function applyPhrase() {
+    recall.lift(); // la frase si scrive sui campi come sono senza il ricordo, che torna subito dopo
     if (!phraseBase) phraseBase = { fields: readFields(), note: noteBase(), list: listsCtl.picker.current() };
     const { fields, note, list } = phraseBase;
-    const said = PH.parse(els.phrase.value, new Date(phraseAt || Date.now()),
-      { note: note.text, today: utils.todayISO(), chosen: fields.date, lists: state.lists });
+    const said = PH.parse(els.phrase.value, new Date(phraseAt || Date.now()), phraseOptions());
     writeFields(withSaid(fields, said));
     listsCtl.picker.say(said.list, list);
     noteField.write(said.note, said.left || note.left);
     phraseNote = said.added;
+    phraseTitle = said.title;
     setErrors({});
     els.phraseSummary.textContent = phraseSummary(said);
+    recall.back(saidBy(said));
+    recall.typed();
+  }
+
+  /**
+   * Un titolo già usato, toccato mentre si scrive (P-014, passo 14.3). Scrivendo la frase si completa lì: «spes domani» →
+   * «Spesa al mercato domani». Se in una frase non resterebbe uguale, o se si scrive nel campo del titolo, va in quello; una
+   * frase che diceva un altro titolo allora si svuota, perché il resto è già nei campi e riscrivendola tornerebbe il suo.
+   */
+  function useTitle(title) {
+    const phrase = phraseBase && phraseTitle ? PH.complete(els.phrase.value, title, new Date(phraseAt || Date.now()), phraseOptions()) : null;
+    if (phrase !== null) {
+      els.phrase.value = phrase;
+      applyPhrase();
+      return;
+    }
+    if (phraseTitle) {
+      els.phrase.value = '';
+      els.phraseSummary.textContent = phraseHint();
+      phraseTitle = '';
+    }
+    phraseBase = null;
+    els.title.value = title;
+    setError('title', null);
+    stepsSplit.sync();
   }
 
   /** "Capito: Domani · alle 10:00 · 30 min · energia alta · lista «Lavoro» · link nella nota". */
@@ -1825,6 +1939,12 @@
     const current = Math.round(Number(els.duration.value)) || T.DEFAULTS.duration;
     const next = direction > 0 ? Math.floor(current / 5) * 5 + 5 : Math.ceil(current / 5) * 5 - 5;
     els.duration.value = Math.min(T.LIMITS.durationMax, Math.max(T.LIMITS.durationMin, next));
+    onDurationPicked();
+  }
+
+  /** Una durata scelta a mano. */
+  function onDurationPicked() {
+    recall.own('duration');
     syncDuration();
     setError('duration', null);
   }
@@ -2092,6 +2212,7 @@
 
   function onSubmit(event) {
     event.preventDefault();
+    recall.settle(); // Invio subito dopo il titolo: quello che Aura si ricorda vale lo stesso
     const { value, errors } = T.validateInput(readFields());
     if (showErrors(errors)) return;
     if (editingId) {
@@ -3416,6 +3537,7 @@
   els.editFocus.addEventListener('pointerdown', () => focusCtl.prepareAudio()); // l'audio si prepara mentre il dito è ancora giù
   els.editFocus.addEventListener('click', onFocusFromEdit);
   els.editDelete.addEventListener('click', onDeleteFromEdit);
+  els.editAgain.addEventListener('click', onAgainFromEdit);
   els.repeatSkip.addEventListener('click', onSkipFromEdit);
   els.repeatChips.addEventListener('click', event => {
     const chip = event.target.closest('[data-repeat]');
@@ -3464,25 +3586,22 @@
   els.title.addEventListener('input', () => {
     setError('title', null);
     stepsSplit.sync(); // «Dividi in passi» c'è solo con un titolo scritto
+    recall.typed();
   });
-  els.duration.addEventListener('input', () => {
-    syncDuration();
-    setError('duration', null);
-  });
+  els.duration.addEventListener('input', onDurationPicked);
   els.durationChips.addEventListener('click', event => {
     const chip = event.target.closest('[data-minutes]');
     if (!chip) return;
     els.duration.value = chip.dataset.minutes;
-    syncDuration();
-    setError('duration', null);
+    onDurationPicked();
   });
   els.form.querySelectorAll('[data-step]').forEach(button => {
     button.addEventListener('click', () => stepDuration(Number(button.dataset.step)));
   });
   els.form.addEventListener('change', event => {
     if (event.target.name !== 'energy') return;
-    syncEnergyHint();
-    stepsSplit.sync(); // come la durata
+    recall.own('energy');
+    pickEnergy(event.target.value);
   });
   els.dateChips.addEventListener('click', event => {
     const chip = event.target.closest('[data-date]');
@@ -3512,7 +3631,8 @@
   els.form.addEventListener('change', forgetPhraseBase);
   els.form.addEventListener('click', event => {
     const button = event.target.closest('button');
-    if (button && !button.matches('.fold__button')) phraseBase = null; // aprire una riga per guardarla non è una modifica
+    // Aprire una riga per guardarla non è una modifica, e un titolo già usato completa la frase
+    if (button && !button.matches('.fold__button, .used')) phraseBase = null;
   });
   // Il titolo, i passi, il giorno, l'ora, la ripetizione e gli avvisi pesano con la nota: l'avviso «troppo grande» li segue
   ['input', 'change', 'click'].forEach(type => els.form.addEventListener(type, event => {
@@ -3697,6 +3817,7 @@
     setAutofocus,
     showPart,
     fold: listFold,
+    onPick: () => recall.own('list'),
     onMade: id => filterCtl.focus(id) // «Nuova lista» della barra laterale: il fuoco va sulla sua riga
   });
   // Una lista alla volta (P-013, passo 13.2): «Tutte» e le liste sotto la striscia di Focus e sotto il calendario; sul

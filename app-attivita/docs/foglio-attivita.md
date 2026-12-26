@@ -18,11 +18,11 @@ Il giorno e l'ora stanno insieme, al posto di «Data» e «Ora»: «Senza data»
 - **«Avviso»** c'è solo con l'ora, e dice gli avvisi che arriveranno davvero: «Un'ora prima e all'ora», «Subito e un'ora prima», «Già passato» ([promemoria-e-siri.md](promemoria-e-siri.md)). Con i promemoria spenti dice «Promemoria spenti», preceduto da quello che si è scelto per lei, se c'è.
 - **«Salta questa volta»** è in vista, sotto «Si ripete», quando si modifica una ripetizione da fare: è una riga che fa qualcosa invece di aprirsi, e dice quando torna («torna lun 21 dic»). Chi vuole saltare un giorno la trova prima di «Elimina», che invece ferma la serie.
 - **Un'attività completata** ha solo «Avviso», se ha l'ora.
-- **«Lista»** è la prima, e il suo valore ha anche il puntino del suo colore. In un'attività nuova è già quella scelta in Focus o nell'Agenda, se ce n'è una.
+- **«Lista»** è la prima, e il suo valore ha anche il puntino del suo colore. In un'attività nuova è già quella scelta in Focus o nell'Agenda, se ce n'è una, o quella dell'ultima volta con lo stesso titolo ([si-ricorda.md](si-ricorda.md)).
 - Un errore nella ripetizione apre la sua riga.
 
 ## In fondo al foglio
-- **«Elimina»** e «Inizia focus» stanno in una riga, sopra «Salva modifiche». «Elimina» fa quello che fa lo scorrimento verso sinistra fino in fondo: il foglio si chiude, poi la card se ne va, e l'avviso ha «Annulla». Per una ripetizione dice «Eliminata: non si ripete più». Quello che si era scritto nel foglio e non salvato non resta da nessuna parte.
+- **«Elimina»** e «Inizia focus» stanno in una riga, sopra «Salva modifiche»; in un'attività completata, al posto di «Inizia focus», c'è «Fai di nuovo» ([si-ricorda.md](si-ricorda.md)). «Elimina» fa quello che fa lo scorrimento verso sinistra fino in fondo: il foglio si chiude, poi la card se ne va, e l'avviso ha «Annulla». Per una ripetizione dice «Eliminata: non si ripete più». Quello che si era scritto nel foglio e non salvato non resta da nessuna parte.
 - In un'attività completata «Elimina» è da solo.
 - Il fuoco passa alla card dopo, o a quella prima se era l'ultima.
 
