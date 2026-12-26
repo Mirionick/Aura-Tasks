@@ -635,7 +635,7 @@ function randomAction(dev, random, deleted, extra) {
   } else if (roll < 0.38) {
     const task = pickTask();
     const choices = [{ title: 'Cambiata ' + Math.floor(random() * 1000) }, { duration: 15 * (1 + Math.floor(random() * 8)) }, { energy: pick(['low', 'medium', 'high']) }];
-    if (task.date && task.time) choices.push({ time: pick(['08:00', '12:30', '20:15']) }, { alerts: pick([1, 2, 3]) });
+    if (task.date && task.time) choices.push({ time: pick(['08:00', '12:30', '20:15']) }, { alerts: pick([1, 2, 3]) }, { lead: pick([null, 60, T.NO_ALERT]) });
     if (!task.seriesId) choices.push({ date: pick([null, today, utils.addDays(today, 1)]) });
     if (!task.done) choices.push(null); // i passi, solo nel foglio di un'attività da fare, con i loro numeri a caso
     const change = pick(choices) || { steps: randomSteps(task, extra.steps) };

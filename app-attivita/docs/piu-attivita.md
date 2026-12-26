@@ -35,7 +35,7 @@ Regole pure in `js/many.js` (`Aura.many`), con i test in `tests/many.test.js`; i
 ## Quello che una riga non dice
 - **Il giorno e la lista** si scelgono sotto il campo, in «Giorno e lista, se non li scrivi». Di solito sono «Senza data» e «Nessuna lista».
 - **La durata, l'energia e la lista** di un titolo già usato sono quelle dell'ultima volta ([si-ricorda.md](si-ricorda.md)), e il foglio dice per quanti. Per gli altri: 30 minuti ed energia media.
-- **Un avviso chiesto senza l'ora** non potrebbe arrivare: sotto la riga si legge «Per l'avviso scrivi l'ora». Con i promemoria spenti, il foglio dice come accenderli.
+- **Un avviso chiesto senza l'ora** non potrebbe arrivare: sotto la riga si legge «Per l'avviso scrivi l'ora»; con «senza avviso» no. Con i promemoria spenti, il foglio dice come accenderli.
 
 ## Aggiungere e annullare
 - Nascono insieme, nell'ordine in cui sono scritte; i due fogli si chiudono e le card nuove si illuminano. L'avviso dice quante sono e dove sono finite quelle che da lì non si vedono: «Aggiunte 5 attività · 3 in Agenda».

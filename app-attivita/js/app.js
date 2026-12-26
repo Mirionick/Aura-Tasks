@@ -1461,7 +1461,7 @@
   let repeatFollows = true; // true se la regola prende il giorno dalla data: cambiando data, cambia anche lei
   let repeatKept = false;   // una volta completata: il campo non si vede e la regola resta quella salvata
   let alertsCount = 1;      // «Quante volte avvisarti» (P-002, passo 4): 1, 2 o 3
-  let alertsLead = null;    // «Quanto prima avvisarti» (P-011, passo 11.3): minuti, null è «Come sempre»
+  let alertsLead = null;    // «Quanto prima avvisarti» (P-011, passo 11.3): minuti; null «Come sempre», T.NO_ALERT «Nessuno»
   let otherLead = null;     // un anticipo che non è tra le chip («la sera prima»): ne ha una sua, finché il foglio è aperto
   let dayFromTime = false;  // il giorno l'ha messo l'ora, scritta senza un giorno (onTimeInput): se cambia lei, cambia anche lui
   // «Lista» (P-013), «Avviso», «Si ripete» e «Passi» (P-012, passo 12.3): righe che dicono il loro valore e si aprono con
@@ -2338,7 +2338,8 @@
   /**
    * «Avviso» c'è solo con un'ora. La riga dice in breve quando arrivano gli avvisi (Aura.reminders.alertsLabel); aperta, lo
    * dice per intero sotto le scelte (alertsHint), con l'anticipo e l'avviso alla fine scelti nei promemoria e la durata
-   * scritta nel foglio; con i promemoria spenti, dove accenderli.
+   * scritta nel foglio; con i promemoria spenti, dove accenderli. Con «Nessuno» (P-015, passo 15.4) non avvisa, e delle
+   * chip di «Quante volte avvisarti» nessuna è scelta.
    */
   function syncAlerts() {
     const withTime = utils.isISODate(els.dateInput.value) && utils.isTime(els.timeInput.value);
@@ -2350,8 +2351,9 @@
     els.leadChips.querySelectorAll('[data-lead]').forEach(chip => {
       chip.setAttribute('aria-pressed', String(chip.dataset.lead === (alertsLead === null ? '' : String(alertsLead))));
     });
+    const silent = alertsLead === T.NO_ALERT;
     els.alertsChips.querySelectorAll('[data-alerts]').forEach(chip => {
-      chip.setAttribute('aria-pressed', String(Number(chip.dataset.alerts) === alertsCount));
+      chip.setAttribute('aria-pressed', String(!silent && Number(chip.dataset.alerts) === alertsCount));
     });
     let hint = '';
     if (withTime) {
@@ -2367,7 +2369,7 @@
         createdAt: saved ? saved.createdAt : now
       };
       const options = { lead, end: end === true, now, saved };
-      hint = enabled ? RM.alertsHint(task, options) : RM.OFF_HINT;
+      hint = enabled || silent ? RM.alertsHint(task, options) : RM.OFF_HINT;
       alertsFold.show(RM.alertsLabel(task, { ...options, enabled }), RM.hasOwnAlerts(task));
     }
     // Solo se cambia: la riga è una regione «live», e riscriverla uguale (a ogni lettera della frase) la ripeterebbe
@@ -2383,10 +2385,11 @@
     if (!T.ALERTS.includes(count)) return;
     phraseBase = null; // una scelta fatta a mano: la frase non la riporta indietro
     alertsCount = count;
+    if (alertsLead === T.NO_ALERT) alertsLead = null; // chi sceglie quante volte un avviso lo vuole: di nuovo «Come sempre»
     syncAlerts();
   }
 
-  /** Una chip di «Quanto prima avvisarti»: i minuti, null per «Come sempre». */
+  /** Una chip di «Quanto prima avvisarti»: i minuti, null per «Come sempre», T.NO_ALERT per «Nessuno». */
   function pickLead(lead) {
     phraseBase = null;
     alertsLead = lead;

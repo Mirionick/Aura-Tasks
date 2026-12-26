@@ -7,7 +7,7 @@
 (function (Aura) {
   'use strict';
 
-  const { utils, lists: LS, many: MN, motion: M } = Aura;
+  const { utils, lists: LS, tasks: T, many: MN, motion: M } = Aura;
 
   const byId = id => document.getElementById(id);
   const finePointer = window.matchMedia('(pointer: fine)');
@@ -145,7 +145,7 @@
     }
 
     function drawNotes() {
-      const alerts = result.rows.some(({ kind, value }) => kind === 'task' && (value.alerts > 1 || Number.isInteger(value.lead)));
+      const alerts = result.rows.some(({ kind, value }) => kind === 'task' && value.lead !== T.NO_ALERT && (value.alerts > 1 || Number.isInteger(value.lead)));
       [[els.last, MN.lastText(result.last)], [els.ticked, MN.tickedText(result.ticked)], [els.alerts, alerts ? ctx.alertNote() : '']].forEach(([node, text]) => {
         node.hidden = !text;
         setText(node, text);

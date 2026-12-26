@@ -941,16 +941,16 @@
   const sameAlerts = (a, b) => T.leadOf(a) === T.leadOf(b) && T.alertsOf(a) === T.alertsOf(b);
   const onlyMoved = (before, after) => after.duration === before.duration && after.energy === before.energy && sameAlerts(before, after);
 
-  /** L'avviso scelto per un'attività («avviso un'ora prima», «2 avvisi»); '' se sono quelli di sempre. */
+  /** L'avviso scelto per un'attività («avviso un'ora prima», «2 avvisi», «senza avviso»); '' se sono quelli di sempre. */
   function alertLabel(fields) {
     const [lead, alerts] = [T.leadOf(fields), T.alertsOf(fields)];
     return lead === null && alerts === 1 ? '' : Aura.reminders.alertText({ lead, alerts });
   }
 
-  /** Vero se un'azione, fatta (`after`) o da confermare (`value`), dà all'attività un avviso suo. */
+  /** Vero se un'azione, fatta (`after`) o da confermare (`value`), dà all'attività un avviso suo; non se glielo toglie. */
   function setsAlert(entry) {
     const after = entry.after || entry.value;
-    return Boolean(after) && alertLabel(after) !== '' && !sameAlerts(entry.before || {}, after);
+    return Boolean(after) && alertLabel(after) !== '' && T.leadOf(after) !== T.NO_ALERT && !sameAlerts(entry.before || {}, after);
   }
 
   /** Quando è un'attività aggiunta, e il suo avviso se l'ha chiesto: «Domani alle 15:00, avviso un'ora prima». */

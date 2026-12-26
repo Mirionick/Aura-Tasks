@@ -335,6 +335,7 @@
     words[LONG] = 'Capito: Domani · alle 10:00 · tutta la frase nella nota';
     Object.keys(words).forEach(text => assertEqual(says(text), words[text], text));
     assertEqual(says('treno domani avvisami un\'ora prima', 'per l\'avviso scegli l\'ora'), 'Capito: Domani · per l\'avviso scegli l\'ora');
+    assertEqual(says('treno domani senza avviso', 'per l\'avviso scegli l\'ora'), 'Capito: Domani · senza avviso', 'per non avvisare l\'ora non serve');
     assertEqual(says('treno domani', 'per l\'avviso scegli l\'ora'), 'Capito: Domani', 'solo se parla dell\'avviso');
   });
 

@@ -1,13 +1,13 @@
 /*
- * Test di js/nlp.js, le frasi come si dicono (P-011, passi da 11.1 a 11.3, e P-013, passo 13.3 per le liste; specifica in
- * docs/linguaggio-naturale.md): ogni riga è una frase con quello che Aura ne capisce. "Adesso" è fisso: giovedì 29/10/2026 alle
+ * Test di js/nlp.js, le frasi come si dicono (P-011, passi da 11.1 a 11.3, P-013, passo 13.3 per le liste, e P-015, passo 15.4
+ * per chi non vuole avvisi; specifica in docs/linguaggio-naturale.md): ogni riga è una frase con quello che Aura ne capisce. "Adesso" è fisso: giovedì 29/10/2026 alle
  * 9:00 (ora locale). Le frasi nuove si aggiungono qui.
  */
 (function () {
   'use strict';
 
   const { test, assert, assertEqual } = window.AuraTest;
-  const { nlp, reminders, repeat, utils } = window.Aura;
+  const { nlp, reminders, repeat, tasks, utils } = window.Aura;
 
   const NOW = new Date(2026, 9, 29, 9, 0);
   const TODAY = '2026-10-29';
@@ -19,8 +19,8 @@
   /** «30/10», e «01/01/2027» se l'anno non è quello di adesso. */
   const dayText = iso => iso.slice(8) + '/' + iso.slice(5, 7) + (iso.slice(0, 4) === '2026' ? '' : '/' + iso.slice(0, 4));
 
-  /** L'avviso di una frase: «un'ora prima», «2 avvisi» o «un giorno prima, 2 avvisi». */
-  const alertText = ({ lead, alerts }) =>
+  /** L'avviso di una frase: «un'ora prima», «2 avvisi», «un giorno prima, 2 avvisi» o «nessuno». */
+  const alertText = ({ lead, alerts }) => lead === tasks.NO_ALERT ? 'nessuno' :
     [lead === null ? '' : reminders.leadLabel(lead), alerts ? alerts + ' avvisi' : ''].filter(Boolean).join(', ');
 
   /** Che cosa si capisce di una frase: [titolo, giorno e ora], più i minuti, la ripetizione, l'avviso e la lista se ci sono. */
@@ -1083,6 +1083,54 @@ table('gli avvisi, gli esempi di P-011 per il passo 11.3', [
       [TODAY, '2026-10-01', '', null].forEach(chosen => assertEqual(nlp.parseDetails(text, NOW, { chosen }), plain, '«' + text + '», con oggi, un giorno passato o niente'));
       if (plain.dateSaid) assertEqual(nlp.parseDetails(text, NOW, { chosen: '2026-11-07' }), plain, '«' + text + '» dice già il giorno');
     });
+  });
+
+  table('chi non vuole avvisi lo dice, in tutti i modi (P-015, passo 15.4)', [
+    ['palestra ogni giovedì alle 18 senza avviso', 'Palestra', '29/10 18:00', 'Ogni giovedì', 'nessuno'],
+    ['senza avviso palestra domani alle 18', 'Palestra', '30/10 18:00', 'nessuno'],
+    ['palestra domani senza avviso alle 18', 'Palestra', '30/10 18:00', 'nessuno'],
+    ['dentista domani alle 15, senza promemoria', 'Dentista', '30/10 15:00', 'nessuno'],
+    ['dentista domani alle 15 senza nessun avviso', 'Dentista', '30/10 15:00', 'nessuno'],
+    ['dentista domani alle 15, niente avvisi', 'Dentista', '30/10 15:00', 'nessuno'],
+    ['dentista domani alle 15, nessuna notifica', 'Dentista', '30/10 15:00', 'nessuno'],
+    ['dentista domani alle 15 e non avvisarmi', 'Dentista', '30/10 15:00', 'nessuno'],
+    ['dentista domani alle 15. Non ricordarmelo', 'Dentista', '30/10 15:00', 'nessuno'],
+    ['dentista domani alle 15 non serve avvisarmi', 'Dentista', '30/10 15:00', 'nessuno'],
+    ['dentista domani alle 15, non mi serve l\'avviso', 'Dentista', '30/10 15:00', 'nessuno'],
+    ['dentista domani alle 15, non voglio essere avvisata', 'Dentista', '30/10 15:00', 'nessuno'],
+    ['riunione delle 15 di un\'ora senza avvisarmi', 'Riunione delle 15', '29/10 15:00', 60, 'nessuno'],
+    ['bucato senza avviso', 'Bucato', '', 'nessuno'],
+    ['palestra domani alle 18 senza l\'avviso', 'Palestra', '30/10 18:00', 'nessuno'],
+    ['palestra domani alle 18 con zero notifiche', 'Palestra', '30/10 18:00', 'nessuno'],
+    ['palestra domani alle 18, non serve nessun avviso', 'Palestra', '30/10 18:00', 'nessuno'],
+    ['palestra domani alle 18, non mandarmi avvisi', 'Palestra', '30/10 18:00', 'nessuno'],
+    ['palestra domani alle 18, non voglio più promemoria', 'Palestra', '30/10 18:00', 'nessuno'],
+    ['palestra domani alle 18, non mi avvisare più', 'Palestra', '30/10 18:00', 'nessuno'],
+    ['palestra domani alle 18 senza che me lo ricordi', 'Palestra', '30/10 18:00', 'nessuno'],
+    ['palestra domani senza avviso dalle 18 alle 19', 'Palestra', '30/10 18:00', 60, 'nessuno'],
+    // Altre cose, che restano nel titolo
+    ['studiare dalle 15 alle 17 senza notifiche', 'Studiare senza notifiche', '29/10 15:00', 120],
+    ['raccomandata senza avviso di ricevimento domani', 'Raccomandata senza avviso di ricevimento', '30/10'],
+    ['ritirare il pacco lasciato senza avviso al portiere', 'Ritirare il pacco lasciato senza avviso al portiere', ''],
+    ['togliere l\'avviso dal portone domani', 'Togliere l\'avviso dal portone', '30/10'],
+    ['avvisare Marco senza preavviso', 'Avvisare Marco senza preavviso', ''],
+    ['telefonare domani se non arriva nessun avviso', 'Telefonare se non arriva nessun avviso', '30/10'],
+    ['nessun avviso dal condominio', 'Nessun avviso dal condominio', ''],
+    ['smetti di avvisarmi', 'Smetti di avvisarmi', '']
+  ]);
+
+  test('Frasi: togliere l\'avviso a un\'attività che c\'è già', () => {
+    const forGym = text => { const alert = nlp.alertFor(text, NOW, { date: '2026-10-30', time: '18:00' }); return alert && alertText(alert); };
+    const about = text => { const intent = nlp.alertIntent(text, NOW); return intent && [intent.about, intent.date].filter(Boolean).join(' '); };
+    ['togli l\'avviso', 'elimina il promemoria', 'disattiva le notifiche', 'annulla l\'avviso', 'smetti di avvisarmi', 'non avvisarmi più', 'senza avviso']
+      .forEach(text => assertEqual([forGym(text), about(text)], ['nessuno', ''], '«' + text + '»'));
+    ['non avvisarmi per la palestra', 'palestra senza avviso', 'non ricordarmi più la palestra', 'non voglio più l\'avviso della palestra']
+      .forEach(text => assertEqual(about(text), 'Palestra', '«' + text + '»'));
+    assertEqual(about('togli l\'avviso della palestra di domani'), 'Palestra 2026-10-30');
+    assertEqual(forGym('spostala a venerdì e togli l\'avviso'), 'nessuno');
+    assertEqual(nlp.parseTaskText('togli l\'avviso alla palestra', NOW).alert, null, 'in un\'attività nuova è la cosa da fare');
+    ['palestra domani alle 18 senza avviso', 'togliere l\'avviso dal portone', 'non avvisarmi quando piove']
+      .forEach(text => assertEqual(nlp.alertIntent(text, NOW), null, '«' + text + '» è un\'altra cosa'));
   });
 
   test('Frasi: un avviso per un\'attività che c\'è già, contato dal suo giorno e dalla sua ora', () => {

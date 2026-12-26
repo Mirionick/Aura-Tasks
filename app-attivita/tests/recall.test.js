@@ -122,6 +122,11 @@
     assertEqual(JSON.stringify(task), before, 'quella completata non cambia');
   });
 
+  test('recall.again: chi non voleva avvisi non li vuole nemmeno adesso (P-015, passo 15.4)', () => {
+    const again = R.again(make('Yoga', { daysAgo: 1, date: '2026-12-16', time: '18:00', alerts: 2, lead: -1 }), LISTS);
+    assertEqual([again.lead, again.alerts], [-1, 1]);
+  });
+
   test('recall.again: chi non ha niente in più, e una lista che non c\'è più', () => {
     const plain = { title: 'Correre', duration: 30, energy: 'medium', alerts: 1, lead: null, list: null, steps: [], note: '' };
     assertEqual(R.again(make('Correre', { daysAgo: 1 }), LISTS), plain);

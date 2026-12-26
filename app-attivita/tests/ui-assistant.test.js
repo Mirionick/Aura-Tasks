@@ -338,6 +338,32 @@
     assertEqual(el('assist-say').textContent, '', 'accesi: bastano le righe');
   });
 
+  assistantTest('«togli l\'avviso al dentista»: subito, senza il server, e con i promemoria spenti non c\'è altro da dire (P-015, passo 15.4)', async ({ ui, app, prefs, el }) => {
+    prefs.assistant.autoEdit = true;
+    app.reminders.enabled = false;
+    app.tasks = [{ ...dentist(), lead: 60 }];
+    await send(el, 'togli l\'avviso al dentista');
+    assertEqual([app.chats, lead(app), el('assist-say').textContent], [[], Aura.tasks.NO_ALERT, '']);
+    const [li] = asks(el);
+    assertEqual([li.querySelector('.ask__text').textContent, labels(li)], ['Cambiata: Dentista · senza avviso', ['Annulla']]);
+    press(li, 'Annulla');
+    assertEqual(lead(app), 60);
+    // Da Siri, e senza il permesso di cambiare da sola
+    await ui.handleSiri([siri('s1', 'non avvisarmi per il dentista')]);
+    assertEqual([app.toasts[0].text, lead(app)], ['Da Siri: cambiata «Dentista» · senza avviso', Aura.tasks.NO_ALERT]);
+    app.toasts[0].onAction();
+    prefs.assistant.autoEdit = false;
+    await send(el, 'togli l\'avviso al dentista');
+    assertEqual([asks(el)[0].querySelector('.ask__text').textContent, labels(asks(el)[0]), lead(app)], ['Cambio «Dentista»: senza avviso?', ['Cambia', 'No'], 60]);
+    // Un'attività nuova: l'avviso lo toglie quello che si è scritto, e il titolo resta pulito
+    app.answer = () => ({ say: 'Fatto.', context: null, actions: [{ type: 'add', title: 'Yoga', duration: 60, energy: 'low', date: utils.addDays(today(), 2), time: '18:00' }], dropped: 0, left: 40 });
+    await send(el, 'yoga dopodomani alle 18 senza avviso');
+    assertEqual(el('assist-say').textContent, '');
+    press(asks(el).find(item => labels(item).includes('Aggiungi')), 'Aggiungi');
+    const yoga = app.tasks.find(task => task.title === 'Yoga');
+    assertEqual([yoga.time, yoga.lead], ['18:00', Aura.tasks.NO_ALERT]);
+  });
+
   assistantTest('da Siri: l\'avviso di un\'attività che c\'è già non passa dal foglio né dal server', async ({ ui, app, prefs }) => {
     prefs.assistant.autoEdit = true;
     app.tasks = [dentist()];

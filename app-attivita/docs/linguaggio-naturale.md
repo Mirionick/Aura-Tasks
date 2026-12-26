@@ -91,6 +91,8 @@ Le frasi come si dicono sono dei passi 11.1, 11.2 e 11.3 di [P-011](../../docs/p
 - **Quante volte**: "avvisami due volte", "due avvisi", "tre promemoria"; insieme, "avvisami un giorno prima e un'ora prima".
 - **A un'ora o in un giorno**: "riunione domani alle 15, avvisami alle 14", "… ricordamelo stasera". Se prima non c'è un'ora, il momento è quello dell'attività: "chiamare Luca, ricordamelo domani alle 9".
 - **Da sola alla fine** la richiesta se ne va e basta: "dentista domani alle 15, ricordamelo" avvisa come sempre.
+- **Nessun avviso** (P-015, passo 15.4): "palestra ogni giovedì alle 18 senza avviso", "… niente promemoria", "… non avvisarmi", "… non serve ricordarmelo", in qualunque punto della frase. Vale anche senza un'ora, che si può scegliere dopo.
+- **Togliere l'avviso a un'attività che c'è già**, nella chat o a Siri: "togli l'avviso al dentista", "non avvisarmi per la palestra", "smetti di avvisarmi per il corso" (`alertIntent()`).
 - **Serve un'ora**: se la frase dice solo il giorno, "il giorno prima" e "la sera prima" mettono l'attività alle 9:00; con "un'ora prima" la riga dice «per l'avviso scegli l'ora».
 - **"La riunione delle 15"** dà l'ora solo se la frase chiede un avviso.
 
@@ -111,6 +113,7 @@ Le frasi come si dicono sono dei passi 11.1, 11.2 e 11.3 di [P-011](../../docs/p
 - Una lista che non c'è: "comprare il pane nella lista vacanze".
 - Quello che Aura non sa ancora tenere: "ogni 2 ore", "ogni primo lunedì del mese", "ogni 2 giorni e mezzo", "due volte a settimana", "per due settimane", "fino alle 18", "mezz'ora prima di cena".
 - Un avviso che Aura non sa dare: "avvisami due giorni prima", "ricordamelo una settimana prima", "avvisami 5 minuti dopo". E quando l'avviso è la cosa da fare: "mandare un avviso ai condomini", "dire a Marco di avvisarmi", "avvisare la scuola il giorno prima".
+- Quando manca un altro avviso, non quello di Aura: "raccomandata senza avviso di ricevimento", "telefonare se non arriva nessun avviso". E "studiare senza notifiche", che può voler dire quelle del telefono: un avviso di troppo dà meno fastidio di uno che non arriva.
 - Quello che tiene solo in parte, e allora il titolo dice tutto: "ferie da lunedì a venerdì" e "dal 15 al 20 gennaio" (il primo giorno), "tutto il weekend al mare" (sabato), "pastiglia alle 8 e alle 20" (le 8), "dalle 8 alle 20 mercatino" (le 8).
 - Un'ora che fa parte del nome: "prendere il treno delle 8:30", "chiamare Anna prima delle 10".
 - I numeri che non sono un'ora né un giorno: "le 10 regole", "comprare 1/2 chilo di pane", "torta per 10-12 persone", "leggere 2 capitoli".
@@ -139,6 +142,7 @@ Sono anche test, con adesso = giovedì 29/10/2026 alle 9:00. Tutte le frasi prov
 | "ogni anno il 12 marzo compleanno di Luca" | Compleanno di Luca | — | — | 12/03/2027 (ogni anno) | — |
 | "dentista domani alle 15, avvisami un'ora prima" | Dentista | — | — | 30/10 | 15:00 (avviso un'ora prima) |
 | "volo sabato alle 9, ricordamelo la sera prima" | Volo | — | — | 31/10 | 09:00 (avviso 13 ore prima, alle 20:00) |
+| "yoga domani alle 18 senza avviso" | Yoga | — | — | 30/10 | 18:00 (nessun avviso) |
 | "comprare il pane" | Comprare il pane | — | — | — | — |
 
 Con le liste «Casa», «Lavoro», «Studio» e «Spesa»:

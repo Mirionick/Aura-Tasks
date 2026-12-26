@@ -134,6 +134,9 @@
   /** Un anticipo che si può usare: minuti interi, da 0 a un giorno. */
   const isLead = lead => Number.isInteger(lead) && lead >= 0 && lead <= T.LEAD_MAX;
 
+  /** true se per questa attività non si vogliono avvisi («Nessuno», P-015, passo 15.4). */
+  const isSilent = task => T.leadOf(task) === T.NO_ALERT;
+
   const byFireAt = (a, b) => a.fireAt - b.fireAt || (a.id < b.id ? -1 : a.id > b.id ? 1 : 0);
 
   /**
@@ -145,10 +148,12 @@
    *   passato, i primi avvisi ancora possibili («domani alle 10», aggiunta alle 15 con «1 giorno prima»: un'ora prima).
    * - Con l'anticipo 0 («All'ora») quelli in più vengono dopo l'inizio, ogni 5 minuti, dentro la durata prevista.
    * - Con `end`, anche alla fine della durata prevista; un avviso in più che cadrebbe lì lascia il posto a questo.
+   * - Con l'anticipo T.NO_ALERT («Nessuno», P-015, passo 15.4) non ce ne sono, nemmeno alla fine.
    * Due avvisi non cadono mai nello stesso minuto. Restituisce [{ name, minutes, end }] in ordine di tempo: `name` è il
    * nome dell'avviso nel suo id (noticeId), vuoto per il primo.
    */
   function alertPlan({ alerts = 1, lead = DEFAULT_LEAD, duration = T.DEFAULTS.duration, end = false, ahead = Infinity } = {}) {
+    if (lead === T.NO_ALERT) return [];
     const count = T.ALERTS.includes(alerts) ? alerts : 1;
     const before = isLead(lead) ? lead : DEFAULT_LEAD;
     const length = Number.isInteger(duration) && duration >= T.LIMITS.durationMin && duration <= T.LIMITS.durationMax
@@ -229,9 +234,10 @@
 
   /**
    * L'avviso chiesto da una frase o scelto per un'attività, a parole: «avviso un'ora prima», «avvisi un giorno prima e un'ora
-   * prima», «2 avvisi». `lead` null è «Come sempre», `alerts` null una volta.
+   * prima», «2 avvisi», «senza avviso». `lead` null è «Come sempre», `alerts` null una volta.
    */
   function alertText({ lead, alerts }) {
+    if (lead === T.NO_ALERT) return 'senza avviso';
     if (lead === null) return alerts > 1 ? alerts + ' avvisi' : '1 avviso';
     const plan = alertPlan({ lead, alerts });
     return (plan.length > 1 ? 'avvisi ' : 'avviso ') + planLabel(plan);
@@ -263,9 +269,10 @@
    * La riga del foglio che dice quando avviserà un'attività con giorno e ora: «Ti avviso 10 minuti prima.» Se ha scelto più
    * di un'ora prima (P-011, passo 11.3) dice anche il momento: «Ti avviso un giorno prima (domani alle 10:00).», e se quel
    * momento è già passato che cosa fa planReminders: «Un giorno prima è già passato: ti avviso un'ora prima.», oppure
-   * «… ti avviso subito.» Le opzioni sono quelle di arriving().
+   * «… ti avviso subito.» Con «Nessuno», che non avvisa. Le opzioni sono quelle di arriving().
    */
   function alertsHint(task, options) {
+    if (isSilent(task)) return 'Per questa attività non ti avviso.';
     const { items, far, missed, atOnce } = arriving(task, options);
     const start = taskMoment(task);
     const today = utils.todayISO(options.now);
@@ -282,9 +289,10 @@
   /**
    * Gli stessi avvisi in poche parole, per la riga «Avviso» del foglio (P-012, passo 12.3): «10 minuti prima e all'ora»,
    * «Subito e un'ora prima», «Già passato». Con i promemoria spenti (`enabled` false) non arriva niente: dice quello che si
-   * è scelto per questa attività, se c'è, e che sono spenti («Un'ora prima · promemoria spenti»).
+   * è scelto per questa attività, se c'è, e che sono spenti («Un'ora prima · promemoria spenti»). «Nessuno» lo è comunque.
    */
   function alertsLabel(task, { enabled, ...options }) {
+    if (isSilent(task)) return 'Nessuno';
     if (!enabled) {
       if (!hasOwnAlerts(task)) return 'Promemoria spenti';
       return utils.capitalize(planLabel(planOf({ ...task, createdAt: null }, { lead: options.lead }))) + ' · promemoria spenti';
@@ -295,7 +303,7 @@
     return parts.length ? utils.capitalize(joined(parts)) : 'Già passato';
   }
 
-  /** true se gli avvisi di un'attività li si è scelti per lei: un anticipo suo, o più di un avviso. */
+  /** true se gli avvisi di un'attività li si è scelti per lei: un anticipo suo, «Nessuno», o più di un avviso. */
   function hasOwnAlerts(task) {
     return T.leadOf(task) !== null || T.alertsOf(task) > 1;
   }
@@ -447,10 +455,11 @@
    * - Al massimo una volta al giorno (`reminders.asked`, il giorno dell'ultima domanda) e mai dopo un «Disattiva»
    *   (`reminders.stopped`). Se però quell'attività ha un anticipo suo (P-011, passo 11.3) l'avviso l'ha appena chiesto: la
    *   domanda arriva sempre, altrimenti l'avviso non suonerebbe e Aura non lo direbbe.
+   * - Mai per un'attività senza avviso.
    * `now` (Date o ms) è un parametro, così i test non dipendono dall'orologio.
    */
   function shouldOffer(task, { reminders, now, canEnable }) {
-    if (!canEnable || !task || task.done || !reminders || reminders.enabled === true) return false;
+    if (!canEnable || !task || task.done || isSilent(task) || !reminders || reminders.enabled === true) return false;
     const nowMs = typeof now === 'number' ? now : now.getTime();
     const start = taskMoment(task);
     if (start === null || start <= nowMs) return false;
@@ -486,6 +495,6 @@
   Aura.reminders = {
     LEADS, DEFAULT_LEAD, MAX_REMINDERS, MAX_NOTICES, MAX_BODY, MAX_AHEAD, FOCUS_PREFIX, BREAK_TITLE, MORNING_PREFIX, taskMoment, reminderId, noticeId, taskOfReminder,
     alertPlan, joined, planLabel, alertText, alertsHint, alertsLabel, hasOwnAlerts, planReminders, buildReminders, focusReminder, listKey, leadLabel, noticesLabel,
-    OFF_HINT, shouldOffer, offerQuestion, badgeDays
+    OFF_HINT, isSilent, shouldOffer, offerQuestion, badgeDays
   };
 })(window.Aura = window.Aura || {});
