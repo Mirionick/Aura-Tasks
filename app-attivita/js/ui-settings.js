@@ -126,7 +126,7 @@
       'themeState:setting-theme-state', 'themeIcon:setting-theme-icon',
       'device:setting-device', 'deviceOff:setting-device-off', 'deviceOn:setting-device-on',
       'status:setting-device-status', 'disconnect:setting-disconnect',
-      'privacySheet:privacy-sheet', 'privacyHeading:privacy-sheet-title', 'privacyNow:privacy-now', 'tour:setting-tour'
+      'privacySheet:privacy-sheet', 'privacyHeading:privacy-sheet-title', 'privacyNow:privacy-now', 'guide:setting-guide', 'tour:setting-tour'
     ].concat(ROWS.map(name => name + ':setting-' + name), ROWS.map(name => name + 'State:setting-' + name + '-state')).forEach(pair => {
       const [key, id] = pair.split(':');
       els[key] = byId(id);
@@ -147,6 +147,7 @@
     els.account.addEventListener('click', () => ctx.openAccount()); // accesso con Google e sincronizzazione (js/ui-account.js)
     els.backup.addEventListener('click', () => ctx.openBackup());
     els.privacy.addEventListener('click', openPrivacy);
+    els.guide.addEventListener('click', () => ctx.openGuide()); // «Che cosa sa fare Aura» (js/ui-guide.js)
     els.tour.addEventListener('click', () => ctx.openTour()); // «Rivedi il tour» (js/ui-avatar.js), sopra a questo foglio
     els.computer.addEventListener('click', () => ctx.openComputer()); // «Aura sul computer» (js/ui-computer.js)
     els.disconnect.addEventListener('click', onDisconnect);
@@ -156,7 +157,7 @@
     theme.onChange(sync); // anche quando il tema cambia da un'altra scheda, o con il telefono in automatico
 
     sync();
-    return { open, sync };
+    return { open, openPrivacy, sync };
   }
 
   Aura.settingsUI = { init };

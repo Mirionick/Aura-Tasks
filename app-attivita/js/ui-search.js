@@ -96,6 +96,22 @@
   }
 
   /**
+   * Quanto la tastiera del telefono copre un foglio con il campo in alto (`--covered`, in css/style.css): l'ultimo risultato
+   * si scorre fin sopra di lei. Su iPhone la pagina resta alta uguale, sotto la tastiera; su Android si accorcia, quindi qui
+   * viene 0. Si misura a ogni cambio, e appena aperto il foglio con la funzione che restituisce. Serve anche a js/ui-guide.js.
+   */
+  function followKeyboard(sheet) {
+    const view = window.visualViewport;
+    function fit() {
+      if (!view || !sheet.open) return;
+      const covered = sheet.offsetTop + sheet.offsetHeight - view.offsetTop - view.height;
+      sheet.style.setProperty('--covered', Math.max(0, Math.round(covered)) + 'px');
+    }
+    if (view) ['resize', 'scroll'].forEach(type => view.addEventListener(type, fit));
+    return fit;
+  }
+
+  /**
    * `ctx` viene da app.js: getTasks(), getLists() e getItems(), le attività, le liste e le cose da spuntare di adesso;
    * showTask(id), che porta alla card nella sua scheda, o alla cosa nella sua lista; focusCard(id), il fuoco della tastiera
    * lì sopra, a foglio chiuso; hasScreenKeyboard(), se si scrive con la tastiera del telefono; openSheet, closeSheet,
@@ -228,16 +244,7 @@
       speak(draw());
     }
 
-    /**
-     * Quanto la tastiera del telefono copre il foglio, dal basso: l'ultimo risultato si scorre fin sopra di lei. Su
-     * iPhone la pagina resta alta uguale, sotto la tastiera; su Android si accorcia, quindi qui viene 0.
-     */
-    function fitKeyboard() {
-      const view = window.visualViewport;
-      if (!view || !sheet.open) return;
-      const covered = sheet.offsetTop + sheet.offsetHeight - view.offsetTop - view.height;
-      sheet.style.setProperty('--covered', Math.max(0, Math.round(covered)) + 'px');
-    }
+    const fitKeyboard = followKeyboard(sheet);
 
     function open() {
       sayWhere();
@@ -342,12 +349,9 @@
       if (chosen) ctx.focusCard(chosen);
       chosen = null;
     });
-    if (window.visualViewport) {
-      ['resize', 'scroll'].forEach(type => window.visualViewport.addEventListener(type, fitKeyboard));
-    }
 
     return { open, sync };
   }
 
-  Aura.searchUI = { init };
+  Aura.searchUI = { init, followKeyboard };
 })(window.Aura = window.Aura || {});

@@ -19,7 +19,7 @@ TEST_PAGE = "/tests/index.html"
 TIMEOUT_SECONDS = 60
 # Minimo di test frontend atteso: alzarlo quando vengono aggiunti nuovi test.
 # Se scende, probabilmente un file di test non è stato caricato o è stato rimosso.
-MIN_EXPECTED_TESTS = 1586
+MIN_EXPECTED_TESTS = 1613
 
 
 class QuietHandler(SimpleHTTPRequestHandler):
@@ -172,12 +172,43 @@ def check_app_files() -> str | None:
     return None
 
 
+# Pulsanti che la guida nomina e che non sono di Aura: quelli di Safari e delle altre app
+GUIDE_FOREIGN = {"Condividi", "Aggiungi alla schermata Home"}
+
+
+def check_guide() -> str | None:
+    """La guida «Che cosa sa fare Aura» (P-017, passo 17.1; js/guide.js) racconta l'app com'è: i pulsanti e i nomi che cita,
+    scritti «Così», sono tra i testi di index.html o di un altro file js; ogni «Mostrami» ha il suo posto in app.js, che non ne
+    ha altri; e ogni argomento ha la sua icona. Se un pulsante cambia nome, la guida cambia con lui."""
+    def plain(text: str) -> str:
+        return re.sub(r"\s+", " ", html.unescape(text.replace("\\'", "'")))
+
+    guide = re.sub(r"/\*.*?\*/|^\s*//.*?$", "", (APP_DIR / "js" / "guide.js").read_text(encoding="utf-8"), flags=re.MULTILINE | re.DOTALL)
+    page = re.sub(r"<!--.*?-->", "", (APP_DIR / "index.html").read_text(encoding="utf-8"), flags=re.DOTALL)
+    others = [path for path in sorted((APP_DIR / "js").glob("*.js")) if path.name not in ("guide.js", "ui-guide.js")]
+    texts = " ".join(plain(text) for text in [page, *(path.read_text(encoding="utf-8") for path in others)])
+    names = set(re.findall(r"«([A-ZÀ-Ý][^»]*)»", plain(guide))) - GUIDE_FOREIGN
+    report = [f"  «{name}»: nessun pulsante o testo dell'app si chiama così" for name in sorted(names)
+              if not re.search(r"[>'\"`] ?" + re.escape(name) + r" ?[<'\"`]", texts)]
+    app = (APP_DIR / "js" / "app.js").read_text(encoding="utf-8")
+    block = re.search(r"^  const guidePlaces = \{(.*?)^  \};", app, re.MULTILINE | re.DOTALL)
+    places = set(re.findall(r"^    (\w+): ", block.group(1), re.MULTILINE)) if block else set()
+    wanted = set(re.findall(r"\bgo: '(\w+)'", guide))
+    report += [f"  go: '{name}' non è tra i guidePlaces di app.js" for name in sorted(wanted - places)]
+    report += [f"  {name}: è tra i guidePlaces di app.js, ma nessuna voce ci porta" for name in sorted(places - wanted)]
+    report += [f"  icon: '{name}' non è tra i simboli di index.html" for name in sorted(set(re.findall(r"\bicon: '([\w-]+)'", guide)))
+               if f'<symbol id="i-{name}"' not in page]
+    if report:
+        return "La guida (js/guide.js) dice cose che nell'app non ci sono (docs/guida.md):\n" + "\n".join(report)
+    return None
+
+
 def main() -> int:
     if not (APP_DIR / "tests" / "index.html").is_file():
         print(f"Pagina di test non trovata: {APP_DIR / 'tests' / 'index.html'}", file=sys.stderr)
         return 1
 
-    for problem in (check_versions(), check_font_sizes(), check_wide_layout(), check_privacy_words(), check_privacy_shared(), check_app_files()):
+    for problem in (check_versions(), check_font_sizes(), check_wide_layout(), check_privacy_words(), check_privacy_shared(), check_app_files(), check_guide()):
         if problem:
             print(problem, file=sys.stderr)
             return 1

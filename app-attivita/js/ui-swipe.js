@@ -14,6 +14,7 @@
 
   const { swipe: S, motion: M } = Aura;
 
+  const SHOW = { ms: 1900, done: 0.45 }; // il gesto mostrato dalla guida: quanto dura, e verso destra quanta card si sposta
   const CLICK_GUARD = 400; // ms: il clic che arriva subito dopo uno scorrimento non apre niente e non cambia la spunta
 
   let ctx = null;
@@ -21,6 +22,7 @@
   let template = null;
   let gesture = null;   // il gesto in corso (un dito alla volta)
   let guardUntil = 0;
+  let stopShowing = null; // il gesto mostrato dalla guida, finché dura: lo interrompe
 
   /** La card si può far scorrere: da fare, non in «Completate» né nella cronologia, nessun foglio aperto. */
   function swipeable(card) {
@@ -33,6 +35,7 @@
 
   function onDown(event) {
     guardUntil = 0;
+    if (stopShowing) stopShowing(); // il dito vero vale più di quello mostrato
     if (gesture || !event.isPrimary || !S.accepts(event.pointerType)) return;
     const card = event.target.closest('.task');
     if (!swipeable(card) || S.atEdge(event.clientX, window.innerWidth)) return;
@@ -238,6 +241,32 @@
   }
 
   /**
+   * Fa vedere il gesto su una card, senza fare niente («Mostrami» nella guida, P-017): la card scopre «Fatto» (`side` 'done') o
+   * il giorno in cui andrebbe ('later'), aspetta un momento e torna al suo posto. Con «Riduci movimento» resta ferma.
+   */
+  function show(card, side) {
+    if (gesture || stopShowing || !swipeable(card) || !M.canAnimate()) return;
+    const shown = { card, list: card.parentElement, bg: null };
+    begin(shown);
+    shown.bg.dataset.side = side;
+    shown.bg.dataset.stage = side;
+    const x = side === 'later' ? -Math.ceil(labelSpace(shown.bg)) : Math.round(card.offsetWidth * SHOW.done);
+    const there = { transform: 'translateX(' + x + 'px)' };
+    const animation = card.animate(
+      [{ transform: 'none', easing: M.ease('out') }, { ...there, offset: 0.3 }, { ...there, offset: 0.7, easing: M.ease('out') }, { transform: 'none' }],
+      { duration: SHOW.ms }
+    );
+    const stop = () => {
+      if (stopShowing !== stop) return;
+      stopShowing = null;
+      animation.cancel();
+      cleanup(shown);
+    };
+    stopShowing = stop;
+    animation.finished.then(stop, stop);
+  }
+
+  /**
    * `options`: root (#main), canSwipe(id), onDone(id, card) (come la spunta), laterLabel(id) (il giorno in cui va
    * rimandandola: «Domani»), onLater(id, slideX) (la rimanda) e onDelete(id, slideX) (come «Elimina» nel foglio): il
    * fantasma della card, se esce, continua di slideX px, e restituiscono true se l'hanno fatto; vibrate(ms).
@@ -246,13 +275,13 @@
     ctx = options;
     root = options.root;
     template = document.getElementById('swipe-template');
-    if (!root || !template) return { active: () => false };
+    if (!root || !template) return { active: () => false, show: () => {} };
     root.addEventListener('pointerdown', onDown, { passive: true });
     root.addEventListener('pointermove', onMove, { passive: true });
     root.addEventListener('pointerup', onUp, { passive: true });
     root.addEventListener('pointercancel', onCancel, { passive: true });
     root.addEventListener('click', onClick, true);
-    return { active: () => Boolean(gesture && gesture.bg) };
+    return { active: () => Boolean(gesture && gesture.bg), show };
   }
 
   Aura.swipeUI = { init };

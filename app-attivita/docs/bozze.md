@@ -9,6 +9,7 @@ Regole pure in `js/draft.js` (`Aura.draft`), con i test in `tests/draft.test.js`
 - **In «Modifica attività»**: «Modifiche non salvate». Si riprende solo quello che era cambiato; il resto è com'è adesso, anche se intanto è arrivato altro da un altro dispositivo.
 - **In «Più attività»**: «Elenco non aggiunto», e «Riprendi» riapre l'elenco ([piu-attivita.md](piu-attivita.md)).
 - Vale anche per una frase di Siri, un testo condiviso da un'altra app e «Fai di nuovo».
+- **Un esempio della guida** ([guida.md](guida.md)) chiuso com'era non si tiene, perché nessuno l'ha scritto. Se si è cambiato qualcosa, sì.
 - **Senza niente di scritto non c'è nessun avviso.** Un giorno o una durata scelti, da soli, non sono qualcosa da riprendere, e neanche una lettera sola. In una modifica non conta un titolo svuotato.
 
 ## La volta dopo
