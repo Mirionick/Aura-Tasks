@@ -476,9 +476,9 @@
     const items = [item('a', 'Latte'), item('b', 'Uova')];
     assertEqual(CK.offerText('Spesa', { move: 10, lose: 0 }), {
       title: 'Una lista da spuntare?',
-      text: 'Di «Spesa» basta scrivere i nomi, anche più insieme, e con un tocco li spunti. Le sue 10 attività senza un giorno diventano cose da spuntare.'
+      text: 'Di «Spesa» basta scrivere i nomi, anche più insieme, e con un tocco li spunti. Aura li mette in ordine di reparto. Le sue 10 attività senza un giorno diventano cose da spuntare.'
     });
-    assertEqual(CK.offerText('Spesa', { move: 0, lose: 0 }).text, 'Di «Spesa» basta scrivere i nomi, anche più insieme, e con un tocco li spunti.');
+    assertEqual(CK.offerText('Valigia', { move: 0, lose: 0 }).text, 'Di «Valigia» basta scrivere i nomi, anche più insieme, e con un tocco li spunti.', 'i reparti sono della spesa');
     const kept = (tasks, things) => CK.keptText(state(tasks, things), SPESA);
     assertEqual(kept([], []), 'Se la elimini, le sue attività restano, senza lista.', 'come prima, per le liste di attività');
     assertEqual(kept([], items.slice(0, 1)), 'Se la elimini, se ne va anche la sua cosa.');

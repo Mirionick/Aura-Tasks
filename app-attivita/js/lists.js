@@ -41,6 +41,9 @@
     ]
   };
   const ID_MAX = 100; // come gli id dei record della sincronizzazione
+  // Le scelte di una lista che possono mancare: da spuntare, in ordine di reparto (P-016; js/checklist.js, js/aisles.js)
+  const CHOICES = ['tick', 'aisles'];
+  const FIELDS = ['name', 'color'].concat(CHOICES);
 
   const has = (object, key) => Object.prototype.hasOwnProperty.call(object, key);
   const isObject = value => Boolean(value) && typeof value === 'object' && !Array.isArray(value);
@@ -62,8 +65,8 @@
 
   /**
    * Una lista letta dall'archivio, da un backup o da un altro dispositivo, ripulita; null senza un nome o un id. Un colore
-   * che non c'è (di una versione più nuova) resta com'è scritto, e colorOf() ne mostra un altro. `tick` (da spuntare) è
-   * facoltativo: resta solo se è vero o falso. I campi sconosciuti vengono conservati.
+   * che non c'è (di una versione più nuova) resta com'è scritto, e colorOf() ne mostra un altro. `tick` (da spuntare) e
+   * `aisles` (in ordine di reparto) sono facoltativi: restano solo se sono veri o falsi. I campi sconosciuti vengono conservati.
    */
   function sanitizeList(raw) {
     if (!isObject(raw) || !isId(raw.id)) return null;
@@ -75,7 +78,7 @@
       color: typeof raw.color === 'string' && raw.color ? raw.color.slice(0, 20) : LISTS.order[0],
       createdAt: Number.isFinite(raw.createdAt) ? raw.createdAt : 0
     };
-    if (typeof raw.tick !== 'boolean') delete list.tick;
+    CHOICES.forEach(field => { if (typeof raw[field] !== 'boolean') delete list[field]; });
     return list;
   }
 
@@ -129,8 +132,8 @@
   }
 
   /**
-   * Controlla il foglio della lista. Restituisce { value: { name, color, tick }, errors }: `errors.name` se il nome manca o
-   * se è già di un'altra lista; `tick` c'è solo se è in `input`. `exceptId` è la lista che si modifica.
+   * Controlla il foglio della lista. Restituisce { value: { name, color, tick, aisles }, errors }: `errors.name` se il nome
+   * manca o se è già di un'altra lista; `tick` e `aisles` ci sono solo se sono in `input`. `exceptId` è la lista che si modifica.
    */
   function validateInput(input, lists, exceptId = null) {
     const errors = {};
@@ -141,7 +144,7 @@
       if (twin) errors.name = 'C\'è già una lista «' + twin.name + '».';
     }
     const value = { name, color: isColor(input.color) ? input.color : nextColor(lists) };
-    if (typeof input.tick === 'boolean') value.tick = input.tick;
+    CHOICES.forEach(field => { if (typeof input[field] === 'boolean') value[field] = input[field]; });
     return { value, errors };
   }
 
@@ -164,21 +167,23 @@
     const twin = named(lists, value.name);
     if (twin || !canAdd(lists)) return { lists, list: twin };
     const list = { id: newId(value.name, lists, tasks), name: value.name, color: value.color, createdAt: now };
-    if (typeof value.tick === 'boolean') list.tick = value.tick;
+    CHOICES.forEach(field => { if (typeof value[field] === 'boolean') list[field] = value[field]; });
     return { lists: lists.concat(list), list };
   }
 
   /**
-   * Cambia nome e colore, e se è da spuntare quando `value` ha il campo `tick` (undefined lo toglie, per «Annulla»).
+   * Cambia nome e colore, e le scelte che ci sono in `value`: `tick` e `aisles` (undefined le toglie, per «Annulla»).
    * Restituisce { lists, previous, changed }: `previous` è la lista di prima, null se non c'è.
    */
   function updateList(lists, id, value) {
     const previous = find(lists, id);
     if (!previous) return { lists, previous: null, changed: false };
     const next = { ...previous, name: value.name, color: value.color };
-    if (has(value, 'tick')) next.tick = value.tick;
-    if (next.tick === undefined) delete next.tick;
-    if (['name', 'color', 'tick'].every(field => next[field] === previous[field])) return { lists, previous, changed: false };
+    CHOICES.forEach(field => {
+      if (has(value, field)) next[field] = value[field];
+      if (next[field] === undefined) delete next[field];
+    });
+    if (FIELDS.every(field => next[field] === previous[field])) return { lists, previous, changed: false };
     return { lists: lists.map(list => (list === previous ? next : list)), previous, changed: true };
   }
 
@@ -196,7 +201,7 @@
    */
   function dropUnused(lists, created, tasks) {
     const list = created ? find(lists, created.id) : null;
-    if (!list || ['name', 'color', 'tick'].some(field => list[field] !== created[field]) || tasks.some(task => task.list === list.id)) return lists;
+    if (!list || FIELDS.some(field => list[field] !== created[field]) || tasks.some(task => task.list === list.id)) return lists;
     return lists.filter(item => item !== list);
   }
 

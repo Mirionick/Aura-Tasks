@@ -8,7 +8,7 @@
 (function (Aura) {
   'use strict';
 
-  const { utils, tasks: T, note: N, steps: ST, lists: L } = Aura;
+  const { utils, tasks: T, note: N, steps: ST, lists: L, checklist: CK } = Aura;
 
   /**
    * - query: caratteri che si scrivono nel campo;
@@ -91,7 +91,7 @@
     return {
       words,
       open: inTitle.sort(byDay).concat(elsewhere.sort(byDay)),
-      things: items.filter(item => names.has(item.list) && matches(item)).sort((a, b) => rank(a) - rank(b) || b.createdAt - a.createdAt),
+      things: CK.visible(items).filter(item => names.has(item.list) && matches(item)).sort((a, b) => rank(a) - rank(b) || b.createdAt - a.createdAt),
       done: done.sort((a, b) => (b.completedAt || 0) - (a.completedAt || 0))
     };
   }

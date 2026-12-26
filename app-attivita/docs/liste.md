@@ -4,14 +4,14 @@ Passi 13.1, 13.2 e 13.3 di [P-013](../../docs/proposte/P-013.md): «Casa», «La
 
 Regole pure in `js/lists.js` (`Aura.lists`), con i test in `tests/lists.test.js`; la pagina in `js/ui-lists.js` (`Aura.listsUI`) e, per «Una lista alla volta», in `js/ui-list-filter.js` (`Aura.listFilterUI`), con i test in `tests/ui-lists.test.js` e `tests/ui-list-filter.test.js`. Le frasi le capiscono `js/nlp.js` e `js/assistant.js` («Le liste nelle frasi»).
 
-Una lista può essere anche **da spuntare**, come la spesa o la valigia: solo nomi, che si spuntano con un tocco. È un'altra pagina: [da-spuntare.md](da-spuntare.md) (P-016, passo 16.1).
+Una lista può essere anche **da spuntare**, come la spesa o la valigia: solo nomi, che si spuntano con un tocco. È un'altra pagina: [da-spuntare.md](da-spuntare.md) (P-016, passo 16.1). La spesa si vede anche in ordine di reparto: [reparti.md](reparti.md) (passo 16.2).
 
 ## Che cosa è una lista
 - **Un nome**, fino a 24 caratteri, e **uno di otto colori**: rosso, arancio, oro, verde, acqua, blu, viola, rosa.
 - **Fino a venti.** Con venti «Nuova lista» non c'è, e al suo posto si legge perché. Quelle che arrivano da un backup o da un altro dispositivo restano tutte.
 - **Due liste non hanno lo stesso nome**: «Casa», «casa» e «CASÀ» sono la stessa, e il foglio lo dice («C'è già una lista «Casa».»).
 - **Un'attività sta in una lista o in nessuna.**
-- **Può essere «Da spuntare»**: un interruttore nel suo foglio. Si può cambiare idea, e «Annulla» rimette tutto.
+- **Può essere «Da spuntare»**: un interruttore nel suo foglio, e sotto quello per vederla «In ordine di reparto». Si può cambiare idea, e «Annulla» rimette tutto.
 
 ## Nel foglio dell'attività
 - La riga **«Lista»** è la prima delle righe che si aprono ([foglio-attivita.md](foglio-attivita.md)). Chiusa dice quella scelta, con il suo colore, o «Nessuna»; aperta le mostra tutte, con «Nessuna» e «Nuova lista».
@@ -82,7 +82,7 @@ Scritte nel foglio «Aura», a voce o con «Ehi Siri, Aura» quando l'assistente
 - **Da Siri** una risposta apre il foglio «Aura». Se Aura non trova l'attività di cui si parla, si apre «Nuova attività», e niente si perde.
 
 ## Dati
-- **`lists`**, accanto a `rewards`: `{ id, name, color, createdAt }`, con `tick` se si è scelto se è da spuntare (P-016). **`list`** nell'attività: l'id della sua lista. La versione resta la 9: chi non ha liste ha gli stessi dati di prima, e una versione di prima dell'app conserva tutte e due le cose senza capirle.
+- **`lists`**, accanto a `rewards`: `{ id, name, color, createdAt }`, con `tick` se si è scelto se è da spuntare e `aisles` se si è scelto l'ordine per reparto (P-016). **`list`** nell'attività: l'id della sua lista. La versione resta la 9: chi non ha liste ha gli stessi dati di prima, e una versione di prima dell'app conserva tutte e due le cose senza capirle.
 - **Eliminare una lista non tocca le attività**, che tengono il suo id: senza la lista non dice più niente. Così «Annulla» è una modifica sola, e un altro dispositivo ne riceve una sola.
 - **`list` anche nel completamento** (P-013, passo 13.5): lo stesso id, scritto nel registro quando l'attività si completa e tenuto uguale se la lista cambia dopo. Serve a «Per lista» di [«Le tue settimane»](settimane.md), perché dopo «Svuota» l'attività non c'è più.
 - `list` c'è solo nelle attività che hanno avuto una lista. Tolta a mano resta vuoto (`null`), il segno per `Aura.lists.recover()` che non va rimessa quando la volta dopo di una ripetizione la crea una versione di prima, come per i passi e la nota.
@@ -106,7 +106,7 @@ Scritte nel foglio «Aura», a voce o con «Ehi Siri, Aura» quando l'assistente
 
 ## Test
 - `tests/lists.test.js` (31): nomi e pulizia, limiti, aggiungere, cambiare, eliminare e «Annulla», il campo dell'attività con completamento e «Salta questa volta», il recupero, i conteggi, le frasi, l'unione della sincronizzazione, i backup; con una lista scelta che cosa si vede, i pulsanti, le frasi, un'attività portata su una lista.
-- `tests/ui-lists.test.js` (21): la riga con e senza liste, la lista che nasce salvando, venti liste, i due fogli, il colore che segue il nome, «Annulla», una lista sparita intanto, la card, la lista scelta già proposta in un'attività nuova; l'interruttore «Da spuntare», con quello che cambia, e la lista eliminata con le sue cose.
+- `tests/ui-lists.test.js` (22): la riga con e senza liste, la lista che nasce salvando, venti liste, i due fogli, il colore che segue il nome, «Annulla», una lista sparita intanto, la card, la lista scelta già proposta in un'attività nuova; l'interruttore «Da spuntare», con quello che cambia, quello dei reparti, e la lista eliminata con le sue cose.
 - `tests/ui-list-filter.test.js` (8): la riga del telefono e la barra laterale, il passaggio da una all'altra, il fuoco che resta sulla sua lista, la riga che parte dalla lista scelta, quante restano fuori, le liste da spuntare anche vuote.
 - **Le frasi**: `tests/nlp-frasi.test.js` e `nlp.test.js` (ogni modo di dire una lista, quello che resta nel titolo, le domande e gli spostamenti), `phrase.test.js` (frasi, testi condivisi, esempio), `assistant.test.js` (che cosa parte, le risposte, quale attività si sposta, i permessi, le frasi di Aura) e `ui-assistant.test.js` (il foglio «Aura», Siri, «Annulla», il fuoco, il nome della lista che non va al server).
 - **Con una lista scelta** anche `tests/agenda.test.js`, `suggest.test.js`, `search.test.js` e `core.test.js` (le regole), `tests/ui-agenda.test.js` (mese, settimana, «La tua giornata» intera, le card trascinate su una lista), `ui-assistant.test.js` (i nomi delle liste non vanno al server) e `ui-search.test.js`.

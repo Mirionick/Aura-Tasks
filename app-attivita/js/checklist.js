@@ -3,7 +3,8 @@
  * leggere. Una lista di solo nomi, che si scrivono in un attimo e si spuntano con un tocco. Le sue cose stanno in
  * state.items e non tra le attività: così quello che conta, propone o premia le attività non le vede.
  * Una cosa è { id, list, title, got, createdAt }: `got` è quando è stata spuntata, null se è da prendere. In più, se servono,
- * `note` e `was`, quello che aveva l'attività da cui viene (durata, energia…), per tornare com'era.
+ * `note`; `was`, quello che aveva l'attività da cui viene (durata, energia…), per tornare com'era; `aisle`, il reparto scelto
+ * a mano (passo 16.2, js/aisles.js); `away`, vero in una cosa tolta di cui resta solo il ricordo del reparto: non si vede.
  * Solo funzioni pure: niente DOM, niente localStorage. L'interfaccia sta in js/ui-checklist.js.
  */
 (function (Aura) {
@@ -22,6 +23,7 @@
   const isId = value => typeof value === 'string' && LS.cleanField(value) !== undefined;
 
   const { isTick } = LS;
+  const AISLE_MAX = 20; // caratteri della chiave di un reparto
 
   /* ---------- I nomi ---------- */
 
@@ -133,8 +135,13 @@
   // Le liste che di solito si spuntano, dal nome: «Spesa», «Da comprare», «Valigia per il mare»
   const SHOPPING = /(^|[ '])(spesa|supermercato|comprare|acquisti)( |$)/;
   const LUGGAGE = /(^|[ '])(valigi[ae]|bagaglio?|zaino)( |$)/;
+  const MARKET = /(^|[ '])(spesa|supermercato)( |$)/; // e quelle che si fanno al supermercato
   const named = (pattern, name) => pattern.test(fold(LS.cleanName(name)));
   const looksTick = name => named(SHOPPING, name) || named(LUGGAGE, name);
+  const looksMarket = name => named(MARKET, name);
+
+  /** La lista si vede in ordine di reparto (passo 16.2): se nessuno ha scelto (`aisles`), lo dice il nome. */
+  const byAisle = list => isTick(list) && (typeof list.aisles === 'boolean' ? list.aisles : looksMarket(list.name));
 
   /* ---------- Pulizia dei dati letti ---------- */
 
@@ -156,6 +163,8 @@
     if (note) item.note = note;
     else delete item.note;
     if (!isObject(raw.was)) delete item.was;
+    if (typeof raw.aisle !== 'string' || !raw.aisle || raw.aisle.length > AISLE_MAX) delete item.aisle;
+    if (raw.away !== true || item.got === null) delete item.away;
     return item;
   }
 
@@ -174,12 +183,15 @@
 
   const find = (items, id) => items.find(item => item.id === id) || null;
 
+  /** Le cose che si vedono: senza quelle tolte, di cui resta solo il ricordo del reparto. */
+  const visible = items => items.filter(item => !item.away);
+
   /**
    * Le cose di una lista: { open, got }. Da prendere, l'ultima scritta per prima, sotto il campo; di quelle scritte insieme
    * resta l'ordine. Spuntate, l'ultima spuntata per prima.
    */
   function ofList(items, listId) {
-    const mine = items.filter(item => item.list === listId);
+    const mine = visible(items).filter(item => item.list === listId);
     return {
       open: mine.filter(item => item.got === null).sort((a, b) => b.createdAt - a.createdAt),
       got: mine.filter(item => item.got !== null).sort((a, b) => b.got - a.got || b.createdAt - a.createdAt)
@@ -200,10 +212,14 @@
     return taken ? utils.uid() : id;
   }
 
+  /** Chi lascia il posto in una lista piena: prima un ricordo, poi la spuntata da più tempo; undefined se è tutto da prendere. */
+  const leaving = items => items.filter(item => item.got !== null)
+    .sort((a, b) => (b.away === true) - (a.away === true) || a.got - b.got || a.createdAt - b.createdAt)[0];
+
   /**
-   * Aggiunge a una lista delle cose, { title, note, was }, nell'ordine in cui sono scritte; `state` ha { items, tasks, stats }
-   * di adesso. Una che c'è già non raddoppia:
-   * se era spuntata torna da prendere, se adesso c'è una quantità («6 uova») prende il nome nuovo, e la nota se non ne aveva.
+   * Aggiunge a una lista delle cose, { title, note, was, aisle }, nell'ordine in cui sono scritte; `state` ha { items, tasks,
+   * stats } di adesso. Una che c'è già non raddoppia: se era spuntata, o tolta, torna da prendere con il suo reparto, se
+   * adesso c'è una quantità («6 uova») prende il nome nuovo, e la nota se non ne aveva.
    * Con la lista piena escono le spuntate da più tempo. Restituisce { items, added, back, same, left }: gli id di quelle
    * nuove, di quelle rimesse e di quelle che c'erano già, e quante non ci stanno.
    */
@@ -218,16 +234,18 @@
       const key = keyOf(title);
       const createdAt = base + things.length - 1 - index;
       const twins = Array.from(mine.values()).filter(item => keys.get(item.id) === key);
-      const twin = twins.find(item => item.got === null) || twins[0];
+      const twin = twins.find(item => item.got === null) || visible(twins)[0] || twins[0];
       if (twin) {
         if (['added', 'back', 'same'].some(name => result[name].includes(twin.id))) return; // scritta due volte adesso
         const change = twin.got !== null ? { title, got: null, createdAt } : hasAmount(title) ? { title } : {};
-        mine.set(twin.id, { ...more, ...twin, ...change });
+        const next = { ...more, ...twin, ...change };
+        delete next.away;
+        mine.set(twin.id, next);
         result[twin.got !== null ? 'back' : 'same'].push(twin.id);
         return;
       }
       if (mine.size >= LIMITS.perList) {
-        const oldest = ofList(Array.from(mine.values()), listId).got.pop();
+        const oldest = leaving(Array.from(mine.values()));
         if (!oldest) {
           result.left += 1;
           return;
@@ -255,8 +273,8 @@
     const result = { items: state.items, added: [], back: [], same: [], left: 0 };
     new Set(tasks.map(LS.idOf)).forEach(listId => {
       const things = tasks.filter(task => LS.idOf(task) === listId).map(task => {
-        const { title, note, was } = fromTask(task);
-        return { title, ...(note ? { note } : {}), ...(was ? { was } : {}) };
+        const { title, note, was, aisle } = fromTask(task);
+        return { title, ...(note ? { note } : {}), ...(was ? { was } : {}), ...(aisle ? { aisle } : {}) };
       });
       const { items: next, left, ...ids } = place({ ...state, items: result.items }, listId, things, now);
       result.items = next;
@@ -275,8 +293,8 @@
     return items.map(other => (other === item ? { ...item, got: got ? now : null } : other));
   }
 
-  /** Cambia nome, nota e lista: quello che non c'è in `change`, e un nome vuoto, resta com'è. */
-  function update(items, id, { title, note, list }) {
+  /** Cambia nome, nota, lista e reparto (null: quello di Aura). Quello che non c'è in `change`, e un nome vuoto, resta com'è. */
+  function update(items, id, { title, note, list, aisle }) {
     const previous = find(items, id);
     if (!previous) return items;
     const next = { ...previous, title: cleanTitle(title) || previous.title };
@@ -286,20 +304,33 @@
       if (text) next.note = text;
       else delete next.note;
     }
-    if (['title', 'list', 'note'].every(field => next[field] === previous[field])) return items;
+    if (aisle) next.aisle = aisle;
+    else if (aisle === null) delete next.aisle;
+    if (['title', 'list', 'note', 'aisle'].every(field => next[field] === previous[field])) return items;
     return items.map(item => (item === previous ? next : item));
   }
 
-  /** Toglie delle cose. */
-  function remove(items, ids) {
+  /** Toglie delle cose, senza lasciarne niente. */
+  function drop(items, ids) {
     const gone = new Set(ids);
     const next = items.filter(item => !gone.has(item.id));
     return next.length === items.length ? items : next;
   }
 
+  /**
+   * Toglie delle cose dalla lista. Di quelle con un reparto scelto a mano resta il ricordo, da parte: il nome e il reparto,
+   * senza la nota. Così, riscritte, ci tornano da sole.
+   */
+  function remove(items, ids) {
+    const kept = items.filter(item => ids.includes(item.id) && item.aisle)
+      .map(({ id, list, title, got, createdAt, aisle }) => ({ id, list, title, got: got === null ? createdAt : got, createdAt, aisle, away: true }));
+    const next = drop(items, ids);
+    return kept.length ? next.concat(kept) : next;
+  }
+
   /** «Rimettile tutte»: le spuntate di una lista tornano da prendere, ognuna al suo posto. */
   function reset(items, listId) {
-    const back = item => item.list === listId && item.got !== null;
+    const back = item => item.list === listId && item.got !== null && !item.away;
     return items.some(back) ? items.map(item => (back(item) ? { ...item, got: null } : item)) : items;
   }
 
@@ -318,7 +349,7 @@
   function undo(items, before, after) {
     const old = new Set(before.map(item => item.id));
     const kept = new Set(after);
-    return restore(remove(items, after.filter(item => !old.has(item.id)).map(item => item.id)), before.filter(item => !kept.has(item)));
+    return restore(drop(items, after.filter(item => !old.has(item.id)).map(item => item.id)), before.filter(item => !kept.has(item)));
   }
 
   /* ---------- Attività e cose ---------- */
@@ -337,18 +368,20 @@
     const item = { id: isId(task.id) ? task.id : utils.uid(), list: LS.idOf(task), title: cleanTitle(task.title), got: null, createdAt: task.createdAt };
     const note = NT.of(task);
     if (note) item.note = note;
+    if (typeof task.aisle === 'string') item.aisle = task.aisle;
     const was = { ...task };
-    ['id', 'list', 'title', 'createdAt', 'note', 'steps'].concat(Object.keys(PLAIN)).forEach(field => { delete was[field]; });
+    ['id', 'list', 'title', 'createdAt', 'note', 'steps', 'aisle'].concat(Object.keys(PLAIN)).forEach(field => { delete was[field]; });
     if (was.duration === T.DEFAULTS.duration) delete was.duration;
     if (was.energy === T.DEFAULTS.energy) delete was.energy;
     if (Object.keys(was).length) item.was = was;
     return item;
   }
 
-  /** Una cosa tornata un'attività senza data, com'era: durata, energia e nota comprese. */
+  /** Una cosa tornata un'attività senza data, com'era: durata, energia e nota comprese. Il reparto lo tiene per quando torna. */
   function toTask(item) {
     const { duration, energy, ...rest } = { ...T.DEFAULTS, ...(isObject(item.was) ? item.was : {}) };
     const task = { id: item.id, title: item.title, duration, energy, createdAt: item.createdAt, ...rest, ...PLAIN };
+    if (item.aisle) task.aisle = item.aisle;
     return LS.withList(item.note ? NT.withNote(task, item.note) : task, item.list);
   }
 
@@ -386,7 +419,7 @@
   function asTasks(state, ids) {
     const items = state.items || [];
     const back = items.filter(item => item.got === null && ids.includes(item.id));
-    return back.length ? { tasks: state.tasks.concat(back.map(toTask)), items: remove(items, back.map(item => item.id)) } : { tasks: state.tasks, items };
+    return back.length ? { tasks: state.tasks.concat(back.map(toTask)), items: drop(items, back.map(item => item.id)) } : { tasks: state.tasks, items };
   }
 
   /**
@@ -445,7 +478,8 @@
   function offerText(name, effect) {
     return {
       title: 'Una lista da spuntare?',
-      text: ['Di «' + name + '» basta scrivere i nomi, anche più insieme, e con un tocco li spunti.', effectText(effect, true)].filter(Boolean).join(' ')
+      text: ['Di «' + name + '» basta scrivere i nomi, anche più insieme, e con un tocco li spunti.',
+        looksMarket(name) ? 'Aura li mette in ordine di reparto.' : '', effectText(effect, true)].filter(Boolean).join(' ')
     };
   }
 
@@ -462,7 +496,7 @@
 
   /** Sotto «Elimina lista»: che cosa succede a quello che c'è dentro. */
   function keptText(state, list) {
-    const count = (state.items || []).filter(item => item.list === list.id).length;
+    const count = visible(state.items || []).filter(item => item.list === list.id).length;
     const gone = count ? plural(count, 'se ne va anche la sua cosa', 'se ne vanno anche le sue % cose') : '';
     const stay = !count || state.tasks.some(task => LS.idOf(task) === list.id) ? 'le sue attività restano, senza lista' : '';
     return 'Se la elimini, ' + [gone, stay].filter(Boolean).join('; ') + '.';
@@ -477,8 +511,9 @@
   }
 
   Aura.checklist = {
-    LIMITS, isTick, cleanTitle, keyOf, split, looksTick, sanitizeItem, sanitizeItems, find, ofList, openCount, add, addTasks,
-    setGot, update, remove, reset, restore, undo, isThing, willTick, fromTask, toTask, settle, asTasks, switchEffect, countText, placeholder,
-    emptyText, preview, addedText, addedSpoken, resetText, clearedText, offerText, placedText, keptText, effectText
+    LIMITS, isTick, cleanTitle, keyOf, split, looksTick, looksMarket, byAisle, sanitizeItem, sanitizeItems, find, visible, ofList,
+    openCount, add, addTasks, setGot, update, drop, remove, reset, restore, undo, isThing, willTick, fromTask, toTask, settle, asTasks,
+    switchEffect, countText, placeholder, emptyText, preview, addedText, addedSpoken, resetText, clearedText, offerText, placedText,
+    keptText, effectText
   };
 })(window.Aura = window.Aura || {});

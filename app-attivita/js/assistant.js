@@ -9,7 +9,7 @@
 (function (Aura) {
   'use strict';
 
-  const { utils, lists: LS, tasks: T, checklist: CK, nlp, recall: RC, suggest: SG, steps: ST } = Aura;
+  const { utils, lists: LS, tasks: T, checklist: CK, aisles: AI, nlp, recall: RC, suggest: SG, steps: ST } = Aura;
 
   const ASSISTANT = {
     messageMax: 500,
@@ -515,7 +515,7 @@
   function listAnswer(tasks, list, { date = null, today, items = [] }) {
     const mine = inOrder(LS.only(tasks, list), today)
       .filter(task => !date || task.date === date || (date === today && task.date && task.date < today));
-    const things = CK.ofList(items, list.id).open;
+    const things = AI.inOrder(list, CK.ofList(items, list.id).open);
     const place = 'In «' + list.name + '» ';
     const day = date ? ' per ' + lowerFirst(utils.formatDateLabel(date, today)) : '';
     if (!mine.length && !things.length) {

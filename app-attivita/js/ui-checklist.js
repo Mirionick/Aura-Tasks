@@ -1,7 +1,8 @@
 /*
  * Aura Tasks — una lista da spuntare nella pagina (P-016, passo 16.1; specifica in docs/da-spuntare.md). In Focus, con una
  * lista da spuntare scelta: il campo, le cose da prendere e le spuntate; in «Tutte» una card per ogni lista che ne ha; la
- * domanda di Aura per una «Spesa» nata prima; il foglio di una cosa.
+ * domanda di Aura per una «Spesa» nata prima; il foglio di una cosa. La spesa si vede divisa per reparto (passo 16.2,
+ * js/aisles.js, specifica in docs/reparti.md).
  * La logica sta in js/checklist.js, e ogni modifica passa da commitState() di app.js, che mette d'accordo attività e cose.
  * Spuntando, la riga resta dov'è, barrata: le altre non si spostano sotto il dito, e si va avanti a spuntare. Passano tra le
  * spuntate tutte insieme, un momento dopo l'ultimo tocco.
@@ -9,16 +10,18 @@
 (function (Aura) {
   'use strict';
 
-  const { checklist: CK, lists: L, note: NT, motion: M, noteUI: NoteUI } = Aura;
+  const { checklist: CK, aisles: AI, lists: L, note: NT, motion: M, noteUI: NoteUI } = Aura;
 
   const byId = id => document.getElementById(id);
   const finePointer = window.matchMedia('(pointer: fine)');
   const STAY_MS = 1600; // dopo l'ultimo tocco, per quanto le righe spuntate restano al loro posto
 
   let ctx = null;
+  let fold = null;           // la riga «Reparto» del foglio di una cosa
   const els = {};
   const rows = new Map();    // id → la sua riga: resta la stessa da un disegno all'altro, con il suo fuoco e il suo movimento
   const staying = new Map(); // id → il `got` di prima del tocco: la riga sta ancora dov'era
+  const aisles = new Map();  // chiave → il reparto disegnato, { el, ul, hint }: resta lo stesso finché ha qualcosa
   let stayTimer = null;
   let sayTimer = null;
   let noteText = '';         // sotto il campo: quello che c'era già, e quello che non ci sta
@@ -28,6 +31,8 @@
   // Il foglio di una cosa
   let editingId = null;
   let where = null;          // la lista scelta nel foglio
+  let aisle = null;          // il reparto scelto a mano; null = quello di Aura, che segue il nome
+  let aisleChosen = false;   // l'ha scelto adesso chi usa il foglio: altrimenti salvando resta com'è
   let focusNext = null;      // chiuso il foglio dopo «Elimina», il fuoco va su questa riga ('' se era l'unica); null negli altri casi
 
   /* ---------- Le righe ---------- */
@@ -69,9 +74,49 @@
     });
   }
 
-  /** Le righe delle due parti. Prima esce chi non è più in una parte, così le altre restano ferme (con il loro fuoco). */
-  function drawRows(open, got) {
-    const parts = [[els.open, open], [els.got, got]];
+  /** L'icona di un reparto (i «symbol» in testa a index.html). */
+  const iconOf = key => '#i-aisle-' + key;
+
+  /** Il reparto con questa chiave: il nome e il suo elenco. */
+  function aisleOf({ key, name }) {
+    if (!aisles.has(key)) {
+      const el = els.aisleTemplate.content.firstElementChild.cloneNode(true);
+      const title = el.querySelector('.aisle__title');
+      const ul = el.querySelector('.tick-list');
+      el.dataset.flip = 'aisle:' + key;
+      title.id = 'aisle-' + key;
+      title.querySelector('.aisle__name').textContent = name;
+      title.querySelector('use').setAttribute('href', iconOf(key));
+      ul.setAttribute('aria-labelledby', title.id);
+      aisles.set(key, { el, ul, hint: el.querySelector('.aisle__hint') });
+    }
+    return aisles.get(key);
+  }
+
+  /** Gli elenchi delle cose da prendere, [elenco, cose]: uno solo, o uno per reparto, nell'ordine in cui si gira. */
+  function openParts(list, open) {
+    const groups = CK.byAisle(list) ? AI.group(open) : [];
+    const plain = groups.every(({ key }) => key === AI.OTHER); // tutto in «Altro»: i reparti non direbbero niente
+    // Prima esce chi è rimasto vuoto: così gli altri non cambiano posto, e il fuoco che hanno dentro resta. Se torna è nuovo:
+    // questo diventa la sua uscita (js/motion.js)
+    aisles.forEach(({ el }, key) => {
+      if (!plain && groups.some(group => group.key === key)) return;
+      el.remove();
+      aisles.delete(key);
+    });
+    const shown = plain ? [] : groups.map(group => ({ ...aisleOf(group), items: group.items }));
+    const here = els.aisles.children;
+    shown.forEach(({ el }, index) => { if (here[index] !== el) els.aisles.insertBefore(el, here[index] || null); });
+    if (aisles.has(AI.OTHER)) {
+      const { hint } = aisles.get(AI.OTHER);
+      hint.textContent = AI.otherHint(ctx.getState().items);
+      hint.hidden = !hint.textContent;
+    }
+    return [[els.open, plain ? open : []]].concat(shown.map(({ ul, items }) => [ul, items]));
+  }
+
+  /** Le righe di ogni parte. Prima esce chi non è più in una parte, così le altre restano ferme (con il loro fuoco). */
+  function drawRows(parts) {
     const place = new Map(parts.flatMap(([ul, items]) => items.map(item => [item.id, ul])));
     rows.forEach(({ row }, id) => {
       const ul = place.get(id);
@@ -95,8 +140,9 @@
     // Chi è stato appena toccato si vede ancora dov'era
     const { open, got } = CK.ofList(items.map(item => (staying.has(item.id) ? { ...item, got: staying.get(item.id) } : item)), list.id);
     const real = item => CK.find(items, item.id);
-    drawRows(open.map(real), got.map(real));
-    [els.root, els.ticked].forEach(el => { el.dataset.color = L.colorOf(list); });
+    drawRows(openParts(list, open.map(real)).concat([[els.got, got.map(real)]]));
+    // Anche su ogni reparto: uscendo si stacca dalla pagina, e la sua icona perderebbe il colore
+    [els.root, els.ticked].concat(Array.from(aisles.values(), ({ el }) => el)).forEach(el => { el.dataset.color = L.colorOf(list); });
     els.title.textContent = list.name + ', da spuntare';
     els.field.setAttribute('aria-label', 'Aggiungi a ' + list.name);
     els.field.placeholder = CK.placeholder(list.name);
@@ -195,17 +241,20 @@
   }
 
   /**
-   * Aggiunge dei nomi alla lista scelta; quelle nuove, quelle rimesse e quelle che c'erano già si illuminano. Restituisce
+   * Aggiunge dei nomi alla lista scelta; quelle nuove, quelle rimesse e quelle che c'erano già si illuminano. In ordine di
+   * reparto una cosa può finire più in basso di quello che si vede: allora la riga sotto il campo dice dove. Restituisce
    * quello che dice Aura.checklist.add(), o null se non si salvano.
    */
   function addNames(names) {
     const state = ctx.getState();
     const result = CK.add(state, shownId, names, Date.now());
     result.back.forEach(id => staying.delete(id)); // tornano in cima, anche se erano spuntate da un momento
-    noteText = CK.addedText(result.items, result);
+    const placed = CK.byAisle(ctx.shown()) ? AI.placedText(result.added.concat(result.back).map(id => CK.find(result.items, id))) : '';
+    const rest = CK.addedText(result.items, result);
+    noteText = [placed, rest].filter(Boolean).join(' ');
     const saved = ctx.commitState({ items: result.items });
     if (saved && !state.tasks.length && !state.items.length) ctx.requestPersistence(); // la prima cosa scritta in Aura
-    say([CK.addedSpoken(result.items, result), noteText].filter(Boolean).join('. '));
+    say(placed ? noteText : [CK.addedSpoken(result.items, result), rest].filter(Boolean).join('. '));
     result.added.concat(result.back, result.same).forEach(id => {
       if (rows.has(id)) M.flash(rows.get(id).row, 'is-new');
     });
@@ -288,7 +337,7 @@
   function drawCards(lists) {
     const { items } = ctx.getState();
     const cards = lists.map(list => ({ list, open: CK.ofList(items, list.id).open })).filter(({ open }) => open.length)
-      .map(({ list, open }) => ({ id: list.id, name: list.name, color: L.colorOf(list), count: open.length, preview: CK.preview(open) }));
+      .map(({ list, open }) => ({ id: list.id, name: list.name, color: L.colorOf(list), count: open.length, preview: CK.preview(AI.inOrder(list, open)) }));
     els.lists.hidden = !cards.length;
     const signature = JSON.stringify(cards);
     if (signature === shownCards) return;
@@ -334,6 +383,9 @@
     els.memo.value = item.note || '';
     NoteUI.fillLinks(els.links, els.memo.value);
     setError('');
+    aisle = AI.isKnown(item.aisle) ? item.aisle : null;
+    aisleChosen = false;
+    fold.close();
     pickList(item.list);
     ctx.setAutofocus(els.sheet, finePointer.matches ? els.name : els.heading);
     ctx.openSheet(els.sheet);
@@ -370,6 +422,19 @@
     els.where.hidden = lists.length < 2;
     const list = L.find(lists, id);
     els.whereHint.textContent = list && !L.isTick(list) ? 'In «' + list.name + '» diventa un\'attività, senza un giorno.' : '';
+    els.aisle.hidden = !(list && CK.byAisle(list));
+    showAisle();
+  }
+
+  /** Il reparto della cosa nel foglio: quello scelto, o quello che dice Aura per il nome che c'è scritto. */
+  const aisleNow = () => aisle || AI.guess(els.name.value);
+
+  /** La riga «Reparto», con la sua icona, e la scelta premuta. */
+  function showAisle() {
+    const key = aisleNow();
+    fold.show(AI.nameOf(key), aisle !== null);
+    els.aisleIcon.setAttribute('href', iconOf(key));
+    Array.from(els.aisleChips.children).forEach(button => button.setAttribute('aria-pressed', String(button.dataset.aisle === key)));
   }
 
   function onSave(event) {
@@ -382,14 +447,17 @@
     }
     const { items: before, lists } = ctx.getState();
     const item = CK.find(before, id);
-    const next = CK.update(before, id, { title: els.name.value, note: els.memo.value, list: where });
+    const next = CK.update(before, id, { title: els.name.value, note: els.memo.value, list: where, aisle: aisleChosen ? aisle : undefined });
     const moved = Boolean(item) && item.list !== where;
     if (moved) staying.delete(id);
     const saved = next !== before && ctx.commitState({ items: next });
     ctx.closeSheet(els.sheet);
     if (!item) ctx.showToast('Questa cosa non c\'è più'); // tolta su un altro dispositivo
     if (!saved) return;
-    ctx.showToast(moved ? 'Messa in «' + L.find(lists, where).name + '»' : 'Modifiche salvate', {
+    const list = L.find(lists, where);
+    const now = AI.of(CK.find(next, id));
+    const text = moved ? 'Messa in «' + list.name + '»' : CK.byAisle(list) && now !== AI.of(item) ? AI.movedText(now) : 'Modifiche salvate';
+    ctx.showToast(text, {
       action: 'Annulla',
       // In una lista che non si spunta è diventata un'attività, con lo stesso id: se ne va, e torna la cosa
       onAction: () => ctx.commitState({
@@ -404,7 +472,9 @@
     const item = CK.find(items, editingId);
     if (item) {
       const { row } = rows.get(item.id) || {};
-      const near = row && (row.nextElementSibling || row.previousElementSibling);
+      const all = Array.from((els.got.contains(row) ? els.got : els.root).querySelectorAll('.tick-row')); // anche di un altro reparto
+      const at = all.indexOf(row);
+      const near = at < 0 ? null : all[at + 1] || all[at - 1];
       focusNext = near ? near.dataset.item : '';
       staying.delete(item.id);
       change(CK.remove(items, [item.id]), 'Eliminato: ' + item.title);
@@ -451,6 +521,7 @@
     ctx = context;
     rows.clear();
     staying.clear();
+    aisles.clear();
     shownId = null;
     shownCards = '';
     Object.assign(els, {
@@ -462,6 +533,8 @@
       note: byId('tick-note'),
       live: byId('tick-live'),
       open: byId('tick-open'),
+      aisles: byId('tick-aisles'),
+      aisleTemplate: byId('tick-aisle-template'),
       empty: byId('tick-empty'),
       emptyTitle: byId('tick-empty-title'),
       emptyText: byId('tick-empty-text'),
@@ -482,6 +555,9 @@
       error: byId('err-tick-name'),
       memo: byId('tick-memo'),
       links: byId('tick-links'),
+      aisle: byId('tick-aisle'),
+      aisleIcon: byId('tick-aisle-icon'),
+      aisleChips: byId('tick-aisle-chips'),
       where: byId('tick-where'),
       chips: byId('tick-where-chips'),
       whereHint: byId('tick-where-hint')
@@ -489,10 +565,10 @@
     els.form.addEventListener('submit', onAdd);
     els.field.addEventListener('paste', onPaste);
     els.add.addEventListener('mousedown', event => event.preventDefault()); // il fuoco, e la tastiera, restano nel campo
-    [els.open, els.got].forEach(ul => {
-      ul.addEventListener('change', onTick);
-      ul.addEventListener('focusout', onFocusOut);
-      ul.addEventListener('click', event => {
+    [els.open, els.aisles, els.got].forEach(part => {
+      part.addEventListener('change', onTick);
+      part.addEventListener('focusout', onFocusOut);
+      part.addEventListener('click', event => {
         const more = event.target.closest('.tick-row__more');
         if (more) openItem(more.closest('.tick-row').dataset.item);
       });
@@ -516,11 +592,30 @@
     byId('tick-offer-yes').addEventListener('click', () => answer(true));
     byId('tick-offer-no').addEventListener('click', () => answer(false));
     els.form2.addEventListener('submit', onSave);
-    els.name.addEventListener('input', () => setError(''));
+    els.name.addEventListener('input', () => {
+      setError('');
+      showAisle();
+    });
     els.memo.addEventListener('input', () => NoteUI.fillLinks(els.links, els.memo.value));
     els.chips.addEventListener('click', event => {
       const button = event.target.closest('[data-pick]');
       if (button) pickList(button.dataset.pick);
+    });
+    fold = Aura.foldsUI.createFold(byId('tick-aisle-fold'));
+    els.aisleChips.replaceChildren(...AI.AISLES.map(({ key, name }) => {
+      const button = document.createElement('button');
+      button.type = 'button';
+      button.className = 'chip';
+      button.dataset.aisle = key;
+      button.textContent = name;
+      return button;
+    }));
+    els.aisleChips.addEventListener('click', event => {
+      const button = event.target.closest('[data-aisle]');
+      if (!button) return;
+      aisle = AI.chosen(els.name.value, button.dataset.aisle);
+      aisleChosen = true;
+      showAisle();
     });
     byId('tick-delete').addEventListener('click', onDelete);
     ctx.setupSheet(els.sheet);

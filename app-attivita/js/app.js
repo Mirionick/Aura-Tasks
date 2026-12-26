@@ -2648,7 +2648,7 @@
         action: 'Annulla',
         onAction: () => {
           const tasks = state.tasks.filter(t => t.id !== id).concat(result.previous);
-          commitState({ tasks, lists: LS.dropUnused(state.lists, made, tasks.concat(CK.remove(state.items, [id]))) });
+          commitState({ tasks, lists: LS.dropUnused(state.lists, made, tasks.concat(CK.drop(state.items, [id]))) });
         }
       });
       if (isTicking(item.list)) checklistCtl.reveal(id);
@@ -2775,9 +2775,10 @@
   const listsLabel = count => (count === 1 ? '1 lista' : count + ' liste');
   // «12 attività · 1240 punti», più « · 2 liste», « · 14 cose da spuntare» (P-016), « · 3 premi» e « · 2 acquisti» (nel
   // negozio) se ce ne sono
+  const thingsLabel = items => (items.length ? ' · ' + CK.countText(items.length) + ' da spuntare' : '');
   const dataLabel = data => tasksLabel(data.tasks.length) + ' · ' + pointsLabel(data.stats.totalPoints) +
     (data.lists && data.lists.length ? ' · ' + listsLabel(data.lists.length) : '') +
-    (data.items && data.items.length ? ' · ' + CK.countText(data.items.length) + ' da spuntare' : '') +
+    thingsLabel(CK.visible(data.items || [])) +
     (data.rewards && data.rewards.length ? ' · ' + prizesLabel(data.rewards.length) : '') +
     (data.stats.shop && data.stats.shop.length ? ' · ' + purchasesLabel(data.stats.shop.length) : '');
   const momentLabel = ms => (ms ? utils.formatMoment(ms, utils.todayISO()) : 'data sconosciuta');

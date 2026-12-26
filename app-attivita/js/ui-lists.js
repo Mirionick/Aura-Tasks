@@ -28,6 +28,7 @@
   let forTask = false;      // aperto da «Nuova lista» del foglio di un'attività: creata, è anche scelta
   let colorChosen = false;  // il colore l'ha scelto l'utente (o la lista ce l'ha già): il nome non lo cambia più
   let tickChosen = false;   // e così «Da spuntare» (P-016, passo 16.1)
+  let aislesChosen = false; // e «In ordine di reparto» (passo 16.2)
   let focusAfterClose = null; // chiuso il foglio, il fuoco va sulla lista con questo id, o su «Nuova lista» ('add')
 
   /** Il colore di una lista su un elemento con il puntino (.list-mark), o nessun colore. */
@@ -217,6 +218,7 @@
     focusAfterClose = null;
     colorChosen = Boolean(list);
     tickChosen = Boolean(list);
+    aislesChosen = Boolean(list) && typeof list.aisles === 'boolean';
     els.form.reset();
     setError(null);
     els.heading.textContent = list ? 'Modifica lista' : 'Nuova lista';
@@ -228,6 +230,8 @@
     els.name.value = list ? list.name : '';
     setColor(list ? L.colorOf(list) : L.nextColor(lists));
     setTick(L.isTick(list));
+    if (aislesChosen) els.aisles.checked = list.aisles;
+    else followName();
     const names = list ? [] : L.readyFor(lists);
     els.names.replaceChildren(...names.map(item => {
       const button = chip(item.name, { list: { ...item, color: L.colorFor(item.name, lists) } });
@@ -252,6 +256,12 @@
     const list = editingId ? L.find(state.lists, editingId) : null;
     const text = list && L.isTick(list) !== on ? CK.effectText(CK.switchEffect(state, list.id, on), on) : '';
     if (els.tickEffect.textContent !== text) els.tickEffect.textContent = text;
+    els.aislesField.hidden = !on;
+  }
+
+  /** «In ordine di reparto», finché non si sceglie: acceso per la spesa, dal nome. */
+  function followName() {
+    els.aisles.checked = CK.looksMarket(els.name.value);
   }
 
   function setError(message) {
@@ -272,6 +282,7 @@
     });
     if (!colorChosen) setColor(L.colorFor(els.name.value, ctx.getState().lists));
     if (!tickChosen) setTick(CK.looksTick(els.name.value));
+    if (!aislesChosen) followName();
   }
 
   /**
@@ -289,6 +300,7 @@
     event.preventDefault();
     const state = ctx.getState();
     const input = { name: els.name.value, color: els.form.elements.color.value, tick: readTick(L.find(state.lists, editingId)) };
+    if (aislesChosen && els.tick.checked) input.aisles = els.aisles.checked; // altrimenti lo dice il nome (Aura.checklist.byAisle)
     const { value, errors } = L.validateInput(input, state.lists, editingId);
     setError(errors.name);
     if (errors.name) {
@@ -298,19 +310,20 @@
     if (editingId) {
       const id = editingId;
       const result = L.updateList(state.lists, id, value);
-      const gone = value.tick === false ? CK.ofList(state.items, id).got : []; // non più da spuntare: le spuntate se ne vanno
+      // Non più da spuntare: le spuntate se ne vanno, e con loro il ricordo di quelle tolte
+      const gone = value.tick === false ? state.items.filter(item => item.list === id && item.got !== null) : [];
       focusAfterClose = id;
       const saved = result.changed && ctx.commitState({ lists: result.lists });
       ctx.closeSheet(els.sheet);
       if (!result.previous) ctx.showToast('Questa lista non c\'è più', { host: els.listsSheet }); // eliminata in un'altra scheda
       if (!saved) return;
-      const { name, color, tick } = result.previous;
+      const { name, color, tick, aisles } = result.previous;
       ctx.showToast('Modifiche salvate', {
         host: els.listsSheet,
         action: 'Annulla',
         onAction: () => {
           const { lists, items } = ctx.getState();
-          const undo = L.updateList(lists, id, { name, color, tick });
+          const undo = L.updateList(lists, id, { name, color, tick, aisles });
           if (undo.changed) ctx.commitState({ lists: undo.lists, items: CK.restore(items, gone) });
         }
       });
@@ -397,6 +410,8 @@
       colors: byId('list-colors'),
       tick: byId('list-tick'),
       tickEffect: byId('list-tick-effect'),
+      aislesField: byId('list-aisles-field'),
+      aisles: byId('list-aisles'),
       kept: byId('list-kept'),
       remove: byId('list-delete'),
       submitIcon: byId('list-submit-icon'),
@@ -441,6 +456,7 @@
       tickChosen = true;
       setTick(els.tick.checked);
     });
+    els.aisles.addEventListener('change', () => { aislesChosen = true; });
     els.remove.addEventListener('click', onRemove);
     ctx.setupSheet(els.listsSheet);
     ctx.setupSheet(els.sheet);
