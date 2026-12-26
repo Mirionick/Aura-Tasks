@@ -3398,6 +3398,34 @@ button {
   .steps-check__label:hover .check__box { border-color: var(--accent); }
 }
 
+/* Quello che si stava scrivendo e non si è salvato (P-015, passo 15.1; js/ui-draft.js), in cima al foglio: un tocco lo
+   riprende, la × lo toglie */
+.draft { display: flex; align-items: center; margin: 0 0 16px; border: 1px solid var(--border); border-radius: 14px; background: var(--surface); }
+.draft__resume {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+  min-height: var(--tap);
+  margin: 0;
+  padding: 10px 4px 10px 14px;
+  border: 0;
+  border-radius: inherit;
+  background: none;
+  color: var(--accent-text);
+  font-size: calc(15 * var(--px));
+  font-weight: 700;
+  line-height: 1.35;
+  text-align: left;
+}
+.draft__resume .icon { flex: none; width: 18px; height: 18px; }
+.draft__text { display: -webkit-box; min-width: 0; overflow: hidden; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow-wrap: anywhere; }
+.draft .draft__drop { flex: none; color: var(--text-3); } /* più preciso di .icon-btn */
+@media (hover: hover) {
+  .draft__resume:hover .draft__text { text-decoration: underline; text-underline-offset: 3px; }
+}
+
 /* Riga sopra il modulo: frase arrivata dalla casella di Siri, oppure attività già completata che si sta modificando */
 .sheet-note {
   display: inline-flex;

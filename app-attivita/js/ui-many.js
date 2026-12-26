@@ -26,14 +26,16 @@
   /**
    * `ctx` viene da app.js: getTasks() e getLists(), le attività e le liste, con in più quella pronta («Casa») scelta in «Nuova
    * attività» che ancora non c'è; add(tasks, text), che le salva e chiude «Nuova attività»; alertNote(), che cosa dire se una
-   * riga chiede un avviso e i promemoria sono spenti ('' se arrivano); showToast, openSheet, closeSheet, setupSheet e
-   * setAutofocus. Restituisce:
+   * riga chiede un avviso e i promemoria sono spenti ('' se arrivano); onChange(), quando cambia quello che dà read();
+   * showToast, openSheet, closeSheet, setupSheet e setAutofocus. Restituisce:
    * - open({ day, list, seed, pasted, onBack }): apre il foglio. `day` e `list` (l'id) sono quelli scelti in «Nuova attività», per
    *   le righe che non li dicono, e `seed` è quello che c'è già scritto lì: valgono se non c'è già un elenco a metà. `pasted` è un
    *   elenco incollato, che va in fondo; onBack() quando lo si chiude senza averlo toccato né aggiunto;
    * - reset(): a ogni apertura di «Nuova attività». Un elenco scritto resta, e il pulsante dice «Riprendi l'elenco»;
    * - keep(text): dopo «Annulla», l'elenco appena aggiunto torna lì;
-   * - refresh(): dopo ogni modifica dei dati; a foglio aperto rilegge le righe.
+   * - refresh(): dopo ogni modifica dei dati; a foglio aperto rilegge le righe;
+   * - read() e load(elenco): l'elenco a metà, { text, day, list, open }, null se non c'è: Aura lo tiene anche se il telefono la
+   *   chiude (P-015, passo 15.1; js/draft.js).
    */
   function init(ctx) {
     const els = {
@@ -199,6 +201,7 @@
       day = value;
       drawDay();
       draw();
+      ctx.onChange();
     }
 
     function listChip(text, id, item) {
@@ -251,6 +254,7 @@
       els.text.value = text;
       typed = true;
       draw();
+      ctx.onChange();
       M.play(els.read, before, { slide });
     }
 
@@ -343,6 +347,7 @@
       if (write) els.text.focus({ preventScroll: true }); // dentro il tocco: così il telefono apre la tastiera
       drawHint();
       fitKeyboard();
+      ctx.onChange();
     }
 
     function submit() {
@@ -367,6 +372,7 @@
       if (done) typed = false;
       done = false;
       syncOpen();
+      ctx.onChange();
       if (back) back();
     }
 
@@ -379,6 +385,19 @@
       els.text.value = text;
       typed = true;
       done = false;
+      syncOpen();
+      ctx.onChange();
+    }
+
+    function read() {
+      const { open: isOpen } = els.sheet;
+      return done || !els.text.value.trim() || !(typed || isOpen) ? null : { text: els.text.value, day, list, open: isOpen };
+    }
+
+    function load(kept) {
+      ({ day, list } = kept);
+      els.text.value = kept.text;
+      typed = true;
       syncOpen();
     }
 
@@ -403,6 +422,7 @@
     els.text.addEventListener('input', () => {
       typed = els.text.value.trim() !== '';
       draw();
+      ctx.onChange();
     });
     ['keyup', 'click', 'select'].forEach(type => els.text.addEventListener(type, drawHint)); // il cursore è su un'altra riga
     els.days.addEventListener('click', event => {
@@ -418,6 +438,7 @@
       list = chip.dataset.list || null;
       drawLists();
       draw();
+      ctx.onChange();
     });
     els.list.addEventListener('click', event => {
       const at = rows.findIndex(({ node }) => node.contains(event.target));
@@ -434,7 +455,7 @@
     els.sheet.addEventListener('close', onClose);
     if (window.visualViewport) ['resize', 'scroll'].forEach(type => window.visualViewport.addEventListener(type, fitKeyboard));
 
-    return { open, reset, keep, refresh };
+    return { open, reset, keep, refresh, read, load };
   }
 
   Aura.manyUI = { init, TEXTS };
