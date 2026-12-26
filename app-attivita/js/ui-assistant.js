@@ -515,7 +515,7 @@
       setHeard('');
     }
     const { lists } = ctx.getState();
-    if (SP.needsYes(order) || (order.kind === 'add' && !prefs().autoAdd)) {
+    if (SP.needsYes(order) || (SP.isAdding(order) && !prefs().autoAdd)) {
       const question = SP.askText(order, lists);
       els.asks.replaceChildren(row(question, finish => [
         button(order.kind === 'add' ? 'Aggiungi' : 'Svuota', 'btn--soft', () => finish(obeyed(order))),

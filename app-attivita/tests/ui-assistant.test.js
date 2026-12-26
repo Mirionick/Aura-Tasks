@@ -615,7 +615,7 @@
 
   const SPESA = { id: 'spesa', name: 'Spesa', color: 'green', createdAt: 3, tick: true };
   const thing = (id, title, got = null, list = 'spesa') => ({ id, list, title, got, createdAt: 1 });
-  const now = app => app.items.map(item => (item.got === null ? '' : '✓ ') + item.title);
+  const now = app => window.Aura.checklist.visible(app.items).map(item => (item.got === null ? '' : '✓ ') + item.title);
   const done = el => asks(el)[0].querySelector('.ask__done').textContent;
 
   assistantTest('«latte, pane e uova nella spesa»: tre cose, subito, senza il server, e «Annulla» le toglie', async ({ app, prefs, el }) => {
@@ -681,7 +681,25 @@
     press(asks(el)[0], 'Svuota');
     assertEqual([now(app), done(el)], [[], 'Da «Spesa» ho tolto Latte e Pane.']);
     press(asks(el)[0], 'Annulla');
-    assertEqual(now(app), ['Latte', '✓ Pane']);
+    assertEqual(now(app).sort(), ['Latte', '✓ Pane'], 'l\'ordine in pagina lo danno le date');
+  });
+
+  assistantTest('«aggiungi le solite cose»: quelle che mancano; se non manca niente Aura lo dice, senza chiedere', async ({ app, prefs, el }) => {
+    const ago = (...days) => days.map(day => Date.now() - day * 24 * 60 * 60 * 1000);
+    prefs.assistant.autoAdd = true;
+    app.lists = [SPESA];
+    app.items = [{ ...thing('l', 'Latte', ago(7)[0]), past: ago(21, 14, 7), away: true }, thing('u', 'Uova')];
+    await send(el, 'aggiungi le solite cose');
+    assertEqual([now(app).sort(), texts(el), labels(asks(el)[0])], [['Latte', 'Uova'], ['In «Spesa» ho messo Latte'], ['Annulla']]);
+    press(asks(el)[0], 'Annulla');
+    assertEqual([now(app), done(el)], [['Uova'], 'Annullata.']);
+    prefs.assistant.autoAdd = false;
+    await send(el, 'aggiungi le solite cose e il burro');
+    assertEqual([now(app), texts(el)], [['Uova'], ['Metto Latte e Burro in «Spesa»?']], 'se non può aggiungere da sola, un tocco');
+    press(asks(el)[0], 'Aggiungi');
+    assertEqual(now(app).sort(), ['Burro', 'Latte', 'Uova']);
+    await send(el, 'aggiungi le solite cose');
+    assertEqual([asks(el).length, el('assist-say').textContent, app.chats], [0, 'Delle solite cose di «Spesa» adesso non manca niente.', []]);
   });
 
   assistantTest('le domande sulla spesa: che cosa manca, e se c\'è una cosa', async ({ app, el }) => {

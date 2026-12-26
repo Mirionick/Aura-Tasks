@@ -3451,7 +3451,7 @@
     const adds = !assistantCtl.isActive() || prefs.assistant.autoAdd;
     const { done, left, undo } = checklistCtl.follow(
       waiting.map(item => ({ id: item.id, text: item.text, at: R.saidAt(item, now) })),
-      order => (order.kind === 'ask' ? answers : order.kind === 'add' ? adds : !SP.needsYes(order))
+      order => (order.kind === 'ask' ? answers : SP.isAdding(order) ? adds : !SP.needsYes(order))
     );
     left.filter(({ order }) => order.kind === 'add').forEach(({ id }) => inboxForSheet.add(id));
     const toAsk = left.filter(({ order }) => SP.needsYes(order));
@@ -3982,6 +3982,7 @@
     else if (button.dataset.action === 'later') fromCard(node.dataset.id, '.task__later', onLater);
     else if (button.dataset.action === 'edit') openEditSheet(node.dataset.id);
     else if (button.dataset.action === 'steps') stepsCtl.open(node.dataset.id, { from: 'card' });
+    else if (button.dataset.action === 'list') showFocus(LS.idOf(state.tasks.find(task => task.id === node.dataset.id)));
   });
   els.editFocus.addEventListener('pointerdown', () => focusCtl.prepareAudio()); // l'audio si prepara mentre il dito è ancora giù
   els.editFocus.addEventListener('click', onFocusFromEdit);

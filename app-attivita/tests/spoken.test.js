@@ -709,6 +709,70 @@
     assert(!/latte|farina|sale|uova|spesa|casa/i.test(all.join(' ')), 'niente nomi: questa va al server con la frase dopo');
   });
 
+  /* ---------- Le solite cose (passo 16.4, js/usual.js) ---------- */
+
+  const DAY = 24 * 60 * MIN;
+  /** Una cosa tolta, spuntata tanti giorni fa: di lei resta il ricordo. */
+  const gone = (id, title, where, ...days) => ({ ...item(id, title, where, NOW - days[days.length - 1] * DAY), past: days.map(day => NOW - day * DAY), away: true });
+  // Latte e pane di solito a quest'ora mancano; il riso, di ogni mese, è di ieri; il miele si è preso una volta sola
+  const HABITS = [gone('latte', 'Latte', 'spesa', 21, 14, 7), gone('pane', 'Pane', 'spesa', 9, 6, 3), gone('riso', 'Riso', 'spesa', 61, 31, 1),
+    gone('miele', 'Miele', 'spesa', 20), gone('costume', 'Costume', 'valigia', 400, 150)];
+  const habitual = (text, items = HABITS, about) => read(text, { items }, about);
+
+  test('A parole: «le solite cose» sono quelle che di solito a quest\'ora mancano', () => {
+    rows(`aggiungi le solite cose | le solite cose | la solita spesa | metti le solite cose nella spesa | aggiungi le mie solite cose alla spesa | rimetti le solite
+      | le cose di sempre | Aura, aggiungi la solita roba per favore | mi servono le solite cose | devo comprare le solite cose | segna le solite cose nella lista della spesa`)
+      .forEach(text => assertEqual(say(habitual(text)), 'aggiunge a Spesa: Latte | Pane', text));
+    assertEqual(say(habitual('metti le solite cose in valigia')), 'aggiunge a Valigia: Costume');
+    assertEqual(say(habitual('aggiungi le solite cose', HABITS, { shown: 'valigia' })), 'aggiunge a Valigia: Costume', 'con la valigia aperta davanti');
+    assertEqual(say(habitual('aggiungi le solite cose', HABITS, { last: { list: 'valigia', kind: 'add', at: NOW - MIN } })), 'aggiunge a Valigia: Costume', 'o se se ne parlava adesso');
+  });
+
+  test('A parole: le solite cose insieme ad altro', () => {
+    rows('aggiungi le solite cose e il burro | metti le solite cose, il burro | aggiungi il burro e le solite cose | le solite cose più burro nella spesa')
+      .forEach(text => assertEqual(say(habitual(text)), 'aggiunge a Spesa: Latte | Pane | Burro', text));
+    assertEqual(say(habitual('metti in valigia le solite cose e i calzini')), 'aggiunge a Valigia: Costume | Calzini');
+  });
+
+  test('A parole: quello che somiglia alle solite cose ma è altro', () => {
+    check(`
+      fare la solita spesa => –
+      andare al solito posto => –
+      il solito => –
+      le solite pastiglie => –
+      aggiungi le solite cose domani => –
+      quali sono le solite cose? => –
+    `, text => say(habitual(text)));
+  });
+
+  test('A parole: se delle solite cose non manca niente, o non si sanno ancora, Aura lo dice', () => {
+    const tell = (text, items) => {
+      const order = habitual(text, items);
+      const { did } = SP.apply(state({ items }), order, NOW.getTime());
+      return [SP.isAdding(order), SP.tellText(did, LISTS)];
+    };
+    const taken = [gone('latte', 'Latte', 'spesa', 14, 7, 1)];
+    const known = 'Delle solite cose di «Spesa» adesso non manca niente.';
+    const unknown = 'Non so ancora quali sono le solite cose di «Spesa»: le imparo da quelle che spunti più volte.';
+    assertEqual(tell('aggiungi le solite cose', HABITS), [true, 'In «Spesa» ho messo Latte e Pane.']);
+    assertEqual(tell('aggiungi le solite cose', taken), [false, known]);
+    assertEqual(tell('aggiungi le solite cose', []), [false, unknown]);
+    assertEqual(tell('aggiungi le solite cose e il burro', []), [true, 'In «Spesa» ho messo Burro. ' + unknown]);
+    assertEqual(tell('aggiungi le solite cose', [{ ...HABITS[0], usual: false }]), [false, known], 'tolta dalle solite: Aura la conosce, e non la propone');
+    // Senza una «Spesa»: con solo le solite cose non nasce, con il burro sì
+    const first = text => {
+      const order = read(text, { lists: [], items: [], tasks: [], now: NOW });
+      const { did, lists } = SP.apply(state({ lists: [], items: [] }), order, NOW.getTime());
+      return [SP.isAdding(order), lists.map(list => list.name), SP.tellText(did, lists)];
+    };
+    assertEqual(first('aggiungi le solite cose nella spesa'), [false, [], unknown.replace(' di «Spesa»', '')]);
+    assertEqual(first('aggiungi le solite cose e il burro nella spesa'), [true, ['Spesa'], 'Ho creato la lista «Spesa» e ci ho messo Burro. ' + unknown]);
+    // Da Siri, in un avviso solo con il resto
+    const said = ['aggiungi le solite cose', 'burro nella spesa'].map((phrase, id) => ({ id, text: phrase, at: NOW.getTime() }));
+    const { done } = SP.follow(said, state({ items: taken }), { now: NOW.getTime() });
+    assertEqual(SP.noticeText(done.map(({ did }) => did), LISTS), 'in «Spesa» ho messo Burro. ' + known.replace(/\.$/, ''));
+  });
+
   test('A parole: come le capisce «Nuova attività», e come si impara a dirle', () => {
     const said = (title, more) => ({ title, date: null, note: '', ...more });
     assertEqual(SP.listText(said('Latte, pane e uova'), SPESA), '3 cose nella lista «Spesa»: Latte, Pane e Uova');

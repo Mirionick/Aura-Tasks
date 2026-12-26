@@ -4,7 +4,7 @@ Passi 13.1, 13.2 e 13.3 di [P-013](../../docs/proposte/P-013.md): «Casa», «La
 
 Regole pure in `js/lists.js` (`Aura.lists`), con i test in `tests/lists.test.js`; la pagina in `js/ui-lists.js` (`Aura.listsUI`) e, per «Una lista alla volta», in `js/ui-list-filter.js` (`Aura.listFilterUI`), con i test in `tests/ui-lists.test.js` e `tests/ui-list-filter.test.js`. Le frasi le capiscono `js/nlp.js` e `js/assistant.js` («Le liste nelle frasi»).
 
-Una lista può essere anche **da spuntare**, come la spesa o la valigia: solo nomi, che si spuntano con un tocco. È un'altra pagina: [da-spuntare.md](da-spuntare.md) (P-016, passo 16.1). La spesa si vede anche in ordine di reparto: [reparti.md](reparti.md) (passo 16.2).
+Una lista può essere anche **da spuntare**, come la spesa o la valigia: solo nomi, che si spuntano con un tocco. È un'altra pagina: [da-spuntare.md](da-spuntare.md) (P-016, passo 16.1). La spesa si vede anche in ordine di reparto: [reparti.md](reparti.md) (passo 16.2). Quello che torna sempre si rimette con un tocco: [le-solite.md](le-solite.md) (passo 16.4).
 
 ## Che cosa è una lista
 - **Un nome**, fino a 24 caratteri, e **uno di otto colori**: rosso, arancio, oro, verde, acqua, blu, viola, rosa.

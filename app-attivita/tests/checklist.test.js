@@ -158,7 +158,7 @@
     assertEqual([open(reset), got(reset, 'valigia')], [['Latte', 'Pane', 'Uova'], ['Spazzolino']]);
     assertEqual(CK.undo(reset, items, reset), items, '«Annulla» le rispunta quando erano state spuntate');
     const cleared = CK.remove(items, CK.ofList(items, 'spesa').got.map(entry => entry.id));
-    assertEqual(titles(cleared), ['Uova', 'Spazzolino']);
+    assertEqual(titles(CK.visible(cleared)), ['Uova', 'Spazzolino']);
     assertEqual(got(CK.undo(cleared, items, cleared)), ['Pane', 'Latte']);
     assert(CK.reset(cleared, 'spesa') === cleared, 'niente da rimettere: lo stesso elenco');
     assert(CK.remove(cleared, ['nessuna']) === cleared);

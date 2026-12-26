@@ -10,19 +10,22 @@
 (function (Aura) {
   'use strict';
 
-  const { checklist: CK, aisles: AI, spoken: SP, lists: L, note: NT, motion: M, noteUI: NoteUI } = Aura;
+  const { checklist: CK, aisles: AI, spoken: SP, usual: US, lists: L, note: NT, motion: M, awake, noteUI: NoteUI, usualUI: UsualUI } = Aura;
 
   const byId = id => document.getElementById(id);
   const finePointer = window.matchMedia('(pointer: fine)');
   const STAY_MS = 1600; // dopo l'ultimo tocco, per quanto le righe spuntate restano al loro posto
+  const AWAKE_MS = 5 * 60 * 1000; // e per quanto lo schermo resta acceso: tra una corsia e l'altra non si sblocca il telefono
 
   let ctx = null;
   let fold = null;           // la riga «Reparto» del foglio di una cosa
+  let usualCtl = null;       // «Le solite», sotto il campo (passo 16.4)
   const els = {};
   const rows = new Map();    // id → la sua riga: resta la stessa da un disegno all'altro, con il suo fuoco e il suo movimento
   const staying = new Map(); // id → il `got` di prima del tocco: la riga sta ancora dov'era
   const aisles = new Map();  // chiave → il reparto disegnato, { el, ul, hint }: resta lo stesso finché ha qualcosa
   let stayTimer = null;
+  let awakeTimer = null;
   let sayTimer = null;
   let noteText = '';         // sotto il campo: quello che c'era già, e quello che non ci sta
   let shownId = null;        // la lista da spuntare che si vede in Focus
@@ -135,7 +138,7 @@
 
   /* ---------- La lista scelta ---------- */
 
-  function drawList(list) {
+  function drawList(list, hasUsual) {
     const { items } = ctx.getState();
     // Chi è stato appena toccato si vede ancora dov'era
     const { open, got } = CK.ofList(items.map(item => (staying.has(item.id) ? { ...item, got: staying.get(item.id) } : item)), list.id);
@@ -152,7 +155,7 @@
     els.count.textContent = got.length;
     els.empty.hidden = open.length > 0;
     if (!open.length) {
-      const { title, text } = CK.emptyText(list.name, got.length);
+      const { title, text } = CK.emptyText(list.name, got.length, hasUsual);
       els.emptyTitle.textContent = title;
       els.emptyText.textContent = text;
     }
@@ -171,15 +174,29 @@
       stayTimer = null;
       noteText = '';
       els.ticked.open = true;
+      sleep();
     }
     els.root.hidden = !ticking;
-    if (ticking) drawList(ticking);
+    const hasUsual = usualCtl.draw(ticking);
+    if (ticking) drawList(ticking, hasUsual);
     else els.ticked.hidden = true; // le righe restano lì: è quello che si vede uscire (js/motion.js)
     drawCards(list ? [] : lists.filter(L.isTick));
     drawOffer(list);
   }
 
   /* ---------- Spuntare ---------- */
+
+  /** Mentre si spunta lo schermo resta acceso (js/awake.js), fino a un po' dopo l'ultima, o a un'altra lista. */
+  function stayAwake() {
+    clearTimeout(awakeTimer);
+    awakeTimer = setTimeout(sleep, AWAKE_MS);
+    awake.keep('spunta');
+  }
+
+  function sleep() {
+    clearTimeout(awakeTimer);
+    awake.drop('spunta');
+  }
 
   function onTick(event) {
     const row = event.target.closest('.tick-row');
@@ -192,6 +209,7 @@
     if (!staying.has(id)) staying.set(id, item.got);
     wait();
     if (got) {
+      stayAwake();
       ctx.vibrate(12);
       M.flash(row, 'is-ticking');
     }
@@ -293,6 +311,19 @@
     });
   }
 
+  /** Una delle solite rimessa in lista con un tocco: si vede dove è finita, e il lettore di schermo la dice. */
+  function putUsual(items, id) {
+    staying.delete(id);
+    ctx.commitState({ items });
+    if (rows.has(id)) M.flash(rows.get(id).row, 'is-new');
+    say('Aggiunto: ' + CK.find(items, id).title);
+  }
+
+  function takeUsual(items, item) {
+    ctx.commitState({ items });
+    say('Tolto: ' + item.title);
+  }
+
   /** Il pulsante premuto non c'è più: il fuoco resta nella pagina, così la tastiera non riparte dall'inizio. */
   function keepFocus() {
     const active = document.activeElement;
@@ -386,6 +417,9 @@
     aisle = AI.isKnown(item.aisle) ? item.aisle : null;
     aisleChosen = false;
     fold.close();
+    els.habit.hidden = !US.isKnown(item);
+    els.usual.checked = item.usual !== false;
+    showHabit();
     pickList(item.list);
     ctx.setAutofocus(els.sheet, finePointer.matches ? els.name : els.heading);
     ctx.openSheet(els.sheet);
@@ -437,6 +471,12 @@
     Array.from(els.aisleChips.children).forEach(button => button.setAttribute('aria-pressed', String(button.dataset.aisle === key)));
   }
 
+  /** Sotto «Tra le solite cose»: ogni quanto torna, e che cosa cambia. */
+  function showHabit() {
+    const item = CK.find(ctx.getState().items, editingId);
+    if (item) els.habitHint.textContent = US.hintText(item, els.usual.checked);
+  }
+
   function onSave(event) {
     event.preventDefault();
     const id = editingId;
@@ -447,7 +487,7 @@
     }
     const { items: before, lists } = ctx.getState();
     const item = CK.find(before, id);
-    const next = CK.update(before, id, { title: els.name.value, note: els.memo.value, list: where, aisle: aisleChosen ? aisle : undefined });
+    const next = CK.update(before, id, { title: els.name.value, note: els.memo.value, list: where, aisle: aisleChosen ? aisle : undefined, usual: els.usual.checked });
     const moved = Boolean(item) && item.list !== where;
     if (moved) staying.delete(id);
     const saved = next !== before && ctx.commitState({ items: next });
@@ -594,6 +634,9 @@
       aisle: byId('tick-aisle'),
       aisleIcon: byId('tick-aisle-icon'),
       aisleChips: byId('tick-aisle-chips'),
+      habit: byId('tick-habit'),
+      usual: byId('tick-usual'),
+      habitHint: byId('tick-habit-hint'),
       where: byId('tick-where'),
       chips: byId('tick-where-chips'),
       whereHint: byId('tick-where-hint')
@@ -653,9 +696,11 @@
       aisleChosen = true;
       showAisle();
     });
+    els.usual.addEventListener('change', showHabit);
     byId('tick-delete').addEventListener('click', onDelete);
     ctx.setupSheet(els.sheet);
     els.sheet.addEventListener('close', onSheetClose);
+    usualCtl = UsualUI.init({ getState: ctx.getState, shown: () => (L.isTick(ctx.shown()) ? ctx.shown() : null), root: ctx.root, put: putUsual, take: takeUsual });
     return { render, focusField, reveal, focusItem, obey, follow };
   }
 

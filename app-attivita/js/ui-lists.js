@@ -55,7 +55,20 @@
       return;
     }
     paint(meta, list);
-    meta.querySelector('.meta__list').textContent = list.name;
+    const name = meta.querySelector('.meta__list');
+    name.textContent = list.name;
+    const count = L.isTick(list) && !task.done ? CK.openCount(ctx.getState().items, list.id) : 0;
+    if (!count) return;
+    // «Fare la spesa», ancora da fare, in una lista da spuntare: quante cose aspettano, e un tocco le apre (data-action, in app.js)
+    name.textContent = list.name + '\u00a0· ' + CK.countText(count);
+    const button = document.createElement('button');
+    button.type = 'button';
+    button.className = meta.className + ' list-link';
+    button.dataset.action = 'list';
+    button.setAttribute('aria-label', 'Apri la lista ' + name.textContent);
+    paint(button, list);
+    button.append(name);
+    meta.replaceWith(button);
   }
 
   /* ---------- «Lista» nel foglio di un'attività ---------- */

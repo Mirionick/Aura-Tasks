@@ -9,7 +9,7 @@
 (function (Aura) {
   'use strict';
 
-  const { utils, lists: LS, checklist: CK, aisles: AI, nlp } = Aura;
+  const { utils, lists: LS, checklist: CK, aisles: AI, usual: US, nlp } = Aura;
   const { fold } = nlp; // con la stessa lunghezza del testo: quello che si trova lì si toglie qui
 
   /* ---------- Schemi ---------- */
@@ -624,6 +624,22 @@
     return intent && intent.kind === 'ask' && !intent.date ? shop : null;
   }
 
+  // «Le solite cose», «la solita spesa», «le cose di sempre», anche senza un verbo; e insieme ad altro, prima o dopo
+  const OUR = '(?:(?:mi[ae]|nostr[ae]) )?';
+  const USUAL_THINGS = '(?:tutt[aeo] )?l[ae] ' + OUR + '(?:solit[ae] (?:cose|roba|spesa)|(?:cose|roba|spesa) (?:solit[ae]|di sempre))';
+  const USUAL = rule('^(?:' + USUAL_THINGS + '|(?:tutt[aeo] )?(?:l[ae] )?' + OUR + 'solit[ae](?: (?:cose|roba|spesa))?)$');
+  const USUAL_TOO = rule('(^| )' + USUAL_THINGS + '(?: e(?: anche| poi)? | piu |, ?)|(?: e(?: anche| poi)? | piu |, ?)' + USUAL_THINGS + '(?= |[,.!]|$)');
+
+  /** La lista di «aggiungi le solite cose» (passo 16.4): quella detta, o la prima che c'è di `near`; null se dice altro. */
+  function usualOf(text, lists, ticking, near) {
+    const said = trim(text);
+    const { list: id, text: words } = nlp.takeList(said, lists);
+    const at = id ? null : placeIn(said, ticking);
+    const rest = trim(at ? said.slice(0, at.start) + ' ' + said.slice(at.end) : words);
+    if (QUESTION.test(text) || !USUAL.test(fold(trim(withoutVerb(rest))))) return null;
+    return id ? LS.find(ticking, id) : at ? at.list : near.map(other => LS.find(ticking, other)).find(Boolean) || shoppingOf(ticking);
+  }
+
   const SAME_TALK_MS = 10 * 60 * 1000; // quanto vale l'ordine di prima, come la memoria breve dell'assistente
   /** La lista dell'ordine di prima, se è di poco fa: il suo id, o null. */
   const talkedOf = (last, now) => (last && now - last.at < SAME_TALK_MS ? last.list : null);
@@ -700,6 +716,20 @@
     const known = CK.visible(items).filter(item => ticking.some(({ id }) => id === item.list));
     const whole = wholeOf(text, lists, ticking);
     if (whole) return readWhole(whole, known, tasks);
+    /** Un'aggiunta con davanti le solite cose; se adesso non ne manca nessuna, `usual` dice se Aura ne conosce. */
+    const withHabits = ({ list: id, names: found }) => {
+      const due = id ? US.wanted(items, LS.find(ticking, id), now.getTime()).map(item => item.title) : [];
+      const order = { kind: 'add', list: id, names: due.concat(found) };
+      return due.length ? order : { ...order, usual: items.some(item => item.list === id && US.isKnown(item)) ? 'known' : 'new' };
+    };
+    const habit = usualOf(text, lists, ticking, [talkedOf(last, now), shown]);
+    if (habit) return withHabits({ list: habit.id === NEW.id ? null : habit.id, names: [] });
+    const too = USUAL_TOO.exec(fold(text));
+    if (too) { // «aggiungi le solite cose e il burro»: si legge il resto, e le solite si aggiungono davanti
+      const rest = text.slice(0, too.index) + (too[1] || ' ') + text.slice(too.index + too[0].length);
+      const order = read(rest, { lists: all, items, tasks, now, shown, last });
+      if (order && order.kind === 'add') return withHabits(order);
+    }
     const again = nlp.takeList(text, lists).list || placeIn(text, ticking) ? null : continued(text, { lists, ticking, now, shown, last });
     const said = again ? withList(trim(text), again.list) : explicit(text, lists, now, { alone: true });
     const { list: id, how, text: words } = nlp.takeList(said, lists);
@@ -732,6 +762,9 @@
   }
 
   const NOTHING_ELSE = { already: [], missing: [], which: [], every: false };
+
+  /** Un'aggiunta che mette davvero qualcosa: alle solite cose può non mancare niente. */
+  const isAdding = ({ kind, names: found }) => kind === 'add' && found.length > 0;
 
   /** Un ordine che svuota una lista si fa solo dopo un sì. */
   const needsYes = ({ kind, every, ids }) => kind === 'drop' && every && ids.length > 0;
@@ -789,6 +822,8 @@
     // Nell'ordine in cui sono dette. Un pulsante si tocca anche dopo un po': quelle che non ci sono più non contano
     const here = ids => ids.map(id => CK.find(state.items, id)).filter(item => item && !item.away);
     if (kind === 'add') {
+      // Con niente da metterci (le solite cose che Aura non sa ancora) la lista della spesa non nasce
+      if (!order.list && !order.names.length) return { items: state.items, lists: state.lists, did: { kind, list: null, born: false, names: [], same: [], left: 0, ...NOTHING_ELSE, usual: order.usual } };
       const born = order.list ? null : LS.addList(state.lists, { name: NEW.name, color: LS.colorFor(NEW.name, state.lists), tick: true }, now, state.tasks);
       const lists = born ? born.lists : state.lists;
       const list = born ? born.list : LS.find(lists, order.list);
@@ -796,7 +831,10 @@
       const named = ids => ids.map(id => CK.find(result.items, id).title);
       return {
         items: result.items, lists,
-        did: { kind, list: list.id, born: Boolean(born), names: named(result.added.concat(result.back)), same: named(result.same), left: result.left, already: [], missing: [], which: [], every: false }
+        did: {
+          kind, list: list.id, born: Boolean(born), names: named(result.added.concat(result.back)), same: named(result.same), left: result.left, ...NOTHING_ELSE,
+          ...(order.usual ? { usual: order.usual } : {})
+        }
       };
     }
     const { missing, which, every } = order;
@@ -889,8 +927,10 @@
   }
 
   /** Quello che non è cambiato, e perché: «C'era già Uova.», «Non trovo «Sale» in «Spesa».». '' se niente. */
-  function restText({ kind, list: id, names: changed, same, left, already, missing, which }, lists, max = NAMED_MAX.row) {
+  function restText({ kind, list: id, names: changed, same, left, already, missing, which, usual }, lists, max = NAMED_MAX.row) {
     const list = LS.find(lists, id);
+    const none = usual ? US.noneText(list && list.name, usual === 'known') : '';
+    if (none && !changed.length && !same.length && !left) return none;
     const here = list && kind !== 'move' ? ' in ' + quoted(list.name) : '';
     const has = kind === 'has' ? ['ha', 'hanno'] : ['aveva', 'avevano'];
     if (![changed, same, already, missing, which].some(found => found.length) && !left) {
@@ -901,7 +941,7 @@
       left ? CK.fullText(left) : '',
       already.length ? together(already, max) + ' ' + has[already.length > 1 ? 1 : 0] + ' già la spunta' : '',
       missing.length ? 'Non trovo ' + together(missing.map(quoted), max) + here : ''
-    ].filter(Boolean).map(text => text + '.').join(' ');
+    ].filter(Boolean).map(text => text + '.').concat(none || []).join(' ');
   }
 
   /** La domanda per un nome che può essere più di una cosa. */
@@ -929,6 +969,7 @@
       ['same', 'already'].forEach(key => { twin[key] = twin[key].filter(name => !twin.names.includes(name)); }); // «latte», detto due volte
       twin.which = twin.which.concat(did.which);
       twin.left += did.left;
+      twin.usual = twin.usual || did.usual;
     });
     const isSaid = (did, i) => i > 0 && did.kind !== 'move' && groups[i - 1].kind !== 'move' && groups[i - 1].list === did.list;
     return lower(groups.map((did, i) => tellText(isSaid(did, i) ? { ...did, list: null } : did, lists, NAMED_MAX.notice)).join(' ').replace(/\.$/, ''));
@@ -989,5 +1030,5 @@
     return examples ? 'Le cose da spuntare entrano da sole nella loro lista, o si spuntano: ' + examples + '.' : '';
   }
 
-  Aura.spoken = { names, explicit, read, needsYes, apply, lastOf, follow, takeBack, doneText, restText, whichText, tellText, noticeText, askText, noticeAskText, recallText, listText, hintText, listsText, siriText };
+  Aura.spoken = { names, explicit, read, needsYes, isAdding, apply, lastOf, follow, takeBack, doneText, restText, whichText, tellText, noticeText, askText, noticeAskText, recallText, listText, hintText, listsText, siriText };
 })(window.Aura = window.Aura || {});

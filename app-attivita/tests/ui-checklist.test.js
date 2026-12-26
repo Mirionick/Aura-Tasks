@@ -2,14 +2,14 @@
  * Test delle liste da spuntare nella pagina (js/ui-checklist.js, P-016 passo 16.1; specifica in docs/da-spuntare.md): le
  * righe, spuntare senza che niente si sposti sotto il dito, scrivere e incollare, le due azioni sulle spuntate, le card di
  * «Tutte», la domanda di Aura e il foglio di una cosa; la spesa divisa per reparto (passo 16.2, docs/reparti.md) e gli
- * ordini detti a parole (passo 16.3, docs/a-parole.md). Con elementi finti che hanno gli stessi id di quelli veri; la logica è
+ * ordini detti a parole (passo 16.3, docs/a-parole.md); le solite cose (passo 16.4, js/ui-usual.js, docs/le-solite.md). Con elementi finti che hanno gli stessi id di quelli veri; la logica è
  * in checklist.test.js, aisles.test.js e spoken.test.js.
  */
 (function () {
   'use strict';
 
   const { test, assert, assertEqual } = window.AuraTest;
-  const { checklistUI: UI, checklist: CK, spoken: SP, lists: L } = window.Aura;
+  const { checklistUI: UI, checklist: CK, spoken: SP, lists: L, awake } = window.Aura;
 
   const SPESA = { id: 'spesa', name: 'Spesa', color: 'green', createdAt: 1, tick: true, aisles: false }; // un elenco solo
   const MARKET = { ...SPESA, aisles: true }; // in ordine di reparto
@@ -47,7 +47,7 @@
       node('div#tick-offer', {}, node('h2#tick-offer-title'), node('p#tick-offer-text'), button('button#tick-offer-yes', 'Sì'), button('button#tick-offer-no', 'No')),
       node('section#tick', {}, node('h2#tick-title'),
         node('form#tick-form', {}, node('input#tick-field', { type: 'text' }), node('button#tick-add', { type: 'submit' })),
-        node('p#tick-note'), node('p#tick-live'), node('ul#tick-open'), node('div#tick-aisles'),
+        node('p#tick-note'), node('p#tick-live'), node('div#usual', { 'data-flip': 'usual' }, node('span#usual-title'), node('div#usual-row')), node('ul#tick-open'), node('div#tick-aisles'),
         node('div#tick-empty', {}, node('p#tick-empty-title'), node('p#tick-empty-text'))),
       node('section#tick-lists', {}, node('ul#tick-cards')),
       node('details#ticked', { open: '' }, node('summary', { 'data-flip': 'ticked' }, node('span#ticked-count')), node('ul#tick-got'),
@@ -55,7 +55,8 @@
     const sheet = node('dialog#tick-sheet', {}, node('form#tick-edit', {},
       node('h2#tick-sheet-title', { tabindex: '-1' }), node('input#tick-name', { type: 'text' }), node('p#err-tick-name'),
       node('div#tick-aisle', {}, node('div#tick-aisle-fold', {}, node('button.fold__button', { type: 'button', 'aria-expanded': 'false' }, node('span.fold__value')),
-        node('div.fold__body', { hidden: '' }, node('div#tick-aisle-chips')))), node('textarea#tick-memo'), node('ul#tick-links'),
+        node('div.fold__body', { hidden: '' }, node('div#tick-aisle-chips')))),
+      node('div#tick-habit', {}, node('span#tick-habit-hint'), node('input#tick-usual', { type: 'checkbox' })), node('textarea#tick-memo'), node('ul#tick-links'),
       node('fieldset#tick-where', {}, node('div#tick-where-chips'), node('p#tick-where-hint')), button('button#tick-delete', 'Elimina'), node('button', { type: 'submit' }, 'Salva')));
     const row = node('li.tick-row', {}, node('label', {}, node('input.check__input', { type: 'checkbox' }),
       node('span', {}, node('span.tick-row__title'), ' ', node('span.tick-row__note'))), button('button.tick-row__more'));
@@ -67,7 +68,8 @@
     };
     sheet.querySelector('.fold__button').prepend(icon('tick-aisle-icon'));
     const aisle = node('div.aisle', {}, node('h3.aisle__title', {}, icon(''), node('span.aisle__name')), node('ul.tick-list'), node('p.aisle__hint', { hidden: '' }));
-    const box = node('div', {}, main, sheet, template('tick-row-template', row), template('tick-card-template', card), template('tick-aisle-template', aisle));
+    const usual = node('button.usual__chip', { type: 'button', 'aria-pressed': 'false' }, icon(''), node('span.usual__name'));
+    const box = node('div', {}, main, sheet, template('usual-chip-template', usual), template('tick-row-template', row), template('tick-card-template', card), template('tick-aisle-template', aisle));
     document.body.appendChild(box);
     const el = id => document.getElementById(id);
     const page = { state: { lists, tasks, items }, chosen, toasts: [], saves: 0, buzz: 0, kept: 0, asked: [], box, main, sheet, el, full: false };
@@ -118,6 +120,8 @@
       return event.defaultPrevented;
     };
     page.last = () => page.toasts[page.toasts.length - 1];
+    page.chips = () => (el('usual').hidden ? null : Array.from(el('usual-row').children, chip => (chip.getAttribute('aria-pressed') === 'true' ? '✓ ' : '') + chip.textContent));
+    page.chip = name => Array.from(el('usual-row').children).find(chip => chip.textContent === name);
     page.edit = title => page.row(title).querySelector('.tick-row__more').click();
     page.save = () => el('tick-edit').dispatchEvent(new Event('submit', { cancelable: true }));
     page.pick = name => Array.from(el('tick-where-chips').children).find(chip => chip.textContent === name).click();
@@ -262,9 +266,93 @@
     assertEqual(page.both(), [['Latte'], ['Pane', 'Sale']]);
     page.tap('Latte'); // sta ancora dov'era, ma è spuntata: se ne va con le altre
     page.el('tick-clear').click();
-    assertEqual([page.both(), page.state.items, page.last().message], [[[], []], [], 'Tolte 3 cose spuntate']);
+    assertEqual([page.both(), CK.visible(page.state.items), page.last().message], [[[], []], [], 'Tolte 3 cose spuntate']);
     page.last().onAction();
     assertEqual(page.titles().sort(), ['✓ Latte', '✓ Pane', '✓ Sale']);
+  });
+
+  /* ---------- Le solite cose (passo 16.4) ---------- */
+
+  const DAY = 24 * 60 * 60 * 1000;
+  const ago = (...days) => days.map(day => Date.now() - day * DAY);
+  /** Una cosa tolta, spuntata tanti giorni fa. */
+  const gone = (id, title, ...days) => item(id, title, { got: Date.now() - days[days.length - 1] * DAY, past: ago(...days), away: true });
+  const habits = () => [item('sale', 'Sale'), gone('latte', 'Latte', 22, 15, 8), gone('pane', 'Pane', 15, 8), gone('riso', 'Riso', 40, 1), gone('torta', 'Torta', 9)];
+
+  pageTest('le solite: un tocco le mette in lista, un altro le ritoglie, e intanto la riga non si muove', { items: habits() }, async page => {
+    const before = page.state.items;
+    assertEqual([page.chips(), page.both()], [['Latte', 'Pane', 'Riso'], [['Sale'], []]], 'non la torta, presa una volta sola');
+    const [latte, pane, riso] = ['Latte', 'Pane', 'Riso'].map(page.chip);
+    latte.click();
+    pane.click();
+    assertEqual([page.chips(), page.both()[0], page.saves, page.toasts], [['✓ Latte', '✓ Pane', 'Riso'], ['Pane', 'Latte', 'Sale'], 2, []]);
+    assert(page.row('Pane').classList.contains('is-new'), 'si vede dove è finita');
+    await later(80);
+    assertEqual(page.el('tick-live').textContent, 'Aggiunto: Pane');
+    pane.click();
+    assertEqual([page.chips(), page.both()[0]], [['✓ Latte', 'Pane', 'Riso'], ['Latte', 'Sale']]);
+    assert(CK.find(page.state.items, 'pane') === before[2], 'torna com\'era, con le sue volte');
+    await later(1100);
+    page.ui.render();
+    assertEqual(page.chips(), ['✓ Latte', 'Pane', 'Riso'], 'finché si sceglie restano tutte dove sono');
+    await later(700);
+    assertEqual(page.chips(), ['Pane', 'Riso'], 'poi quella messa in lista lascia il posto');
+    assert(page.chip('Riso') === riso, 'le altre sono gli stessi pulsanti di prima');
+  });
+
+  pageTest('le solite: senza niente da prendere, e in un\'altra lista', { items: habits().slice(1) }, page => {
+    assertEqual(page.el('tick-empty-text').textContent, 'Scrivi qui sopra quello che serve, o tocca le solite.');
+    page.chip('Latte').click();
+    page.chosen = 'valigia';
+    page.ui.render();
+    assertEqual(page.chips(), null, 'in valigia non c\'è niente di solito');
+    page.chosen = 'spesa';
+    page.ui.render();
+    assertEqual(page.chips(), ['Pane', 'Riso'], 'tornando non si aspetta');
+    page.tap('Latte');
+    assertEqual(page.chips(), ['Pane', 'Riso'], 'spuntata adesso, non si propone');
+    page.chosen = 'casa';
+    page.ui.render();
+    assertEqual(page.chips(), null);
+  });
+
+  pageTest('le solite: dal foglio si può togliere una cosa dalle solite, e rimetterla', { items: habits().concat(item('uova', 'Uova', { past: ago(21, 14, 7) })) }, page => {
+    const { el } = page;
+    const flip = () => { el('tick-usual').checked = !el('tick-usual').checked; el('tick-usual').dispatchEvent(new Event('change')); };
+    page.edit('Sale');
+    assert(el('tick-habit').hidden, 'il sale non è mai tornato: non c\'è niente da scegliere');
+    page.save();
+    assertEqual(page.saves, 0);
+    page.edit('Uova');
+    assertEqual([el('tick-habit').hidden, el('tick-usual').checked, el('tick-habit-hint').textContent], [false, true, 'Di solito torna ogni settimana: quando manca, la trovi sotto il campo.']);
+    flip();
+    assertEqual(el('tick-habit-hint').textContent, 'Aura non te la propone più.');
+    page.save();
+    assertEqual([CK.find(page.state.items, 'uova').usual, page.last().message], [false, 'Modifiche salvate']);
+    page.edit('Uova');
+    assertEqual([el('tick-habit').hidden, el('tick-usual').checked], [false, false]);
+    flip();
+    page.save();
+    assert(!('usual' in CK.find(page.state.items, 'uova')));
+  });
+
+  pageTest('mentre si spunta lo schermo resta acceso, fino a un\'altra lista', {}, page => {
+    const { keep, drop } = awake;
+    const calls = [];
+    Object.assign(awake, { keep: reason => calls.push('+' + reason), drop: reason => calls.push('-' + reason) });
+    try {
+      page.write('burro');
+      assertEqual(calls, [], 'scrivere non basta');
+      page.tap('Latte');
+      page.tap('Pane');
+      page.tap('Pane');
+      assertEqual(calls, ['+spunta', '+spunta'], 'togliere una spunta non conta');
+      page.chosen = 'valigia';
+      page.ui.render();
+      assertEqual(calls.slice(2), ['-spunta']);
+    } finally {
+      Object.assign(awake, { keep, drop });
+    }
   });
 
   /* ---------- In «Tutte» ---------- */

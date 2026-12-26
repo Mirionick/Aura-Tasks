@@ -219,8 +219,8 @@
     const left = CK.remove(items, ['a', 'b', 'c']);
     assertEqual(left, [
       { id: 'a', list: 'spesa', title: 'Colla a caldo', got: NOW - DAY, createdAt: NOW - DAY, aisle: 'other', away: true },
-      { id: 'c', list: 'spesa', title: 'Sale', got: NOW - 5, createdAt: NOW - DAY, aisle: 'home', away: true }
-    ], 'restano il nome e il reparto, senza la nota; del pane niente');
+      { id: 'c', list: 'spesa', title: 'Sale', got: NOW - 5, createdAt: NOW - DAY, aisle: 'home', past: [NOW - 5], away: true }
+    ], 'restano il nome, il reparto e quando era stata spuntata, senza la nota; del pane niente');
     const again = addTo(left, 'sale, 2 colle a caldo, colla a caldo');
     assertEqual([again.back, again.added.length], [['c', 'a'], 1], '«colle» è un\'altra parola');
     const back = CK.find(again.items, 'a');
@@ -304,9 +304,9 @@
     assertEqual(adopt(mine, theirs), S.canonical({ ...theirs, note: 'stick', aisle: 'other' }), 'la nota e il reparto di qui, se là non ci sono');
     assertEqual(adopt(mine, { ...theirs, note: 'liquida', aisle: 'home' }), S.canonical({ ...theirs, note: 'liquida', aisle: 'home' }));
     const [away] = CK.remove([{ ...theirs, aisle: 'home' }], ['a']);
-    assertEqual(adopt(item('a', 'Colla'), away), S.canonical(item('a', 'Colla', { aisle: 'home' })), 'là era stata tolta, qui serve: resta, nel suo reparto');
+    assertEqual(adopt(item('a', 'Colla'), away), S.canonical(item('a', 'Colla', { aisle: 'home', past: away.past })), 'là era stata tolta, qui serve: resta, nel suo reparto');
     assertEqual(adopt(item('a', 'Colla', { got: NOW }), away), S.canonical(away), 'spuntata anche qui: tolta');
-    assertEqual(adopt(away, theirs), S.canonical({ ...theirs, aisle: 'home' }));
+    assertEqual(adopt(away, theirs), S.canonical({ ...theirs, aisle: 'home', past: away.past }));
   });
 
   /* ---------- Dove si leggono ---------- */

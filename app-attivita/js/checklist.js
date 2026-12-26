@@ -4,7 +4,8 @@
  * state.items e non tra le attività: così quello che conta, propone o premia le attività non le vede.
  * Una cosa è { id, list, title, got, createdAt }: `got` è quando è stata spuntata, null se è da prendere. In più, se servono,
  * `note`; `was`, quello che aveva l'attività da cui viene (durata, energia…), per tornare com'era; `aisle`, il reparto scelto
- * a mano (passo 16.2, js/aisles.js); `away`, vero in una cosa tolta di cui resta solo il ricordo del reparto: non si vede.
+ * a mano (passo 16.2, js/aisles.js); `past`, quando è stata spuntata le altre volte, e `usual`, falso se non va proposta tra
+ * le solite (passo 16.4, js/usual.js); `away`, vero in una cosa tolta di cui resta solo il ricordo: non si vede.
  * Solo funzioni pure: niente DOM, niente localStorage. L'interfaccia sta in js/ui-checklist.js.
  */
 (function (Aura) {
@@ -18,6 +19,9 @@
    * - preview: quanti nomi si leggono nella riga di «Tutte».
    */
   const LIMITS = { titleMax: T.LIMITS.titleMax, perList: 300, preview: 8 };
+
+  // Delle volte in cui una cosa è stata spuntata restano le ultime `max`. Due a meno di mezza giornata sono una sola
+  const PAST = { max: 6, same: 12 * 60 * 60 * 1000 };
 
   const isObject = value => Boolean(value) && typeof value === 'object' && !Array.isArray(value);
   const isId = value => typeof value === 'string' && LS.cleanField(value) !== undefined;
@@ -143,6 +147,23 @@
   /** La lista si vede in ordine di reparto (passo 16.2): se nessuno ha scelto (`aisles`), lo dice il nome. */
   const byAisle = list => isTick(list) && (typeof list.aisles === 'boolean' ? list.aisles : looksMarket(list.name));
 
+  /* ---------- Le altre volte (passo 16.4) ---------- */
+
+  /** Le volte di uno o più elenchi, dalla più vecchia: quelle vicine sono una sola, e restano le ultime. */
+  function joinPast(...lists) {
+    return [].concat(...lists.filter(Array.isArray)).filter(Number.isFinite).sort((a, b) => a - b)
+      .reduce((times, time) => (times.length && time - times[times.length - 1] < PAST.same ? times : times.concat(time)), []).slice(-PAST.max);
+  }
+
+  /** Quando una cosa è stata spuntata: le altre volte e, se lo è adesso, questa. */
+  const timesOf = item => (item.got === null || item.away ? joinPast(item.past) : joinPast(item.past, [item.got]));
+
+  /** I campi di una cosa spuntata che torna da prendere, o se ne va: si ricorda anche di questa volta. */
+  function withTimes(item) {
+    const past = timesOf(item);
+    return past.length ? { ...item, past } : item;
+  }
+
   /* ---------- Pulizia dei dati letti ---------- */
 
   /**
@@ -164,6 +185,10 @@
     else delete item.note;
     if (!isObject(raw.was)) delete item.was;
     if (typeof raw.aisle !== 'string' || !raw.aisle || raw.aisle.length > AISLE_MAX) delete item.aisle;
+    const past = joinPast(raw.past);
+    if (past.length) item.past = past;
+    else delete item.past;
+    if (raw.usual !== false) delete item.usual;
     if (raw.away !== true || item.got === null) delete item.away;
     return item;
   }
@@ -238,7 +263,7 @@
       if (twin) {
         if (['added', 'back', 'same'].some(name => result[name].includes(twin.id))) return; // scritta due volte adesso
         const change = twin.got !== null ? { title, got: null, createdAt } : hasAmount(title) ? { title } : {};
-        const next = { ...more, ...twin, ...change };
+        const next = { ...more, ...(twin.got !== null ? withTimes(twin) : twin), ...change };
         delete next.away;
         const isChanged = Object.keys({ ...next, ...twin }).some(field => next[field] !== twin[field]);
         mine.set(twin.id, isChanged ? next : twin);
@@ -287,15 +312,29 @@
 
   // Chi cambia l'elenco restituisce quello nuovo, o lo stesso se non cambia niente; per «Annulla» c'è undo()
 
-  /** Spunta una cosa, o la rimette da prendere. */
+  /** Una cosa spuntata, o tolta, torna da prendere, sopra le altre: con il suo reparto, e ricordandosi di quella volta. */
+  function putBack(items, id, now) {
+    const item = find(items, id);
+    if (!item || item.got === null) return items;
+    const createdAt = Math.max(now, ...items.filter(other => other.list === item.list).map(other => other.createdAt + 1));
+    const next = { ...withTimes(item), got: null, createdAt };
+    delete next.away;
+    return items.map(other => (other === item ? next : other));
+  }
+
+  /** Spunta una cosa, o la rimette da prendere: se era spuntata da poco era uno sbaglio, e non conta tra le volte. */
   function setGot(items, id, got, now) {
     const item = find(items, id);
     if (!item || (item.got !== null) === got) return items;
-    return items.map(other => (other === item ? { ...item, got: got ? now : null } : other));
+    const from = got || now - item.got < PAST.same ? item : withTimes(item);
+    return items.map(other => (other === item ? { ...from, got: got ? now : null } : other));
   }
 
-  /** Cambia nome, nota, lista e reparto (null: quello di Aura). Quello che non c'è in `change`, e un nome vuoto, resta com'è. */
-  function update(items, id, { title, note, list, aisle }) {
+  /**
+   * Cambia nome, nota, lista, reparto (null: quello di Aura) e se è tra le solite. Quello che non c'è in `change`, e un nome
+   * vuoto, resta com'è.
+   */
+  function update(items, id, { title, note, list, aisle, usual }) {
     const previous = find(items, id);
     if (!previous) return items;
     const next = { ...previous, title: cleanTitle(title) || previous.title };
@@ -307,7 +346,9 @@
     }
     if (aisle) next.aisle = aisle;
     else if (aisle === null) delete next.aisle;
-    if (['title', 'list', 'note', 'aisle'].every(field => next[field] === previous[field])) return items;
+    if (usual === false) next.usual = false;
+    else if (usual) delete next.usual;
+    if (['title', 'list', 'note', 'aisle', 'usual'].every(field => next[field] === previous[field])) return items;
     return items.map(item => (item === previous ? next : item));
   }
 
@@ -319,20 +360,25 @@
   }
 
   /**
-   * Toglie delle cose dalla lista. Di quelle con un reparto scelto a mano resta il ricordo, da parte: il nome e il reparto,
-   * senza la nota. Così, riscritte, ci tornano da sole.
+   * Toglie delle cose dalla lista. Di quelle spuntate almeno una volta, e di quelle con un reparto scelto a mano, resta il
+   * ricordo, da parte: il nome, il reparto e le volte, senza la nota. Così, riscritte, tornano al loro posto, e Aura sa quali
+   * sono le solite.
    */
   function remove(items, ids) {
-    const kept = items.filter(item => ids.includes(item.id) && item.aisle)
-      .map(({ id, list, title, got, createdAt, aisle }) => ({ id, list, title, got: got === null ? createdAt : got, createdAt, aisle, away: true }));
+    const kept = items.filter(item => ids.includes(item.id)).map(withTimes)
+      .filter(item => item.aisle || item.past || item.usual === false)
+      .map(({ id, list, title, got, createdAt, aisle, past, usual }) => ({
+        id, list, title, got: got === null ? createdAt : got, createdAt,
+        ...(aisle ? { aisle } : {}), ...(past ? { past } : {}), ...(usual === false ? { usual } : {}), away: true
+      }));
     const next = drop(items, ids);
-    return kept.length ? next.concat(kept) : next;
+    return next === items ? items : next.concat(kept);
   }
 
   /** «Rimettile tutte»: le spuntate di una lista tornano da prendere, ognuna al suo posto. */
   function reset(items, listId) {
     const back = item => item.list === listId && item.got !== null && !item.away;
-    return items.some(back) ? items.map(item => (back(item) ? { ...item, got: null } : item)) : items;
+    return items.some(back) ? items.map(item => (back(item) ? { ...withTimes(item), got: null } : item)) : items;
   }
 
   /** Le cose di `old` tornano com'erano lì, quelle che ci sono ancora e quelle tolte. */
@@ -446,11 +492,14 @@
   /** L'esempio nel campo vuoto. */
   const placeholder = name => 'Aggiungi: ' + (example(name) || 'una cosa, un\'altra');
 
-  /** Al posto delle righe, quando non c'è niente da prendere: { title, text }. `got` è quante ne sono già spuntate. */
-  function emptyText(name, got) {
-    if (got) return { title: 'Hai spuntato tutto 🎉', text: 'Quando serve altro, scrivilo qui sopra.' };
-    const how = example(name) ? ': «' + example(name) + '».' : ', divise da una virgola.';
-    return { title: 'Niente da spuntare', text: 'Scrivi qui sopra quello che serve, anche più cose insieme' + how };
+  /**
+   * Al posto delle righe, quando non c'è niente da prendere: { title, text }. `got` è quante ne sono già spuntate; `usual` se
+   * sotto il campo ci sono le solite cose (js/ui-usual.js).
+   */
+  function emptyText(name, got, usual = false) {
+    if (got) return { title: 'Hai spuntato tutto 🎉', text: 'Quando serve altro, scrivilo qui sopra' + (usual ? ' o tocca una delle solite.' : '.') };
+    const how = usual ? ', o tocca le solite.' : example(name) ? ', anche più cose insieme: «' + example(name) + '».' : ', anche più cose insieme, divise da una virgola.';
+    return { title: 'Niente da spuntare', text: 'Scrivi qui sopra quello che serve' + how };
   }
 
   /** I primi nomi, per la riga di «Tutte»: «Latte, Pane integrale, Uova». Quelli che non ci stanno li taglia il CSS. */
@@ -514,8 +563,8 @@
   }
 
   Aura.checklist = {
-    LIMITS, NUMBER, UNIT, isTick, cleanTitle, keyOf, nameOf, cut, joinAmounts, split, looksTick, looksShopping, looksMarket, byAisle, sanitizeItem, sanitizeItems, find, visible, ofList,
-    openCount, add, addTasks, setGot, update, drop, remove, reset, restore, undo, isThing, willTick, fromTask, toTask, settle, asTasks,
+    LIMITS, NUMBER, UNIT, isTick, cleanTitle, keyOf, nameOf, cut, joinAmounts, split, looksTick, looksShopping, looksMarket, byAisle, joinPast, timesOf, sanitizeItem, sanitizeItems, find, visible, ofList,
+    openCount, add, addTasks, putBack, setGot, update, drop, remove, reset, restore, undo, isThing, willTick, fromTask, toTask, settle, asTasks,
     switchEffect, countText, placeholder, emptyText, preview, fullText, addedText, addedSpoken, resetText, clearedText, offerText, placedText,
     keptText, effectText
   };

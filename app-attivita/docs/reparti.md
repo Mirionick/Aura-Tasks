@@ -29,7 +29,7 @@ L'elenco ha circa 1.300 voci, di una parola o di più parole: «mele», «carta 
 ## Sceglierne un altro
 - **I tre puntini** di una cosa hanno la riga «Reparto», con quello di adesso. Finché non se ne sceglie uno segue il nome: «Mele» corretto in «Mele cotte per il cane» cambia reparto da solo.
 - **Salvato**, l'avviso dice dov'è finita: «Adesso è in «Casa e pulizie»», con «Annulla».
-- **La volta dopo ci va da sola**, anche se intanto è stata spuntata, tolta con «Elimina» o con «Togli le spuntate»: di una cosa con un reparto scelto a mano Aura si ricorda il nome e il reparto, e basta. Se si torna a scegliere quello che direbbe Aura non c'è più niente da ricordare.
+- **La volta dopo ci va da sola**, anche se intanto è stata spuntata, tolta con «Elimina» o con «Togli le spuntate»: di una cosa con un reparto scelto a mano Aura si ricorda il nome e il reparto, anche se non è mai stata spuntata. Se si torna a scegliere quello che direbbe Aura il reparto si dimentica.
 - **La prima volta** lo spiega una riga sotto «Altro»: «Con i tre puntini scegli il reparto: la prossima volta ci va da sola.» Scelto un reparto, sparisce.
 
 ## Nel resto di Aura
@@ -41,7 +41,7 @@ L'elenco ha circa 1.300 voci, di una parola o di più parole: «mele», «carta 
 ## Dati
 - **`aisles`** nella lista, facoltativo: `true` o `false` se si è scelto. Se manca lo dice il nome (`Aura.checklist.byAisle()`).
 - **`aisle`** nella cosa, facoltativo: la chiave del reparto scelto a mano (`produce`, `bakery`…). Quello che dice Aura non si salva: se l'elenco di parole migliora, migliora anche per le cose di prima. Una chiave che questa versione non conosce si conserva, e intanto vale quello di Aura.
-- **`away: true`** in una cosa tolta di cui resta il ricordo: ha solo il nome, il reparto e le date, senza la nota. Non si vede e non si conta da nessuna parte: né nella lista, né in «Cerca», né nel riepilogo del backup, né in «Se la elimini…». In una lista piena, con 300 cose, i ricordi sono i primi a lasciare il posto.
+- **`away: true`** in una cosa tolta di cui resta il ricordo, per il reparto o per le solite cose ([le-solite.md](le-solite.md)): ha solo il nome, il reparto e le date, senza la nota. Non si vede e non si conta da nessuna parte: né nella lista, né in «Cerca», né nel riepilogo del backup, né in «Se la elimini…». In una lista piena, con 300 cose, i ricordi sono i primi a lasciare il posto.
 - **Per dimenticare un reparto** basta riscrivere la cosa e scegliere quello di Aura. Eliminata la lista, o spento «Da spuntare», se ne vanno anche i ricordi; «Annulla» li rimette.
 - Una cosa che diventa un'attività tiene il suo reparto, e lo ritrova se torna una cosa.
 - La versione dei dati resta la 9. Un'app non ancora aggiornata mostra un ricordo tra le «Spuntate» finché non si aggiorna.

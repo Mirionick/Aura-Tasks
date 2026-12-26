@@ -468,4 +468,24 @@
     assertEqual([unnamed.childElementCount, unnamed.dataset.color], [0, 'orange']);
     assertEqual(L.LISTS.colors.length, page.el('list-colors').children.length);
   });
+
+  pageTest('Liste: la card di un\'attività in una lista da spuntare dice quante cose ci sono, e la apre', { lists: [CASA, { ...SPESA, tick: true }] }, page => {
+    const card = () => node('li', { cls: 'task' }, [node('span', { cls: 'meta meta--list' }, [node('span', { cls: 'meta__list' })])]);
+    const fill = (where, extra) => {
+      const one = card();
+      page.ui.fillCard(one, { ...task('a', where), date: '2026-12-19', ...extra });
+      return one.firstElementChild;
+    };
+    const thing = (id, extra) => ({ id, list: 'spesa', title: id, got: null, createdAt: 1, ...extra });
+    assertEqual([fill('spesa').tagName, fill('spesa').textContent], ['SPAN', 'Spesa'], 'niente da prendere: solo il nome');
+    page.state.items = [thing('Latte'), thing('Pane'), thing('Sale', { got: 5 }), thing('Riso', { got: 5, away: true })];
+    const link = fill('spesa');
+    assertEqual([link.tagName, link.type, link.textContent, link.dataset.action, link.dataset.color, link.getAttribute('aria-label')],
+      ['BUTTON', 'button', 'Spesa\u00a0· 2 cose', 'list', 'green', 'Apri la lista Spesa\u00a0· 2 cose']);
+    assert(link.classList.contains('meta--list') && link.classList.contains('meta'), 'ha l\'aspetto delle altre righe della card');
+    page.state.items = [thing('Latte')];
+    assertEqual(fill('spesa').textContent, 'Spesa\u00a0· 1 cosa');
+    assertEqual(fill('casa').tagName, 'SPAN', 'una lista che non si spunta');
+    assertEqual(fill('spesa', { done: true }).textContent, 'Spesa', 'già fatta: solo il nome');
+  });
 })();

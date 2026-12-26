@@ -1470,6 +1470,16 @@ button {
 .tick-add__go:active .tick-add__face { transform: scale(.9); }
 .tick-note { margin: 8px 4px 0; font-size: calc(13.5 * var(--px)); color: var(--text-2); text-wrap: pretty; overflow-wrap: break-word; }
 
+/* Le solite cose (passo 16.4; js/ui-usual.js): sotto il campo, in una riga come quella delle liste (.only-row) */
+.only-row.usual { margin-top: 6px; margin-bottom: -6px; }
+.usual__title { display: flex; flex: none; align-items: center; min-height: var(--tap); margin: 0 4px; color: var(--text-2); font-size: calc(14 * var(--px)); font-weight: 700; }
+.usual__row { display: contents; }
+/* Un nome lunghissimo si accorcia con i puntini: la riga non diventa più larga della sua colonna, e le altre restano vicine */
+.usual__chip { max-width: 100%; }
+.usual__chip .only__pill { max-width: 100%; gap: 5px; padding: 4px 13px 4px 9px; color: var(--text); }
+.usual__name { min-width: 0; max-width: 16em; overflow: hidden; text-overflow: ellipsis; }
+.usual__chip .icon { flex: none; width: 16px; height: 16px; color: var(--accent-text); }
+
 /* Le cose: una card sola con una riga bassa per ognuna. Tutta la riga spunta, tranne i tre puntini che la modificano. Ogni
    riga ha il suo sfondo, perché spuntata scivola da una card all'altra */
 .tick-list {
@@ -2801,7 +2811,8 @@ button {
 
 /* «2/5» da toccare (P-009, passo 9.2): apre il foglio «Passi». Sta sopra il pulsante invisibile della card, come «Metti a…»;
    nell'aspetto è la riga di prima con un bordo, che dice che si tocca. L'area del tocco è di 44 × 44 px (::before). */
-.steps-chip {
+.steps-chip,
+.list-link {
   position: relative;
   z-index: 1;
   margin: -2px 0;
@@ -2813,11 +2824,14 @@ button {
   font: inherit;
   cursor: pointer;
 }
-.steps-chip::before { content: ""; position: absolute; top: 50%; left: 50%; width: max(100%, 44px); height: 44px; transform: translate(-50%, -50%); }
+.steps-chip::before,
+.list-link::after { content: ""; position: absolute; top: 50%; left: 50%; width: max(100%, 44px); height: 44px; transform: translate(-50%, -50%); }
 .steps-chip.meta--steps-done { border-color: var(--accent); }
-.steps-chip:active { transform: scale(.96); }
+.steps-chip:active,
+.list-link:active { transform: scale(.96); }
 @media (hover: hover) {
-  .steps-chip:hover { background: var(--hover); }
+  .steps-chip:hover,
+  .list-link:hover { background: var(--hover); }
 }
 
 /* ---------- 5. Pulsanti, chip e campi ---------- */

@@ -9,7 +9,7 @@ Le regole stanno in `js/spoken.js` (`Aura.spoken`, senza DOM), con i test in `te
 ## Che cosa si può dire
 | Per | Si dice |
 |---|---|
-| Aggiungere | «latte, pane e uova nella spesa», «metti il burro nella lista della spesa», «calzini in valigia», «comprare il latte», «mi serve il sale», «è finito il caffè», «siamo senza pane», «latte pane uova» |
+| Aggiungere | «latte, pane e uova nella spesa», «metti il burro nella lista della spesa», «calzini in valigia», «comprare il latte», «mi serve il sale», «è finito il caffè», «siamo senza pane», «latte pane uova»; dal passo 16.4 anche «aggiungi le solite cose», «la solita spesa» ([le-solite.md](le-solite.md)) |
 | Spuntare | «ho preso il latte», «spunta le uova», «il pane ce l'ho», «ho messo i calzini», «ho fatto la spesa», «ho preso tutto nella spesa tranne il latte» |
 | Togliere | «togli il pane dalla spesa», «non serve più il latte», «togli le spuntate dalla spesa», «svuota la spesa» |
 | Spostare | «sposta il latte nella lista Casa» |
