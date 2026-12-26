@@ -32,13 +32,13 @@
           text: 'Giorno, ora, durata e avviso si compilano da soli. Con il microfono della tastiera puoi dettarla.',
           mouse: { text: 'Giorno, ora, durata e avviso si compilano da soli: controlli, e aggiungi.' },
           say: 'dentista domani alle 15, avvisami un\'ora prima',
-          words: 'aggiungere creare inserire nuova frase voce parole impegno appuntamento evento'
+          words: 'aggiungo aggiungere creare inserire nuova frase voce parole impegno appuntamento evento dettare mettere'
         },
         {
           id: 'ripete', title: 'Farla tornare da sola',
           text: 'Ogni giorno, ogni due settimane, ogni anno. Quando la completi, Aura prepara la prossima.',
           say: 'ogni lunedì e giovedì alle 19 palestra',
-          words: 'ripetere ripetizione ricorrente periodica settimana settimanale mese mensile annuale compleanno'
+          words: 'ripetere ripetizione ricorrente periodica settimana settimanale mese mensile annuale compleanno smettere'
         },
         {
           id: 'avviso', title: 'Scegliere quando avvisarti',
@@ -49,22 +49,23 @@
         {
           id: 'piu', title: 'Scriverne tante insieme',
           text: 'Con «Più di una» ne scrivi una per riga, o incolli un elenco già pronto.',
-          go: 'many', words: 'aggiungere attività copiare importare lista molte diverse'
+          go: 'many', words: 'aggiungere attività copiare importare elenco lista incollare molte diverse'
         },
         {
           id: 'nota', title: 'Tenerci accanto una nota',
           text: 'Il numero da chiamare, l\'indirizzo, che cosa portare. I link si aprono da lì.',
-          go: 'note', words: 'aggiungere testo dettagli descrizione telefono sito pagina commento allegare'
+          go: 'note', words: 'aggiungere testo dettagli descrizione telefono sito pagina commento allegare indirizzo numero appunti link attaccare'
         },
         {
           id: 'passi', title: 'Dividerla in passi',
           text: 'Una lista breve da spuntare dentro l\'attività. Nel focus vedi il passo da fare adesso.',
-          go: 'steps', words: 'sottoattività parti pezzi progetto grande lunga'
+          go: 'steps', words: 'sottoattività pezzi progetto grande lunga lavoro compito grosso complicata'
         },
         {
           id: 'ricorda', title: 'Riscriverne una già fatta',
-          text: 'Basta il titolo: durata, energia e lista tornano quelle dell\'ultima volta. Se ne apri una completata, «Fai di nuovo» ne prepara una uguale.',
-          words: 'ricordare duplicare copiare rifare ripetere'
+          text: 'Basta il titolo: durata, energia e lista tornano quelle dell\'ultima volta. Se ne apri una completata, '
+            + '«Fai di nuovo» ne prepara una uguale.',
+          words: 'ricordare duplicare copio copiare rifare ripetere'
         }
       ]
     },
@@ -75,14 +76,14 @@
           id: 'adesso', title: 'Sapere che cosa fare adesso',
           text: 'Dici quanto tempo hai, e Aura propone l\'attività giusta.',
           go: 'suggest', when: 'Compare quando c\'è qualcosa da fare.',
-          words: 'proposta consiglio suggerimento scegliere decidere cominciare indeciso libero poco energia stanchezza'
+          words: 'proposta proporre consiglio suggerimento scegliere decidere cominciare indeciso libero poco energia stanchezza'
         },
         {
           id: 'completare', title: 'Completarla',
           text: 'Scorri la card verso destra, oppure tocca il cerchio. Se ti sbagli, c\'è «Annulla».',
           mouse: { text: 'Un clic sul cerchio. Se ti sbagli, c\'è «Annulla».', at: 'È questo cerchio' },
           go: 'done', at: 'Così, verso destra', when: 'Serve almeno un\'attività in Focus.',
-          words: 'spuntare finire fatta fatto terminare gesto swipe'
+          words: 'spuntare finire fatta fatto terminare gesto swipe segnare'
         },
         {
           id: 'rimandare', title: 'Rimandarla a domani',
@@ -95,25 +96,25 @@
           id: 'modificare', title: 'Cambiarla, o eliminarla',
           text: 'Aprila, e cambi quello che vuoi. Se si ripete, «Salta questa volta» passa alla prossima.',
           go: 'card', at: 'Aprila: c\'è tutto lì', when: 'Serve almeno un\'attività in Focus.',
-          words: 'modificare correggere ora giorno durata titolo cancellare togliere saltare sbagliata'
+          words: 'modificare correggere ora giorno durata titolo cancellare eliminare togliere saltare sbagliata ripetizione orario'
         },
         {
           id: 'pari', title: 'Rimettersi in pari',
           text: '«Sistemale», accanto a «In ritardo», te le mostra una alla volta: per ognuna basta un tocco.',
           mouse: { text: '«Sistemale», accanto a «In ritardo», te le mostra una alla volta: per ognuna basta un clic.' },
           go: 'catchup', when: 'Compare con almeno due attività in ritardo.',
-          words: 'scadute vecchie arretrate indietro sistemare recuperare'
+          words: 'scadute vecchie arretrate indietro sistemare recuperare ritardo'
         },
         {
           id: 'focus', title: 'Concentrarti su una sola',
           text: 'Aprila e scegli «Inizia focus»: il tempo scorre a tutto schermo, e anche la pausa finisce da sola.',
           go: 'card', at: 'Aprila: è in fondo', when: 'Serve almeno un\'attività in Focus.',
-          words: 'focus timer pomodoro concentrazione cronometro contare minuti'
+          words: 'focus timer pomodoro concentrazione cronometro contare minuti pausa fermare'
         },
         {
           id: 'suoni', title: 'Musica e suoni mentre lavori',
           text: 'Le playlist si aprono nel servizio che scegli. Nel focus c\'è anche il rumore marrone; pioggia e onde sono nel negozio.',
-          go: 'music', words: 'spotify apple amazon canzoni sottofondo bianco concentrazione'
+          go: 'music', words: 'spotify apple amazon canzoni sottofondo bianco concentrazione mare pioggia onde'
         }
       ]
     },
@@ -123,13 +124,13 @@
         {
           id: 'calendario', title: 'Vedere i giorni che vengono',
           text: 'Nell\'Agenda scegli un giorno, e uno spazio libero per riempirlo.',
-          go: 'calendar', words: 'calendario mese settimana futuro domani prossimi'
+          go: 'calendar', words: 'calendario mese settimana futuro domani prossimi agenda impegni'
         },
         {
           id: 'organizza', title: 'Mettere in ordine la giornata',
           text: '«Organizza» dà un\'ora alle attività che non ce l\'hanno, con le pause. Prima vedi il piano, poi decidi.',
           go: 'organize', when: 'Compare quando oggi c\'è un\'attività senza ora.',
-          words: 'organizzare orari spazi liberi programma sistemare incastrare oggi'
+          words: 'organizzare orari spazi liberi programma sistemare incastrare oggi troppe tante ordinare'
         },
         {
           id: 'senza-data', title: 'Dare un giorno a quelle che non ce l\'hanno',
@@ -140,18 +141,18 @@
         {
           id: 'avvisi', title: 'Ricevere gli avvisi',
           text: 'Una notifica prima delle attività con un\'ora, anche ad app chiusa. Si accende dalla campanella.',
-          go: 'reminders', needs: 'server', words: 'notifiche promemoria attivare disattivare suono arrivare ricordare'
+          go: 'reminders', needs: 'server', words: 'notifiche promemoria attivare disattivare accendere spegnere spengo suono arrivare ricordare'
         },
         {
           id: 'buongiorno', title: 'Sapere al mattino che cosa ti aspetta',
           text: 'Il buongiorno di Aura: una notifica, all\'ora che vuoi, con le cose della giornata.',
-          go: 'morning', needs: 'server', words: 'mattina riassunto sveglia oggi riepilogo'
+          go: 'morning', needs: 'server', words: 'mattina riassunto sveglia oggi riepilogo buongiorno'
         },
         {
           id: 'inviare', title: 'Mandarla a qualcuno',
           text: '«Invia» scrive un\'attività, una lista o una giornata come un messaggio. Lo correggi, e lo mandi con l\'app che vuoi.',
           go: 'day', when: 'È in fondo al giorno che scegli nell\'Agenda, se c\'è qualcosa.',
-          words: 'inviare condividere whatsapp mail copiare spedire spesa stampare'
+          words: 'inviare condividere whatsapp mail copiare spedire spesa lista stampare amico amica moglie marito famiglia elenco promemoria'
         }
       ]
     },
@@ -159,9 +160,10 @@
       id: 'liste', title: 'Liste e spesa', hint: 'Colori, reparti, le solite cose', icon: 'tag',
       entries: [
         {
-          id: 'dividere', title: 'Dividere casa, lavoro e il resto',
+          id: 'dividere', title: 'Una lista per casa, una per il lavoro',
           text: 'Ogni lista ha il suo colore. In Focus e nell\'Agenda ne guardi una alla volta, o tutte.',
-          go: 'lists', words: 'liste categorie colori progetti etichette cartelle filtrare creare nuova separare'
+          go: 'lists', words: 'liste dividere aggiungo vedere creo creare nuova nome categorie colori progetti etichette cartelle filtrare separare '
+            + 'rinominare eliminare cancellare spostare sola'
         },
         {
           id: 'spesa', title: 'Fare la spesa',
@@ -178,12 +180,13 @@
           id: 'solite', title: 'Ricomprare le solite cose',
           text: 'Aura impara che cosa prendi e ogni quanto. Sotto il campo trovi «Le solite»: un tocco, e sono di nuovo in lista.',
           mouse: { text: 'Aura impara che cosa prendi e ogni quanto. Sotto il campo trovi «Le solite»: un clic, e sono di nuovo in lista.' },
-          go: 'usual', when: 'Compare dalla seconda volta che prendi la stessa cosa.', words: 'spesso frequenti abituali spesa ricordare'
+          go: 'usual', when: 'Compare dalla seconda volta che prendi la stessa cosa.',
+          words: 'spesso frequenti abituali spesa ricordare comprare stesse rimettere'
         },
         {
           id: 'riusare', title: 'Riusare la stessa lista',
           text: 'Per la valigia o la palestra: «Rimettile tutte» toglie le spunte, e la lista è di nuovo pronta.',
-          words: 'ricominciare viaggio vacanza daccapo'
+          words: 'ricominciare viaggio vacanza daccapo rimettere'
         }
       ]
     },
@@ -192,8 +195,10 @@
       entries: [
         {
           id: 'chiedere', title: 'Chiederle una mano',
-          text: 'Tocca il suo volto, in Focus, e scrivi: «sposta la riunione a domani», «ho venti minuti».',
-          mouse: { text: 'Un clic sul suo volto, in Focus, e scrivi: «sposta la riunione a domani», «ho venti minuti».' },
+          text: 'Tocca il suo volto, in Focus, e scrivi: «sposta la riunione a domani», «ho venti minuti». O chiedile come si fa una cosa.',
+          mouse: {
+            text: 'Un clic sul suo volto, in Focus, e scrivi: «sposta la riunione a domani», «ho venti minuti». O chiedile come si fa una cosa.'
+          },
           go: 'chat', when: 'È in Focus, quando c\'è qualcosa da fare.', at: 'Sono qui', needs: 'server',
           words: 'assistente intelligenza artificiale ia ai chat parlare aiuto messaggio domanda'
         },
@@ -206,7 +211,7 @@
         {
           id: 'permessi', title: 'Decidere che cosa può fare da sola',
           text: 'Aggiungere e cambiare le attività: lo scegli tu. Completarle ed eliminarle resta sempre a te.',
-          go: 'assistant', needs: 'server', words: 'assistente accendere spegnere attivare disattivare consenso'
+          go: 'assistant', needs: 'server', words: 'assistente accendere spegnere spengo attivare disattivare consenso permesso'
         },
         {
           id: 'proporre', title: 'Farle scrivere i passi',
@@ -215,7 +220,7 @@
         },
         {
           id: 'siri', title: 'Dirlo a Siri',
-          text: 'Con un Comando Rapido, da preparare una volta sola. Va bene anche per la spesa.',
+          text: 'Con un Comando Rapido, da preparare una volta sola. Va bene anche per la spesa, o per chiedere come si fa una cosa.',
           go: 'siri', needs: 'server', words: 'comandi iphone voce vocale ehi'
         },
         {
@@ -226,7 +231,7 @@
         {
           id: 'claude', title: 'Da una chat con Claude',
           text: 'Chiedi «mettilo su Aura», e l\'attività arriva qui. Claude può solo aggiungere.',
-          go: 'claude', needs: 'server', words: 'aggiungere connettore collegare ia ai'
+          go: 'claude', needs: 'server', words: 'aggiungere connettore collegare ia ai codice'
         }
       ]
     },
@@ -236,7 +241,7 @@
         {
           id: 'serie', title: 'Punti e serie',
           text: 'Ogni attività completata vale punti. La serie cresce ogni giorno in cui ne completi almeno una.',
-          go: 'stats', words: 'fiamma fila record livello motivazione consecutivi'
+          go: 'stats', words: 'fiamma fila record livello motivazione consecutivi guadagnare progressi'
         },
         {
           id: 'sfide', title: 'Le sfide del giorno',
@@ -256,12 +261,12 @@
         {
           id: 'settimane', title: 'Riguardare la settimana',
           text: '«Le tue settimane» racconta com\'è andata, giorno per giorno, e torna indietro quanto vuoi.',
-          go: 'weeks', when: 'Compare dalla seconda settimana.', words: 'riassunto statistiche passato andamento scorsa grafico'
+          go: 'weeks', when: 'Compare dalla seconda settimana.', words: 'riassunto statistiche passato andamento scorsa grafico progressi'
         },
         {
           id: 'negozio', title: 'Spendere i punti',
           text: 'Nel negozio ci sono colori, coriandoli e suoni, e «Ripara la serie» per quando salta un giorno.',
-          go: 'shop', words: 'negozio comprare temi sfondi aspetto riparare saltato giorno cambiare'
+          go: 'shop', words: 'negozio comprare temi sfondi aspetto riparare saltato giorno colori coriandoli sbloccare stelline'
         },
         {
           id: 'premi', title: 'Premiarti come vuoi',
@@ -275,28 +280,29 @@
       entries: [
         {
           id: 'cercare', title: 'Cercare un\'attività',
-          text: 'La lente in alto cerca nel titolo, nella nota, nei passi e nel nome della lista, anche tra le completate.',
-          go: 'search', words: 'trovare parola ricerca'
+          text: 'La lente in alto cerca nel titolo, nella nota, nei passi e nel nome della lista, anche tra le completate. E in questa guida.',
+          go: 'search', words: 'trovare parola ricerca vecchie'
         },
         {
           id: 'completate', title: 'Ritrovare quello che hai fatto',
           text: '«Completate», in fondo a Motivazione, le tiene tutte, giorno per giorno.',
-          go: 'history', when: 'Compare dopo la prima completata.', words: 'completate storico cronologia passato archivio fatte ieri'
+          go: 'history', when: 'Compare dopo la prima completata.',
+          words: 'completate storico cronologia passato archivio fatte ieri trovare completato riaprire'
         },
         {
           id: 'annulla', title: 'Tornare indietro',
           text: 'Completare, rimandare, eliminare, cambiare: l\'avviso in basso ha sempre «Annulla».',
-          words: 'annullare errore sbaglio ripristinare recuperare eliminata cancellata'
+          words: 'annullare annullo errore sbaglio ripristinare recuperare eliminata cancellata'
         },
         {
           id: 'riprendere', title: 'Riprendere quello che scrivevi',
           text: 'Se il foglio si chiude prima di salvare, «Riprendi» lo riapre com\'era. Per un giorno intero.',
-          words: 'bozza perso chiuso sbaglio recuperare scritto'
+          words: 'bozza perso chiuso sbaglio recuperare scritto scrivere'
         },
         {
           id: 'backup', title: 'Tenere una copia di tutto',
           text: 'Un file con attività, liste e punti, da salvare dove vuoi e da riaprire quando serve.',
-          go: 'backup', words: 'backup esportare importare ripristinare dati telefono nuovo cambio'
+          go: 'backup', words: 'backup esportare importare ripristinare dati telefono nuovo cambio salvare spostare'
         },
         {
           id: 'privacy', title: 'Sapere dove sono i tuoi dati',
@@ -311,7 +317,7 @@
         {
           id: 'home', title: 'Averla tra le app',
           text: 'Su iPhone, in Safari: «Condividi», poi «Aggiungi alla schermata Home». Su Android, dal menu di Chrome.',
-          needs: 'browser', words: 'installare scaricare icona telefono schermo'
+          needs: 'browser', words: 'installare scaricare icona telefono schermo schermata home mettere'
         },
         {
           id: 'computer', title: 'Usarla dal computer',
@@ -321,22 +327,22 @@
         {
           id: 'account', title: 'Le stesse attività su più dispositivi',
           text: 'Con un account Google, solo se vuoi. Senza, Aura funziona lo stesso.',
-          go: 'account', needs: 'server', words: 'sincronizzare accedere accesso login entrare tablet computer telefono nuovo'
+          go: 'account', needs: 'server', words: 'sincronizzare accedere accesso login entrare tablet computer telefono nuovo account'
         },
         {
           id: 'tema', title: 'Chiaro o scuro',
           text: 'Aura segue il dispositivo, oppure scegli tu.',
-          go: 'theme', words: 'tema notte colori aspetto cambiare dark light luminoso'
+          go: 'theme', words: 'tema modalità notte sfondo colori aspetto cambiare dark light luminoso nero'
         },
         {
           id: 'trascinare', title: 'Spostare con il mouse',
           text: 'Nell\'Agenda trascini un\'attività sul giorno che vuoi. In «Settimana» scegli anche l\'ora.',
-          go: 'week', needs: 'wide', words: 'drag calendario'
+          go: 'week', needs: 'wide', words: 'trascinare drag'
         },
         {
           id: 'tasti', title: 'Fare tutto dalla tastiera',
           text: 'N scrive un\'attività, C cerca, ? mostra tutte le scorciatoie.',
-          go: 'keys', needs: 'wide', words: 'tasti veloce shortcut'
+          go: 'keys', needs: 'wide', words: 'tasti veloce shortcut scorciatoie'
         }
       ]
     }
@@ -359,55 +365,78 @@
   /* ---------- La ricerca ---------- */
 
   // Parole che non dicono che cosa si cerca: di «come faccio a rimandare un'attività?» resta «rimandare»
-  const SMALL = new Set(('a ad al allo alla ai agli alle all in nel nello nella nei negli nelle nell di del dello della dei degli delle dell d ' +
-    'da dal dallo dalla dai dagli dalle dall su sul sullo sulla sui sulle con per tra fra e ed o oppure se ma che chi cui il lo la i gli le l ' +
-    'un uno una mi ti si ci vi ne io tu noi mio mia miei mie tuo tua questo questa quello quella quelle quelli non piu gia anche come cosa ' +
-    'cose quando dove quale quali quanto perche c cos com dov e\' sono sia ho hai ha abbiamo faccio fai fa fare farlo farla fatto posso puoi ' +
-    'puo possono potrei devo voglio vorrei vuole riesco serve servono funziona funzionano uso usa usare trovo vedo metto modo possibile ' +
-    'qualcosa attivita aura app').split(' '));
+  const SMALL = new Set(('a ad al allo alla ai agli alle all in nel nello nella nei negli nelle nell di del dello della dei degli delle ' +
+    'dell d da dal dallo dalla dai dagli dalle dall su sul sullo sulla sui sulle con per tra fra e ed o oppure se ma che chi cui il lo la ' +
+    'i gli le l un uno una mi ti te si ci vi ne io tu noi mio mia miei mie tuo tua questo questa quello quella quelle quelli non piu gia ' +
+    'anche come cosa cose quando dove quale quali quanto quanti quante perche c cos com dov sono sia ho hai ha abbiamo sta stanno faccio ' +
+    'fai fa fare farlo farla farli farle farne posso puoi puo possono potrei devo voglio vorrei vuole riesco so sapere capire serve ' +
+    'servono funziona funzionano modo possibile qualcosa niente tutto tutta tutti tutte mai sempre roba attivita aura app').split(' '));
 
-  // Quello che cambia in fondo a un verbo: «rimandare», «rimandarla», «rimandando», «rimandata» e «rimandami» sono lo stesso
-  const VERB = new RegExp('(?:' + [
-    '[aei]r(?:e|lo|ne|gli|[ltcmv][aei]|[mtcsv]el[aeio])',
-    '[ai]ndo|endo',
-    '[aiu]t[aeio]',
-    '[ai](?:mi|ti|ci|l[aeio]|[mt]?el[aeio])'
-  ].join('|') + ')$');
+  // Quello che cambia in fondo a un verbo, e quante lettere devono restare: «rimandare», «rimandarla», «rimandando», «rimandami»
+  // e «rimandata» sono lo stesso, «solite» non è «solo»
+  const VERB_ENDS = [
+    [/[aei]r(?:e|lo|ne|gli|[ltcmsv][aei]|[mtcsv]el[aeio])$/, 2],
+    [/(?:[ai]ndo|endo|[ao]no|[ai](?:mi|ti|ci|l[aeio]|[mt]?el[aeio]))$/, 3],
+    [/[aiu]t[aeio]$/, 4]
+  ];
+
+  /** Senza le vocali in fondo, ma almeno tre lettere: «lista» e «liste», «notifica» e «notifiche». */
+  const bare = word => word.replace(/^(.{3,}?)[aeiou]+$/, '$1').replace(/([cg])h$/, '$1');
 
   /**
-   * La radice di una parola già senza accenti e minuscola; quelle corte restano intere. «Notifiche» ha quella di «notifica».
-   * Senza la fine di un verbo devono restare almeno quattro lettere: «solite» non è «solo».
+   * Le radici di una parola già senza accenti e minuscola: la sua e, se può essere un verbo, quella del verbo. Due parole
+   * dicono la stessa cosa se ne hanno una in comune.
    */
-  function stem(word) {
-    if (word.length < 4) return word;
-    const verb = word.replace(VERB, '');
-    const root = (verb.length < 4 ? word : verb).replace(/[aeiou]+$/, '').replace(/([cg])h$/, '$1');
-    return root.length < 3 ? word : root;
+  function roots(word) {
+    if (word.length < 4) return [word];
+    const verbs = VERB_ENDS.map(([end, least]) => [word.replace(end, ''), least])
+      .filter(([rest, least]) => rest !== word && rest.length >= least)
+      .map(([rest]) => rest);
+    return Array.from(new Set([word].concat(verbs).map(bare)));
   }
 
   const wordsIn = text => S.fold(text).split(/[^\p{L}\p{N}]+/u).filter(Boolean);
+  const sum = numbers => numbers.reduce((total, number) => total + number, 0);
+  const plain = found => found.map(({ topic, entry }) => ({ topic, entry }));
 
-  // Le parole di ogni voce, preparate una volta, con quanto valgono: di più quelle del titolo, poi quelle con cui la si cerca
+  /** Una parola pronta da confrontare. «Dividerla» e «dividere» sono proprio la stessa: `same`. */
+  const prepare = word => ({ word, same: word.replace(/r(?:l[aeio]|ne)$/, 're'), roots: roots(word) });
+
+  // Quanto vale una parola di una voce, secondo dove sta: nel titolo, tra quelle con cui la si cerca, nel testo, nell'esempio
+  const WORTH = { title: 4, words: 3, text: 1, say: 0.5 };
+  // Le parole della guida si preparano una volta sola: quelle di ogni voce, [{ known, worth }], e ognuna, che torna in tante voci
   const prepared = new Map();
+  const ready = new Map();
+
+  function knownWord(word) {
+    if (!ready.has(word)) ready.set(word, prepare(word));
+    return ready.get(word);
+  }
 
   function vocabulary(entry) {
     if (!prepared.has(entry.text)) {
-      const parts = [[4, entry.title], [3, entry.words], [1, entry.text + ' ' + (entry.say || '')]];
-      prepared.set(entry.text, parts.flatMap(([worth, text]) => wordsIn(text).map(word => ({ worth, word, root: stem(word) }))));
+      prepared.set(entry.text, Object.keys(WORTH).flatMap(part =>
+        Array.from(new Set(wordsIn(entry[part] || '')), word => ({ known: knownWord(word), worth: WORTH[part] }))));
     }
     return prepared.get(entry.text);
   }
 
-  /** Quanto vale una parola per una voce, 0 se non c'è: di più se è proprio lei, di meno se ne è solo l'inizio (si sta scrivendo). */
-  function worthOf(word, entry) {
-    const root = stem(word);
+  const sameRoot = (own, known) => known.roots.some(root => own.roots.includes(root));
+
+  /**
+   * Quanto vale per una voce una parola già pronta, 0 se non c'è: di più se è proprio lei, di meno se ne è solo l'inizio (si
+   * sta scrivendo).
+   */
+  function worthOf(own, entry) {
     const share = known => {
-      if (known.word === word) return 1.5;
-      if (known.root === root) return 1;
-      return word.length > 2 && known.word.startsWith(word) ? 0.5 : 0;
+      if (known.same === own.same) return 1.5;
+      if (sameRoot(own, known)) return 1;
+      return own.word.length > 2 && known.word.startsWith(own.word) ? 0.5 : 0;
     };
-    return Math.max(0, ...vocabulary(entry).map(known => known.worth * share(known)));
+    return Math.max(0, ...vocabulary(entry).map(({ known, worth }) => worth * share(known)));
   }
+
+  const inTitle = (own, entry) => vocabulary(entry).some(({ known, worth }) => worth === WORTH.title && sameRoot(own, known));
 
   /**
    * Le voci di `topics` che rispondono a `query`, dalla più vicina: [{ topic, entry }]. Quelle con tutte le parole; se non ce
@@ -416,16 +445,66 @@
   function find(query, topics) {
     const all = wordsIn(query);
     const said = all.filter(word => !SMALL.has(word));
-    const words = said.length ? said : all;
+    const words = (said.length ? said : all).map(prepare);
     if (!words.length) return [];
     const found = topics.flatMap(topic => topic.entries.map(entry => {
       const worths = words.map(word => worthOf(word, entry));
-      return { topic, entry, hits: worths.filter(Boolean).length, worth: worths.reduce((sum, worth) => sum + worth, 0), best: Math.max(...worths) };
+      return { topic, entry, hits: worths.filter(Boolean).length, worth: sum(worths), best: Math.max(...worths) };
     })).filter(({ hits }) => hits > 0);
     const full = found.filter(({ hits }) => hits === words.length);
-    return (full.length ? full : found.filter(({ best }) => best >= 3))
-      .sort((a, b) => b.hits - a.hits || b.worth - a.worth)
-      .map(({ topic, entry }) => ({ topic, entry }));
+    const near = full.length ? full : found.filter(({ best }) => best >= WORTH.words);
+    return plain(near.sort((a, b) => b.hits - a.hits || b.worth - a.worth));
+  }
+
+  // Quello che si vuole fare, in generale: aiuta a scegliere la voce, ma una voce può anche non averlo
+  const GENERAL = new Set(('aggiungere creare scegliere scelgo attivare disattivare accendere spegnere spengo avviare partire cominciare ' +
+    'iniziare aprire chiudere togliere tolgo cambiare modificare eliminare cancellare rinominare spostare svuotare saltare salvare mandare ' +
+    'ricevere collegare recuperare preparare guadagnare vincere ottenere aumentare salire salgo comprare perdere perso scrivere segnare ' +
+    'avere dire dico dare finire finisco finito uscire esco venire vengo viene impostare configurare gestire prendere preso rifare ' +
+    'rifaccio trovare vedere mettere usare leggere rendere diventare fermare arrivare tenere tengo fatto').split(' ').flatMap(roots)
+    .concat(('usa uso do passo passare modalita due tre nuovo nuova nuovi nuove stessa stesso altra altro far farmi stavo senza ' +
+      'telefono iphone android').split(' ')));
+  // Queste stanno anche nella guida, ma da sole non dicono che si parla dell'app: «dove trovo lavoro?», «che faccio domani?»
+  const TIME = new Set(('oggi stasera sera domani ieri prima dopo ora ore minuti mattina mattino pomeriggio notte giorno giorni giornata mese ' +
+    'anno lunedi martedi mercoledi giovedi venerdi sabato domenica').split(' '));
+  const EVERYDAY = new Set(('casa lavoro telefono computer schermo finestra icona poco libero grande lunga vecchia indietro spazi numero testo ' +
+    'parola messaggio domanda aiuto sito pagina video articolo mail viaggio vacanza regalo gioco cibo frigo sveglia ascoltare leggere finire ' +
+    'decidere cominciare comprare impegno evento progetto pezzi file').split(' ').flatMap(roots));
+  const OF_APP = new Set('attivita aura app promemoria lista liste'.split(' '));
+  /**
+   * Come find(), ma solo le voci che rispondono di sicuro: per «Cerca» e per le domande (js/ask.js), dove quasi sempre si
+   * parla d'altro. Una voce deve avere tutto quello che si è detto, tranne i verbi generali; e almeno una parola che la
+   * chiama per nome, tra quelle che non si usano tutti i giorni. Se si parla dell'app («un'attività», «la lista») valgono
+   * anche quelle, e il giorno detto può mancare.
+   */
+  function match(query, topics) {
+    const all = wordsIn(query);
+    const ofApp = all.some(word => OF_APP.has(word));
+    const said = all.filter(word => !SMALL.has(word)).map(word => {
+      const own = prepare(word);
+      const time = TIME.has(word);
+      const general = GENERAL.has(word) || own.roots.some(root => GENERAL.has(root));
+      const everyday = time || (!ofApp && own.roots.some(root => EVERYDAY.has(root)));
+      return Object.assign(own, { time, general, everyday, optional: general || (ofApp && time) });
+    });
+    if (!said.length) return [];
+    const need = said.filter(own => !own.optional);
+    const isSure = (entry, worth) => {
+      const names = said.filter(own => worth(own) >= WORTH.words);
+      const lasting = names.filter(own => !own.time).length;
+      if (!need.length) return lasting > 1 || (ofApp && lasting > 0);
+      return need.every(own => worth(own) >= WORTH.text) && (
+        said.some(own => own.general && inTitle(own, entry)) // il verbo del titolo: «usarla dal computer»
+        || need.some(own => names.includes(own) && !own.everyday)
+        || (lasting > 0 && said.length > 1 && names.length === said.length));
+    };
+    const hits = topics.flatMap(topic => topic.entries.map(entry => {
+      const worths = new Map(said.map(own => [own, worthOf(own, entry)]));
+      const worth = own => worths.get(own);
+      const total = sum(said.map(own => (own.optional ? worth(own) / 2 : worth(own))));
+      return { topic, entry, sure: isSure(entry, worth), worth: total };
+    })).filter(({ sure }) => sure).sort((a, b) => b.worth - a.worth);
+    return plain(hits.filter(({ worth }) => worth > hits[0].worth / 2)); // chi vale la metà parla d'altro: «dati» non è «data»
   }
 
   /** Quante voci si sono trovate, detto dal lettore dello schermo. */
@@ -434,5 +513,5 @@
     return count === 1 ? '1 voce' : count + ' voci';
   }
 
-  Aura.guide = { TOPICS, topicsFor, find, countText };
+  Aura.guide = { TOPICS, topicsFor, find, match, countText };
 })(window.Aura = window.Aura || {});

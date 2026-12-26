@@ -2,8 +2,8 @@
  * Test del foglio «Aura» nella pagina (js/ui-assistant.js): le frasi che aprono «Organizza la giornata» (P-008, passo
  * 8.2; specifica in docs/organizza-giornata.md, «Dirlo ad Aura»), i passi proposti, nel foglio «Aura» e per il
  * pulsante «Dividi in passi» (P-009, passo 9.4; docs/passi.md), gli avvisi di un'attività che c'è già (P-011, passo
- * 11.3; docs/assistente.md), le liste (P-013, passo 13.3; docs/liste.md) e le cose da spuntare dette a parole (P-016,
- * passo 16.3; docs/a-parole.md). Con un foglio finto che ha gli stessi id di quello vero, fuori dallo schermo, con il
+ * 11.3; docs/assistente.md), le liste (P-013, passo 13.3; docs/liste.md), le cose da spuntare dette a parole (P-016,
+ * passo 16.3; docs/a-parole.md) e le domande sull'app (P-017, passo 17.2; docs/guida.md). Con un foglio finto che ha gli stessi id di quello vero, fuori dallo schermo, con il
  * server, il microfono e il resto dell'app finti: ogni richiesta al server passa da Aura.remote.api.chat, che qui conta le
  * chiamate. Alla fine di ogni test tutto torna com'era, anche la memoria dell'assistente nel localStorage.
  */
@@ -54,7 +54,8 @@
    * volte il foglio ha rifatto il microfono; `app.heard(text)` è un testo capito dalla voce. `app.tasks` e `app.items` sono
    * i dati (`app.commits` i salvataggi), `app.lists` le liste e `app.shown` quelle mostrate in Focus; con
    * `app.answer(payload)` il server risponde, altrimenti non risponde. `app.toasts` sono gli avvisi in basso,
-   * `app.reminders` i promemoria, accesi, `app.spoken` le risposte date alla voce.
+   * `app.reminders` i promemoria, accesi, `app.spoken` le risposte date alla voce. `app.guide` è quello che si apre con la
+   * guida, `app.places` le voci che «Mostrami» sa mostrare.
    */
   function assistantTest(name, body) {
     test('Foglio «Aura» (pagina): ' + name, async () => {
@@ -64,7 +65,7 @@
         store: localStorage.getItem(Aura.storage.ASSISTANT_KEY)
       };
       localStorage.removeItem(Aura.storage.ASSISTANT_KEY); // niente memoria breve dei test di prima
-      const app = { organized: [], closed: [], chats: [], payloads: [], answer: null, heard: null, opened: [], syncs: 0, tasks: [], items: [], lists: [], list: null, shown: [], commits: 0, toasts: [], spoken: [], reminders: { enabled: true, lead: 10 } };
+      const app = { organized: [], closed: [], chats: [], payloads: [], answer: null, heard: null, opened: [], syncs: 0, tasks: [], items: [], lists: [], list: null, shown: [], commits: 0, toasts: [], spoken: [], guide: [], places: ['rimandare'], reminders: { enabled: true, lead: 10 } };
       Aura.remote.availability = () => 'ok';
       Aura.remote.api.chat = async (code, payload) => {
         // La proposta all'apertura parte da sola 300 ms dopo init(): in un test più lungo non si conta tra le richieste
@@ -132,7 +133,14 @@
           ensureDevice: async () => {},
           withDevice: fn => fn('codice-finto'),
           disconnect() {},
-          openOrganize: date => app.organized.push(date)
+          openOrganize: date => app.organized.push(date),
+          tryExample: say => app.guide.push('prova ' + say),
+          guide: () => ({
+            read: text => Aura.ask.read(text, Aura.guide.topicsFor({ server: true })),
+            canShow: entry => app.places.includes(entry.id),
+            show: (entry, from) => app.places.includes(entry.id) && Boolean(app.guide.push('mostra ' + entry.id + ' da ' + from.id)),
+            open: options => app.guide.push(options)
+          })
         });
         await body({ ui, app, prefs, el: id => document.getElementById(id) });
       } finally {
@@ -749,5 +757,100 @@
     // Se la frase non si capisce, non lo dice qui: lo dirà l'avviso di app.js
     app.answer = null;
     assertEqual((await ui.handleSiri([siri('s3', 'chiamare Rossi')], things())).told, false);
+  });
+
+  /* ---------- Le domande sull'app (P-017, passo 17.2) ---------- */
+
+  const HOW = 'come faccio a rimandare un\'attività?';
+  const memory = () => (Aura.storage.loadAssistant().memory || []);
+
+  assistantTest('«come faccio a rimandare un\'attività?»: risponde la guida, subito e senza il server', async ({ app, el }) => {
+    await send(el, HOW);
+    const entry = Aura.guide.TOPICS[1].entries.find(each => each.id === 'rimandare');
+    assertEqual([app.chats, el('assist-input').value, el('assist-say').textContent], [[], '', entry.text]);
+    assertEqual([texts(el), labels(asks(el)[0])], [['Rimandarla a domani'], ['Mostrami', 'Nella guida', 'Non è questo']]);
+    assertEqual(memory(), [], 'nella memoria breve, che va al server con il messaggio dopo, la domanda non c\'è');
+    press(asks(el)[0], 'Nella guida');
+    press(asks(el)[0], 'Mostrami');
+    assertEqual(app.guide, [{ query: HOW }, 'mostra rimandare da suggest-sheet']);
+    assertEqual(app.closed, [], 'il foglio lo chiude la guida, se c\'è qualcosa da mostrare');
+  });
+
+  assistantTest('se la cosa adesso non c\'è, la risposta dice quando compare; se sparisce intanto, lo dice il tocco', async ({ app, el }) => {
+    app.places = [];
+    await send(el, HOW);
+    assert(/Serve almeno un'attività in Focus\.$/.test(el('assist-say').textContent), el('assist-say').textContent);
+    assertEqual(labels(asks(el)[0]), ['Nella guida', 'Non è questo']);
+    app.places = ['rimandare'];
+    await send(el, HOW);
+    app.places = [];
+    press(asks(el)[0], 'Mostrami');
+    assertEqual([app.guide, asks(el)[0].querySelector('.ask__done').textContent], [[], 'Serve almeno un\'attività in Focus.']);
+  });
+
+  assistantTest('un esempio si prova da qui, e «che cosa sai fare?» apre la guida dall\'inizio', async ({ app, el }) => {
+    await send(el, 'come aggiungo un\'attività?');
+    assertEqual(labels(asks(el)[0]), ['Prova', 'Nella guida', 'Non è questo']);
+    press(asks(el)[0], 'Prova');
+    assertEqual([app.closed, app.guide], [['suggest-sheet'], ['prova dentista domani alle 15, avvisami un\'ora prima']]);
+    await send(el, 'che cosa sai fare?');
+    assertEqual([texts(el), labels(asks(el)[0])], [['Che cosa so fare'], ['Apri la guida', 'Non è questo']]);
+    press(asks(el)[0], 'Apri la guida');
+    assertEqual([app.guide[1], app.chats], [{}, []]);
+  });
+
+  assistantTest('«Non è questo»: la frase va dove andava prima, e la guida non risponde un\'altra volta', async ({ app, el }) => {
+    app.answer = () => ({ say: 'Prova un poco alla volta.', context: null, actions: [], dropped: 0, left: 40 });
+    await send(el, HOW);
+    press(asks(el)[0], 'Non è questo');
+    await new Promise(resolve => setTimeout(resolve, 0));
+    assertEqual([app.chats, app.payloads[0].message], [['chat'], HOW]);
+    assertEqual(el('assist-say').textContent, 'Prova un poco alla volta.');
+    assertEqual(app.guide, []);
+  });
+
+  assistantTest('a voce la risposta si sente con il suo titolo, e il campo non si tocca', async ({ app, el }) => {
+    el('assist-input').value = 'bozza';
+    app.heard(HOW);
+    await new Promise(resolve => setTimeout(resolve, 0));
+    assertEqual([app.chats, el('assist-input').value], [[], 'bozza']);
+    assert(app.spoken[app.spoken.length - 1].startsWith('Rimandarla a domani. '), app.spoken.join(' | '));
+    app.answer = () => ({ say: 'Va bene.', context: null, actions: [], dropped: 0, left: 40 });
+    press(asks(el)[0], 'Non è questo');
+    await new Promise(resolve => setTimeout(resolve, 0));
+    assertEqual([app.chats.length, el('assist-input').value], [1, 'bozza']);
+  });
+
+  assistantTest('prima del consenso la guida risponde lo stesso; «Non è questo» lo chiede, e poi manda la frase', async ({ app, prefs, el }) => {
+    prefs.assistant.enabled = false;
+    el('assist-consent').hidden = false; // compare toccando il campo
+    await send(el, HOW);
+    assertEqual([app.chats, texts(el), el('assist-consent').hidden], [[], ['Rimandarla a domani'], true], 'la risposta non resta coperta');
+    press(asks(el)[0], 'Non è questo');
+    assertEqual([el('assist-consent').hidden, app.chats], [false, []], 'senza consenso non parte niente');
+    app.answer = () => ({ say: 'Va bene.', context: null, actions: [], dropped: 0, left: 40 });
+    el('assist-consent-on').click();
+    await new Promise(resolve => setTimeout(resolve, 0));
+    assertEqual(app.payloads.map(payload => payload.message), [HOW]);
+  });
+
+  assistantTest('prima del consenso una frase qualunque aspetta; se poi si chiede alla guida, non parte più da sola', async ({ app, prefs, el }) => {
+    prefs.assistant.enabled = false;
+    await send(el, 'dentista domani alle 15');
+    assert(!el('assist-consent').hidden);
+    await send(el, HOW);
+    el('assist-consent-on').click();
+    await new Promise(resolve => setTimeout(resolve, 0));
+    assertEqual(app.chats, []);
+  });
+
+  assistantTest('una domanda non rompe il filo: «e anche le uova» dopo va ancora nella spesa', async ({ app, prefs, el }) => {
+    Object.assign(prefs.assistant, { autoAdd: true });
+    app.lists = [SPESA];
+    await send(el, 'latte nella spesa');
+    await send(el, 'come faccio la spesa?');
+    assertEqual(texts(el), ['Fare la spesa']);
+    await send(el, 'e anche le uova');
+    assertEqual([app.items.map(item => item.title), app.chats], [['Latte', 'Uova'], []]);
   });
 })();

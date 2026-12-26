@@ -15,11 +15,12 @@
  * Le liste (P-013, passo 13.3): le capiscono le regole. Il loro nome si toglie dalla frase prima di mandarla al server.
  * Le cose da spuntare (P-016, passo 16.3): le capiscono le regole di js/spoken.js. La frase resta sul dispositivo, e nella
  * memoria breve, che va al server con il messaggio dopo, c'è solo quante sono.
+ * Le domande sull'app (P-017, passo 17.2), «come faccio a rimandare un'attività?»: risponde la guida (js/ask.js), senza server.
  */
 (function (Aura) {
   'use strict';
 
-  const { utils, lists: L, checklist: CK, spoken: SP, assistant: A, suggest: SG, storage, remote: R, reminders: RM, motion: M, nlp } = Aura;
+  const { utils, lists: L, checklist: CK, spoken: SP, ask: K, assistant: A, suggest: SG, storage, remote: R, reminders: RM, motion: M, nlp } = Aura;
 
   const byId = id => document.getElementById(id);
   const els = {};
@@ -44,7 +45,9 @@
     gone: 'Questa attività non c\'è più.',
     organizePast: 'Posso organizzare oggi o i giorni che vengono.',
     things: 'Cose da spuntare', // nella memoria breve, al posto della frase
-    unsaved: 'Non sono riuscita a salvare.'
+    unsaved: 'Non sono riuscita a salvare.',
+    guide: 'Che cosa so fare',
+    notGuide: 'Va bene, ci penso.'
   };
 
   /* ---------- Stato ---------- */
@@ -348,7 +351,7 @@
     pendingText = null;
     if (text) {
       els.input.value = text;
-      sendMessage(text);
+      sendMessage(text, { guide: false }); // se era una domanda sull'app, la guida ha già risposto
     } else {
       els.input.focus();
     }
@@ -385,6 +388,7 @@
     const text = els.input.value.replace(/\s+/g, ' ').trim();
     if (!text || busy) return;
     if (!isActive()) {
+      if (guideFromText(text, true, 'text')) return;
       pendingText = text;
       showConsent();
       return;
@@ -583,9 +587,76 @@
     return true;
   }
 
-  /** `origin`: 'text' (scritto nel campo) oppure 'voice' (capito da una registrazione: il campo non si tocca). */
-  async function sendMessage(text, { origin = 'text' } = {}) {
+  /* ---------- Le domande sull'app (P-017, passo 17.2) ---------- */
+
+  /**
+   * «Come faccio a rimandare un'attività?», «che cosa sai fare?»: risponde la guida (Aura.ask), subito e anche prima del
+   * consenso. Al server non va niente, nemmeno dopo: nella memoria breve la domanda non c'è. Vero se era una domanda così.
+   */
+  function guideFromText(text, typed, origin) {
+    const guide = ctx.guide();
+    const asked = guide.read(text);
+    if (!asked) return false;
+    if (typed) {
+      els.input.value = '';
+      setHeard('');
+    }
+    pendingText = null;
+    els.consent.hidden = true; // compare toccando il campo, e coprirebbe la risposta
+    const entry = asked.all ? null : asked.hits[0].entry;
+    const { say, spoken } = K.answer(asked, Boolean(entry) && guide.canShow(entry));
+    els.asks.replaceChildren(guideRow(entry, text, origin));
+    setSay(say);
+    if (voiceCtl) voiceCtl.reply(spoken, { spoken: origin === 'voice' });
+    syncSheet(); // il campo vuoto: torna il microfono
+    return true;
+  }
+
+  /** Sotto la risposta: «Prova» o «Mostrami», la guida con la stessa domanda e, se si parlava d'altro, «Non è questo». */
+  function guideRow(entry, text, origin) {
+    const guide = ctx.guide();
+    const li = row(entry ? entry.title : TEXTS.guide, finish => {
+      const buttons = [];
+      if (entry && entry.say) {
+        buttons.push(button('Prova', 'btn--soft', () => {
+          ctx.closeSheet(els.sheet);
+          ctx.tryExample(entry.say);
+        }));
+      }
+      if (entry && guide.canShow(entry)) {
+        buttons.push(button('Mostrami', 'btn--soft', () => {
+          if (!guide.show(entry, els.sheet)) finish({ message: entry.when }); // cambiata intanto
+        }));
+      }
+      buttons.push(button(entry ? 'Nella guida' : 'Apri la guida', entry ? 'btn--ghost' : 'btn--soft', () => {
+        if (voiceCtl) voiceCtl.pause(); // niente voce sotto il foglio
+        guide.open(entry ? { query: text } : {});
+      }));
+      buttons.push(button('Non è questo', 'btn--ghost', () => {
+        if (busy) return;
+        finish({ message: TEXTS.notGuide });
+        setSay('');
+        if (!isActive()) {
+          pendingText = text;
+          showConsent();
+          return;
+        }
+        if (origin !== 'voice') els.input.value = text;
+        sendMessage(text, { origin, guide: false });
+      }));
+      return buttons;
+    });
+    li.classList.add('ask--guide');
+    return li;
+  }
+
+  /**
+   * `origin`: 'text' (scritto nel campo) oppure 'voice' (capito da una registrazione: il campo non si tocca). `guide` falso:
+   * non è una domanda sull'app, o lo si è appena detto con «Non è questo».
+   */
+  async function sendMessage(text, { origin = 'text', guide = true } = {}) {
     const typed = origin !== 'voice';
+    if (guide && guideFromText(text, typed, origin)) return;
     if (thingsFromText(text, typed, origin) || listFromText(text, typed, origin)) return;
     lastThings = null;
     if (organizeFromText(text, typed) || alertFromText(text, typed, origin)) return;

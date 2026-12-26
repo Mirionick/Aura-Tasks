@@ -254,6 +254,7 @@
     assertEqual(S.countText(0, 2), '2 completate');
     assertEqual(S.countText(1, 0), '1 da fare');
     assertEqual(S.countText(0, 0), 'Nessun risultato');
+    assertEqual([S.countText(1, 0, 0, 2), S.countText(0, 0, 0, 1)], ['1 da fare, 2 nella guida', '1 nella guida'], 'con le voci della guida (P-017)');
     assertEqual(S.timesText(12, 'Palestra'), { text: '12 volte', label: '12 volte, mostra le altre 11 di «Palestra»' });
     assertEqual(S.timesText(2, 'Palestra').label, '2 volte, mostra l\'altra di «Palestra»');
     assertEqual(S.noneText('  denx ', ['denx']), { title: 'Nessuna attività con «denx»', hint: 'Prova con meno lettere, o con un\'altra parola.' });

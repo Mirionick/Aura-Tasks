@@ -1,13 +1,13 @@
 /*
  * Test di «Cerca» nella pagina (js/ui-search.js, P-010 passo 10.2; specifica in docs/cerca.md): il campo, i risultati a
- * ogni lettera, «Mostra altre», la tastiera, il tocco su un risultato e quello che sente il lettore dello schermo. Con un
- * foglio finto che ha gli stessi id di quello vero.
+ * ogni lettera, «Mostra altre», la tastiera, il tocco su un risultato, le voci della guida (P-017, passo 17.2) e quello che
+ * sente il lettore dello schermo. Con un foglio finto che ha gli stessi id di quello vero.
  */
 (function () {
   'use strict';
 
   const { test, assert, assertEqual } = window.AuraTest;
-  const { searchUI: UI, search: S } = window.Aura;
+  const { searchUI: UI, search: S, ask: K, guide: G } = window.Aura;
 
   /** Un elemento con id, classe, testo, attributi e figli. */
   function node(tag, { id = null, cls = null, text = null, attrs = {} } = {}, children = []) {
@@ -48,10 +48,12 @@
     const body = node('div', { id: 'search-body' }, [
       node('p', { id: 'search-status' }),
       node('p', { id: 'search-intro', text: 'Dove cerca' }),
+      node('p', { id: 'search-tip', text: 'Si può anche chiedere' }),
       node('div', { id: 'search-none', attrs: { hidden: '' } }, [node('p'), node('p')]),
       group('open'),
       group('things'),
-      group('done')
+      group('done'),
+      node('section', { id: 'search-guide', attrs: { hidden: '' } }, [node('ul', { id: 'search-guide-list' })])
     ]);
     const sheet = node('dialog', { id: 'search-sheet', attrs: { style: 'position:fixed;top:20px;bottom:auto;height:300px;margin:0;padding:0;border:0' } }, [
       node('h2', { id: 'search-sheet-title', attrs: { tabindex: '-1' } }),
@@ -66,6 +68,10 @@
       getItems: () => page.items || [],
       showTask: id => page.calls.push('showTask ' + id),
       focusCard: id => page.calls.push('focusCard ' + id),
+      guide: () => ({
+        sure: text => K.sure(text, G.topicsFor({})),
+        open: ({ entry }) => page.calls.push('guida ' + entry)
+      }),
       hasScreenKeyboard: () => phone,
       openSheet: dialog => { if (!dialog.open) dialog.show(); },
       closeSheet: dialog => dialog.close(),
@@ -109,13 +115,13 @@
 
   const wait = ms => new Promise(resolve => setTimeout(resolve, ms));
 
-  searchTest('la lente apre il foglio con il fuoco nel campo, e prima di scrivere una riga dice dove cerca', page => {
+  searchTest('la lente apre il foglio con il fuoco nel campo; prima di scrivere una riga dice dove cerca, e una che si può chiedere', page => {
     assertEqual(page.calls, ['setupSheet true']);
     page.lens.click();
     assert(page.sheet.open, 'aperto');
     assert(document.activeElement === page.input, 'pronto per scrivere');
     assertEqual(page.calls[1], 'autofocus search-sheet-title', 'il lettore dello schermo parte dal titolo del foglio');
-    assert(!page.el('intro').hidden && page.el('none').hidden && page.el('clear').hidden);
+    assert(!page.el('intro').hidden && !page.el('tip').hidden && page.el('none').hidden && page.el('clear').hidden);
     assertEqual(page.ids(), ['-', '-']);
     assertEqual(page.input.maxLength, S.LIMITS.query);
   });
@@ -167,7 +173,7 @@
     page.type('den');
     assertEqual(page.ids(), ['dentista spesa', 'studente']);
     assertEqual([page.el('open-count').textContent, page.el('done-count').textContent], ['2', '1']);
-    assert(page.el('intro').hidden && !page.el('clear').hidden);
+    assert(page.el('intro').hidden && page.el('tip').hidden && !page.el('clear').hidden);
     const [first, second, third] = page.hits();
     assertEqual(first.querySelector('.hit__title').textContent, 'Telefonare al dentista');
     assertEqual(Array.from(first.querySelectorAll('mark'), mark => mark.textContent), ['den']);
@@ -214,7 +220,7 @@
     page.el('clear').click();
     assertEqual(page.input.value, '');
     assert(document.activeElement === page.input);
-    assert(page.el('none').hidden && !page.el('intro').hidden && page.el('clear').hidden);
+    assert(page.el('none').hidden && !page.el('intro').hidden && !page.el('tip').hidden && page.el('clear').hidden);
   });
 
   searchTest('20 risultati per gruppo, poi «Mostra altre»: altri 20, con il fuoco sul primo di loro', page => {
@@ -395,6 +401,79 @@
     page.tasks = [];
     page.ui.sync();
     assertEqual(page.ids(), ['dentista', 'studente']);
+  });
+
+  /* ---------- Le voci della guida (P-017, passo 17.2) ---------- */
+
+  const answers = page => (page.el('guide').hidden ? [] : Array.from(page.el('guide').querySelectorAll('.hit'), hit => hit.dataset.entry));
+
+  searchTest('il nome di una funzione trova la sua voce, sotto le attività, e un tocco apre la guida lì', page => {
+    page.ui.open();
+    assertEqual(answers(page), []);
+    page.type('tema');
+    assertEqual([page.ids(), answers(page)[0]], [['tesi', '-'], 'tema'], 'prima quello che si è scritto, poi la guida');
+    const hit = page.el('guide').querySelector('.hit');
+    assertEqual(hit.textContent, 'Chiaro o scuro Aura segue il dispositivo, oppure scegli tu.', 'uno spazio stacca le parole per chi le ascolta');
+    assertEqual(hit.getAttribute('aria-haspopup'), 'dialog');
+    assert(page.el('none').hidden);
+    hit.click();
+    assertEqual(page.calls[page.calls.length - 1], 'guida tema');
+    assert(page.sheet.open, 'la guida si apre sopra: chiudendola si torna ai risultati');
+    page.type('dent');
+    assertEqual(answers(page), [], 'una parola di tutti i giorni non c\'entra');
+  }, { tasks: [task('tesi', { title: 'Scegliere il tema della tesi' })] });
+
+  searchTest('se nessuna attività ha quella parola lo dice, e la guida risponde lì sotto', page => {
+    page.ui.open();
+    page.type('backup');
+    const [title, hint] = page.el('none').children;
+    assertEqual([page.el('none').hidden, title.textContent, hint.hidden], [false, 'Nessuna attività con «backup»', true]);
+    assertEqual(answers(page)[0], 'backup');
+    page.type('xyzzy');
+    assertEqual([page.el('none').hidden, hint.hidden, answers(page)], [false, false, []], 'senza la guida, il consiglio di sempre');
+  });
+
+  searchTest('a una domanda risponde la guida, senza dire che non ci sono attività; e non più di tre voci', page => {
+    page.ui.open();
+    page.type('come rimando un\'attività?');
+    assertEqual([page.el('none').hidden, answers(page)[0]], [true, 'rimandare']);
+    ['come cambio il tema?', 'come mando la lista?', 'colori', 'lista'].forEach(text => {
+      page.type(text);
+      assert(answers(page).length >= 1 && answers(page).length <= 3, text + ': ' + answers(page));
+    });
+    page.type('come arrivo in stazione?');
+    assertEqual([page.el('none').hidden, answers(page)], [false, []], 'quella non è sull\'app');
+  });
+
+  searchTest('a «che cosa sai fare?» una riga apre la guida dall\'inizio', page => {
+    page.ui.open();
+    page.type('che cosa sai fare?');
+    assertEqual(answers(page), ['']);
+    const hit = page.el('guide').querySelector('.hit');
+    assertEqual(hit.querySelector('.hit__title').textContent, S.TEXTS.guide.title);
+    hit.click();
+    assertEqual(page.calls[page.calls.length - 1], 'guida ');
+  });
+
+  searchTest('con le frecce e con Invio si arriva anche alle voci della guida', page => {
+    page.ui.open();
+    page.type('backup');
+    page.input.focus();
+    page.key(page.input, 'ArrowDown');
+    const [hit] = page.hits();
+    assert(document.activeElement === hit && hit.dataset.entry === 'backup');
+    page.key(hit, 'ArrowUp');
+    assert(document.activeElement === page.input);
+    page.enter();
+    assert(document.activeElement === hit, 'Invio va al primo risultato, qui la guida');
+  });
+
+  searchTest('il lettore dello schermo sente anche quante voci della guida ci sono', async page => {
+    page.ui.open();
+    page.type('backup');
+    await wait(760);
+    assertEqual(page.el('status').textContent, S.countText(0, 0, 0, answers(page).length));
+    assert(/nella guida$/.test(page.el('status').textContent));
   });
 
   searchTest('il lettore dello schermo sente quanti risultati ci sono quando si smette di scrivere', async page => {
