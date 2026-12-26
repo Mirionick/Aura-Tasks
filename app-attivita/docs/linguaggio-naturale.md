@@ -4,10 +4,10 @@
 
 **Interfaccia**
 - In cima al foglio "Nuova attività" c'è il campo **"Scrivi in una frase"**. Mentre scrivi, i campi sotto si compilano e restano modificabili. Una riga dice cosa è stato capito: "Capito: Domani · alle 10:00 · 30 min".
-- Nel campo vuoto c'è un esempio, un altro a ogni apertura del foglio e ogni giorno («Es. tra un'ora lavatrice», «Es. venerdì sera cinema»): fa vedere che cosa si può dire (`Aura.phrase.example()`; P-011, passo 11.1). Chi ha una delle liste pronte ne trova anche uno con la sua: «latte nella lista Spesa» (P-013, passo 13.3).
+- Nel campo vuoto c'è un esempio, un altro a ogni apertura del foglio e ogni giorno («Es. tra un'ora lavatrice», «Es. venerdì sera cinema»): fa vedere che cosa si può dire (`Aura.phrase.example()`; P-011, passo 11.1). Chi ha una delle liste pronte ne trova anche uno con la sua: «latte nella lista Spesa» (P-013, passo 13.3), o «latte e pane nella spesa» se la sua «Spesa» è da spuntare.
 - La frase sovrascrive solo i campi di cui parla. Se modifichi un campo a mano, quella diventa la nuova base.
 - **Il giorno già scelto resta**, se la frase non ne dice un altro (P-011, passo 11.2): in Agenda, sul 24, «Nuova attività» propone il 24, e «cena alle 20» è il 24 alle 20:00. Così «ogni due settimane», «ogni mese» e «ogni anno» partono da quel giorno. Vale per un giorno dopo oggi; con oggi, o senza un giorno, un'ora già passata è di domani.
-- **La lista detta** («nella lista Casa»; P-013, passo 13.3) si sceglie da sola nella riga «Lista», anche se in Focus ne è scelta un'altra; togliendo le parole torna quella di prima, e una scelta a mano dopo la frase resta. La riga lo dice: "Capito: Domani · lista «Casa»".
+- **La lista detta** («nella lista Casa»; P-013, passo 13.3) si sceglie da sola nella riga «Lista», anche se in Focus ne è scelta un'altra; togliendo le parole torna quella di prima, e una scelta a mano dopo la frase resta. La riga lo dice: "Capito: Domani · lista «Casa»". Con una lista da spuntare si dice anche più in breve, «latte e pane nella spesa», «comprare il latte», e la riga dice i nomi: "Capito: 2 cose nella lista «Spesa»: Latte e Pane" (P-016, passo 16.3; [a-parole.md](a-parole.md)).
 - **I link e le frasi lunghe vanno nella nota** (P-010, passo 10.4; vedi [condividi.md](condividi.md)): un indirizzo web esce dal titolo, e un titolo oltre i 120 caratteri si accorcia mentre la frase intera va nella nota. La riga lo dice: "Capito: Domani · link nella nota".
 - **Più frasi insieme** (P-014, passo 14.4): «Più di una», accanto al campo, apre un foglio con un'attività per riga; incollando qui un elenco si apre da solo ([piu-attivita.md](piu-attivita.md)).
 - **Campo "Ora"**: selettore nativo, più il chip "Nessuna". È spento finché non c'è un giorno, e togliere il giorno svuota l'ora.
@@ -101,7 +101,7 @@ Le frasi come si dicono sono dei passi 11.1, 11.2 e 11.3 di [P-011](../../docs/p
 - **Solo i nomi delle liste che ci sono**, senza badare a maiuscole, accenti e segni; un'emoji in fondo al nome si può lasciare fuori. Se vanno bene due nomi vale il più lungo: "nella lista casa al mare" è «Casa al mare», non «Casa».
 - **Se ne dice due**, vale la prima e l'altra resta nel titolo.
 - Con una lista se ne va anche l'inizio che si dice a un assistente: "aggiungi il latte alla lista della spesa" → "Latte". "Metti in ordine il garage nella lista casa" resta «Metti in ordine il garage».
-- **Quando la lista è la cosa da fare** le parole restano: "fare la lista della spesa", "stampa lista lavoro". "Lista della spesa", e basta, è un'attività con quel titolo, nella lista «Spesa».
+- **Quando la lista è la cosa da fare** le parole restano: "fare la lista della spesa", "stampa lista lavoro". Un infinito davanti a «lista» lo dice; una parola che gli somiglia no: "birre lista spesa", "crema solare lista spesa" (`isVerb()`). "Lista della spesa", e basta, è un'attività con quel titolo, nella lista «Spesa».
 
 **Energia**: "energia bassa/media/alta"; "facile", "leggera" e "veloce" → bassa; "impegnativa", "difficile", "pesante" e "concentrazione" → alta.
 

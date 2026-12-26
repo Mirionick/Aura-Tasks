@@ -20,7 +20,7 @@
 (function (Aura) {
   'use strict';
 
-  const { utils, repeat: RP, steps: ST, note: NT, lists: LS, tasks: T, nlp, phrase: PH, recall: RC, many: MN, draft: DR, points: P, focus: F, motivation: Mo, rewards: RW, shop: SH, challenges: C, agenda: A, later: Later, send: SD, checklist: CK, storage, sync: S, theme,
+  const { utils, repeat: RP, steps: ST, note: NT, lists: LS, tasks: T, nlp, phrase: PH, recall: RC, many: MN, draft: DR, points: P, focus: F, motivation: Mo, rewards: RW, shop: SH, challenges: C, agenda: A, later: Later, send: SD, checklist: CK, spoken: SP, storage, sync: S, theme,
     reminders: RM, morning: MO, remote: R, motion: M, settings: Settings, focusUI: FocusUI, assistantUI: AssistantUI, avatarUI: AvatarUI, settingsUI: SettingsUI,
     agendaUI: AgendaUI, motivationUI: MotivationUI, habitsUI: HabitsUI, weeksUI: WeeksUI, historyUI: HistoryUI, listsUI: ListsUI, listFilterUI: ListFilterUI, checklistUI: ChecklistUI, rewardsUI: RewardsUI, challengesUI: ChallengesUI, shopUI: ShopUI,
     musicUI: MusicUI, swipeUI: SwipeUI, soundUI: SoundUI, claudeUI: ClaudeUI, accountUI: AccountUI, syncUI: SyncUI,
@@ -125,6 +125,7 @@
     whenHint: byId('when-hint'),
     folds: byId('sheet-folds'),
     tickHint: byId('tick-hint'),
+    tickNames: byId('tick-names'),
     listFold: byId('list-fold'),
     alertsFold: byId('alerts-fold'),
     repeatFold: byId('repeat-fold'),
@@ -175,6 +176,7 @@
     siriTitle: byId('siri-title'),
     siriStatus: byId('siri-status'),
     siriText: byId('siri-text'),
+    siriThings: byId('siri-things'),
     siriAssistantNote: byId('siri-assistant-note'),
     siriSetup: byId('siri-setup'),
     siriDetails: byId('siri-details'),
@@ -1346,12 +1348,23 @@
     if (els.toastText.textContent === text) {
       // Stesso testo di prima: svuota e riscrivi, così il lettore di schermo lo annuncia di nuovo.
       els.toastText.textContent = '';
-      announceTimer = setTimeout(() => { els.toastText.textContent = text; }, 60);
+      announceTimer = setTimeout(() => {
+        els.toastText.textContent = text;
+        fitToast();
+      }, 60);
     } else {
       els.toastText.textContent = text;
     }
     els.toast.classList.add('is-visible');
+    fitToast();
     toastTimer = setTimeout(hideToast, duration);
+  }
+
+  /** Un avviso lungo, con il testo molto grande, uscirebbe in alto dallo schermo: allora il pulsante va sotto il testo. */
+  function fitToast() {
+    els.toast.classList.remove('is-tall');
+    const room = window.innerHeight - parseFloat(getComputedStyle(els.toast).bottom) - 8;
+    els.toast.classList.toggle('is-tall', els.toast.offsetHeight > room);
   }
 
   function hideToast() {
@@ -1360,7 +1373,10 @@
     toastHandler = null;
     toastKind = null;
     els.toast.classList.remove('is-visible');
-    toastTimer = setTimeout(() => { els.toastText.textContent = ''; }, M.ms('move'));
+    toastTimer = setTimeout(() => {
+      els.toastText.textContent = '';
+      tellThings(); // quello che aspettava il suo turno (P-016, passo 16.3)
+    }, M.ms('move'));
   }
 
   /* ---------- Fogli (dialog) ---------- */
@@ -2045,10 +2061,11 @@
     const listsBefore = state.lists;
     const { fresh } = listsCtl.picker.current();
     const lists = fresh && added.some(task => LS.idOf(task) === fresh.id) ? listsHere() : listsBefore;
-    // Quelle che in una lista da spuntare sono solo una cosa entrano lì, senza doppioni (P-016, passo 16.1)
+    // Quelle che in una lista da spuntare sono solo una cosa entrano lì, senza doppioni (P-016, passo 16.1). Nella spesa e in
+    // una valigia «latte, pane e uova» su una riga sono tre (passo 16.3); in un'altra lista una riga resta una cosa sola
     const things = added.filter(task => CK.willTick(task, lists));
     const itemsBefore = state.items;
-    const placed = CK.addTasks(state, things, Date.now());
+    const placed = CK.addTasks(state, things.flatMap(task => (CK.looksTick(LS.ofTask(lists, task).name) ? thingsOf(task, lists) : [task])), Date.now());
     const born = added.filter(task => !things.includes(task));
     born.forEach(task => highlighted.add(task.id));
     const saved = commitState({ tasks: state.tasks.concat(born), items: placed.items, lists }, { delay: M.ms('exit') });
@@ -2083,14 +2100,22 @@
   const isTicking = id => activeTab === 'focus' && id === prefs.onlyList && LS.isTick(shownList());
 
   /**
+   * Un'attività che in una lista da spuntare è solo un nome, con il nome che ha lì: «comprare il latte» → «Latte» (passo 16.3,
+   * Aura.spoken.names). «latte, pane e uova» sono tre; con una nota è una sola, perché la nota è di quella.
+   */
+  function thingsOf(task, lists) {
+    const names = SP.names(task.title, LS.ofTask(lists, task));
+    return (names.length === 1 || (names.length && !NT.of(task)) ? names : [task.title]).map(title => ({ ...task, title }));
+  }
+
+  /**
    * Da «Nuova attività», con una lista da spuntare e niente che ne faccia un'attività: entra tra le sue cose, come scritta
-   * nel campo della lista. «latte, pane, uova» sono tre cose; con una nota è una sola, perché la nota è di quella.
+   * nel campo della lista.
    */
   function addThing(task) {
     const list = LS.ofTask(listsHere(), task);
-    const titles = NT.of(task) ? [] : CK.split(task.title);
     const isFirst = !state.tasks.length && !state.items.length;
-    const placed = CK.addTasks(state, (titles.length ? titles : [task.title]).map(title => ({ ...task, title })), Date.now());
+    const placed = CK.addTasks(state, thingsOf(task, listsHere()), Date.now());
     const saved = commitState({ items: placed.items, lists: listsHere() }, { delay: M.ms('exit') });
     closeSaved([task.title]);
     if (!saved) return;
@@ -2102,15 +2127,16 @@
   }
 
   /**
-   * In fondo al foglio, con una lista da spuntare scelta: senza un giorno è una cosa da spuntare. Si guarda a ogni modifica
-   * del foglio. Un'attività già completata resta com'è.
+   * In fondo al foglio, con una lista da spuntare scelta: senza un giorno è una cosa da spuntare, o più di una, con i loro
+   * nomi. Si guarda a ogni modifica del foglio. Un'attività già completata resta com'è.
    */
   function syncTickHint() {
     const list = LS.find(listsHere(), listsCtl.picker.current().chosen);
     const saved = editingId ? state.tasks.find(task => task.id === editingId) : null;
     const thing = LS.isTick(list) && !(saved && saved.done) && !els.dateInput.value && !repeatRule && !stepsEditor.filled();
-    const text = thing ? 'Senza un giorno ' + (editingId ? 'diventa una cosa' : 'va tra le cose') + ' da spuntare di «' + list.name + '».' : '';
-    if (els.tickHint.textContent !== text) els.tickHint.textContent = text;
+    const { text, names } = thing ? SP.hintText(els.title.value, list, { editing: Boolean(editingId), note: Boolean(noteField.text().trim()) }) : { text: '', names: '' };
+    if (els.tickHint.textContent !== text) els.tickHint.textContent = text; // si sente quando cambia; i nomi, che cambiano a ogni lettera, no
+    els.tickNames.textContent = names;
   }
 
   /** Sul telefono, in Focus con una lista da spuntare, si scrive nel suo campo e non in un foglio. */
@@ -3039,6 +3065,8 @@
       if (document.activeElement !== els.morningTime) els.morningTime.value = morning;
       els.morningHint.textContent = MO.hint(state.tasks, { now: Date.now(), time: morning, enabled });
     }
+    els.siriThings.textContent = SP.siriText(state.lists); // con una spesa o una valigia da spuntare (P-016, passo 16.3)
+    els.siriThings.hidden = !els.siriThings.textContent;
     // Il numero sull'icona si dice solo dove c'è (passo 4 di P-002)
     els.reminderBadgeNote.hidden = typeof navigator.setAppBadge !== 'function';
     // Avvisi rimasti fuori per i limiti del server: non si tolgono mai in silenzio
@@ -3386,6 +3414,9 @@
   // Frasi che l'assistente non ha gestito (IA che non risponde, quota finita, non capita): vanno nel foglio di sempre,
   // e quando il foglio si chiude escono dalla coda come prima. Non si riprovano con l'IA.
   const inboxForSheet = new Set();
+  // Quello che le frasi hanno già fatto nelle liste da spuntare e che manca da dire: { did, from, undo }; null se niente
+  let inboxThings = null;
+  let inboxAsk = null; // «svuota la spesa»: { order, from }, che aspetta un sì; null se non c'è
 
   /** Ritira le frasi dal server, le salva nella coda e solo dopo le conferma al server: così nessuna si perde. */
   async function checkInbox({ force = false } = {}) {
@@ -3406,12 +3437,78 @@
   }
 
   /**
-   * Le frasi in coda, se non c'è già un foglio aperto. Con l'assistente acceso (e internet) passano prima da lui;
-   * quelle che non gestisce, e tutte con l'assistente spento, si aprono una alla volta nel foglio "Nuova attività".
+   * Le frasi in coda sulle cose da spuntare («latte, pane e uova nella spesa», «ho preso il latte»; P-016, passo 16.3). Le
+   * capiscono le regole (Aura.spoken), anche senza internet e con l'assistente spento, e si fanno subito, tutte insieme: lo
+   * dice un avviso, con «Annulla». Prima di svuotare una lista l'avviso chiede. A «che cosa manca nella spesa?» risponde
+   * l'assistente o, spento, la lista in Focus. Se Aura non può aggiungere da sola, un'aggiunta si apre nel foglio, come
+   * un'attività.
+   */
+  function takeThings() {
+    const waiting = remote.inbox.filter(item => !inboxForSheet.has(item.id));
+    if (!waiting.length) return;
+    const now = Date.now();
+    const answers = !assistantCtl.takesSiri();
+    const adds = !assistantCtl.isActive() || prefs.assistant.autoAdd;
+    const { done, left, undo } = checklistCtl.follow(
+      waiting.map(item => ({ id: item.id, text: item.text, at: R.saidAt(item, now) })),
+      order => (order.kind === 'ask' ? answers : order.kind === 'add' ? adds : !SP.needsYes(order))
+    );
+    left.filter(({ order }) => order.kind === 'add').forEach(({ id }) => inboxForSheet.add(id));
+    const toAsk = left.filter(({ order }) => SP.needsYes(order));
+    toAsk.forEach(({ id, order }) => { inboxAsk = { order, from: [waiting.find(item => item.id === id).source] }; });
+    if (!done.length && !toAsk.length) return;
+    const ids = new Set(done.concat(toAsk).map(({ id }) => id));
+    const changes = done.filter(({ did }) => did);
+    if (changes.length) {
+      const before = inboxThings || { did: [], from: [], undo: [] };
+      inboxThings = {
+        did: before.did.concat(changes.map(({ did }) => did)),
+        from: before.from.concat(waiting.filter(({ id }) => changes.some(entry => entry.id === id)).map(({ source }) => source)),
+        undo: undo ? [undo].concat(before.undo) : before.undo // si torna indietro dall'ultima
+      };
+    }
+    markInboxDone(waiting.map(({ id }) => id).filter(id => ids.has(id)));
+    const asked = done.find(({ order }) => order.kind === 'ask');
+    if (asked) showFocus(asked.order.list);
+  }
+
+  /** L'avviso di quello che ha fatto takeThings(), e poi quello che chiede: dopo l'ultima frase in coda, e dopo l'avviso che c'è già. */
+  function tellThings() {
+    if (!(inboxThings || inboxAsk) || inboxShowing || remote.inbox.length || document.querySelector('dialog[open]') || els.toast.classList.contains('is-visible')) return;
+    const says = (from, text) => Aura.assistant.fromPrefix(Aura.assistant.inboxOrigin(from)) + text;
+    if (!inboxThings) {
+      const { order, from } = inboxAsk;
+      inboxAsk = null;
+      if (!LS.find(state.lists, order.list)) return;
+      const onAction = () => {
+        const { did, saved, undo } = checklistCtl.obey(order);
+        if (saved) showToast(utils.capitalize(SP.noticeText([did], state.lists)), undo ? { action: 'Annulla', duration: 7000, onAction: undo } : {});
+      };
+      showToast(says(from, SP.noticeAskText(order, state.lists)), { action: 'Svuota', duration: 10000, onAction });
+      return;
+    }
+    const { did, from, undo } = inboxThings;
+    inboxThings = null;
+    const text = says(from, SP.noticeText(did, state.lists));
+    const unsure = [].concat(...did.map(({ which }) => which))[0]; // «ho preso lo yogurt», e ce ne sono due: si sceglie nella lista
+    if (undo.length) showToast(text, { action: 'Annulla', duration: 7000, onAction: () => undo.forEach(back => back()) });
+    else if (unsure) showToast(text, { action: 'Mostra', duration: 7000, onAction: () => showTask(unsure.ids[0]) });
+    else showToast(text, { duration: 5000 });
+  }
+
+  /**
+   * Le frasi in coda, se non c'è già un foglio aperto. Quelle sulle cose da spuntare si fanno subito (takeThings). Le altre
+   * con l'assistente acceso (e internet) passano prima da lui; quelle che non gestisce, e tutte con l'assistente spento, si
+   * aprono una alla volta nel foglio "Nuova attività".
    */
   function showNextInboxItem() {
     if (inboxShowing || !remote.inbox.length || document.querySelector('dialog[open]')) return;
-    if (assistantCtl && assistantCtl.takesSiri()) {
+    takeThings();
+    if (!remote.inbox.length) {
+      tellThings();
+      return;
+    }
+    if (assistantCtl.takesSiri()) {
       // Una frase con «ogni …» si apre nel foglio, dove la ripetizione si capisce: l'assistente non sa ancora crearle
       // (P-005). E così un'attività nuova con «avvisami un'ora prima» (P-011, passo 11.3): se quell'attività c'è già, l'avviso
       // glielo dà lui. E una con un link, che va nella nota (P-010, passo 10.4): l'indirizzo non va all'IA.
@@ -3429,11 +3526,12 @@
       }
       if (items.length) {
         inboxShowing = ASSISTANT_BUSY;
-        assistantCtl.handleSiri(items).then(outcome => {
+        assistantCtl.handleSiri(items, inboxThings).then(outcome => {
           inboxShowing = null;
           outcome.fallback.forEach(id => inboxForSheet.add(id));
           markInboxDone(outcome.done);
-          setTimeout(showNextInboxItem, 250);
+          if (outcome.told) inboxThings = null; // l'ha già detto insieme al suo
+          setTimeout(remote.inbox.length ? showNextInboxItem : tellThings, 250);
         }, () => {
           inboxShowing = null;
           items.forEach(item => inboxForSheet.add(item.id)); // errore imprevisto: il foglio di sempre
@@ -3489,6 +3587,7 @@
     }
     if (!remote.inbox.length) {
       inboxShown = 0;
+      setTimeout(tellThings, 250);
       return;
     }
     // Sempre con un timer (anche con "Riduci movimento"): prima arriva l'evento "close" del foglio appena chiuso.
@@ -4247,6 +4346,7 @@
     proposalList,
     commit,
     commitState,
+    obey: order => checklistCtl.obey(order), // le cose da spuntare dette a parole (P-016, passo 16.3)
     completeTask,
     onDelete,
     openAddSheet,

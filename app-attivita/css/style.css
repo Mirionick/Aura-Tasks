@@ -1573,6 +1573,8 @@ button {
 .tick-offer__actions .btn { min-height: var(--tap); }
 .list-tick-effect:empty,
 .tick-hint:empty { margin: 0; }
+.tick-hint--names { margin-top: 2px; color: var(--text); font-weight: 600; } /* «Latte, Pane e Uova», sotto la sua riga */
+.tick-hint--names:empty { margin: 0; }
 
 .pill {
   display: inline-flex;
@@ -4325,7 +4327,7 @@ button.setting:not(:disabled):active { background: var(--hover); }
   -webkit-user-select: all;
   user-select: all;
 }
-.copy-row .btn { flex: none; min-width: 76px; }
+.copy-row .btn { flex: none; min-width: 76px; min-height: var(--tap); }
 
 .steps { margin-top: 14px; border-top: 1px solid var(--border); }
 .steps__summary {
@@ -4381,6 +4383,7 @@ button.setting:not(:disabled):active { background: var(--hover); }
 }
 
 .remote-footer { text-align: center; }
+.remote-footer .btn { min-height: var(--tap); }
 
 /* Foglio «Claude» (js/ui-claude.js): i passi con l'indirizzo, il codice in grande, i collegamenti e la conferma */
 .sheet--claude .btn--small { min-height: var(--tap); } /* «Copia», «Nuovo codice», «Scollega Claude»: 44 px da toccare */
@@ -5318,6 +5321,9 @@ button.setting:not(:disabled):active { background: var(--hover); }
 @media (hover: hover) {
   .toast__action:hover { background: var(--glass-hover); }
 }
+/* Un avviso lungo con il testo molto grande (fitToast in app.js): il testo prende tutta la riga, il pulsante va sotto */
+.toast.is-tall { flex-wrap: wrap; justify-content: flex-end; row-gap: 0; }
+.toast.is-tall .toast__text { flex-basis: 100%; }
 
 /* "+24" che sale dalla spunta e coriandoli dei traguardi: app.js li crea, li anima e li toglie */
 .points-float {

@@ -9,7 +9,7 @@
 (function (Aura) {
   'use strict';
 
-  const { lists: L, checklist: CK, motion: M } = Aura;
+  const { lists: L, checklist: CK, spoken: SP, motion: M } = Aura;
 
   const byId = id => document.getElementById(id);
   const finePointer = window.matchMedia('(pointer: fine)');
@@ -190,7 +190,7 @@
     els.rows.hidden = !lists.length;
     els.drag.hidden = !lists.length;
     els.say.hidden = !lists.length;
-    if (lists.length) els.say.textContent = 'In una frase, anche con Siri, basta dire «nella lista ' + lists[0].name + '».';
+    if (lists.length) els.say.textContent = SP.listsText(lists);
     els.empty.hidden = lists.length > 0;
     const full = !L.canAdd(lists);
     els.add.hidden = full;

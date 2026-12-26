@@ -7,7 +7,7 @@
 (function (Aura) {
   'use strict';
 
-  const { utils, note: NT, repeat: RP, tasks: T, lists: LS, nlp } = Aura;
+  const { utils, note: NT, repeat: RP, tasks: T, lists: LS, nlp, spoken: SP } = Aura;
 
   const TITLE_MAX = T.LIMITS.titleMax;
   const TEXT_MAX = 20000; // di un testo condiviso si guarda l'inizio: in una nota ci stanno mille caratteri
@@ -21,8 +21,9 @@
   // Gli esempi nel campo vuoto, corti quanto il primo: fanno vedere che cosa si può dire (P-011, passo 11.1)
   const EXAMPLES = ['domani alle 10 dentista', 'tra un\'ora lavatrice', 'venerdì sera cinema', 'ogni lunedì palestra',
     'alle 8 e mezza treno', 'dalle 15 alle 16 corso'];
-  // … e, per chi ha una lista pronta, uno con la sua (P-013, passo 13.3)
+  // … e, per chi ha una lista pronta, uno con la sua (P-013, passo 13.3); la «Spesa» da spuntare si dice più in breve (P-016)
   const LIST_EXAMPLES = [['Spesa', 'latte'], ['Lavoro', 'email'], ['Studio', 'ripasso'], ['Casa', 'bolletta']];
+  const TICK_EXAMPLE = 'latte e pane nella spesa';
 
   const MARK = '\u0001'; // al posto di un indirizzo tolto: in un testo ripulito (Aura.note.tidy) non c'è mai
   const SIGNS = '[-–—|•·:,;>→]';
@@ -132,7 +133,8 @@
    * Una frase, su una riga: quella scritta nel foglio, di Siri, di Claude, di un link «?add=» o condivisa. È capita da
    * Aura.nlp.parseTaskText, con in più:
    * - gli indirizzi web escono dal titolo e vanno nella nota. Se non resta altro, il titolo è «Link di ilpost.it»;
-   * - un titolo oltre i 120 caratteri si accorcia, e nella nota va la frase intera (`whole`).
+   * - un titolo oltre i 120 caratteri si accorcia, e nella nota va la frase intera (`whole`);
+   * - con una lista da spuntare, «latte e pane nella spesa» e «comprare il latte» dicono la lista (Aura.spoken.explicit).
    * `now` è quando la frase è stata detta: una di Siri può essere di ieri (P-011, passo 11.1), e allora `today`, il giorno di
    * adesso, è quello da cui comincia una ripetizione. `note` è la nota che c'è già nel foglio, `chosen` il giorno già scelto,
    * `lists` le liste che ci sono.
@@ -142,7 +144,7 @@
   function parse(text, now, { note = '', today = null, chosen = null, lists = [] } = {}) {
     const said = oneLine(read(text));
     const found = NT.addresses(said);
-    const parsed = nlp.parseTaskText(oneLine(without(said, found)), now, { chosen, lists });
+    const parsed = nlp.parseTaskText(SP.explicit(oneLine(without(said, found)), lists, now), now, { chosen, lists });
     const title = found.length && !hasWords(parsed.title) ? 'Link di ' + found[0].site : parsed.title;
     const date = parsed.repeat && today && parsed.date < today ? RP.onOrAfter(parsed.repeat, today) : parsed.date;
     const whole = title.length > TITLE_MAX;
@@ -166,7 +168,8 @@
 
   /**
    * "Capito: Domani · alle 10:00 · 30 min · energia alta · lista «Lavoro» · link nella nota": che cosa dice una frase, sotto il
-   * suo campo. `untimed` sta al posto dell'avviso quando manca l'ora, che gli serve ('' se c'è); a «senza avviso» no.
+   * suo campo. `untimed` sta al posto dell'avviso quando manca l'ora, che gli serve ('' se c'è); a «senza avviso» no. Più cose
+   * da spuntare hanno i loro nomi: "Capito: 3 cose nella lista «Spesa»: Latte, Pane e Uova".
    */
   function summary(said, { today, lists = [], untimed = '' }) {
     const parts = [];
@@ -176,7 +179,7 @@
     if (said.duration) parts.push(utils.formatDuration(said.duration));
     if (said.energy) parts.push('energia ' + T.ENERGY[said.energy].label.toLowerCase());
     if (said.alert) parts.push((said.alert.lead !== T.NO_ALERT && untimed) || Aura.reminders.alertText(said.alert));
-    if (said.list) parts.push('lista «' + LS.find(lists, said.list).name + '»');
+    if (said.list) parts.push(SP.listText(said, LS.find(lists, said.list)));
     if (said.whole && !said.left) parts.push('tutta la frase nella nota');
     else if (said.links) parts.push(said.links === 1 ? 'link nella nota' : said.links + ' link nella nota');
     return parts.length ? 'Capito: ' + parts.join(' · ') : 'Lo uso come titolo.';
@@ -266,7 +269,8 @@
   /** Un esempio di frase, uno diverso per ogni `n`. Con una lista pronta tra le `lists`, l'ultimo del giro è con lei. */
   function example(n, lists = []) {
     const own = LIST_EXAMPLES.find(([name]) => lists.some(list => list.name === name));
-    const all = own ? EXAMPLES.concat(own[1] + ' nella lista ' + own[0]) : EXAMPLES;
+    const isTick = own && own[0] === 'Spesa' && lists.some(list => list.name === 'Spesa' && LS.isTick(list));
+    const all = own ? EXAMPLES.concat(isTick ? TICK_EXAMPLE : own[1] + ' nella lista ' + own[0]) : EXAMPLES;
     return all[n % all.length];
   }
 

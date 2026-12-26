@@ -2,7 +2,7 @@
 
 Passo 16.1 di [P-016](../../docs/proposte/P-016.md). Dieci cose da comprare, nella lista «Spesa», prima erano dieci attività da 30 minuti: cinque per schermata, cinque ore in più in cima a Focus, «Latte» tra le proposte di «Cosa faccio adesso?». Adesso **una lista può essere «Da spuntare»**: si scrivono i nomi, anche tutti insieme, e al supermercato un tocco li spunta.
 
-La spesa si divide anche per reparto, da sola: è un'altra pagina, [reparti.md](reparti.md) (passo 16.2).
+La spesa si divide anche per reparto, da sola ([reparti.md](reparti.md), passo 16.2), e si dice a parole, anche a Siri ([a-parole.md](a-parole.md), passo 16.3).
 
 Per chi non ne ha Aura è quella di prima, con un interruttore in più nel foglio della lista ([liste.md](liste.md)).
 
@@ -15,8 +15,8 @@ Le regole stanno in `js/checklist.js` (`Aura.checklist`, senza DOM), con i test 
 
 ## Scrivere
 Scelta la lista in Focus, in cima c'è un campo: «Aggiungi: latte, pane, uova».
-- **Invio aggiunge, e il campo resta pronto** per la cosa dopo. Su una riga le virgole dividono, e con loro l'ultima «e»: «latte, pane e uova» sono tre cose, «pane e burro» è una. «1,5 l di latte» resta intero, e in «mele, 1 kg» la quantità è delle mele.
-- **Il testo resta com'è scritto**: «6 uova» non è un'ora, e «domenica» non è un giorno. Cambia solo la prima lettera, che diventa maiuscola.
+- **Invio aggiunge, e il campo resta pronto** per la cosa dopo. Su una riga le virgole dividono, e con loro l'ultima «e»: «Dune, Cuore e Momo» sono tre libri, «Guerra e pace» è uno. **Nella spesa e in una valigia** le virgole si possono anche non scrivere: «latte pane e uova» sono tre cose ([a-parole.md](a-parole.md)). «1,5 l di latte» resta intero, e in «mele, 1 kg» la quantità è delle mele.
+- **Il testo resta com'è scritto**: «6 uova» non è un'ora, e «domenica» non è un giorno. Cambia solo la prima lettera, che diventa maiuscola; nella spesa e in una valigia se ne va anche l'articolo, «il latte» è Latte.
 - **Un elenco incollato**, una cosa per riga, entra subito, con «Annulla». I segni davanti alle righe spariscono, una riga come «Spesa:» è un titolo, e quelle sotto «Già spuntate:» restano fuori.
 - **Una cosa che c'è già non raddoppia**: «latte» e «2 l di latte» sono la stessa, e vale la quantità scritta per ultima. Se è spuntata torna da prendere; se c'è già lo dice la riga sotto il campo: «Già in lista: Latte.» I numeri che fanno parte del nome contano: «Toy Story 2» e «Toy Story 3» sono due film.
 - **L'ultima scritta è la prima**, sotto il campo; quelle scritte insieme restano nel loro ordine. In ordine di reparto vale dentro ogni reparto, e la riga sotto il campo dice dov'è finita.
@@ -34,10 +34,11 @@ I tre puntini aprono un foglio piccolo: il nome, il reparto se la lista è divis
 
 ## Una cosa o un'attività
 **In una lista da spuntare è una cosa quello che non ha altro**: da fare, senza un giorno, senza una ripetizione e senza passi. «Fare la spesa, sabato alle 10» resta un'attività, con il suo avviso, sotto le cose della stessa lista. Lo stesso succede dappertutto:
-- **«Nuova attività»** con quella lista e senza un giorno aggiunge una cosa, e il foglio lo dice («Senza un giorno va tra le cose da spuntare di «Spesa».»). «latte, pane, uova» nel titolo sono tre cose.
+- **«Nuova attività»** con quella lista e senza un giorno aggiunge una cosa, e il foglio lo dice («Senza un giorno va tra le cose da spuntare di «Spesa».»). «latte, pane, uova» nel titolo sono tre cose, e il foglio ne dice i nomi.
 - **Un'attività a cui si toglie il giorno**, dal foglio o da «Sistemale» ([in-pari.md](in-pari.md)), diventa una cosa. «Annulla» e «Indietro» la rimettono com'era.
 - **Una card lasciata sulla lista**, al computer ([computer.md](computer.md)), diventa una cosa se non ha un giorno.
-- **Aggiunta da Aura, da Siri o da Claude** in quella lista («comprare il sapone nella lista Spesa»), è una cosa. Per ora da lì una che c'è già può raddoppiare: lo sistema il passo 16.3.
+- **Detta ad Aura o a Siri, o arrivata da Claude** («latte e pane nella spesa», «comprare il sapone»), è una cosa, con le stesse regole del campo: non raddoppia, e se era spuntata torna da prendere ([a-parole.md](a-parole.md)).
+- **Aggiunta dall'intelligenza artificiale di Aura**, per una frase che le regole non capiscono, in quella lista è una cosa anche lei. Solo da lì una che c'è già può raddoppiare.
 
 **Accendendo l'interruttore** le attività senza un giorno di quella lista diventano cose; **spegnendolo** quelle da prendere tornano attività, con la durata, l'energia e la nota di prima, e quelle già spuntate se ne vanno. Il foglio dice prima quante sono, e «Annulla» rimette tutto.
 
@@ -46,7 +47,7 @@ I tre puntini aprono un foglio piccolo: il nome, il reparto se la lista è divis
 - **Le cose non sono attività**: non entrano nel totale e nelle ore della giornata, in «Cosa faccio adesso?», in «Organizza» e «Pianificale», nei punti, nella serie, nelle sfide, negli avvisi, nel numero sull'icona e in «Le tue settimane». Un test lo controlla.
 - **«Cerca»** le trova, in un gruppo «Da spuntare», e porta sulla riga ([cerca.md](cerca.md)).
 - **«Invia la lista»** le mette nel messaggio, e «Con quelle già spuntate» aggiunge le altre ([invia.md](invia.md)).
-- **«Che cosa ho nella lista della spesa?»**: Aura risponde con le prime dieci, senza server ([assistente.md](assistente.md)).
+- **«Che cosa manca nella spesa?»**: Aura risponde con le prime dieci, senza server ([a-parole.md](a-parole.md)).
 - **Le liste** contano le cose e le attività insieme: «Spesa, 12 da spuntare».
 - **Eliminare la lista** toglie anche le sue cose, e il foglio lo dice prima; le attività restano, senza lista. «Annulla» rimette tutto.
 
@@ -72,7 +73,7 @@ I tre puntini aprono un foglio piccolo: il nome, il reparto se la lista è divis
 - Righe, puntini e pulsanti si toccano in 44 px. Con «Riduci movimento» le righe cambiano posto senza scivolare.
 
 ## Codice
-- `js/checklist.js`: i nomi (`split`, `keyOf`, `cleanTitle`), le liste che di solito si spuntano (`looksTick`), le cose di una lista (`ofList`, `add`, `setGot`, `update`, `remove`, `drop`, `reset`, `undo`), il passaggio da attività a cosa e viceversa (`isThing`, `fromTask`, `toTask`, `settle`, `asTasks`, `switchEffect`), la pulizia dei dati letti (`sanitizeItems`) e le frasi.
+- `js/checklist.js`: i nomi (`split`, `keyOf`, `cleanTitle`; nella spesa e in una valigia li divide `Aura.spoken.names()`), le liste che di solito si spuntano (`looksTick`), le cose di una lista (`ofList`, `add`, `setGot`, `update`, `remove`, `drop`, `reset`, `undo`), il passaggio da attività a cosa e viceversa (`isThing`, `fromTask`, `toTask`, `settle`, `asTasks`, `switchEffect`), la pulizia dei dati letti (`sanitizeItems`) e le frasi.
 - `js/ui-checklist.js`: `init(contesto)` → `render`, `focusField`, `reveal(id)` e `focusItem(id)`. La stessa riga resta da un disegno all'altro, con il suo fuoco e il suo movimento.
 - `js/app.js`: `stateWith(ids)` dà lo stato per un «Annulla», con le cose che erano attività di nuovo tra le attività; `addThing()` è «Nuova attività» quando è solo una cosa; `proposalList()` la lista di cui proporre le attività, che non è mai una da spuntare.
 

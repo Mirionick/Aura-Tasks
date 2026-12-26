@@ -1,14 +1,15 @@
 /*
  * Test delle liste da spuntare nella pagina (js/ui-checklist.js, P-016 passo 16.1; specifica in docs/da-spuntare.md): le
  * righe, spuntare senza che niente si sposti sotto il dito, scrivere e incollare, le due azioni sulle spuntate, le card di
- * «Tutte», la domanda di Aura e il foglio di una cosa; e la spesa divisa per reparto (passo 16.2, docs/reparti.md). Con
- * elementi finti che hanno gli stessi id di quelli veri; la logica è in checklist.test.js e aisles.test.js.
+ * «Tutte», la domanda di Aura e il foglio di una cosa; la spesa divisa per reparto (passo 16.2, docs/reparti.md) e gli
+ * ordini detti a parole (passo 16.3, docs/a-parole.md). Con elementi finti che hanno gli stessi id di quelli veri; la logica è
+ * in checklist.test.js, aisles.test.js e spoken.test.js.
  */
 (function () {
   'use strict';
 
   const { test, assert, assertEqual } = window.AuraTest;
-  const { checklistUI: UI, checklist: CK, lists: L } = window.Aura;
+  const { checklistUI: UI, checklist: CK, spoken: SP, lists: L } = window.Aura;
 
   const SPESA = { id: 'spesa', name: 'Spesa', color: 'green', createdAt: 1, tick: true, aisles: false }; // un elenco solo
   const MARKET = { ...SPESA, aisles: true }; // in ordine di reparto
@@ -498,5 +499,43 @@
     page.chosen = null;
     page.ui.render();
     assert(!page.ui.reveal('latte'), 'in «Tutte» le righe non ci sono');
+  });
+
+  /* ---------- Dette a parole (passo 16.3, js/spoken.js) ---------- */
+
+  pageTest('nel campo le virgole non servono: «mele pane integrale e due litri di acqua»', { items: [] }, page => {
+    page.write('mele pane integrale e due litri di acqua');
+    assertEqual([page.both()[0], page.saves], [['Mele', 'Pane integrale', 'Due litri di acqua'], 1]);
+    page.chosen = 'valigia';
+    page.ui.render();
+    page.write('calzini mutande e caricatore');
+    assertEqual(page.both()[0], ['Calzini', 'Mutande', 'Caricatore']);
+  });
+
+  pageTest('un ordine detto a parole: si salva una volta, si illumina quello che cambia, e si annulla', {}, page => {
+    const order = text => page.ui.obey(SP.read(text, { ...page.state, now: new Date() }));
+    page.tap('Latte'); // spuntato da un momento, e ancora al suo posto
+    const got = order('ho preso il pane');
+    assertEqual([page.both(), got.saved, got.did.names, page.saves], [[['Latte'], ['Pane', 'Sale']], true, ['Pane'], 2], 'il pane passa subito tra le spuntate');
+    assert(page.row('Pane').classList.contains('is-new') && !page.row('Sale').classList.contains('is-new'));
+    got.undo();
+    assertEqual([page.titles(), page.saves], [['✓ Latte', 'Pane', '✓ Sale'], 3], 'torna solo il pane');
+    const same = order('pane nella spesa');
+    assertEqual([same.did.same, same.undo, page.saves], [['Pane'], null, 3], 'c\'era già: niente da salvare e niente da annullare');
+    const has = order('c\'è il pane?');
+    assertEqual([has.did.names, has.undo, page.saves], [['Pane'], null, 3]);
+    page.full = true;
+    const lost = order('burro nella spesa');
+    assertEqual([lost.saved, lost.undo], [false, null], 'non salvata: l\'avviso lo dà app.js');
+  });
+
+  pageTest('più frasi insieme, da Siri: un salvataggio solo, e «Annulla» per tutte', {}, page => {
+    const say = (id, text) => ({ id, text, at: Date.now() });
+    const { done, left, saved, undo } = page.ui.follow([say('a', 'burro nella spesa'), say('b', 'dentista domani alle 10'), say('c', 'ho preso il burro e il latte'), say('d', 'svuota la spesa')],
+      order => !SP.needsYes(order));
+    assertEqual([done.map(({ id }) => id), left.map(({ id }) => id), saved, page.saves], [['a', 'c'], ['d'], true, 1]);
+    assertEqual(page.titles().sort(), ['Pane', '✓ Burro', '✓ Latte', '✓ Sale'].sort());
+    undo();
+    assertEqual(page.titles().sort(), ['Latte', 'Pane', '✓ Sale']);
   });
 })();

@@ -95,18 +95,17 @@
     return parts.map(part => part.trim()).filter(Boolean);
   }
 
-  /**
-   * I pezzi di una riga. Se c'è almeno una divisione, anche « e » nell'ultimo: «latte, pane e uova». Un pezzo che è solo una
-   * quantità è del nome prima: «mele, 1 kg».
-   */
+  /** Un pezzo che è solo una quantità è del nome prima: «mele, 1 kg». */
+  const joinAmounts = parts => parts.reduce((list, part) => {
+    if (list.length && ONLY_AMOUNT.test(fold(part))) list[list.length - 1] += ', ' + part;
+    else list.push(part);
+    return list;
+  }, []);
+
+  /** I pezzi di una riga. Se c'è almeno una divisione, anche « e » nell'ultimo: «latte, pane e uova». */
   function pieces(line) {
     const parts = cut(line);
-    const all = parts.length < 2 ? parts : parts.slice(0, -1).concat(parts[parts.length - 1].split(/\s+ed?\s+(?!mezz[oa]\b)/i));
-    return all.reduce((list, part) => {
-      if (list.length && ONLY_AMOUNT.test(fold(part))) list[list.length - 1] += ', ' + part;
-      else list.push(part);
-      return list;
-    }, []);
+    return joinAmounts(parts.length < 2 ? parts : parts.slice(0, -1).concat(parts[parts.length - 1].split(/\s+ed?\s+(?!mezz[oa]\b)/i)));
   }
 
   /**
@@ -137,7 +136,8 @@
   const LUGGAGE = /(^|[ '])(valigi[ae]|bagaglio?|zaino)( |$)/;
   const MARKET = /(^|[ '])(spesa|supermercato)( |$)/; // e quelle che si fanno al supermercato
   const named = (pattern, name) => pattern.test(fold(LS.cleanName(name)));
-  const looksTick = name => named(SHOPPING, name) || named(LUGGAGE, name);
+  const looksShopping = name => named(SHOPPING, name);
+  const looksTick = name => looksShopping(name) || named(LUGGAGE, name);
   const looksMarket = name => named(MARKET, name);
 
   /** La lista si vede in ordine di reparto (passo 16.2): se nessuno ha scelto (`aisles`), lo dice il nome. */
@@ -240,7 +240,8 @@
         const change = twin.got !== null ? { title, got: null, createdAt } : hasAmount(title) ? { title } : {};
         const next = { ...more, ...twin, ...change };
         delete next.away;
-        mine.set(twin.id, next);
+        const isChanged = Object.keys({ ...next, ...twin }).some(field => next[field] !== twin[field]);
+        mine.set(twin.id, isChanged ? next : twin);
         result[twin.got !== null ? 'back' : 'same'].push(twin.id);
         return;
       }
@@ -258,8 +259,8 @@
       keys.set(id, key);
       result.added.push(id);
     });
-    const next = items.filter(item => !out.has(item.id)).map(item => mine.get(item.id) || item);
-    return { items: next.concat(result.added.map(id => mine.get(id))), ...result };
+    const next = items.filter(item => !out.has(item.id)).map(item => mine.get(item.id) || item).concat(result.added.map(id => mine.get(id)));
+    return { items: next.length === items.length && next.every((item, index) => item === items[index]) ? items : next, ...result };
   }
 
   /** Aggiunge dei nomi (split) a una lista. Restituisce quello che dice place(). */
@@ -455,12 +456,14 @@
   /** I primi nomi, per la riga di «Tutte»: «Latte, Pane integrale, Uova». Quelli che non ci stanno li taglia il CSS. */
   const preview = open => open.slice(0, LIMITS.preview).map(item => item.title).join(', ');
 
+  /** Per quelle che in una lista piena restano fuori. */
+  const fullText = left => plural(left, 'Una cosa non ci sta', '% cose non ci stanno') + ': in una lista ce ne sono al massimo ' + LIMITS.perList;
+
   /** Sotto il campo, dopo aver aggiunto: quello che non si vede già da solo. '' se le cose sono tutte nuove o rimesse. */
   function addedText(items, { same, left }) {
     const names = same.map(id => find(items, id).title);
     const here = !names.length ? '' : 'Già in lista: ' + (names.length > 3 ? names.length + ' cose' : names.join(', '));
-    const full = left ? plural(left, 'Una cosa non ci sta', '% cose non ci stanno') + ': in una lista ce ne sono al massimo ' + LIMITS.perList : '';
-    return [here, full].filter(Boolean).map(text => text + '.').join(' ');
+    return [here, left ? fullText(left) : ''].filter(Boolean).map(text => text + '.').join(' ');
   }
 
   /** Quello che il lettore di schermo dice in più, delle nuove e delle rimesse: «Aggiunto: Latte», «3 cose aggiunte». */
@@ -511,9 +514,9 @@
   }
 
   Aura.checklist = {
-    LIMITS, isTick, cleanTitle, keyOf, split, looksTick, looksMarket, byAisle, sanitizeItem, sanitizeItems, find, visible, ofList,
+    LIMITS, NUMBER, UNIT, isTick, cleanTitle, keyOf, nameOf, cut, joinAmounts, split, looksTick, looksShopping, looksMarket, byAisle, sanitizeItem, sanitizeItems, find, visible, ofList,
     openCount, add, addTasks, setGot, update, drop, remove, reset, restore, undo, isThing, willTick, fromTask, toTask, settle, asTasks,
-    switchEffect, countText, placeholder, emptyText, preview, addedText, addedSpoken, resetText, clearedText, offerText, placedText,
+    switchEffect, countText, placeholder, emptyText, preview, fullText, addedText, addedSpoken, resetText, clearedText, offerText, placedText,
     keptText, effectText
   };
 })(window.Aura = window.Aura || {});

@@ -380,4 +380,25 @@
     const took = performance.now() - started;
     assert(took < 1500, 'in tutto ' + Math.round(took) + ' ms');
   });
+
+  /* ---------- Le cose da spuntare (P-016, passo 16.3; js/spoken.js) ---------- */
+
+  test('Frase: con una «Spesa» da spuntare la lista si capisce da sola, e «Capito» dice le cose', () => {
+    const spesa = { id: 'spesa', name: 'Spesa', color: 'green', createdAt: 1, tick: true };
+    const casa = { id: 'casa', name: 'Casa', color: 'orange', createdAt: 2 };
+    const said = (text, lists = [spesa, casa]) => {
+      const parsed = PH.parse(text, NOW, { lists });
+      return [parsed.title, parsed.list, PH.summary(parsed, { today: '2026-12-17', lists })];
+    };
+    assertEqual(said('latte pane e uova nella spesa'), ['Latte pane e uova', 'spesa', 'Capito: 3 cose nella lista «Spesa»: Latte, Pane e Uova']);
+    assertEqual(said('comprare il latte'), ['Comprare il latte', 'spesa', 'Capito: lista «Spesa»']);
+    assertEqual(said('latte nella spesa di domani alle 18').slice(0, 2), ['Latte', 'spesa']);
+    assertEqual(said('comprare il latte domani')[1], null, 'con un giorno è un\'attività, e la lista la sceglie chi scrive');
+    assertEqual([said('latte')[1], said('dentista')[1]], [null, null], 'mentre si scrive, una parola sola resta un titolo');
+    assertEqual(said('latte e pane nella spesa', [{ ...spesa, tick: false }, casa]).slice(0, 2), ['Latte e pane nella spesa', null], 'come prima, se non è da spuntare');
+    // L'esempio nel campo vuoto è una frase che funziona
+    const example = PH.example(6, [spesa]);
+    assertEqual([example, said(example)[1]], ['latte e pane nella spesa', 'spesa']);
+    assertEqual(PH.example(6, [{ ...spesa, tick: false }]), 'latte nella lista Spesa');
+  });
 })();

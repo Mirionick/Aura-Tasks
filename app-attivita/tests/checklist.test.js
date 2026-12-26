@@ -488,4 +488,12 @@
       'Aggiunto a «Spesa»: Latte', '2 cose aggiunte a «Spesa»', 'Già in «Spesa»: Uova', 'Già in «Spesa»: 2 cose', '«Spesa» è piena: ci stanno al massimo 300 cose'
     ]);
   });
+
+  test('da spuntare: riscrivere quello che c\'è già non cambia niente, e non c\'è niente da salvare', () => {
+    const items = [item('a', 'Latte'), item('b', 'Uova', { note: 'Bio' }), item('c', 'Pane', { got: NOW })];
+    assert(CK.add(state([], items), 'spesa', ['latte', 'Uova'], NOW).items === items);
+    assert(CK.add(state([], items), 'spesa', ['6 uova'], NOW).items !== items, 'con la quantità prende il nome nuovo');
+    assert(CK.add(state([], items), 'spesa', ['pane'], NOW).items !== items, 'torna da prendere');
+    assertEqual([CK.fullText(1), CK.fullText(3)], ['Una cosa non ci sta: in una lista ce ne sono al massimo 300', '3 cose non ci stanno: in una lista ce ne sono al massimo 300']);
+  });
 })();

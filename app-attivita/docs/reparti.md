@@ -23,7 +23,7 @@ L'elenco ha circa 1.300 voci, di una parola o di più parole: «mele», «carta 
 - **Vince la voce con più parole**, e tra quelle uguali la prima del nome: «succo di mela» è una bevanda, «torta di mele» un dolce, «pane e burro» sta nel pane.
 - **Alcune parole decidono sempre**: «surgelati», «in scatola», «sott'olio», «neonato», «per il gatto». «Biscotti per il cane» sta tra gli animali.
 - **Altre contano solo se non c'è di meglio**: «crema mani» è igiene, «crema di riso» è dispensa; «sacchetti per il freezer» sta in casa, «sacchetti di patatine» no.
-- **Una parola lunga vale anche con un altro finale**: «biscottini», «pomodoroni».
+- **Una parola lunga vale anche con un altro finale**, di cinque lettere al massimo: «biscottini», «pomodoroni».
 - **Una marca che è anche una parola di tutti i giorni** resta fuori apposta, come «Dove»: sbagliare reparto è peggio che lasciare una cosa in «Altro».
 
 ## Sceglierne un altro
@@ -34,6 +34,7 @@ L'elenco ha circa 1.300 voci, di una parola o di più parole: «mele», «carta 
 
 ## Nel resto di Aura
 - **In «Tutte»** i primi nomi sulla riga della lista sono nell'ordine dei reparti.
+- **Le stesse parole** dividono una frase detta senza virgole, e dicono se una cosa è della spesa ([a-parole.md](a-parole.md)).
 - **«Invia la lista»** ([invia.md](invia.md)) e **«Che cosa ho nella lista della spesa?»** ([assistente.md](assistente.md)) seguono lo stesso ordine, senza i nomi dei reparti: il messaggio, incollato in un'altra Aura, deve dare solo cose da prendere.
 - **La domanda** per una «Spesa» nata prima dice anche questo: «Aura li mette in ordine di reparto.»
 

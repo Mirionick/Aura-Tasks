@@ -330,4 +330,15 @@
     assert(CK.offerText('Spesa', { move: 0, lose: 0 }).text.endsWith('Aura li mette in ordine di reparto.'));
     assert(!CK.offerText('Valigia', { move: 0, lose: 0 }).text.includes('reparto'));
   });
+
+  test('reparti: la voce più lunga che comincia da una parola, per dividere una frase (Aura.spoken)', () => {
+    const at = (text, from = 0, near = false) => AI.entryAt(AI.wordsOf(text), from, () => near);
+    assertEqual([at('pane integrale'), at('latte'), at('frutti di bosco'), at('quaderno'), at('latte', 1)], [1, 1, 2, 0, 0]);
+    assertEqual([at('burro arachidi', 0, true), at('burro di arachidi')], [1, 2], 'senza la «di», in un elenco sono due cose');
+    assertEqual(at('spray multiuso', 0, true), 2, 'questa si dice proprio così');
+    assertEqual([AI.isWeak('sacchetti'), AI.isWeak('latte')], [true, false]);
+    // «Biscottini» comincia come «biscotti»; «conservazione» non è una conserva
+    assertEqual(['biscottini', 'conservazione', 'cornflakes', 'bagnodoccia'].map(AI.guess), ['sweets', 'other', 'sweets', 'care']);
+    assertEqual(AI.guess('latte a lunga conservazione'), 'dairy');
+  });
 })();

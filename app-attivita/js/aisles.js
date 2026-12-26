@@ -112,7 +112,7 @@
       lecca lecca, marshmallow, nutella, crema di nocciola, crema di nocciole, crema di pistacchio, crema spalmabile,
       crema pasticcera, burro di arachidi, marmellata, marmellate, confettura, confetture, miele, sciroppo d'acero,
       latte condensato, pasta di zucchero, pasta di mandorle, marzapane, zuccherini, confetti, cereali, muesli, granola,
-      corn flakes, avena, fiocchi di avena, fette biscottate, barretta, barrette, caffè, cialda, cialde, capsule, cacao, tè, the,
+      corn flakes, cornflakes, avena, fiocchi di avena, fette biscottate, barretta, barrette, caffè, cialda, cialde, capsule, cacao, tè, the,
       tisana, tisane, camomilla, infuso, infusi, ginseng, orzo solubile, nesquik, kinder, oreo, pan di stelle, gocciole, ringo,
       loacker, buondì, mulino bianco, baci perugina, ferrero, rocher, lindt, milka, haribo, chupa chups, tic tac, vigorsol,
       vivident, kit kat, lavazza, illy, twinings`,
@@ -136,7 +136,7 @@
       lavastoviglie, sale per lavastoviglie, capsule lavastoviglie, lavatrice, capsule lavatrice, bucato, sapone bucato, appretto,
       brillantante, ammorbidente, candeggina, varechina, smacchiatore, sgrassatore, sgrassante, anticalcare, disincrostante,
       lavapavimenti, lavavetri, igienizzante bucato, disinfettante bucato, disinfettante pavimenti, disgorgante, idraulico liquido,
-      wc, spugna, spugne, spugnetta, spugnette, paglietta, pagliette, panno, panni, strofinaccio, strofinacci, straccio, stracci,
+      wc, spray multiuso, spugna, spugne, spugnetta, spugnette, paglietta, pagliette, panno, panni, strofinaccio, strofinacci, straccio, stracci,
       pezzuole, scopa, scope, scopino, mocio, paletta, secchio, spazzolone, guanti, sacchi, spazzatura, immondizia, pattumiera,
       pellicola, alluminio, stagnola, domopak, cuki, pirofila, teglia, teglie, padella, pentola, contenitori, tagliere, grattugia,
       moka, caffettiera, mollette, appendini, grucce, pila, pile, batteria, batterie, lampadina, lampadine, candela, candele,
@@ -147,7 +147,7 @@
       mastro lindo, swiffer, vileda, fairy, finish, pril, nelsen, perlana, emulsio, smac, glade, air wick, chante clair,
       omino bianco`,
     care: `
-      shampoo, shampo, sciampo, balsamo, bagnoschiuma, bagno schiuma, docciaschiuma, doccia schiuma, doccia, sapone, saponi,
+      shampoo, shampo, sciampo, balsamo, bagnoschiuma, bagno schiuma, bagnodoccia, docciaschiuma, doccia schiuma, doccia, sapone, saponi,
       saponetta, saponette, detergente, struccante, struccanti, latte detergente, latte corpo, latte solare, acqua micellare,
       tonico viso, dischetti, cotone, cotton fioc, cottonfioc, bastoncini cotonati, dentifricio, dentifrici, pasta del capitano,
       spazzolino, spazzolini, testine, collutorio, filo interdentale, scovolini, deodorante, deodoranti, assorbente, assorbenti,
@@ -191,6 +191,7 @@
   const SMALL = new Set(('a ad ai al alla alle allo all con d da dal dalla dei del della delle dello dell degli di e ed gli i il in l la le lo ' +
     'nel nella per senza su un una uno').split(' '));
   const STEM_MIN = 5; // lettere: «biscottini» comincia come «biscotti», ma «pesce» e «pesca» restano due parole
+  const ENDING_MAX = 5; // e quante possono seguire: «conservazione» non è una conserva
 
   /** Le parole di un nome che contano, senza maiuscole, accenti, quantità e parole piccole: «2 kg di Mele golden» → mele, golden. */
   const wordsOf = text => text.split(/[^\p{L}\p{N}]+/u).filter(word => word && !SMALL.has(word));
@@ -206,6 +207,9 @@
 
   const strong = table(WORDS);
   const weak = table(WEAK);
+  // Le voci dette con una parola piccola in mezzo: «frutti di bosco», «sapone per i piatti»
+  const linked = new Set([].concat(...Object.values(WORDS).map(text => text.split(',')))
+    .filter(entry => /\S\s+(?:d[aei]l?|al(?:la)?|per|in|a)\s|\sd'/.test(entry)).map(entry => wordsOf(CK.keyOf(entry)).join(' ')));
   const longest = Math.max(...Array.from(strong.keys(), entry => entry.split(' ').length));
   // Le voci di una parola lunga, senza l'ultima lettera: riconoscono «biscottini», «pomodoroni», «formaggetta»
   const stems = new Map();
@@ -226,11 +230,23 @@
 
   /** Una parola che comincia come una dell'elenco: vince l'inizio più lungo. */
   function byStem(word) {
-    for (let end = word.length; end >= STEM_MIN; end--) {
+    for (let end = word.length; end >= Math.max(STEM_MIN, word.length - ENDING_MAX); end--) {
       const aisle = stems.get(word.slice(0, end));
       if (aisle) return aisle;
     }
     return undefined;
+  }
+
+  /**
+   * Quante di `words` (wordsOf) prende la voce più lunga dell'elenco che comincia da `from`; 0 se non ce n'è. `near(i)` è vero
+   * se tra la parola `i` e quella dopo non ce n'è una piccola: «latte riso» sono due cose, «latte di riso» una.
+   */
+  function entryAt(words, from, near = () => false) {
+    for (let size = Math.min(longest, words.length - from); size > 0; size--) {
+      const entry = words.slice(from, from + size).join(' ');
+      if (strong.has(entry) && !(size > 1 && linked.has(entry) && near(from))) return size;
+    }
+    return from < words.length && byStem(words[from]) ? 1 : 0;
   }
 
   /** Il reparto di un nome, secondo Aura: «other» se non c'è nessuna parola che conosce. */
@@ -290,5 +306,5 @@
   /** L'avviso dopo che una cosa ha cambiato reparto, che può non vedersi più. */
   const movedText = key => 'Adesso è in «' + nameOf(key) + '»';
 
-  Aura.aisles = { AISLES, OTHER, WORDS, guess, isKnown, nameOf, of, chosen, group, inOrder, placedText, otherHint, movedText };
+  Aura.aisles = { AISLES, OTHER, WORDS, SMALL, wordsOf, entryAt, isWeak: word => weak.has(word), guess, isKnown, nameOf, of, chosen, group, inOrder, placedText, otherHint, movedText };
 })(window.Aura = window.Aura || {});
