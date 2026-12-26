@@ -9,7 +9,7 @@
 (function (Aura) {
   'use strict';
 
-  const { utils, lists: LS, tasks: T, nlp, recall: RC, suggest: SG, steps: ST } = Aura;
+  const { utils, lists: LS, tasks: T, checklist: CK, nlp, recall: RC, suggest: SG, steps: ST } = Aura;
 
   const ASSISTANT = {
     messageMax: 500,
@@ -20,6 +20,7 @@
     autoMax: 3,          // più di 3 azioni automatiche nello stesso messaggio: diventano tutte domande
     stepsMax: 8,         // passi di un'azione «steps» (P-009), come il server: da 2 a 8
     listShown: 5,        // attività mostrate per «che cosa ho nella lista Lavoro?» (P-013): le altre le conta
+    thingsShown: 10,     // e cose da spuntare (P-016), che sono solo nomi
     whichMax: 3,         // se la frase può dire più di un'attività, al massimo tre domande
     open: { reuseMs: 3 * 60 * 60 * 1000, perDay: 8, waitMs: 4000, returnMs: 30 * 60 * 1000 },
     log: { max: 50, keepMs: 30 * utils.DAY_MS },
@@ -446,16 +447,16 @@
    *   con le parole del titolo, il giorno e l'ora; senza parole («spostala»), quella dell'ultimo scambio della memoria breve.
    *   Se possono essere più di una, `move` è 'which': una domanda per ognuna.
    */
-  function listReply(message, { tasks, lists, memory, now, at = now }) {
+  function listReply(message, { tasks, lists, items = [], memory, now, at = now }) {
     const today = utils.todayISO(now);
     const intent = nlp.listIntent(message, new Date(at), lists);
     if (!intent) {
       const { about: empty, tasks: mine } = withoutList(message, { tasks, lists });
       const none = empty && !mine.some(task => !task.done);
-      return none ? { kind: 'answer', list: empty, plain: false, answer: listAnswer(tasks, LS.find(lists, empty), { today }) } : null;
+      return none ? { kind: 'answer', list: empty, plain: false, answer: listAnswer(tasks, LS.find(lists, empty), { today, items }) } : null;
     }
     const { kind, list, about, date, firm } = intent;
-    if (kind === 'ask') return { kind: 'answer', list, plain: intent.plain, answer: listAnswer(tasks, LS.find(lists, list), { date, today }) };
+    if (kind === 'ask') return { kind: 'answer', list, plain: intent.plain, answer: listAnswer(tasks, LS.find(lists, list), { date, today, items }) };
     const none = say => ({ kind: 'none', list, answer: { say, rows: [], more: '', reply: say, recall: say, did: [] } });
 
     const { times, days } = saidIn(nlp.takeList(message, lists).text, utils.todayISO(at));
@@ -508,25 +509,37 @@
    * le sue, e «oggi» anche quelle in ritardo. Restituisce { say, rows, more, reply, recall, did }: la frase, le prime cinque
    * (`rows`, «Chiamare Rossi · Oggi alle 10:00») e le altre («e altre 3», '' se non ce ne sono); tutto insieme, da dire a
    * voce; lo stesso senza il nome della lista, e che cosa ha toccato, per la memoria breve.
+   * Di una lista da spuntare (P-016) dopo le attività ci sono le cose da prendere, tra tutte in `items`: un giorno non ce
+   * l'hanno, e valgono per ognuno. La memoria breve va al server con la frase dopo, e di loro dice solo quante sono.
    */
-  function listAnswer(tasks, list, { date = null, today }) {
+  function listAnswer(tasks, list, { date = null, today, items = [] }) {
     const mine = inOrder(LS.only(tasks, list), today)
       .filter(task => !date || task.date === date || (date === today && task.date && task.date < today));
+    const things = CK.ofList(items, list.id).open;
     const place = 'In «' + list.name + '» ';
     const day = date ? ' per ' + lowerFirst(utils.formatDateLabel(date, today)) : '';
-    if (!mine.length) {
-      const nothing = 'non hai niente ' + (day.trim() || 'da fare') + '.';
+    if (!mine.length && !things.length) {
+      const nothing = 'non hai niente ' + (day.trim() || (LS.isTick(list) ? 'da spuntare' : 'da fare')) + '.';
       return { say: place + nothing, rows: [], more: '', reply: place + nothing, recall: utils.capitalize(nothing), did: [] };
     }
-    const count = 'hai ' + utils.formatNumber(mine.length) + ' attività' + (day || ' da fare') + ':';
+    const count = 'hai ' + [
+      mine.length ? utils.formatNumber(mine.length) + ' attività' + (day || ' da fare') : '',
+      things.length ? CK.countText(things.length) + ' da spuntare' : ''
+    ].filter(Boolean).join(' e ');
+    const others = left => (left > 1 ? 'e altre ' + utils.formatNumber(left) : left ? 'e un\'altra' : '');
+    const told = names => (names.length ? ': ' + names.join('; ') : '') + '.';
     const shown = mine.slice(0, ASSISTANT.listShown);
+    const names = things.slice(0, ASSISTANT.thingsShown).map(item => item.title);
+    const spoken = shown.map(task => task.title + (task.date ? ', ' + lowerFirst(whenLabel(task, today)) : ''));
     const left = mine.length - shown.length;
-    const more = left > 1 ? 'e altre ' + utils.formatNumber(left) : left ? 'e un\'altra' : '';
-    const rows = shown.map(task => task.title + ' · ' + whenLabel(task, today));
-    const spoken = ' ' + shown.map(task => task.title + (task.date ? ', ' + lowerFirst(whenLabel(task, today)) : '')).concat(more || []).join('; ') + '.';
+    const more = others(left + things.length - names.length);
     return {
-      say: place + count, rows, more, reply: place + count + spoken, recall: utils.capitalize(count) + spoken,
-      did: mine.length === 1 ? [{ type: 'suggest', taskId: mine[0].id }] : []
+      say: place + count + ':',
+      rows: shown.map(task => task.title + ' · ' + whenLabel(task, today)).concat(names),
+      more,
+      reply: place + count + told(spoken.concat(names, more || [])),
+      recall: utils.capitalize(count) + told(spoken.concat(others(left) || [])),
+      did: mine.length === 1 && !things.length ? [{ type: 'suggest', taskId: mine[0].id }] : []
     };
   }
 

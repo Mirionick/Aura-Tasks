@@ -9,7 +9,7 @@
 (function (Aura) {
   'use strict';
 
-  const { lists: L, motion: M } = Aura;
+  const { lists: L, checklist: CK, motion: M } = Aura;
 
   const byId = id => document.getElementById(id);
   const finePointer = window.matchMedia('(pointer: fine)');
@@ -27,6 +27,7 @@
   let editingId = null;     // la lista nel foglio; null = nuova. Si imposta a ogni apertura
   let forTask = false;      // aperto da «Nuova lista» del foglio di un'attività: creata, è anche scelta
   let colorChosen = false;  // il colore l'ha scelto l'utente (o la lista ce l'ha già): il nome non lo cambia più
+  let tickChosen = false;   // e così «Da spuntare» (P-016, passo 16.1)
   let focusAfterClose = null; // chiuso il foglio, il fuoco va sulla lista con questo id, o su «Nuova lista» ('add')
 
   /** Il colore di una lista su un elemento con il puntino (.list-mark), o nessun colore. */
@@ -34,6 +35,9 @@
     if (list) node.dataset.color = L.colorOf(list);
     else delete node.dataset.color;
   }
+
+  /** Tutto quello che può stare in una lista: le attività e le cose da spuntare. */
+  const inside = ({ tasks, items }) => tasks.concat(items);
 
   /* ---------- Sulla card ---------- */
 
@@ -151,7 +155,7 @@
     const state = ctx.getState();
     if (id.startsWith('ready:') && !state.lists.length) {
       const ready = L.LISTS.ready.find(item => 'ready:' + item.name === id);
-      const { list } = L.addList(state.lists, ready, Date.now(), state.tasks);
+      const { list } = L.addList(state.lists, ready, Date.now(), inside(state));
       choose(list.id, list);
     } else {
       choose(id || null, fresh && fresh.id === id ? fresh : null);
@@ -167,10 +171,10 @@
     ctx.showPart(els.listsSheet, null);
   }
 
-  /** Una riga per lista: puntino, nome e quante attività ha da fare; un tocco apre il suo foglio. */
+  /** Una riga per lista: puntino, nome e quante ne ha da fare, o da spuntare; un tocco apre il suo foglio. */
   function renderRows() {
-    const { lists, tasks } = ctx.getState();
-    const counts = L.openCounts(lists, tasks);
+    const { lists, tasks, items } = ctx.getState();
+    const counts = L.openCounts(lists, tasks, items);
     const active = document.activeElement;
     const focused = active && els.rows.contains(active) ? active.dataset.list : null;
     els.rows.replaceChildren(...lists.map(list => {
@@ -179,7 +183,7 @@
       button.dataset.list = list.id;
       paint(button, list);
       row.querySelector('.setting__name').textContent = list.name;
-      row.querySelector('.setting__state').textContent = L.countText(counts.get(list.id));
+      row.querySelector('.setting__state').textContent = L.countText(counts.get(list.id), L.isTick(list));
       return row;
     }));
     els.rows.hidden = !lists.length;
@@ -212,6 +216,7 @@
     forTask = task;
     focusAfterClose = null;
     colorChosen = Boolean(list);
+    tickChosen = Boolean(list);
     els.form.reset();
     setError(null);
     els.heading.textContent = list ? 'Modifica lista' : 'Nuova lista';
@@ -219,8 +224,10 @@
     els.submitIcon.setAttribute('href', list ? '#i-check' : '#i-plus');
     els.remove.hidden = !list;
     els.kept.hidden = !list;
+    if (list) els.kept.textContent = CK.keptText(ctx.getState(), list);
     els.name.value = list ? list.name : '';
     setColor(list ? L.colorOf(list) : L.nextColor(lists));
+    setTick(L.isTick(list));
     const names = list ? [] : L.readyFor(lists);
     els.names.replaceChildren(...names.map(item => {
       const button = chip(item.name, { list: { ...item, color: L.colorFor(item.name, lists) } });
@@ -238,6 +245,15 @@
     els.colors.querySelectorAll('input').forEach(input => { input.checked = input.value === key; });
   }
 
+  /** «Da spuntare». Di una lista che c'è già, la riga sotto dice che cosa succede salvando, se cambia. */
+  function setTick(on) {
+    els.tick.checked = on;
+    const state = ctx.getState();
+    const list = editingId ? L.find(state.lists, editingId) : null;
+    const text = list && L.isTick(list) !== on ? CK.effectText(CK.switchEffect(state, list.id, on), on) : '';
+    if (els.tickEffect.textContent !== text) els.tickEffect.textContent = text;
+  }
+
   function setError(message) {
     els.error.textContent = message || '';
     els.error.hidden = !message;
@@ -245,20 +261,35 @@
     else els.name.removeAttribute('aria-invalid');
   }
 
-  /** Scrivendo il nome di una lista pronta («Lavoro») il colore è il suo, finché non se ne sceglie uno a mano. */
+  /**
+   * Scrivendo il nome di una lista pronta («Lavoro») il colore è il suo, e con uno che di solito si spunta («Spesa»,
+   * «Valigia») si accende «Da spuntare»: finché non si sceglie a mano.
+   */
   function onNameInput() {
     setError(null);
     els.names.querySelectorAll('[data-name]').forEach(button => {
       button.setAttribute('aria-pressed', String(L.fold(button.dataset.name) === L.fold(els.name.value)));
     });
     if (!colorChosen) setColor(L.colorFor(els.name.value, ctx.getState().lists));
+    if (!tickChosen) setTick(CK.looksTick(els.name.value));
+  }
+
+  /**
+   * «Da spuntare» come va salvato: vero o falso se l'ha cambiato chi usa il foglio; altrimenti niente, e la lista resta
+   * com'è. Falso anche in una «Spesa» nuova che non si vuole da spuntare: Aura poi non lo propone.
+   */
+  function readTick(list) {
+    const on = els.tick.checked;
+    if (list) return L.isTick(list) === on ? undefined : on;
+    return on || CK.looksTick(els.name.value) ? on : undefined;
   }
 
   /** «Crea lista» o «Salva modifiche», con «Annulla» nel foglio qui sotto. */
   function onSubmit(event) {
     event.preventDefault();
     const state = ctx.getState();
-    const { value, errors } = L.validateInput({ name: els.name.value, color: els.form.elements.color.value }, state.lists, editingId);
+    const input = { name: els.name.value, color: els.form.elements.color.value, tick: readTick(L.find(state.lists, editingId)) };
+    const { value, errors } = L.validateInput(input, state.lists, editingId);
     setError(errors.name);
     if (errors.name) {
       els.name.focus();
@@ -267,23 +298,25 @@
     if (editingId) {
       const id = editingId;
       const result = L.updateList(state.lists, id, value);
+      const gone = value.tick === false ? CK.ofList(state.items, id).got : []; // non più da spuntare: le spuntate se ne vanno
       focusAfterClose = id;
       const saved = result.changed && ctx.commitState({ lists: result.lists });
       ctx.closeSheet(els.sheet);
       if (!result.previous) ctx.showToast('Questa lista non c\'è più', { host: els.listsSheet }); // eliminata in un'altra scheda
       if (!saved) return;
-      const { name, color } = result.previous;
+      const { name, color, tick } = result.previous;
       ctx.showToast('Modifiche salvate', {
         host: els.listsSheet,
         action: 'Annulla',
         onAction: () => {
-          const undo = L.updateList(ctx.getState().lists, id, { name, color });
-          if (undo.changed) ctx.commitState({ lists: undo.lists });
+          const { lists, items } = ctx.getState();
+          const undo = L.updateList(lists, id, { name, color, tick });
+          if (undo.changed) ctx.commitState({ lists: undo.lists, items: CK.restore(items, gone) });
         }
       });
       return;
     }
-    const added = L.addList(state.lists, value, Date.now(), state.tasks);
+    const added = L.addList(state.lists, value, Date.now(), inside(state));
     if (added.list) {
       if (added.lists !== state.lists) ctx.commitState({ lists: added.lists });
       focusAfterClose = added.list.id;
@@ -292,17 +325,25 @@
     ctx.closeSheet(els.sheet);
   }
 
-  /** «Elimina lista»: le sue attività restano, senza lista. «Annulla» la rimette, e con lei la lista delle sue attività. */
+  /**
+   * «Elimina lista»: le sue attività restano, senza lista; le cose di una da spuntare se ne vanno con lei. «Annulla» la
+   * rimette, e con lei la lista delle sue attività e le sue cose.
+   */
   function onRemove() {
-    const { lists, removed, index } = L.removeList(ctx.getState().lists, editingId);
+    const { lists: before, items } = ctx.getState();
+    const { lists, removed, index } = L.removeList(before, editingId);
+    const kept = items.filter(item => item.list !== editingId);
     focusAfterClose = 'add';
-    const saved = removed && ctx.commitState({ lists });
+    const saved = removed && ctx.commitState({ lists, items: kept });
     ctx.closeSheet(els.sheet);
     if (!saved) return;
     ctx.showToast('Lista «' + removed.name + '» eliminata', {
       host: els.listsSheet,
       action: 'Annulla',
-      onAction: () => ctx.commitState({ lists: L.restoreList(ctx.getState().lists, removed, index) })
+      onAction: () => {
+        const now = ctx.getState();
+        ctx.commitState({ lists: L.restoreList(now.lists, removed, index), items: CK.undo(now.items, items, kept) });
+      }
     });
   }
 
@@ -321,9 +362,10 @@
 
   /* ---------- Avvio ---------- */
 
-  /** Con i dati di adesso (render() di app.js): la riga del foglio e «Le tue liste», se sono aperti. */
+  /** Con i dati di adesso (render() di app.js): la riga del foglio, «Le tue liste» e il foglio di una lista, se sono aperti. */
   function render() {
     renderPicker();
+    if (els.sheet.open) setTick(els.tick.checked);
     if (els.listsSheet.open) renderRows();
   }
 
@@ -353,6 +395,8 @@
       names: byId('list-names'),
       error: byId('err-list-name'),
       colors: byId('list-colors'),
+      tick: byId('list-tick'),
+      tickEffect: byId('list-tick-effect'),
       kept: byId('list-kept'),
       remove: byId('list-delete'),
       submitIcon: byId('list-submit-icon'),
@@ -393,6 +437,10 @@
       onNameInput();
     });
     els.colors.addEventListener('change', () => { colorChosen = true; });
+    els.tick.addEventListener('change', () => {
+      tickChosen = true;
+      setTick(els.tick.checked);
+    });
     els.remove.addEventListener('click', onRemove);
     ctx.setupSheet(els.listsSheet);
     ctx.setupSheet(els.sheet);

@@ -5,7 +5,7 @@
  * link di quella sopra. Quello che nessuna dice viene dall'ultima volta (Aura.recall) o dalle scelte del foglio, che sta in
  * js/ui-many.js.
  * Dal passo 15.3 di P-015 rilegge anche quello che scrive «Invia» (js/send.js): la nota e i passi sotto la loro attività, e
- * le righe di «Già fatte:», che non si aggiungono.
+ * le righe di «Già fatte:», o «Già spuntate:», che non si aggiungono.
  * Solo funzioni pure, niente DOM.
  */
 (function (Aura) {
@@ -31,7 +31,7 @@
   const BOX = /^(?:[-–—*•·]\s*)?(?:\[[ xX✓✔]?\]|[☐☑☒□]\ufe0f?)/; // una casella; CHECKED, già spuntata
   const CHECKED = /^(?:[-–—*•·]\s*)?(?:\[[xX✓✔]\]|[☑☒])/;
   const NOTE = /^not[ae]\s*[:：]\s*(?=\S)/i; // «Nota: portare gli esami»
-  const ALL_DONE = /(?:^|[\s,])gi[aà] fatt[aeio]$/i; // «Già fatte:», «Spesa, già fatte:»
+  const ALL_DONE = /(?:^|[\s,])gi[aà] (?:fatt|spuntat)[aeio]$/i; // «Già fatte:», «Spesa, già fatte:», «Già spuntate:»
 
   const hasWords = text => /[\p{L}\p{N}\p{Extended_Pictographic}]/u.test(text);
 

@@ -96,9 +96,10 @@
   }
 
   /**
-   * `ctx` viene da app.js: getTasks() e getLists(), le attività e le liste di adesso; showTask(id), che porta alla card nella sua scheda;
-   * focusCard(id), il fuoco della tastiera sulla card, a foglio chiuso; hasScreenKeyboard(), se si scrive con la tastiera
-   * del telefono; openSheet, closeSheet, setupSheet e setAutofocus. Restituisce:
+   * `ctx` viene da app.js: getTasks(), getLists() e getItems(), le attività, le liste e le cose da spuntare di adesso;
+   * showTask(id), che porta alla card nella sua scheda, o alla cosa nella sua lista; focusCard(id), il fuoco della tastiera
+   * lì sopra, a foglio chiuso; hasScreenKeyboard(), se si scrive con la tastiera del telefono; openSheet, closeSheet,
+   * setupSheet e setAutofocus. Restituisce:
    * - open(): apre il foglio, con la ricerca di prima ancora scritta e selezionata;
    * - sync(): dopo ogni modifica dei dati, anche da un altro dispositivo, a foglio aperto rifà i risultati.
    */
@@ -112,7 +113,7 @@
     const status = byId('search-status');
     const intro = byId('search-intro');
     const none = byId('search-none');
-    const groups = ['open', 'done'].map(key => ({
+    const groups = ['open', 'things', 'done'].map(key => ({
       key,
       root: byId('search-' + key),
       count: byId('search-' + key + '-count'),
@@ -127,24 +128,26 @@
 
     /** Il campo e la riga sotto dicono dove si cerca: anche nel nome della lista, per chi ne ha. */
     function sayWhere() {
-      const where = ctx.getLists().length ? S.TEXTS.withLists : plain;
+      const lists = ctx.getLists();
+      const where = lists.length ? S.TEXTS.withLists : plain;
       input.placeholder = where.hint;
       input.setAttribute('aria-label', where.label);
-      intro.textContent = where.intro;
+      intro.textContent = lists.some(L.isTick) ? where.introTick : where.intro;
     }
 
     /**
      * Le righe di un gruppo, nell'ordine in cui si vedono: { id, fill }. Una per attività e, se è aperta, una per ognuna
-     * delle altre volte, 20 alla volta, con «Mostra altre» in fondo.
+     * delle altre volte, 20 alla volta, con «Mostra altre» in fondo. `thing`: è una cosa da spuntare.
      */
-    function linesOf({ key, task, others }, words, now) {
+    function linesOf({ key, task, others = [], thing = false }, words, now) {
       const count = others.length + 1;
       const list = L.ofTask(ctx.getLists(), task);
       const shown = opened.get(key) || 0;
       const lines = [{
         id: task.id,
         fill: line => {
-          fillHit(line, S.describe(task, words, now, count, list), { go: count === 1 }); // al posto della freccia c'è «12 volte»
+          const hit = thing ? S.describeThing(task, words, list) : S.describe(task, words, now, count, list);
+          fillHit(line, hit, { go: count === 1 }); // al posto della freccia c'è «12 volte»
           fillTimes(line, { key, count, title: task.title, open: shown > 0 });
         }
       }];
@@ -189,12 +192,15 @@
 
     /** I risultati di quello che c'è scritto adesso. Restituisce quanti sono, detto per il lettore dello schermo. */
     function draw() {
-      const result = S.find(ctx.getTasks(), input.value, ctx.getLists());
+      const result = S.find(ctx.getTasks(), input.value, ctx.getLists(), ctx.getItems());
       const { words } = result;
-      const todo = result.open.map(task => ({ key: task.id, task, others: [] }));
-      const done = S.grouped(result.done, words);
+      const rows = {
+        open: result.open.map(task => ({ key: task.id, task })),
+        things: result.things.map(item => ({ key: item.id, task: item, thing: true })),
+        done: S.grouped(result.done, words)
+      };
       const now = new Date();
-      const found = todo.length + done.length;
+      const found = rows.open.length + rows.things.length + rows.done.length;
       clear.hidden = !input.value;
       intro.hidden = words.length > 0;
       none.hidden = !words.length || found > 0;
@@ -203,8 +209,8 @@
         none.firstElementChild.textContent = text.title;
         none.lastElementChild.textContent = text.hint;
       }
-      groups.forEach(group => drawGroup(group, group.key === 'open' ? todo : done, words, now));
-      return words.length ? S.countText(todo.length, done.length) : '';
+      groups.forEach(group => drawGroup(group, rows[group.key], words, now));
+      return words.length ? S.countText(rows.open.length, rows.done.length, rows.things.length) : '';
     }
 
     /** Una riga svuotata e riscritta si sente anche quando il numero è quello di prima. */

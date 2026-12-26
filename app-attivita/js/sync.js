@@ -9,10 +9,10 @@
 (function (Aura) {
   'use strict';
 
-  const { utils, storage, steps: ST, note: NT, lists: LS, points: P, rewards: RW, shop: SH } = Aura;
+  const { utils, storage, steps: ST, note: NT, lists: LS, checklist: CK, points: P, rewards: RW, shop: SH } = Aura;
 
   const KEY = 'aura-tasks:sync';
-  const KINDS = ['task', 'list', 'reward', 'done', 'focus', 'spent', 'shop', 'challenge', 'milestone', 'look', 'legacy'];
+  const KINDS = ['task', 'list', 'item', 'reward', 'done', 'focus', 'spent', 'shop', 'challenge', 'milestone', 'look', 'legacy'];
   /**
    * - body: byte di un corpo, come sul server; spare: byte da lasciare liberi in un'attività (vedi fits); request: byte
    *   di un invio, sotto i 256 KB del server;
@@ -103,6 +103,7 @@
     const stats = isObject(state.stats) ? state.stats : {};
     state.tasks.forEach(task => add('task', recordId(task.id), task));
     (state.lists || []).forEach(list => add('list', recordId(list.id), list));
+    (state.items || []).forEach(item => add('item', recordId(item.id), item));
     (state.rewards || []).forEach(reward => add('reward', recordId(reward.id), reward));
     const done = P.doneOf(stats);
     Object.keys(done).forEach(taskId => {
@@ -143,7 +144,7 @@
    * dai numeri salvati qui, che conterebbero ancora un completamento tolto su un altro dispositivo.
    */
   function fromRecords(state, records) {
-    const found = { task: [], list: [], reward: [], focus: [], spent: [], shop: [] };
+    const found = { task: [], list: [], item: [], reward: [], focus: [], spent: [], shop: [] };
     const done = {};
     const challenges = {};
     const milestones = [];
@@ -199,6 +200,7 @@
       ...state,
       tasks: found.task.sort(inOrder(state.tasks, byCreation)),
       lists: found.list.sort(inOrder(state.lists, byCreation)),
+      items: found.item.sort(inOrder(state.items, byCreation)),
       rewards: found.reward.sort(inOrder(state.rewards, byCreation)),
       stats: next,
       look: look || SH.defaultLook()
@@ -278,6 +280,16 @@
     return merged;
   }
 
+  /**
+   * Una cosa da spuntare (P-016): campo per campo. Tolta da una parte e cambiata dall'altra, resta se è da prendere: una
+   * riga in più si spunta, una che manca si dimentica. Spuntata, invece, vince la cancellazione.
+   */
+  function mergeItem(base, local, remote) {
+    if (local !== null && remote !== null) return mergeFields(base || {}, local, remote);
+    const left = local || remote;
+    return left && own(left, 'got') === null ? left : null;
+  }
+
   /** I dati di prima: per ogni giorno e per ogni numero il più alto dei due (vale anche per i campi di un giorno). */
   function maxLegacy(id, a, b) {
     if (!isObject(a)) return isObject(b) ? b : a;
@@ -312,6 +324,8 @@
       case 'look':
         if (local === null || remote === null) return null; // cancellazione contro modifica: vince la cancellazione
         return kind === 'task' ? mergeTask(base || {}, local, remote) : mergeFields(base || {}, local, remote);
+      case 'item':
+        return mergeItem(base, local, remote);
       case 'done':
         return local; // tutto insieme, vince l'ultimo arrivato: questo arriva dopo
       case 'challenge':
@@ -369,6 +383,7 @@
     switch (kind) {
       case 'task': return storage.sanitizeTask(body) !== null;
       case 'list': return LS.sanitizeList(body) !== null;
+      case 'item': return CK.sanitizeItem(body) !== null;
       case 'reward': return RW.sanitizeReward(body) !== null;
       case 'done': return utils.isISODate(body.day) && isCount(body.points);
       case 'spent': return RW.sanitizeSpent([body]).length === 1;

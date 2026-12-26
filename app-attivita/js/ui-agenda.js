@@ -927,7 +927,7 @@
     ctx.showToast(A.moveText(result.previous.date, date, today, result.previous.repeat), {
       action: 'Annulla',
       onAction: () => {
-        const undo = T.updateTask(ctx.getState().tasks, id, T.editableFields(result.previous));
+        const undo = T.updateTask(ctx.stateWith([id]).tasks, id, T.editableFields(result.previous));
         if (undo.changed) ctx.commit(undo.tasks);
       }
     });
@@ -946,7 +946,7 @@
     ctx.showToast('Messa in «' + list.name + '»', {
       action: 'Annulla',
       onAction: () => {
-        const now = ctx.getState().tasks;
+        const now = ctx.stateWith([id]).tasks;
         const task = now.find(item => item.id === id);
         if (task && task.list === listId) ctx.commit(L.moveTask(now, id, result.previous.list).tasks);
       }

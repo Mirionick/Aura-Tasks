@@ -9,7 +9,7 @@ Il testo lo scrive `js/send.js` (`Aura.send`, regole pure), con i test in `tests
 ## Da dove
 | Dove | Che cosa manda |
 |---|---|
-| **«Invia la lista»**, in fondo a Focus, quando si guarda una lista ([liste.md](liste.md)) con qualcosa da fare | tutta la lista: anche quello che in Focus non si vede perché è più avanti |
+| **«Invia la lista»**, in fondo a Focus, quando si guarda una lista ([liste.md](liste.md)) con qualcosa da fare | tutta la lista: anche quello che in Focus non si vede perché è più avanti; di una da spuntare ([da-spuntare.md](da-spuntare.md)) anche le sue cose |
 | **«Invia la giornata»**, in fondo al giorno scelto nell'Agenda, se lì c'è qualcosa | quel giorno, comprese le attività che si ripetono e tornano lì; con una lista scelta, solo le sue |
 | **La freccia che esce dal riquadro**, accanto alla × di «Modifica attività» | quell'attività, com'è scritta in quel momento nel foglio, anche se non è ancora salvata |
 
@@ -31,6 +31,7 @@ Già fatte:
 - **Un giorno già passato non si scrive**: a chi riceve interessa che è da fare. La durata, l'energia e gli avvisi restano fuori, perché riguardano chi li ha scelti.
 - **I passi** ([passi.md](passi.md)) stanno sotto, con una casella: «☐ Spazzolino». Di una lista o di un giorno solo quelli da fare; di un'attività sola tutti, anche quelli già fatti («☑ Documenti»).
 - **In una lista** prima quelle con un giorno, in ordine, poi le altre come sono state aggiunte. **In un giorno** prima quelle senza ora, come nell'Agenda.
+- **Una lista da spuntare** (P-016, passo 16.1) ha sotto le attività le sue cose, nell'ordine in cui si vedono. Si contano così («5 cose»), e quelle già spuntate, tutte e non solo degli ultimi sette giorni, si aggiungono con «Con quelle già spuntate (2)», sotto «Già spuntate:».
 
 ## Il foglio
 - **Il messaggio sta in un campo**: si legge tutto, e si cambia come si vuole. Le attività restano come sono. Cresce con il testo fino a dodici righe, poi scorre.
@@ -44,7 +45,8 @@ Già fatte:
 ## Incollato in un'altra Aura
 Si copia il messaggio e si incolla in «Scrivi in una frase»: si apre «Più attività», già scritto ([piu-attivita.md](piu-attivita.md)).
 - **Tornano** il titolo, il giorno, l'ora, la ripetizione, la nota e i passi, anche quelli già fatti. Se chi riceve ha una lista con lo stesso nome, vanno lì.
-- **Le righe sotto «Già fatte:»** non si aggiungono, e il foglio lo dice.
+- **Le righe sotto «Già fatte:»**, o «Già spuntate:», non si aggiungono, e il foglio lo dice.
+- **In una lista da spuntare** il messaggio si incolla anche nel suo campo: entrano solo le cose da prendere.
 - **Quello che il messaggio non dice** è come per ogni attività nuova: la durata, l'energia e la lista dell'ultima volta, se quel titolo c'era già.
 - Un'attività che si ripete riparte dalla prossima volta che cade: il messaggio non dice da quando. Un giorno passato, incollato, può diventare quello dell'anno prossimo.
 
@@ -58,7 +60,7 @@ Si copia il messaggio e si incolla in «Scrivi in una frase»: si apre «Più at
 Niente di nuovo: non si salva niente, e le attività non cambiano. Il messaggio non passa dal server di Aura né dall'IA: lo prende l'app scelta nella condivisione, o gli appunti. Lo dice anche il foglio «Privacy».
 
 ## Codice
-- `js/send.js`: il quando (`whenText`), un'attività (`ofTask`), una lista (`ofList`) e un giorno (`ofDay`), che restituiscono `{ text, open, notes, done }`: il testo e quante ce ne sono da fare, con una nota e già fatte. Poi le parole dei pulsanti. Niente DOM.
+- `js/send.js`: il quando (`whenText`), un'attività (`ofTask`), una lista (`ofList`) e un giorno (`ofDay`), che restituiscono `{ text, open, notes, done }`: il testo e quante ce ne sono da fare, con una nota e già fatte; `tick` se la lista è da spuntare. Poi le parole dei pulsanti. Niente DOM.
 - `js/ui-send.js`: `init(contesto)` → `open({ key, heading, make, single })` e `sheetClosed(foglio)`. La condivisione parte dentro il tocco, senza attese prima, perché Safari la apre solo così.
 - `js/app.js`: `onSendFromEdit()`, `sendList()` e `sendDay(giorno)`; `js/ui-agenda.js`: il pulsante in fondo al giorno, che chiama `ctx.send`.
 - `js/many.js`: `blocks()`, la nota e i passi sotto la loro riga, e le righe di «Già fatte:».

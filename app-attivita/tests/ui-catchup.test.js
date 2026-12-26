@@ -79,6 +79,10 @@
     };
     page.ui = UI.init({
       getState: () => page.state,
+      stateWith: ids => { // come in app.js: per «Indietro» e «Annulla», anche quelle diventate cose da spuntare (P-016)
+        page.asked = ids;
+        return { ...page.state, tasks: page.state.tasks.concat(page.things || []) };
+      },
       commit,
       complete: id => {
         const result = P.setDone(page.state, id, true, page.now);
@@ -239,6 +243,15 @@
     page.state = { ...page.state, tasks: page.state.tasks.filter(t => t.id !== 'Idraulico') }; // eliminata da un altro dispositivo
     page.tap('catchup-back');
     assertEqual([page.commits, page.at(), page.text('catchup-last')], [1, '1 di 3 Report', 'È cambiata nel frattempo e resta com\'è · Idraulico']);
+  });
+
+  catchUpTest('«Indietro» ritrova un\'attività diventata una cosa da spuntare', page => {
+    const before = page.get('Idraulico');
+    page.tap('catchup-none');
+    page.things = [page.get('Idraulico')]; // senza un giorno, in una lista da spuntare
+    page.state = { ...page.state, tasks: page.state.tasks.filter(t => t.id !== 'Idraulico') };
+    page.tap('catchup-back');
+    assertEqual([page.asked, page.get('Idraulico'), page.at()], [['Idraulico'], before, '1 di 4 Idraulico']);
   });
 
   catchUpTest('«Già fatta» dà i punti, e «Indietro» li toglie', page => {

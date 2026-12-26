@@ -108,7 +108,7 @@
       els.notes.textContent = SD.notesText(made.notes);
       els.notes.setAttribute('aria-pressed', String(options.notes));
       els.done.hidden = made.done === 0 || made.open === 0; // senza niente da fare le già fatte ci sono comunque
-      els.done.textContent = SD.doneText(made.done);
+      els.done.textContent = SD.doneText(made.done, made.tick);
       els.done.setAttribute('aria-pressed', String(options.done));
       els.extras.hidden = els.notes.hidden && els.done.hidden;
       setError('');

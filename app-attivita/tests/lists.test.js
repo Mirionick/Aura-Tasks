@@ -212,7 +212,8 @@
     const read = storage.fromData(before);
     assertEqual(read.version, 9);
     assertEqual(read.lists, []);
-    const { lists, ...rest } = read;
+    const { lists, items, ...rest } = read; // le cose da spuntare (P-016): anche quelle un elenco vuoto
+    assertEqual(items, []);
     assertEqual(rest, { ...before, stats: rest.stats });
     assertEqual(lists, []);
     assertEqual(storage.emptyState().lists, []);

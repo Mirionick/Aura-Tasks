@@ -58,7 +58,7 @@
 
   test('Cerca: senza parole non trova niente, e oltre 100 caratteri non legge', () => {
     const tasks = [task('uno')];
-    ['', '   ', '\u0301'].forEach(query => assertEqual(S.find(tasks, query), { words: [], open: [], done: [] }, JSON.stringify(query)));
+    ['', '   ', '\u0301'].forEach(query => assertEqual(S.find(tasks, query), { words: [], open: [], things: [], done: [] }, JSON.stringify(query)));
     assertEqual(S.wordsOf('a'.repeat(98) + ' bcd'), ['a'.repeat(98), 'b']);
   });
 

@@ -127,7 +127,7 @@
     if (!aiStrip) return null;
     const now = Date.now();
     const { minutes, energy } = ctx.getPrefs().suggest;
-    const task = SG.stillGood(ctx.getState().tasks, aiStrip.taskId, { minutes, energy, today: utils.todayISO(now), now, list: ctx.shownList() });
+    const task = SG.stillGood(ctx.getState().tasks, aiStrip.taskId, { minutes, energy, today: utils.todayISO(now), now, list: ctx.proposalList() });
     return task ? { task, say: aiStrip.say, reason: aiStrip.reason } : null;
   }
 
@@ -181,7 +181,7 @@
     const choice = ctx.getPrefs().suggest;
     const today = utils.todayISO(now);
     // Con una lista scelta (P-013, passo 13.2) l'IA riceve solo le sue attività, e quelle al loro momento di qualunque lista
-    const tasks = ctx.getState().tasks.filter(task => SG.inList(task, ctx.shownList(), today, now));
+    const tasks = ctx.getState().tasks.filter(task => SG.inList(task, ctx.proposalList(), today, now));
     if (!SG.candidates(tasks, { minutes: choice.minutes, energy: choice.energy, today, now }).length) return; // niente da proporre
     const { payload, refs } = A.buildRequest(tasks, { kind: 'open', now, context: choice });
     const key = A.openKey(payload, now);
@@ -441,8 +441,8 @@
    * Casa»; Aura.assistant.listReply), senza il server. `at` è quando la frase è stata detta. null se dice altro.
    */
   function listReply(text, at) {
-    const { tasks, lists } = ctx.getState();
-    return A.listReply(text, { tasks, lists, memory: store.memory, now: Date.now(), at });
+    const { tasks, lists, items } = ctx.getState();
+    return A.listReply(text, { tasks, lists, items, memory: store.memory, now: Date.now(), at });
   }
 
   /** Un messaggio scritto o detto su una lista (listReply): vero se lo era, e allora la risposta c'è già. */
@@ -581,7 +581,7 @@
   function outsideNote(entries) {
     const list = ctx.shownList();
     const added = entries.filter(entry => entry.type === 'add').map(entry => entry.taskId);
-    const { tasks, lists } = ctx.getState();
+    const { tasks, lists } = ctx.stateWith(added);
     if (!list || !added.length || (entries.length === 1 && L.ofTask(lists, entries[0].after))) return '';
     return tasks.some(task => added.includes(task.id) && L.isShown(task, list)) ? '' : ', fuori da «' + list.name + '»';
   }
@@ -597,17 +597,27 @@
   }
 
   /**
-   * Annulla azioni automatiche (da una riga del foglio, da un avviso o dall'elenco): solo ciò che non è cambiato nel
-   * frattempo. Restituisce true se ha annullato qualcosa; `quiet` non mostra l'avviso quando non si può.
+   * Riporta indietro delle azioni già fatte, solo ciò che non è cambiato nel frattempo: anche di un'attività che in una lista
+   * da spuntare è diventata una cosa (ctx.stateWith). Restituisce gli id delle azioni annullate.
+   */
+  function takeBack(entries) {
+    const { tasks, items } = ctx.stateWith(entries.map(entry => entry.taskId));
+    const back = A.undoEntries(tasks, entries);
+    if (back.undone.length) ctx.commitState({ tasks: back.tasks, items });
+    return back.undone;
+  }
+
+  /**
+   * Annulla azioni automatiche (da una riga del foglio, da un avviso o dall'elenco). Restituisce true se ha annullato
+   * qualcosa; `quiet` non mostra l'avviso quando non si può.
    */
   function undo(entries, { quiet = false } = {}) {
-    const result = A.undoEntries(ctx.getState().tasks, entries);
-    if (!result.undone.length) {
+    const undone = takeBack(entries);
+    if (!undone.length) {
       if (!quiet) ctx.showToast(TEXTS.changed);
       return false;
     }
-    ctx.commit(result.tasks);
-    store.log = A.markUndone(store.log, result.undone);
+    store.log = A.markUndone(store.log, undone);
     save();
     focusCtl.refreshSuggestion();
     if (els.assistantSheet.open) renderLog();
@@ -735,9 +745,7 @@
     return {
       message: entry.kind === 'add' ? 'Aggiunta' + outsideNote(applied.log) + '.' : 'Fatto.',
       undo: () => {
-        const back = A.undoEntries(ctx.getState().tasks, applied.log);
-        if (!back.undone.length) return false;
-        ctx.commit(back.tasks);
+        if (!takeBack(applied.log).length) return false;
         focusCtl.refreshSuggestion();
         return true;
       }
@@ -912,7 +920,7 @@
     const now = Date.now();
     const today = utils.todayISO(now);
     store.log = A.pruneLog(store.log, now);
-    const { tasks, lists } = ctx.getState();
+    const { tasks, lists } = ctx.stateWith(store.log.map(entry => entry.taskId)); // «latte» aggiunto a «Spesa» è una cosa da spuntare
     els.logEmpty.hidden = store.log.length > 0;
     els.log.replaceChildren(...store.log.map(entry => {
       const li = document.createElement('li');

@@ -275,6 +275,7 @@
       version: storage.SCHEMA_VERSION,
       tasks: [],
       lists: [],
+      items: [],
       rewards: [reward(), reward({ id: 'film', title: 'Serata al cinema', emoji: '🎬', cost: 800, createdAt: 2 })],
       stats: P.settle({ ...P.emptyStats(), totalPoints: 900, days: { [TODAY]: { done: 3, points: 900 } }, spent: [spentEntry()] }, []),
       look: { aurora: 'aurora', confetti: 'classic', sound: 'none', at: 0 }

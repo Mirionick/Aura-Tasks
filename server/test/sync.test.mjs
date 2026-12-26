@@ -204,6 +204,18 @@ test('sincronizzazione: le liste (P-013) sono un tipo come gli altri, e l\'attiv
   ], 'eliminata la lista, l\'attività resta com\'era');
 });
 
+test('sincronizzazione: le cose da spuntare (P-016) sono un tipo come gli altri', async () => {
+  const s = setup();
+  const a = account(s);
+  const latte = { list: 'l-1a2b3c', title: 'Latte', got: null, createdAt: 5 };
+  let res = await a.post([change('item', 'i-1a2b3c', 0, latte)]);
+  assert.deepEqual(res.data.results, [{ kind: 'item', id: 'i-1a2b3c', status: 'ok', rev: 1 }]);
+  await a.post([change('item', 'i-1a2b3c', 1, { ...latte, got: 9 })]);
+  assert.deepEqual((await a.get(0)).data.changes, [{ kind: 'item', id: 'i-1a2b3c', rev: 2, deleted: false, body: { ...latte, got: 9 } }]);
+  res = await a.post([change('item', 'i-1a2b3c', 2, null)]);
+  assert.deepEqual([res.data.results[0].status, (await a.get(2)).data.changes[0].deleted], ['ok', true]);
+});
+
 test('sincronizzazione: lo stesso op due volte non cambia niente, anche dopo altre modifiche al record', async () => {
   const s = setup();
   const a = account(s);

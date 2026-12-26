@@ -59,7 +59,7 @@ Le regole sono in [sincronizzazione.md](sincronizzazione.md), sezione «Conflitt
 ## Privacy
 - Senza account la nota resta sul dispositivo. Con l'accesso fatto va al server con la sua attività, come il titolo e i passi, e lì non è cifrata.
 - **Promemoria e assistente non la mandano mai**: al server dei promemoria vanno solo titolo e ora; all'IA titolo, giorno, ora, durata ed energia (`Aura.assistant`), e per «Dividi in passi» titolo, durata ed energia.
-- **Quattro testi lo dicono**: «Sul telefono» nel foglio «Privacy» (è testo semplice: non scriverci password o codici segreti), la nota dell'account, quella del backup e quella dell'assistente (`data-privacy="account"`, `"backup"`, `"assistant"`, ripetute nel foglio «Privacy»). La CI controlla che continuino a nominare le note (`check_privacy_notes()` in `.github/scripts/run-frontend-tests.py`).
+- **Quattro testi lo dicono**: «Sul telefono» nel foglio «Privacy» (è testo semplice: non scriverci password o codici segreti), la nota dell'account, quella del backup e quella dell'assistente (`data-privacy="account"`, `"backup"`, `"assistant"`, ripetute nel foglio «Privacy»). La CI controlla che continuino a nominare le note (`check_privacy_words()` in `.github/scripts/run-frontend-tests.py`).
 
 ## Che cosa non cambia
 - Le attività senza nota: stessi dati, stessa card, stesso focus, stesso foglio «Passi», identici pixel per pixel (salvo il titolo lungo di un passo, che sugli schermi bassi ora arriva fino al bordo: [passi.md](passi.md)). Il loro foglio di modifica ha in più il pulsante «Nota».

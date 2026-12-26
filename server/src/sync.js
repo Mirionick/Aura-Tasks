@@ -29,7 +29,7 @@ export const SYNC_LIMITS = {
 };
 
 /** I tipi di record (specifica, «Che cosa si sincronizza»). */
-export const SYNC_KINDS = ['task', 'list', 'reward', 'done', 'focus', 'spent', 'shop', 'challenge', 'milestone', 'look', 'legacy'];
+export const SYNC_KINDS = ['task', 'list', 'item', 'reward', 'done', 'focus', 'spent', 'shop', 'challenge', 'milestone', 'look', 'legacy'];
 
 const RECORD_ID = /^[A-Za-z0-9_.:-]{1,100}$/;
 const OP = /^[A-Za-z0-9_-]{8,64}$/;

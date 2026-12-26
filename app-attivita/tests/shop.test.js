@@ -359,6 +359,7 @@
       version: storage.SCHEMA_VERSION,
       tasks: [],
       lists: [],
+      items: [],
       rewards: [],
       stats: { ...statsWith({ done: [-3, -2, 0], extra: 900 }), bestStreak: 4, shop },
       look: { aurora: 'ocean', confetti: 'stars', sound: 'brown', at: NOW }

@@ -1,8 +1,8 @@
 /*
  * Aura Tasks — una lista alla volta (P-013, passo 13.2; specifica in docs/liste.md, «Una lista alla volta»).
- * Sul telefono una riga di pulsanti in Focus e nell'Agenda: «Tutte» e le liste con qualcosa da fare. Sul computer le liste
- * stanno nella barra laterale, e su una si porta anche un'attività con il mouse (js/ui-drag.js). In fondo alle due schede,
- * con una lista scelta, quante attività restano fuori, con «Mostra tutte».
+ * Sul telefono una riga di pulsanti in Focus e nell'Agenda: «Tutte», le liste con qualcosa da fare e quelle da spuntare. Sul
+ * computer le liste stanno nella barra laterale, e su una si porta anche un'attività con il mouse (js/ui-drag.js). In fondo
+ * alle due schede, con una lista scelta, quante attività restano fuori, con «Mostra tutte».
  * Qui solo la pagina: la lista scelta sta in prefs.onlyList e la cambia app.js, che poi ridisegna. La logica è in js/lists.js.
  */
 (function (Aura) {
@@ -99,16 +99,16 @@
 
   /** Con i dati di adesso: le righe del telefono, oppure la barra laterale. Senza liste non c'è niente. */
   function render() {
-    const { lists, tasks } = ctx.getState();
+    const { lists, tasks, items } = ctx.getState();
     const chosen = ctx.shown();
     const wide = ctx.isWide();
-    const chips = wide ? [] : L.choices(lists, tasks, chosen);
+    const chips = wide ? [] : L.choices(lists, tasks, chosen, { items });
     els.rows.forEach(row => {
       row.hidden = !chips.length;
       if (draw(row, chips, chip)) reveal(row, true);
     });
     // Motivazione mostra sempre tutte le liste: lì nella barra laterale nessuna è scelta, e un clic porta a Focus
-    const all = wide ? L.choices(lists, tasks, chosen, { every: true }) : [];
+    const all = wide ? L.choices(lists, tasks, chosen, { every: true, items }) : [];
     els.side.hidden = !all.length;
     draw(els.sideRows, ctx.filters() ? all : all.map(choice => ({ ...choice, pressed: false })), sideRow);
     els.add.hidden = !L.canAdd(lists);

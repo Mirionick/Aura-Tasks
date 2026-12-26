@@ -2,7 +2,8 @@
  * Aura Tasks — «Cerca» (P-010, passo 10.2; specifica in docs/cerca.md).
  * Solo funzioni pure, niente DOM: quali attività hanno le parole scritte (nel titolo, nella nota, in un passo o nel nome
  * della loro lista), in che ordine stanno, quando sono, che cosa mettere in evidenza e quale pezzo di nota, quale passo o
- * quale lista mostrare. Cerca nelle attività che l'app ha già in memoria: niente rete, e la ricerca non si salva.
+ * quale lista mostrare. E così le cose delle liste da spuntare (P-016). Cerca in quello che l'app ha già in memoria: niente
+ * rete, e la ricerca non si salva.
  */
 (function (Aura) {
   'use strict';
@@ -24,7 +25,8 @@
     withLists: {
       hint: 'Titolo, nota, passo o lista',
       label: 'Cerca: titolo, nota, passo o lista',
-      intro: 'Cerca nel titolo, nella nota, nei passi e nel nome della lista, tra le attività da fare e quelle completate.'
+      intro: 'Cerca nel titolo, nella nota, nei passi e nel nome della lista, tra le attività da fare e quelle completate.',
+      introTick: 'Cerca nel titolo, nella nota, nei passi e nel nome della lista, tra le attività da fare, le cose da spuntare e quelle già fatte.'
     }
   };
 
@@ -73,26 +75,23 @@
    * Le attività che hanno tutte le parole di `query`, ognuna nel titolo, nella nota, in un passo o nel nome della loro
    * lista, tra quelle in `lists` (P-013, passo 13.2). Restituisce { words, open, done }: `open` sono quelle da fare, prima
    * quelle con tutte le parole nel titolo e poi le altre, per giorno e ora; `done` le completate, dalla più recente. Senza
-   * parole non trova niente.
+   * parole non trova niente. `things` sono le cose delle liste da spuntare (tra tutte, in `items`): prima quelle da
+   * prendere, e tra queste quelle con le parole nel nome.
    */
-  function find(tasks, query, lists = []) {
+  function find(tasks, query, lists = [], items = []) {
     const words = wordsOf(query);
     const names = new Map(lists.map(list => [list.id, fold(list.name)])); // non in `prepared`: il nome cambia senza l'attività
     const inTitle = [];
     const elsewhere = [];
     const done = [];
-    if (words.length) {
-      tasks.forEach(task => {
-        const texts = textsOf(task);
-        const name = names.get(L.idOf(task)) || '';
-        if (!words.every(word => texts.all.includes(word) || name.includes(word))) return;
-        if (task.done) done.push(task);
-        else (words.every(word => texts.title.includes(word)) ? inTitle : elsewhere).push(task);
-      });
-    }
+    const matches = task => words.length > 0 && words.every(word => textsOf(task).all.includes(word) || (names.get(L.idOf(task)) || '').includes(word));
+    const titled = task => words.every(word => textsOf(task).title.includes(word));
+    tasks.filter(matches).forEach(task => (task.done ? done : titled(task) ? inTitle : elsewhere).push(task));
+    const rank = item => (item.got === null ? 0 : 2) + (titled(item) ? 0 : 1);
     return {
       words,
       open: inTitle.sort(byDay).concat(elsewhere.sort(byDay)),
+      things: items.filter(item => names.has(item.list) && matches(item)).sort((a, b) => rank(a) - rank(b) || b.createdAt - a.createdAt),
       done: done.sort((a, b) => (b.completedAt || 0) - (a.completedAt || 0))
     };
   }
@@ -281,6 +280,8 @@
   }
 
   const WHERE = { note: 'Nella nota: ', step: 'Nel passo: ', list: 'Nella lista: ' };
+  /** Il pezzo com'è letto: senza «…» e senza il punto in fondo. */
+  const plainOf = piece => piece.parts.map(part => part.text).join('').replace(/\s*…\s*/g, ' ').replace(/[\s.,;:]+$/, '').trim();
 
   /**
    * Un risultato, pronto da disegnare: { id, done, title, when, late, pieces, label }. `title` e i `parts` dei pezzi sono
@@ -291,14 +292,20 @@
     const { text, late } = when(task, now);
     const found = pieces(task, words, list);
     // «Visita, in ritardo, ieri alle 10:00. Nella nota: Portare gli esami»
-    const spoken = found.map(piece => {
-      const plain = piece.parts.map(part => part.text).join('').replace(/\s*…\s*/g, ' ').replace(/[\s.,;:]+$/, '').trim();
-      return '. ' + WHERE[piece.kind] + plain;
-    });
+    const spoken = found.map(piece => '. ' + WHERE[piece.kind] + plainOf(piece));
     // «Oggi · 10:00» → «oggi alle 10:00»; «Completata ieri», più volte → «completata 12 volte, l'ultima ieri»
     const said = times > 1 ? text.replace(/^Completata/, 'completata ' + times + ' volte, l\'ultima') : lowerFirst(text.replace(' · ', ' alle '));
     const label = task.title + ', ' + (late ? 'in ritardo, ' : '') + said + spoken.join('');
     return { id: task.id, done: task.done, title: parts(task.title, words), when: text, late, pieces: found, label };
+  }
+
+  /** Una cosa da spuntare, come describe(): al posto del giorno c'è la sua lista, e se è già spuntata. */
+  function describeThing(item, words, list) {
+    const got = item.got !== null;
+    const found = pieces(item, words);
+    const label = item.title + ', in ' + list.name + (got ? ', già spuntata' : '') +
+      found.map(piece => '. ' + WHERE[piece.kind] + plainOf(piece)).join('');
+    return { id: item.id, done: got, title: parts(item.title, words), when: 'In «' + list.name + '»' + (got ? ' · già spuntata' : ''), late: false, pieces: found, label };
   }
 
   /** Il pulsante di una riga completata più volte: { text, label }. «12 volte», e per il lettore dello schermo che cosa fa. */
@@ -307,11 +314,12 @@
     return { text: count + ' volte', label: count + ' volte, ' + others + ' di «' + title + '»' };
   }
 
-  /** Quanti risultati, uno per riga, per il lettore dello schermo: «3 da fare, 1 completata»; «Nessun risultato». */
-  function countText(open, done) {
-    if (!open && !done) return 'Nessun risultato';
+  /** Quanti risultati, uno per riga, per il lettore dello schermo: «3 da fare, 2 da spuntare, 1 completata»; «Nessun risultato». */
+  function countText(open, done, things = 0) {
+    if (!open && !done && !things) return 'Nessun risultato';
     const list = [];
     if (open) list.push(open + ' da fare');
+    if (things) list.push(things + ' da spuntare');
     if (done) list.push(done + (done === 1 ? ' completata' : ' completate'));
     return list.join(', ');
   }
@@ -324,5 +332,5 @@
     };
   }
 
-  Aura.search = { LIMITS, TEXTS, fold, wordsOf, find, grouped, ranges, parts, pieces, when, describe, timesText, countText, noneText };
+  Aura.search = { LIMITS, TEXTS, fold, wordsOf, find, grouped, ranges, parts, pieces, when, describe, describeThing, timesText, countText, noneText };
 })(window.Aura = window.Aura || {});
