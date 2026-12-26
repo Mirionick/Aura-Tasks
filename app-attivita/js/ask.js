@@ -39,6 +39,16 @@
       + '(?:una |la |le |il |un |delle )?(?:guida|istruzioni|tutorial|manuale|funzioni)(?: di ' + APP + ')?'
   ]);
 
+  // Chi chiede le novità dell'app (passo 17.3): risponde «Avere l'ultima versione», che ci porta
+  const HERE = '(?: (?:di |in |su |dell |nell )?' + APP + ')?';
+  const LATEST = whole([
+    '(?:che cosa|cosa|che) c e di nuovo' + HERE,
+    '(?:che cosa (?:e|hai)|cosa (?:e|hai)|cos e) cambiato' + HERE,
+    '(?:(?:quali sono|ci sono|c e qualche|hai|che) )?(?:(?:le|delle|ultime|le ultime) )?novita(?: (?:ci sono|hai|ci sono state))?' + HERE,
+    '(?:che|quale) versione (?:ho|hai|uso|e)' + HERE,
+    APP + ' si aggiorna(?: da sola| da solo| in automatico| automaticamente)?'
+  ]);
+
   // Come comincia una domanda su come si fa una cosa; quello che resta è la cosa. Le eccezioni sono domande d'altro genere:
   // «come va?», «come hai dormito?», «posso riposarmi?», «non riesco a concentrarmi»
   const HOW = starts([
@@ -66,6 +76,8 @@
   // «Spiegami la serie»: qui la domanda è tutta nell'inizio
   const EXPLAIN = /^(?:.* )?(?:spiegami|mi spieghi|puoi spiegarmi|mi puoi spiegare) (?:meglio |bene )?(?=\S)/;
 
+  const found = hits => (hits.length ? { hits } : null);
+
   /**
    * Una frase è una domanda sull'app? `topics` sono gli argomenti che valgono su questo dispositivo (Aura.guide.topicsFor).
    * - null: no, o non si sa;
@@ -76,10 +88,10 @@
     const said = S.fold(text).split(/[^\p{L}\p{N}]+/u).filter(Boolean).join(' ');
     const asked = said.replace(OPENER, '');
     if (EVERYTHING.some(one => one.test(asked) || one.test(said))) return { all: true };
+    if (LATEST.some(one => one.test(asked) || one.test(said))) return found(G.match('ultima versione', topics));
     const how = HOW.find(one => one.test(asked));
     const rest = how ? asked.replace(how, '') : EXPLAIN.test(said) ? said.replace(EXPLAIN, '') : '';
-    const hits = rest ? G.match(rest, topics) : [];
-    return hits.length ? { hits } : null;
+    return found(rest ? G.match(rest, topics) : []);
   }
 
   /**
@@ -89,8 +101,7 @@
   function sure(text, topics) {
     const asked = read(text, topics);
     if (asked) return { ...asked, question: true };
-    const hits = G.match(text, topics);
-    return hits.length ? { hits } : null;
+    return found(G.match(text, topics));
   }
 
   /** Per il campo della guida, dove si cerca sempre lei: prima quelle che rispondono di sicuro, poi le altre che ci somigliano. */

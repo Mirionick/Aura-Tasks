@@ -2,13 +2,14 @@
  * Aura Tasks — il foglio «Che cosa sa fare Aura» (P-017; specifica in docs/guida.md): gli argomenti, che si aprono con un
  * tocco, e in cima un campo che cerca tra tutte le voci. «Prova» apre un esempio già scritto; «Mostrami» porta dove sta la
  * cosa e la segna per un momento, e da lì un avviso riporta alla guida, com'era. Alle domande fatte ad Aura, a Siri o in
- * «Cerca» (passo 17.2) rispondono le stesse voci. Da sola la guida non salva e non cambia niente. I testi e la ricerca sono in
- * js/guide.js e js/ask.js; dove porta ogni pulsante lo dice app.js. I testi passano solo da textContent.
+ * «Cerca» (passo 17.2) rispondono le stesse voci, e quelle arrivate da poco stanno anche in cima, in «Novità» (passo 17.3).
+ * Da sola la guida non cambia niente. I testi e la ricerca sono in js/guide.js, js/ask.js e js/news.js; dove porta ogni
+ * pulsante lo dice app.js. I testi passano solo da textContent.
  */
 (function (Aura) {
   'use strict';
 
-  const { guide: G, ask: K, motion: M, foldsUI: FoldsUI, searchUI: SearchUI } = Aura;
+  const { guide: G, ask: K, news: N, motion: M, foldsUI: FoldsUI, searchUI: SearchUI } = Aura;
 
   const SPEAK_MS = 700; // come in «Cerca»: il lettore dello schermo sente quante voci ci sono quando si smette di scrivere
   const FOUND_MAX = 12; // le voci trovate che si vedono: di più non aiutano a scegliere
@@ -19,7 +20,10 @@
     here: 'È qui',
     back: 'Torna alla guida',
     open: 'Apri la guida',
-    source: 'Un esempio della guida: cambialo, aggiungilo o chiudi'
+    source: 'Un esempio della guida: cambialo, aggiungilo o chiudi',
+    news: 'Novità',
+    latest: 'Le ultime cose arrivate',
+    fresh: 'Nuova'
   };
 
   let marked = null; // quello che si sta segnando: { target, timer, fade }
@@ -71,11 +75,13 @@
    *   di un foglio che sta sotto, con `host`: enter() ci va, target() è quello da segnare, focus() chi prende il fuoco e
    *   show(), se c'è, fa vedere il gesto;
    * - attempt(say): «Prova», l'esempio in «Nuova attività»;
+   * - getNews() e sawNews(): fin dove si è arrivati con le novità (Aura.news), e «si sono viste»;
    * - hasScreenKeyboard(), showToast, openSheet, closeSheet, closeAllSheets, setupSheet e setAutofocus.
    * Restituisce:
-   * - open({ query, entry, asked }): il foglio, dall'inizio e con gli argomenti chiusi. Con `query`, una domanda, ha già le
-   *   risposte; con `entry`, l'id di una voce, è aperto lì. `asked`, { label, add }: la domanda viene da fuori, e potrebbe non
-   *   esserlo; `label` dice da dove («Da Siri»), add() la mette tra le attività;
+   * - open({ query, entry, asked, news }): il foglio, dall'inizio e con gli argomenti chiusi. Con `query`, una domanda, ha già
+   *   le risposte; con `entry`, l'id di una voce, è aperto lì, e con `news` su «Novità». `asked`, { label, add }: la domanda
+   *   viene da fuori, e potrebbe non esserlo; `label` dice da dove («Da Siri»), add() la mette tra le attività;
+   * - news(): le novità di questo dispositivo, e untold(): quelle che l'avviso deve ancora dire (Aura.news);
    * - read(text): che cosa risponde a una frase detta ad Aura o a Siri, e sure(text): a quello che si scrive in «Cerca»
    *   (Aura.ask), con le voci che valgono qui e adesso;
    * - canShow(entry) e show(entry, from): «Mostrami» da un altro foglio, `from`, che si chiude. Falso se intanto lì non c'è
@@ -134,17 +140,41 @@
       return node;
     }
 
-    function buildTopic(topic) {
-      const node = topicTemplate.content.firstElementChild.cloneNode(true);
-      const entries = node.querySelector('.fold__body');
-      node.querySelector('use').setAttribute('href', '#i-' + topic.icon);
-      node.querySelector('.fold__name').textContent = topic.title;
-      entries.id = 'guide-topic-' + topic.id;
-      entries.append(...topic.entries.map(entry => buildEntry(entry)));
-      const fold = FoldsUI.createFold(node);
-      fold.show(topic.hint);
+    function buildFold({ id, icon, title }, nodes) {
+      const root = topicTemplate.content.firstElementChild.cloneNode(true);
+      const entries = root.querySelector('.fold__body');
+      root.querySelector('use').setAttribute('href', '#i-' + icon);
+      root.querySelector('.fold__name').textContent = title;
+      entries.id = 'guide-topic-' + id;
+      entries.append(...nodes);
+      const fold = FoldsUI.createFold(root);
       fold.button.setAttribute('aria-controls', entries.id);
-      return { root: node, fold };
+      return { root, fold };
+    }
+
+    function buildTopic(topic) {
+      const made = buildFold(topic, topic.entries.map(entry => buildEntry(entry)));
+      made.fold.show(topic.hint);
+      return made;
+    }
+
+    const news = () => N.list(ctx.getNews(), topicsHere());
+
+    /** «Novità», in cima: le voci arrivate da poco, con il loro argomento. Aperta, non sono più da vedere. Null se non ce ne sono. */
+    function buildNews() {
+      const latest = news();
+      if (!latest.length) return null;
+      const label = ({ topic, fresh }) => (fresh ? TEXTS.fresh + '\u00a0· ' : '') + topic.title;
+      const made = buildFold({ id: 'news', icon: 'sparkle', title: TEXTS.news }, latest.map(one => buildEntry(one.entry, label(one))));
+      const count = N.fresh(latest).length;
+      made.fold.show(count ? N.countText(count) : TEXTS.latest, count > 0);
+      made.fold.button.addEventListener('click', () => { if (made.fold.isOpen()) saw(made.fold); });
+      return made;
+    }
+
+    function saw(fold) {
+      fold.show(TEXTS.latest);
+      ctx.sawNews();
     }
 
     /** «Mostrami» c'è se adesso c'è qualcosa da mostrare; altrimenti la voce dice quando compare. */
@@ -223,8 +253,10 @@
     const fit = SearchUI.followKeyboard(sheet);
 
     function show(focus) {
+      const already = sheet.open; // «Mostrami» di «Avere l'ultima versione» porta a «Novità», qui in cima
       ctx.setAutofocus(sheet, focus);
       ctx.openSheet(sheet);
+      if (already) focus.focus({ preventScroll: true });
       fit();
     }
 
@@ -235,22 +267,27 @@
       addAsked = asked && asked.add;
     }
 
-    function open({ query = '', entry = null, asked = null } = {}) {
+    function open({ query = '', entry = null, asked = null, news: toNews = false } = {}) {
       topics = topicsHere();
       lines = [];
       left = null;
       input.value = query;
+      const latest = buildNews();
       const folds = topics.map(buildTopic);
-      list.replaceChildren(...folds.map(({ root }) => root));
+      list.replaceChildren(...[latest, ...folds].filter(Boolean).map(({ root }) => root));
       setAsked(asked);
       search();
-      show(heading);
+      if (toNews && latest) {
+        latest.fold.open();
+        saw(latest.fold);
+      }
+      show(toNews && latest ? latest.fold.button : heading);
       body.scrollTop = 0;
       if (!entry) return;
       const at = topics.findIndex(topic => topic.entries.some(({ id }) => id === entry));
       if (at < 0) return;
       folds[at].fold.open();
-      mark(lines.find(line => line.entry.id === entry).node);
+      mark(lines.find(line => line.entry.id === entry && folds[at].root.contains(line.node)).node); // non la sua copia in «Novità»
     }
 
     /** «Torna alla guida»: com'era, con il fuoco sul «Mostrami» da cui si era partiti. */
@@ -287,6 +324,8 @@
       open,
       read: text => K.read(text, topicsHere()),
       sure: text => K.sure(text, topicsHere()),
+      news,
+      untold: () => N.untold(ctx.getNews(), topicsHere()),
       canShow,
       show: (entry, from) => go(entry, from),
       host: () => (sheet.open ? sheet : null),

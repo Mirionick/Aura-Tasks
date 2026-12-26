@@ -13,7 +13,7 @@
   const byId = id => document.getElementById(id);
   const els = {};
   // «computer» (Aura sul computer, P-007 passo 7.1) c'è solo con la finestra larga: la nasconde css/style.css, la mostra css/pc.css
-  const ROWS = ['lists', 'assistant', 'log', 'reminders', 'siri', 'claude', 'account', 'backup', 'privacy', 'computer'];
+  const ROWS = ['lists', 'assistant', 'log', 'reminders', 'siri', 'claude', 'account', 'backup', 'privacy', 'guide', 'computer'];
   // Senza il server queste funzioni non partono: il foglio lo dice in cima, come «Promemoria e Siri».
   const NOTICES = {
     file: 'Promemoria, Siri, Claude, assistente e accesso funzionano nell\'app pubblicata (https), non aprendo il file dal computer.',
@@ -126,7 +126,7 @@
       'themeState:setting-theme-state', 'themeIcon:setting-theme-icon',
       'device:setting-device', 'deviceOff:setting-device-off', 'deviceOn:setting-device-on',
       'status:setting-device-status', 'disconnect:setting-disconnect',
-      'privacySheet:privacy-sheet', 'privacyHeading:privacy-sheet-title', 'privacyNow:privacy-now', 'guide:setting-guide', 'tour:setting-tour'
+      'privacySheet:privacy-sheet', 'privacyHeading:privacy-sheet-title', 'privacyNow:privacy-now', 'tour:setting-tour'
     ].concat(ROWS.map(name => name + ':setting-' + name), ROWS.map(name => name + 'State:setting-' + name + '-state')).forEach(pair => {
       const [key, id] = pair.split(':');
       els[key] = byId(id);
@@ -136,6 +136,7 @@
     ctx.setupSheet(els.sheet);
     ctx.setupSheet(els.privacySheet);
     copyPrivacyTexts();
+    byId('settings-version').textContent = 'Aura, versione ' + ctx.version;
 
     els.button.addEventListener('click', () => open());
     els.lists.addEventListener('click', () => ctx.openLists()); // «Le tue liste» (js/ui-lists.js)

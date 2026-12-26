@@ -1,8 +1,8 @@
 /*
- * Test del foglio «Che cosa sa fare Aura» (js/ui-guide.js, P-017 passi 17.1 e 17.2; specifica in docs/guida.md): gli argomenti
- * che si aprono, la ricerca, «Prova», «Mostrami» (il foglio sopra, il punto della pagina, l'avviso che riporta alla guida), il
- * bordo che segna le cose e le domande arrivate da fuori: da Aura, da Siri, da «Cerca». Con un foglio finto che ha gli stessi id
- * di quello vero. Dove porta ogni «Mostrami» nell'app vera lo sa app.js: i nomi li controlla la CI, il resto le prove nel browser.
+ * Test del foglio «Che cosa sa fare Aura» (js/ui-guide.js, P-017; specifica in docs/guida.md): gli argomenti che si aprono,
+ * la ricerca, «Prova», «Mostrami» (il foglio sopra, il punto della pagina, l'avviso che riporta alla guida), il bordo che segna
+ * le cose, le domande arrivate da fuori (da Aura, da Siri, da «Cerca») e le novità. Con un foglio finto che ha gli stessi id di
+ * quello vero. Dove porta ogni «Mostrami» nell'app vera lo sa app.js: i nomi li controlla la CI, il resto le prove nel browser.
  */
 (function () {
   'use strict';
@@ -51,9 +51,10 @@
 
   /**
    * La guida come in index.html, sopra le Impostazioni, e una pagina con un punto da mostrare. `page.places` dice dove porta
-   * ogni `go` (senza, non c'è niente da mostrare), `page.calls` le chiamate, `page.toasts` gli avvisi.
+   * ogni `go` (senza, non c'è niente da mostrare), `page.calls` le chiamate, `page.toasts` gli avvisi, `page.news` fin dove si
+   * è arrivati con le novità: se non si dice, sono già tutte vecchie.
    */
-  function start({ here = EVERYTHING, phone = false } = {}) {
+  function start({ here = EVERYTHING, phone = false, news = { from: 999, told: 999, seen: 999 } } = {}) {
     const input = node('input', { id: 'guide-input', attrs: { type: 'text' } });
     const body = node('div', { id: 'guide-body', attrs: { style: 'height:240px;overflow:auto' } }, [
       node('p', { id: 'guide-status' }),
@@ -73,7 +74,7 @@
     const spot = node('div', { id: 'posto', text: 'Il punto da mostrare' });
     const templates = [topicTemplate(), entryTemplate()];
     document.body.append(spot, under, sheet, ...templates);
-    const page = { sheet, under, spot, input, body, calls: [], toasts: [], places: {} };
+    const page = { sheet, under, spot, input, body, calls: [], toasts: [], places: {}, news };
     const close = dialog => {
       if (!dialog.open) return;
       dialog.close();
@@ -83,6 +84,11 @@
       here: () => here,
       place: go => (page.places[go] ? page.places[go]() : null),
       attempt: say => page.calls.push('prova ' + say),
+      getNews: () => page.news,
+      sawNews: () => {
+        page.calls.push('viste');
+        page.news = { ...page.news, seen: 999 };
+      },
       hasScreenKeyboard: () => phone,
       showToast: (text, options) => page.toasts.push({ text, ...options }),
       openSheet: dialog => { if (!dialog.open) dialog.show(); },
@@ -390,6 +396,70 @@
     assertEqual(page.ui.show(entryOf(REMIND), page.under), false);
     assertEqual([page.calls, page.toasts, page.under.open], [[], [], true]);
   });
+
+  /* ---------- Le novità (passo 17.3) ---------- */
+
+  const NEWS = { news: { from: 79, told: 79, seen: 80 } }; // «Dire la spesa tutta insieme», della 80, si è già vista
+  const inNews = page => Array.from(page.topics()[0].querySelectorAll('.guide-entry'),
+    el => ['topic', 'title'].map(part => el.querySelector('.guide-entry__' + part).textContent.replace(/\u00a0/g, ' ')));
+  const value = page => {
+    const el = page.fold(0).querySelector('.fold__value');
+    return [el.textContent, el.classList.contains('is-set')];
+  };
+
+  guideTest('«Novità» sta in cima, chiusa, e dice quante sono da vedere; aperta, sono viste', page => {
+    page.ui.open();
+    assertEqual(page.topics().length, 9);
+    assertEqual([page.fold(0).querySelector('.fold__name').textContent, page.isOpen(0)], ['Novità', false]);
+    const news = page.ui.news();
+    assertEqual(value(page), [news.length - 1 + ' da vedere', true]);
+    const lines = inNews(page);
+    assertEqual(lines.slice(-3), [['Nuova · Parlare con Aura', 'Chiedere come si fa una cosa'], ['Nuova · Liste e spesa', 'Ricomprare le solite cose'],
+      ['Liste e spesa', 'Dire la spesa tutta insieme']]);
+    assertEqual(page.calls, []);
+    page.fold(0).click();
+    assertEqual([page.isOpen(0), page.calls, value(page)], [true, ['viste'], ['Le ultime cose arrivate', false]]);
+    assertEqual(inNews(page), lines, 'finché si guarda, il segno resta');
+    page.fold(0).click();
+    assertEqual(page.calls, ['viste'], 'chiuderla non conta');
+    page.sheet.close();
+    page.ui.open();
+    assertEqual([value(page), inNews(page)[0][0].startsWith('Nuova')], [['Le ultime cose arrivate', false], false], 'poi si ritrovano, senza segno');
+  }, NEWS);
+
+  guideTest('dall\'avviso si apre su «Novità», con il fuoco lì', page => {
+    page.ui.open({ news: true });
+    assert(page.sheet.open && page.isOpen(0) && !page.isOpen(1));
+    assert(page.autofocus === page.fold(0), 'il lettore dello schermo sente «Novità»');
+    assertEqual(page.calls, ['viste']);
+  }, NEWS);
+
+  guideTest('dalla guida già aperta, «Avere l\'ultima versione» porta a «Novità»', page => {
+    page.places.news = () => ({ open: () => page.ui.open({ news: true }) });
+    page.ui.open({ query: 'come aggiorno l\'app?' });
+    page.el('found').querySelector('.guide-entry__show').click();
+    assert(page.sheet.open && page.isOpen(0) && !page.el('topics').hidden && page.input.value === '');
+    assert(document.activeElement === page.fold(0));
+  }, NEWS);
+
+  guideTest('una voce si apre nel suo argomento, anche se è tra le novità', page => {
+    page.ui.open({ entry: 'solite' });
+    const at = G.TOPICS.findIndex(topic => topic.id === 'liste') + 1;
+    assert(!page.isOpen(0) && page.isOpen(at));
+    assertEqual(Array.from(page.topics()[at].querySelectorAll('.is-shown .guide-entry__title'), el => el.textContent), ['Ricomprare le solite cose']);
+    assertEqual(page.calls, [], 'e le novità sono ancora da vedere');
+  }, NEWS);
+
+  guideTest('senza novità la guida comincia dagli argomenti, e l\'avviso non ha niente da dire', page => {
+    page.ui.open({ news: true });
+    assertEqual([page.topics().length, page.autofocus.id, page.calls, page.ui.news(), page.ui.untold()], [8, 'guide-sheet-title', [], [], []]);
+  });
+
+  guideTest('l\'avviso deve dire solo quelle mai dette', page => {
+    assert(page.ui.untold().length > 0 && page.ui.untold().every(({ fresh }) => fresh));
+    page.news = { ...page.news, told: 999 };
+    assertEqual([page.ui.untold(), page.ui.news().length > 0], [[], true]);
+  }, NEWS);
 
   /* ---------- Il bordo ---------- */
 

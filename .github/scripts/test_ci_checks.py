@@ -329,10 +329,11 @@ class Guide(FakeApp):
     PAGE = '<symbol id="i-plus"></symbol><button>Più di una</button><!-- <button>Vecchio</button> -->'
     APP = "  const guidePlaces = {\n    many: () => open(),\n    // un commento\n    card: () => ({\n      enter: () => {}\n    })\n  };\n  const x = 'Un\\'ora prima';"
 
-    def check(self, text: str = "Con «Più di una» e «Un\\'ora prima».", go: str = "many", icon: str = "plus", app: str = APP) -> str | None:
+    def check(self, text: str = "Con «Più di una» e «Un\\'ora prima».", go: str = "many", icon: str = "plus", app: str = APP,
+              own: str = "const x = 'Solo qui', y = 'Novità';") -> str | None:
         self.write("index.html", self.PAGE)
         self.write("js/app.js", app)
-        self.write("js/ui-guide.js", "const x = 'Solo qui';")
+        self.write("js/ui-guide.js", own)
         self.write("js/guide.js", f"/* «Commento» */\n// «Altro commento»\nconst T = [{{ icon: '{icon}', text: '{text}', go: '{go}' }}, {{ go: 'card' }}];")
         return runner.check_guide()
 
@@ -343,6 +344,10 @@ class Guide(FakeApp):
     def test_ferma_un_pulsante_che_non_c_e_piu(self) -> None:
         for name in ("Vecchio", "Più di", "Solo qui"):  # nei commenti, solo un pezzo, nella guida stessa
             self.assertIn(f"«{name}»", self.check(f"Tocca «{name}»."))
+
+    def test_una_voce_puo_nominare_le_parti_della_guida(self) -> None:
+        self.assertIsNone(self.check("Stanno in «Novità»."))
+        self.assertIn("«Novità»", self.check("Stanno in «Novità».", own="const x = 'Solo qui';"))
 
     def test_ferma_un_posto_che_manca_o_che_nessuno_usa(self) -> None:
         self.assertIn("go: 'nota'", self.check(go="nota"))
