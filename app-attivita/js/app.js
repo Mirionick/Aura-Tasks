@@ -24,7 +24,7 @@
     reminders: RM, morning: MO, remote: R, motion: M, settings: Settings, focusUI: FocusUI, assistantUI: AssistantUI, avatarUI: AvatarUI, settingsUI: SettingsUI,
     agendaUI: AgendaUI, motivationUI: MotivationUI, habitsUI: HabitsUI, weeksUI: WeeksUI, historyUI: HistoryUI, listsUI: ListsUI, listFilterUI: ListFilterUI, rewardsUI: RewardsUI, challengesUI: ChallengesUI, shopUI: ShopUI,
     musicUI: MusicUI, swipeUI: SwipeUI, soundUI: SoundUI, claudeUI: ClaudeUI, accountUI: AccountUI, syncUI: SyncUI,
-    computerUI: ComputerUI, organizeUI: OrganizeUI, stepsUI: StepsUI, foldsUI: FoldsUI, noteUI: NoteUI, searchUI: SearchUI, update: U } = Aura;
+    computerUI: ComputerUI, organizeUI: OrganizeUI, catchUpUI: CatchUpUI, stepsUI: StepsUI, foldsUI: FoldsUI, noteUI: NoteUI, searchUI: SearchUI, update: U } = Aura;
 
   const byId = id => document.getElementById(id);
   const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
@@ -224,6 +224,7 @@
   let sideReady = false;
   let agendaCtl = null;   // scheda Agenda a calendario (js/ui-agenda.js), pronta all'avvio
   let organizeCtl = null; // «Organizza» e il foglio «Organizza la giornata» (js/ui-organize.js, P-008), pronti all'avvio
+  let catchUpCtl = null; // «Sistemale» e il foglio «Rimettiamoci in pari» (js/ui-catchup.js, P-014 passo 14.2), pronti all'avvio
   let stepsCtl = null; // il foglio «Passi» (js/ui-steps.js, P-009 passo 9.2), pronto all'avvio
   let searchCtl = null; // la lente e il foglio «Cerca» (js/ui-search.js, P-010 passo 10.2), pronti all'avvio
   let stepsToastId = null; // l'attività dell'avviso «Tutti i passi fatti», mentre si vede (vedi syncSteps)
@@ -262,6 +263,13 @@
    */
   function commit(nextTasks, nextStats = state.stats, motion = {}) {
     return commitState({ tasks: nextTasks, stats: nextStats }, motion);
+  }
+
+  /** commit() da un foglio aperto (`host`), che copre la pagina: se il salvataggio non riesce, l'avviso si ripete nel foglio. */
+  function commitUnder(host, nextTasks, nextStats) {
+    const saved = commit(nextTasks, nextStats);
+    if (!saved && host.open) showToast(SAVE_FAILED, { duration: 6000, host });
+    return saved;
   }
 
   /**
@@ -505,7 +513,8 @@
     if (musicCtl) musicCtl.render(!els.suggestRow.hidden);
     if (filterCtl) filterCtl.render(); // «Tutte» e le liste, sotto la striscia e sotto il calendario, o nella barra laterale
     renderSections(els.sections, focusSections, now, list);
-    addOrganizeButton(focusSections, now);
+    const catching = addCatchUpButton(focusSections);
+    addOrganizeButton(focusSections, now, catching);
     const doneToday = T.completedOn(mine, today);
     renderCompletedToday(doneToday, now, list);
     renderEmpty(focusSections.length === 0, completed.length, agendaCount, today, list && { list, done: doneToday.length });
@@ -527,6 +536,7 @@
     applyLook();
     if (historyCtl) historyCtl.render(completed, now);
     if (organizeCtl) organizeCtl.refresh(); // il foglio «Organizza la giornata», se è aperto, rifà il piano con le attività di adesso
+    if (catchUpCtl) catchUpCtl.refresh(); // e «Rimettiamoci in pari» va avanti, se l'attività che si vede è cambiata altrove
     if (searchCtl) searchCtl.sync(); // e il foglio «Cerca», se è aperto, i risultati
     if (listsCtl) listsCtl.render(); // e così le liste nel foglio di un'attività e in «Le tue liste»
     if (focusCtl) focusCtl.tickSuggestion(); // e «Cosa faccio adesso?», se è aperto, il motivo: «Comincia tra 9 minuti»
@@ -718,16 +728,35 @@
     container.replaceChildren(fragment);
   }
 
+  const headerOf = key => els.sections.querySelector('.section--' + key + ' .section__header');
+
+  /**
+   * «Sistemale» (P-014, passo 14.2) nell'intestazione di «In ritardo», quando le attività sono almeno due (lo decide
+   * js/ui-catchup.js). Restituisce true se c'è.
+   */
+  function addCatchUpButton(sections) {
+    const section = sections.find(item => item.key === 'overdue');
+    const btn = catchUpCtl && section ? catchUpCtl.button(section.tasks.length) : null;
+    if (!btn) return false;
+    btn.addEventListener('click', () => catchUpCtl.open(shownList()));
+    const header = headerOf('overdue');
+    header.classList.add('has-catchup');
+    header.appendChild(btn);
+    return true;
+  }
+
   /**
    * «Organizza» (P-008, passo 8.1) nell'intestazione di «Oggi», o di «In ritardo» quando «Oggi» non c'è: c'è solo se oggi
-   * c'è qualcosa da mettere in fila (lo decide js/ui-organize.js).
+   * c'è qualcosa da mettere in fila (lo decide js/ui-organize.js). Accanto a «Sistemale» (`catching`) è solo la stellina.
    */
-  function addOrganizeButton(sections, now) {
+  function addOrganizeButton(sections, now, catching) {
     if (!organizeCtl) return;
     const section = sections.find(item => item.key === 'today') || sections.find(item => item.key === 'overdue');
-    const btn = section ? organizeCtl.button(utils.toISODate(now), now) : null;
+    const small = Boolean(section) && section.key === 'overdue' && catching;
+    const btn = section ? organizeCtl.button(utils.toISODate(now), now, { inHeader: !small }) : null;
     if (!btn) return;
-    const header = els.sections.querySelector('.section--' + section.key + ' .section__header');
+    if (small) btn.classList.add('organize-btn--compact');
+    const header = headerOf(section.key);
     header.classList.add('has-organize');
     header.appendChild(btn);
   }
@@ -891,14 +920,49 @@
   }
 
   /**
-   * Dopo un completamento: avviso con i punti, e festa se la serie si accende o tocca un traguardo.
-   * L'avviso dice anche il livello nuovo («✨ Livello Stella»), le sfide di oggi fatte adesso («🎯 Sfida fatta», con i loro
-   * punti nel totale; `challenge` è il risultato di C.refresh, vedi js/challenges.js), la settimana che diventa una
-   * costellazione (una volta per settimana, vedi js/ui-motivation.js) e il premio che si può riscattare da adesso
-   * (js/ui-rewards.js). `focus` ({ minutes, day, id }): il focus registrato insieme (Aura.focus.addMinutes), detto
-   * nell'avviso e tolto anche da «Annulla», per id, che toglie anche le sfide (commitState() le rivaluta).
+   * Dopo un completamento: avviso con i punti, e festa se la serie si accende o tocca un traguardo (praise).
+   * `focus` ({ minutes, day, id }): il focus registrato insieme (Aura.focus.addMinutes), detto nell'avviso e tolto anche da
+   * «Annulla», per id, che toglie anche le sfide (commitState() le rivaluta).
    */
   function celebrate(id, result, firstToday, focus, challenge) {
+    const { points, text, special } = praise(result, firstToday, challenge);
+    let message = text || 'Completata · ' + points;
+    if (focus) message += ' · ' + utils.formatDuration(focus.minutes) + ' di focus';
+    // Una ripetizione: l'avviso dice quando torna (P-005, passo 5.1).
+    if (result.next) message += ' · torna ' + RP.returnLabel(result.next.date, utils.todayISO());
+
+    showToast(message, {
+      action: 'Annulla',
+      duration: special ? 6500 : undefined,
+      onAction: () => {
+        const undo = uncomplete(state, { id, next: result.next });
+        commit(undo.tasks, focus ? F.removeMinutes(undo.stats, focus.id) : undo.stats);
+      }
+    });
+  }
+
+  /**
+   * Un'attività completata (`id`) torna da fare, in `from` ({ tasks, stats }): restituisce { tasks, stats }.
+   * Prima esce la prossima volta (`next`), se è ancora quella creata completandola (da fare, né modificata né saltata): così
+   * questa torna da fare con la sua regola. Se nel frattempo è cambiata resta, con le modifiche, e questa torna da fare senza
+   * ripetersi (Aura.tasks.toggleDone): la serie ha sempre una sola volta da fare.
+   */
+  function uncomplete(from, { id, next }) {
+    const again = next && from.tasks.find(t => t.id === next.id && !t.done && T.sameFields(t, next));
+    const tasks = again ? T.removeTask(from.tasks, again.id).tasks : from.tasks;
+    const undo = P.setDone({ ...from, tasks }, id, false, Date.now());
+    return { tasks: undo.tasks, stats: undo.stats };
+  }
+
+  /**
+   * La festa di un completamento: la serie che si accende o tocca un traguardo, il livello nuovo («✨ Livello Stella»), le
+   * sfide di oggi fatte adesso («🎯 Sfida fatta», con i loro punti nel totale; `challenge` è il risultato di C.refresh, vedi
+   * js/challenges.js), la settimana che diventa una costellazione (una volta per settimana, vedi js/ui-motivation.js) e il
+   * premio che si può riscattare da adesso (js/ui-rewards.js). `host`: il foglio aperto che copre la pagina, per i coriandoli.
+   * Restituisce { points: "+24 punti", text, special }: `text` è la cosa più importante con i punti, '' se non c'è niente da
+   * festeggiare; `special` se merita di restare di più.
+   */
+  function praise(result, firstToday, challenge, host = null) {
     const milestone = result.reached.length ? Math.max(...result.reached) : 0;
     // I punti di adesso: quelli del completamento più quelli delle sfide fatte, sul totale salvato
     const earned = { ...result, stats: state.stats, points: result.points + (challenge ? challenge.points : 0) };
@@ -913,40 +977,24 @@
         M.flash(targets.streak, 'is-celebrating');
         if (targets.glow) M.flash(targets.glow, 'is-celebrating'); // riquadro grande: il bagliore sta in un livello della griglia, fuori dal riquadro
       }
-      const tile = targets ? targets.streak.getBoundingClientRect() : null;
+      const tile = host ? host.getBoundingClientRect() : targets ? targets.streak.getBoundingClientRect() : null;
       const tileVisible = Boolean(tile) && tile.bottom > 0;
-      burstConfetti(tileVisible ? tile.left + tile.width / 2 : window.innerWidth / 2, tileVisible ? tile.top + tile.height / 2 : 96);
+      const height = host ? 0.36 : 0.5; // nel foglio, dall'altezza dell'attività
+      burstConfetti(tileVisible ? tile.left + tile.width / 2 : window.innerWidth / 2, tileVisible ? tile.top + tile.height * height : 96, host);
     }
 
     // Una cosa sola, la più importante: traguardo, livello, tutte e tre le sfide, obiettivo della settimana, una o due
     // sfide, premio pronto, serie accesa oggi
     const points = '+' + earned.points + ' punti';
-    let message = 'Completata · ' + points;
-    if (milestone) message = '🎉 ' + daysLabel(milestone) + ' di fila! · ' + points;
-    else if (progress.level) message = '✨ Livello ' + progress.level.name + ' · ' + points;
-    else if (gained && challenge.all) message = gained + ' · ' + points;
-    else if (progress.reached) message = '🌌 Obiettivo della settimana raggiunto · ' + points;
-    else if (gained) message = gained + ' · ' + points;
-    else if (ready) message = RW.readyText(ready) + ' · ' + points;
-    else if (firstToday) message = (result.streak === 1 ? '🔥 Serie iniziata · ' : '🔥 ' + daysLabel(result.streak) + ' di fila · ') + points;
-    if (focus) message += ' · ' + utils.formatDuration(focus.minutes) + ' di focus';
-    // Una ripetizione: l'avviso dice quando torna (P-005, passo 5.1).
-    if (result.next) message += ' · torna ' + RP.returnLabel(result.next.date, utils.todayISO());
-    const special = Boolean(milestone || progress.level || progress.reached || ready || gained);
-
-    showToast(message, {
-      action: 'Annulla',
-      duration: special ? 6500 : undefined,
-      onAction: () => {
-        // Prima esce la prossima volta, se è ancora quella creata adesso (da fare, né modificata né saltata): così questa
-        // torna da fare con la sua regola. Se nel frattempo è cambiata resta, con le modifiche, e questa torna da fare
-        // senza ripetersi (Aura.tasks.toggleDone): la serie ha sempre una sola volta da fare.
-        const next = result.next && state.tasks.find(t => t.id === result.next.id && !t.done && T.sameFields(t, result.next));
-        const tasks = next ? T.removeTask(state.tasks, next.id).tasks : state.tasks;
-        const undo = P.setDone({ ...state, tasks }, id, false, Date.now());
-        commit(undo.tasks, focus ? F.removeMinutes(undo.stats, focus.id) : undo.stats);
-      }
-    });
+    let text = '';
+    if (milestone) text = '🎉 ' + daysLabel(milestone) + ' di fila! · ' + points;
+    else if (progress.level) text = '✨ Livello ' + progress.level.name + ' · ' + points;
+    else if (gained && challenge.all) text = gained + ' · ' + points;
+    else if (progress.reached) text = '🌌 Obiettivo della settimana raggiunto · ' + points;
+    else if (gained) text = gained + ' · ' + points;
+    else if (ready) text = RW.readyText(ready) + ' · ' + points;
+    else if (firstToday) text = (result.streak === 1 ? '🔥 Serie iniziata · ' : '🔥 ' + daysLabel(result.streak) + ' di fila · ') + points;
+    return { points, text, special: Boolean(milestone || progress.level || progress.reached || ready || gained) };
   }
 
   /**
@@ -988,6 +1036,23 @@
   }
 
   /**
+   * «Già fatta» nel foglio «Rimettiamoci in pari» (P-014, passo 14.2): completa come la spunta, con gli stessi punti e la stessa
+   * festa, ma senza avviso, perché lo dice il foglio e «Indietro» la annulla. `from`: il rettangolo del pulsante, da cui
+   * salgono i punti; `host`: il foglio. Restituisce { id, points, next, praise } (js/catchup.js), o null se non si può.
+   */
+  function completeLate(id, from, host) {
+    const task = state.tasks.find(t => t.id === id);
+    if (!task || task.done || busy.has(id)) return null;
+    const firstToday = P.dayTotals(state.stats, utils.todayISO()).done === 0;
+    const result = P.setDone(state, id, true, Date.now());
+    const challenge = C.refresh(result.stats, result.tasks, Date.now());
+    vibrate(12);
+    commitUnder(host, result.tasks, challenge.stats);
+    floatPoints(result.points, from, host);
+    return { id, points: result.points, next: result.next, praise: praise(result, firstToday, challenge, host).text };
+  }
+
+  /**
    * Una spunta del foglio «Passi» o del focus (P-009, passo 9.2): si salva subito, senza avviso. Con l'ultimo passo fatto,
    * l'avviso «Tutti i passi fatti» offre «Completa», che completa l'attività come la sua spunta (punti, festa, «Annulla»);
    * niente si completa da solo. Togliendo una spunta, anche altrove, quell'avviso sparisce (syncSteps). `host`: il foglio
@@ -1000,11 +1065,8 @@
     if (!task || task.done || busy.has(id)) return task || null;
     const next = ST.check(task, stepId, done);
     if (next === task) return task;
-    if (!commit(state.tasks.map(t => (t === task ? next : t)))) {
-      // commitState l'ha già detto nella pagina, che il foglio copre: lo si ripete nel foglio (Codex sulla PR 50)
-      showToast(SAVE_FAILED, { duration: 6000, host });
-      return next;
-    }
+    // commitState lo dice nella pagina, che il foglio copre: lo si ripete nel foglio (Codex sulla PR 50)
+    if (!commitUnder(host, state.tasks.map(t => (t === task ? next : t)))) return next;
     const progress = ST.progress(next);
     if (done && progress.done === progress.total) {
       showToast('Tutti i passi fatti', { action: 'Completa', host, kind: 'steps', onAction: () => completeFromSteps(id) });
@@ -1051,10 +1113,13 @@
     if (target && target.getClientRects().length) target.focus({ preventScroll: true });
   }
 
-  /** "+24" che sale dalla spunta (`from` è il suo rettangolo) e, se serie e punti si vedono, vola nel riquadro dei punti. */
-  function floatPoints(points, from) {
+  /**
+   * "+24" che sale dalla spunta (`from` è il suo rettangolo) e, se serie e punti si vedono, vola nel riquadro dei punti. Da un
+   * foglio aperto (`host`), che copre la pagina, sale e basta.
+   */
+  function floatPoints(points, from, host = null) {
     if (!M.canAnimate() || !from) return;
-    const targets = rewardTargets();
+    const targets = host ? null : rewardTargets();
     const target = targets ? targets.points.getBoundingClientRect() : null;
     const toTile = Boolean(target) && target.bottom > 0 && target.top < window.innerHeight;
     const chip = document.createElement('div');
@@ -1063,7 +1128,7 @@
     chip.textContent = '+' + points;
     chip.style.left = from.left + from.width / 2 + 'px';
     chip.style.top = from.top + from.height / 2 + 'px';
-    document.body.appendChild(chip);
+    (host && host.open ? host : document.body).appendChild(chip);
 
     // Stessa sequenza di funzioni in ogni fotogramma: l'interpolazione resta lineare anche su Safari.
     const frame = (x, y, scale, opacity, offset) =>
@@ -3706,8 +3771,8 @@
     openOrganize: date => { if (organizeCtl) organizeCtl.open(date); }
   });
   // Il volto di Aura accanto alla striscia (P-002, passo 2): «Cosa devo ricordarti?», la presentazione con il tour e il
-  // consenso, la domanda della sera, la settimana scorsa proposta a inizio settimana (P-013, passo 13.5). Le preferenze
-  // stanno in prefs.avatar, fuori dal backup; al server non va niente.
+  // consenso, la domanda della sera, la settimana scorsa proposta a inizio settimana (P-013, passo 13.5) e le attività in
+  // ritardo da sistemare (P-014, passo 14.2). Le preferenze stanno in prefs.avatar, fuori dal backup; al server non va niente.
   avatarCtl = AvatarUI.init({
     assistant: () => assistantCtl,
     getState: () => state,
@@ -3715,6 +3780,7 @@
     setPrefs,
     openAddSheet,
     openWeeks: () => weeksCtl.open(),
+    openCatchUp: () => catchUpCtl.open(), // tutte, anche con una lista scelta: la proposta le conta tutte
     openSheet,
     closeSheet,
     setupSheet,
@@ -3922,6 +3988,22 @@
   });
   // «Le tue settimane» (P-013, passo 13.5): il foglio che si apre da lì e dalla striscia di Focus. Si guarda e basta.
   weeksCtl = WeeksUI.init({ getState: () => state, openSheet, setupSheet, setAutofocus });
+  // «Rimettiamoci in pari» (P-014, passo 14.2): «Sistemale» accanto a «In ritardo» e il foglio con un'attività alla volta.
+  const catchUpSheet = byId('catchup-sheet');
+  catchUpCtl = CatchUpUI.init({
+    getState: () => state,
+    commit: (tasks, stats) => commitUnder(catchUpSheet, tasks, stats),
+    complete: (id, from) => completeLate(id, from, catchUpSheet),
+    uncomplete,
+    focusTaskId: () => (focusCtl && focusCtl.getSession() ? focusCtl.getSession().taskId : null),
+    openOrganize: () => organizeCtl.open(utils.todayISO()),
+    greet: () => avatarCtl.face('catchup', 'greet'),
+    showToast,
+    openSheet,
+    closeSheet,
+    setupSheet,
+    setAutofocus
+  });
   // «Le tue abitudini» (P-011, passo 11.5): una riga per attività che si ripete, con le ultime volte; un tocco apre quella
   // da fare.
   habitsCtl = HabitsUI.init({

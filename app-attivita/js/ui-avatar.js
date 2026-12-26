@@ -1,8 +1,9 @@
 /*
  * Aura Tasks — il volto di Aura: la parte che tocca la pagina (specifica in docs/aura-volto.md).
  * Il volto accanto alla striscia di Focus («Cosa devo ricordarti?»), la presentazione e il tour «Ti mostro Aura» con il
- * consenso, la domanda della sera, la settimana scorsa proposta a inizio settimana, e gli stati del volto (saluta, pensa,
- * ascolta, parla) nei tre posti dove c'è: la riga di Focus, il foglio «Aura» accanto alla frase, il tour.
+ * consenso, la domanda della sera, la settimana scorsa proposta a inizio settimana, le attività in ritardo da sistemare, e gli
+ * stati del volto (saluta, pensa, ascolta, parla) dove c'è: la riga di Focus, il foglio «Aura» accanto alla frase, il tour e
+ * la fine di «Rimettiamoci in pari».
  * La logica sta in js/avatar.js. La striscia e il foglio «Aura» restano di js/ui-assistant.js: questo modulo gli dice
  * che cosa scrivere nella striscia (stripOverride) e riceve da lui i momenti in cui Aura pensa, ascolta e parla (face).
  * Le preferenze (campo avatar) si leggono e si scrivono con ctx.getPrefs e ctx.setPrefs. Al server non va niente.
@@ -10,7 +11,7 @@
 (function (Aura) {
   'use strict';
 
-  const { utils, avatar: AV, suggest: SG, weeks: W, remote: R, motion: M } = Aura;
+  const { utils, avatar: AV, suggest: SG, weeks: W, catchUp: C, remote: R, motion: M } = Aura;
 
   const byId = id => document.getElementById(id);
   const els = {};
@@ -32,15 +33,15 @@
   const assistant = () => ctx.assistant();
   const active = () => assistant().isActive();
 
-  let current = null; // che cosa dice la striscia in questa apertura: 'intro', 'evening', 'week' o null
-  let pending = null; // il momento di questa apertura che non si è ancora visto: 'intro', 'evening', 'week', 'greet' o null
+  let current = null; // che cosa dice la striscia in questa apertura: 'intro', 'evening', 'week', 'late' o null
+  let pending = null; // il momento di questa apertura che non si è ancora visto: come `current`, oppure 'greet'
   let quiet = false;  // in questa apertura Aura si è presentata: la sera aspetta la prossima
   let since = null;   // il giorno in cui è cominciata la frase di `current` ('AAAA-MM-GG')
   let seenAt = null;  // quando si è vista (ms), o null
 
   /* ---------- Il volto: stati a tempo ---------- */
 
-  const faces = {}; // 'strip', 'sheet', 'tour' → { el, state, timer, visible }
+  const faces = {}; // 'strip', 'sheet', 'tour', 'catchup' → { el, state, timer, visible }
 
   /** La riga di Focus si vede davvero: scheda Focus aperta, riga mostrata e nessun foglio sopra. */
   function stripVisible() {
@@ -88,22 +89,27 @@
     else play(where, state, text);
   }
 
-  /** Copia il disegno del volto della riga (alone e viso, senza id) in un altro posto: tour e foglio «Aura». */
+  /** Copia il disegno del volto della riga (alone e viso, senza id) in un altro posto: tour, foglio «Aura» e «Sei in pari». */
   function fillFace(target) {
     target.replaceChildren(...Array.from(els.face.children, child => child.cloneNode(true)));
   }
 
-  /* ---------- Aperture: presentazione, sera, settimana scorsa, saluto ---------- */
+  /* ---------- Aperture: presentazione, sera, settimana scorsa, attività in ritardo, saluto ---------- */
 
-  /** C'è un'attività al suo momento? Viene prima della settimana scorsa. */
+  /** C'è un'attività al suo momento? Viene prima delle proposte: la settimana scorsa e le attività in ritardo. */
   const busy = now => SG.hasOnTime(ctx.getState().tasks, utils.todayISO(now), now);
+
+  /** Quante attività sono in ritardo: tutte, anche con una lista scelta. */
+  const lateCount = now => C.overdue(ctx.getState().tasks, utils.todayISO(now)).length;
 
   /** Un'apertura (l'avvio, o il ritorno in Aura dopo 30 minuti): che cosa farà Aura quando la riga si vedrà. */
   function onOpening() {
     const now = Date.now();
     const today = utils.todayISO(now);
     const avatar = avatarPrefs();
-    pending = AV.moment({ avatar, active: active(), now, week: W.isDue(ctx.getState().stats, avatar.weekOn, today) && !busy(now) });
+    const { tasks, stats } = ctx.getState();
+    const free = !busy(now);
+    pending = AV.moment({ avatar, active: active(), now, week: free && W.isDue(stats, avatar.weekOn, today), late: free && C.isDue(tasks, avatar.lateOn, now) });
     current = pending === 'greet' ? null : pending;
     quiet = pending === 'intro';
     since = today;
@@ -112,11 +118,12 @@
 
   /**
    * Dopo mezzanotte, con l'app rimasta aperta, la domanda della sera di ieri non vale più (né quella non ancora vista), e
-   * nemmeno la settimana scorsa, che lascia il posto già dopo qualche minuto, o a un'attività al suo momento. Se non si è
-   * ancora vista, torna all'apertura dopo.
+   * nemmeno le due proposte, che lasciano il posto già dopo qualche minuto, o a un'attività al suo momento; quella delle
+   * attività in ritardo anche quando non sono più abbastanza. Se non si è ancora vista, torna all'apertura dopo.
    */
   function expire(now) {
-    if (!AV.overrideStale({ kind: current, since, seenAt, now, busy: current === 'week' && busy(now) })) return false;
+    if (!current) return false;
+    if (!AV.overrideStale({ kind: current, since, seenAt, now, busy: busy(now), gone: lateCount(now) < C.CATCHUP.propose })) return false;
     if (pending === current) pending = null;
     current = null;
     return true;
@@ -124,8 +131,8 @@
 
   /**
    * La riga di Focus potrebbe essersi appena vista (app.js la chiama a ogni disegno e alla chiusura di un foglio, questo
-   * modulo al ritorno nella pagina, e ogni minuto con Focus aperta: così la sera arriva anche alle 18 a pagina ferma, e la
-   * settimana scorsa se ne va da sola). La prima volta che si vede davvero, il momento dell'apertura si salva e il volto
+   * modulo al ritorno nella pagina, e ogni minuto con Focus aperta: così la sera arriva anche alle 18 a pagina ferma, e le
+   * proposte se ne vanno da sole). La prima volta che si vede davvero, il momento dell'apertura si salva e il volto
    * saluta. Più tardi nella stessa apertura può arrivare la sera: la prima volta che la riga si vede dopo le 18.
    */
   function shown() {
@@ -145,15 +152,20 @@
     play('strip', 'greet');
   }
 
-  /** Che cosa dice la striscia invece della proposta: la presentazione, la settimana scorsa, oppure la sera (se l'assistente e la sera sono accesi). */
+  /**
+   * Che cosa dice la striscia invece di «Cosa faccio adesso?»: la presentazione, la settimana scorsa, le attività in ritardo
+   * (quante sono adesso), oppure la sera (se l'assistente e la sera sono accesi).
+   */
   function stripOverride() {
-    expire(Date.now());
+    const now = Date.now();
+    expire(now);
     if (current === 'intro' || current === 'week') return { kind: current, ...AV.STRIP[current] };
+    if (current === 'late') return { kind: 'late', ...C.stripText(lateCount(now)) };
     if (current === 'evening' && active() && avatarPrefs().evening) return { kind: 'evening', ...AV.STRIP.evening };
     return null;
   }
 
-  /** Tocco sulla striscia mentre dice una frase di Aura: il tour, «Le tue settimane» o la domanda della sera. Poi torna la proposta. */
+  /** Tocco sulla striscia mentre dice una frase di Aura: il tour, il foglio della proposta o la domanda della sera. Poi torna «Cosa faccio adesso?». */
   function onOverrideTap(kind) {
     if (pending) {
       setAvatar(AV.markShown(avatarPrefs(), pending, Date.now()));
@@ -162,6 +174,7 @@
     current = null;
     if (kind === 'intro') openTour();
     else if (kind === 'week') ctx.openWeeks();
+    else if (kind === 'late') ctx.openCatchUp();
     else openEvening();
     assistant().renderStrip();
   }
@@ -312,7 +325,7 @@
       'tourFace:tour-face', 'skip:tour-skip', 'count:tour-count', 'nav:tour-nav', 'back:tour-back', 'next:tour-next',
       'consentText:tour-consent-text', 'autoAdd:tour-auto-add', 'autoEdit:tour-auto-edit',
       'consentOn:tour-consent-on', 'consentLater:tour-consent-later', 'sayLine:assist-line',
-      'accountIn:tour-account-in', 'accountOut:tour-account-out'
+      'accountIn:tour-account-in', 'accountOut:tour-account-out', 'endFace:catchup-face', 'end:catchup-end'
     ].forEach(pair => {
       const [key, id] = pair.split(':');
       els[key] = byId(id);
@@ -324,9 +337,11 @@
 
     fillFace(els.sayFace);
     fillFace(els.tourFace);
+    fillFace(els.endFace);
     faces.strip = { el: els.face, state: null, timer: 0, visible: stripVisible };
     faces.sheet = { el: els.sayFace, state: null, timer: 0, visible: () => assistant().sheetOpen() && !els.sayLine.hidden };
     faces.tour = { el: els.tourFace, state: null, timer: 0, visible: () => els.tour.open };
+    faces.catchup = { el: els.endFace, state: null, timer: 0, visible: () => !els.end.hidden };
 
     // La frase del consenso è una sola: quella del foglio «Aura».
     els.consentText.textContent = assistant().consentText();

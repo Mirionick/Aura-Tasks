@@ -516,7 +516,7 @@
   // Musica nel focus non ancora scelta, senza rimandi (vedi docs/musica.md)
   const MUSIC_START = { service: null, remind: null, mood: 'lofi', folded: false };
   // Volto di Aura: non si è ancora presentata, domanda della sera accesa (vedi docs/aura-volto.md)
-  const AVATAR_START = { introAt: null, greetOn: null, eveningOn: null, weekOn: null, evening: true };
+  const AVATAR_START = { introAt: null, greetOn: null, eveningOn: null, weekOn: null, lateOn: null, evening: true };
   // «La tua giornata» di «Organizza la giornata», dalle 9 alle 20 (vedi docs/organizza-giornata.md)
   const ORGANIZE_START = { from: '09:00', to: '20:00' };
 
@@ -528,7 +528,7 @@
     const good = {
       lastTab: 'agenda', lastTabAt: 1793258400000, suggest: { minutes: null, energy: 'high' }, assistant: ASSISTANT_OFF, agendaView: 'week', agendaWideView: 'week', onlyList: 'l-lavoro', weeklyGoal: 20,
       music: { service: 'spotify', remind: null, mood: 'piano', folded: true },
-      avatar: { introAt: 1793258400000, greetOn: '2026-11-01', eveningOn: '2026-10-31', weekOn: '2026-10-26', evening: false },
+      avatar: { introAt: 1793258400000, greetOn: '2026-11-01', eveningOn: '2026-10-31', weekOn: '2026-10-26', lateOn: '2026-10-30', evening: false },
       withoutAccount: true,
       shortcuts: false,
       organize: { from: '07:30', to: '22:00' }

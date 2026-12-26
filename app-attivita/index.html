@@ -42,6 +42,7 @@
   <script src="js/agenda.js" defer></script>
   <script src="js/later.js" defer></script>
   <script src="js/organize.js" defer></script>
+  <script src="js/catchup.js" defer></script>
   <script src="js/search.js" defer></script>
   <script src="js/motivation.js" defer></script>
   <script src="js/habits.js" defer></script>
@@ -76,6 +77,7 @@
   <script src="js/ui-drag.js" defer></script>
   <script src="js/ui-organize.js" defer></script>
   <script src="js/ui-agenda.js" defer></script>
+  <script src="js/ui-catchup.js" defer></script>
   <script src="js/ui-motivation.js" defer></script>
   <script src="js/ui-habits.js" defer></script>
   <script src="js/ui-weeks.js" defer></script>
@@ -1853,6 +1855,99 @@
           <svg class="icon" aria-hidden="true" focusable="false"><use href="#i-sparkle"></use></svg>
           <span id="organize-apply-text">Organizza</span>
         </button>
+      </footer>
+    </div>
+  </dialog>
+
+  <!-- «Rimettiamoci in pari» (P-014, passo 14.2; js/ui-catchup.js, specifica in docs/in-pari.md): le attività in ritardo, una
+       alla volta. Si apre da «Sistemale», accanto a «In ritardo», e dalla striscia di Focus. Le risposte, il calendario di
+       «Altro giorno» e la fine stanno nello stesso foglio e si danno il cambio. I quattro giorni li scrive js/catchup.js. -->
+  <dialog class="sheet sheet--small catchup-sheet" id="catchup-sheet" aria-labelledby="catchup-title">
+    <div class="sheet__panel">
+      <header class="sheet__header">
+        <h2 class="sheet__title" id="catchup-title" tabindex="-1">Rimettiamoci in pari</h2>
+        <button class="icon-btn" type="button" data-close aria-label="Chiudi">
+          <svg class="icon" aria-hidden="true" focusable="false"><use href="#i-close"></use></svg>
+        </button>
+      </header>
+      <!-- Dopo ogni risposta il lettore di schermo dice che cosa è successo e qual è l'attività che segue -->
+      <p class="sr-only" id="catchup-live" aria-live="polite"></p>
+      <div class="sheet__body">
+        <div class="catchup" id="catchup-ask">
+          <div class="catchup-progress">
+            <p class="catchup-progress__count" id="catchup-count"></p>
+            <span class="catchup-progress__track" aria-hidden="true"><span class="catchup-progress__fill" id="catchup-fill"></span></span>
+            <!-- All'inizio dice che ci si può fermare; poi, che cosa è successo all'attività di prima -->
+            <p class="catchup-progress__last" id="catchup-last"></p>
+          </div>
+          <div class="catchup-card" id="catchup-card">
+            <h3 class="catchup-card__title" id="catchup-task"></h3>
+            <p class="task__memo" id="catchup-memo">
+              <svg class="icon" aria-hidden="true" focusable="false"><use href="#i-note"></use></svg>
+              <span class="sr-only">Nota:</span>
+              <span class="task__memo-text" id="catchup-memo-text"></span>
+            </p>
+            <p class="catchup-card__when" id="catchup-when"></p>
+            <div class="task__meta">
+              <span class="meta">
+                <svg class="icon" aria-hidden="true" focusable="false"><use href="#i-clock"></use></svg>
+                <span id="catchup-duration"></span>
+              </span>
+              <span class="meta meta--repeat" id="catchup-repeat">
+                <svg class="icon" aria-hidden="true" focusable="false"><use href="#i-repeat"></use></svg>
+                <span id="catchup-repeat-text"></span>
+              </span>
+              <span class="meta meta--list list-mark" id="catchup-list"><span class="sr-only">Lista:</span> <span class="meta__list" id="catchup-list-name"></span></span>
+            </div>
+          </div>
+          <p class="catchup-question" id="catchup-question"></p>
+          <div class="catchup-answers" id="catchup-answers" role="group" aria-labelledby="catchup-question">
+            <button class="catchup-answer" type="button" data-answer="day"><span class="catchup-answer__label"></span> <span class="catchup-answer__note"></span></button>
+            <button class="catchup-answer" type="button" data-answer="day"><span class="catchup-answer__label"></span> <span class="catchup-answer__note"></span></button>
+            <button class="catchup-answer" type="button" data-answer="day"><span class="catchup-answer__label"></span> <span class="catchup-answer__note"></span></button>
+            <button class="catchup-answer" type="button" data-answer="day"><span class="catchup-answer__label"></span> <span class="catchup-answer__note"></span></button>
+            <button class="catchup-answer" type="button" data-answer="other" id="catchup-other"><span class="catchup-answer__label">Altro giorno</span></button>
+            <!-- «Senza data»; per un'attività che si ripete diventa «Salta questa volta», con il giorno in cui torna -->
+            <button class="catchup-answer" type="button" data-answer="none" id="catchup-none"><span class="catchup-answer__label"></span> <span class="catchup-answer__note"></span></button>
+            <button class="catchup-answer catchup-answer--done" type="button" data-answer="done">
+              <svg class="icon" aria-hidden="true" focusable="false"><use href="#i-check"></use></svg><span class="catchup-answer__label">Già fatta</span>
+            </button>
+            <button class="catchup-answer catchup-answer--delete" type="button" data-answer="remove">
+              <svg class="icon" aria-hidden="true" focusable="false"><use href="#i-trash"></use></svg><span class="catchup-answer__label">Elimina</span>
+            </button>
+          </div>
+          <!-- «Altro giorno»: lo stesso calendario dell'Agenda, un mese alla volta; i giorni passati non si scelgono -->
+          <div class="catchup-cal" id="catchup-cal" hidden>
+            <div class="cal__head">
+              <h3 class="cal__month" id="catchup-month" aria-live="polite"></h3>
+              <button class="icon-btn" id="catchup-prev" type="button" aria-label="Mese prima">
+                <svg class="icon cal__back" aria-hidden="true" focusable="false"><use href="#i-arrow-right"></use></svg>
+              </button>
+              <button class="icon-btn" id="catchup-next" type="button" aria-label="Mese dopo">
+                <svg class="icon" aria-hidden="true" focusable="false"><use href="#i-arrow-right"></use></svg>
+              </button>
+            </div>
+            <div class="cal__week" aria-hidden="true"><span>L</span><span>M</span><span>M</span><span>G</span><span>V</span><span>S</span><span>D</span></div>
+            <div class="cal__grid" id="catchup-grid" role="group" aria-labelledby="catchup-month"></div>
+          </div>
+        </div>
+        <!-- La fine: Aura saluta, quante per oggi e quante per i giorni dopo, e la giornata da organizzare se c'è qualcosa da mettere in fila -->
+        <div class="catchup-end" id="catchup-end" hidden>
+          <span class="avatar avatar--tour" id="catchup-face" aria-hidden="true"></span>
+          <p class="catchup-end__praise" id="catchup-praise"></p>
+          <p class="catchup-end__sum" id="catchup-sum"></p>
+          <p class="catchup-end__text" id="catchup-today"></p>
+          <p class="catchup-end__text" id="catchup-elsewhere"></p>
+        </div>
+      </div>
+      <footer class="sheet__footer catchup-footer">
+        <button class="btn btn--primary btn--block" id="catchup-organize" type="button">
+          <svg class="icon" aria-hidden="true" focusable="false"><use href="#i-sparkle"></use></svg>
+          Organizza la giornata
+        </button>
+        <button class="btn btn--ghost" id="catchup-back" type="button">Indietro</button>
+        <button class="btn btn--soft" id="catchup-all" type="button"></button>
+        <button class="btn btn--soft" id="catchup-done" type="button" data-close>Chiudi</button>
       </footer>
     </div>
   </dialog>
