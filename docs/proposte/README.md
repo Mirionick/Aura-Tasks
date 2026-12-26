@@ -46,5 +46,6 @@ Lo scheletro di un file:
 - [P-012 v6 — Aura perfetta: il giro completo](P-012.md)
 - [P-013 v6 — Le liste, la pausa e la settimana](P-013.md)
 - [P-014 v5 — Meno tocchi: rimandare, rimettersi in pari, ricordare](P-014.md)
+- [P-015 v1 — Niente si perde: bozze, attività da pianificare, «Invia»](P-015.md)
 
 **P-001 v2**, il protocollo di lavoro tra gli agenti, è stata approvata prima che esistesse questa cartella: la sua approvazione è in [decisioni.md](../decisioni.md) e ciò che stabilisce è in [AGENTS.md](../../AGENTS.md).
