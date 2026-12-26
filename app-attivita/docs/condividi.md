@@ -1,6 +1,6 @@
 # Condividere ad Aura (passo 10.4 realizzato, gratuito; da provare sull'iPhone e sul computer)
 
-Passo 10.4 di [P-010](../../docs/proposte/P-010.md): un link, un messaggio o un testo che sta in un'altra app diventa un'attività con **«Condividi»**, senza ricopiarlo. Il titolo resta corto; il link e quello che nel titolo non ci sta vanno nella [nota](note.md), dove il link si apre con un tocco. Vale anche per le frasi: un link scritto in «Scrivi in una frase», detto a Siri o mandato da Claude non finisce più nel titolo.
+Passo 10.4 di [P-010](../../docs/proposte/P-010.md): un link, un messaggio o un testo che sta in un'altra app diventa un'attività con **«Condividi»**, senza ricopiarlo. Il titolo resta corto; il link e quello che nel titolo non ci sta vanno nella [nota](note.md), dove il link si apre con un tocco. Vale anche per le frasi: un link scritto in «Scrivi in una frase», detto a Siri o mandato da Claude non finisce più nel titolo. Il contrario, da Aura a un'altra app, è «Invia» ([invia.md](invia.md)).
 
 **Niente si aggiunge da solo**: si apre sempre «Nuova attività» già compilato, e l'attività c'è solo dopo «Aggiungi attività». L'unica eccezione è quella di prima: con l'assistente acceso, una frase di Siri o di Claude **senza link** segue i suoi permessi.
 

@@ -4,12 +4,14 @@
  * («Domani», «Casa:») vale per quelle sotto; una che dice solo l'ora o la durata è dell'attività accanto, e una con solo un
  * link di quella sopra. Quello che nessuna dice viene dall'ultima volta (Aura.recall) o dalle scelte del foglio, che sta in
  * js/ui-many.js.
+ * Dal passo 15.3 di P-015 rilegge anche quello che scrive «Invia» (js/send.js): la nota e i passi sotto la loro attività, e
+ * le righe di «Già fatte:», che non si aggiungono.
  * Solo funzioni pure, niente DOM.
  */
 (function (Aura) {
   'use strict';
 
-  const { utils, repeat: RP, tasks: T, lists: LS, nlp, phrase: PH, recall: RC } = Aura;
+  const { utils, repeat: RP, steps: ST, tasks: T, lists: LS, nlp, phrase: PH, recall: RC } = Aura;
 
   const MANY = { max: 100 }; // righe alla volta
   const BLANK = { title: '', duration: String(T.DEFAULTS.duration), energy: T.DEFAULTS.energy, date: '', time: '', repeat: null, alerts: 1, lead: null };
@@ -26,6 +28,10 @@
   const HASHES = /^#{1,4}\s+/; // «## Casa», un titolo in Markdown; «#casa» è una lista
   const STRONG = /(^|[\s(])(\*{1,2}|_{1,2})([^*_\s](?:[^*_]*[^*_\s])?)\2(?=$|[\s:;,.!?)])/g; // «*Lunedì*», in grassetto in un messaggio
   const COLON = /\s*[:：]\s*$/;
+  const BOX = /^(?:[-–—*•·]\s*)?(?:\[[ xX✓✔]?\]|[☐☑☒□]\ufe0f?)/; // una casella; CHECKED, già spuntata
+  const CHECKED = /^(?:[-–—*•·]\s*)?(?:\[[xX✓✔]\]|[☑☒])/;
+  const NOTE = /^not[ae]\s*[:：]\s*(?=\S)/i; // «Nota: portare gli esami»
+  const ALL_DONE = /(?:^|[\s,])gi[aà] fatt[aeio]$/i; // «Già fatte:», «Spesa, già fatte:»
 
   const hasWords = text => /[\p{L}\p{N}\p{Extended_Pictographic}]/u.test(text);
 
@@ -33,20 +39,69 @@
   const tidy = text => String(text == null ? '' : text).replace(/\r\n?|[\u000b\u000c\u0085\u2028\u2029]/g, '\n');
 
   /**
-   * Le righe con delle parole: { at, text, headed, ticked }. `at` è il numero della riga nel testo, da 0; `text` è senza
+   * Le righe con delle parole: { at, text, headed, ticked, … }. `at` è il numero della riga nel testo, da 0; `text` è senza
    * pallini, numeri e i due punti in fondo; `headed` se ha i due punti in fondo o è un titolo in Markdown; `ticked` se nel suo
-   * elenco è già spuntata («[x] Latte»).
+   * elenco è già spuntata («[x] Latte») o sta nell'elenco sotto «Già fatte:» (`closing`, quel titolo). Per capire di chi è:
+   * `indent`, quanto è rientrata; `bare`, senza niente davanti; `box`, 'open' o 'done' se è una casella; `raw`, com'è scritta.
    */
   function lines(text) {
     const found = [];
+    let closed = -1; // l'ultima riga di «Già fatte:»
     tidy(text).split('\n').forEach((row, at) => {
+      const quoted = row.replace(/^\s*(?:>\s?)+/, '');
       const said = row.replace(/\s+/g, ' ').trim().replace(QUOTE, '').replace(SENDER, '').replace(STRONG, '$1$3');
-      const ticked = TICKED.test(said);
       const item = said.replace(TICKED, '').replace(MARKS, '').replace(NUMBER, '');
       const words = item.replace(HASHES, '').replace(COLON, '');
-      if (hasWords(words)) found.push({ at, text: words, headed: words !== item, ticked });
+      if (!hasWords(words)) return;
+      const headed = words !== item;
+      const bare = item === said;
+      const closing = headed && ALL_DONE.test(words);
+      const done = !headed && !bare && closed === at - 1 && closed !== -1;
+      if (closing || done) closed = at;
+      found.push({
+        at, text: words, headed, ticked: done || TICKED.test(said), closing,
+        indent: quoted.length - quoted.trimStart().length, bare, box: BOX.test(said) ? (CHECKED.test(said) ? 'done' : 'open') : null, raw: quoted.trim()
+      });
     });
     return found;
+  }
+
+  /* ---------- Le righe che sono di quella sopra ---------- */
+
+  const saysNote = row => NOTE.test(row.raw.replace(MARKS, ''));
+
+  /**
+   * Le righe divise in blocchi, { row, notes, steps, end }: sotto una riga, la sua nota («Nota: …», e le righe rientrate che la
+   * continuano) e i suoi passi, le caselle più rientrate di lei. Così le scrive «Invia», e così le copiano altre app. `end` è
+   * l'ultima riga del blocco.
+   */
+  function blocks(rows) {
+    const found = [];
+    rows.forEach(row => {
+      const last = found[found.length - 1];
+      const deeper = Boolean(last) && !last.row.headed && row.indent > last.row.indent;
+      const next = Boolean(last) && !last.row.headed && row.at === last.end + 1;
+      const continues = next && deeper && last.notes.length > 0 && last.notes[last.notes.length - 1].at === last.end;
+      if (deeper && row.box) last.steps.push(row);
+      else if (continues || (next && saysNote(row) && (row.bare || deeper))) last.notes.push(row);
+      else found.push({ row, notes: [], steps: [], end: row.at });
+      found[found.length - 1].end = row.at;
+    });
+    return found;
+  }
+
+  /**
+   * Quello che sta sotto una riga: { lines, note, steps }, i numeri di quelle righe, le righe della nota e i passi, per
+   * Aura.tasks.validateInput. Quello che in un passo non ci sta va nella nota.
+   */
+  function partsOf({ notes, steps }) {
+    const kept = steps.filter((row, i) => i < ST.LIMITS.dataMax);
+    const long = kept.filter(row => row.text.length > ST.LIMITS.titleMax).concat(steps.slice(kept.length));
+    return {
+      lines: notes.concat(steps).map(row => row.at),
+      note: notes.map((row, i) => (i ? row.raw : row.raw.replace(MARKS, '').replace(NOTE, ''))).concat(long.map(row => row.text)),
+      steps: kept.map(row => ({ title: row.text, done: row.box === 'done' }))
+    };
   }
 
   /* ---------- I titoli: una riga che vale per quelle sotto ---------- */
@@ -120,7 +175,7 @@
       return { kind: row.headed || day ? 'title' : 'detail', said, gives: given(said, timeSaid, null) };
     }
     const list = row.headed ? listNamed(lists, said.title) : null;
-    const title = list || (follows && (row.headed || saysOnlyList(said, lists) || TO_DO.test(plain(said.title))));
+    const title = list || row.closing || (follows && (row.headed || saysOnlyList(said, lists) || TO_DO.test(plain(said.title))));
     return title ? { kind: 'title', said, gives: given(said, timeSaid, list) } : { kind: 'task', said, dated: dateSaid || Boolean(said.repeat) };
   }
 
@@ -140,9 +195,10 @@
 
   /**
    * I campi di un'attività, per Aura.tasks.validateInput: quello che dice la sua riga, poi i titoli sopra, l'ultima volta e
-   * le scelte del foglio (`day` e `list`). Restituisce { value, last }: `last` se l'ultima volta ha dato qualcosa.
+   * le scelte del foglio (`day` e `list`); `parts` è quello che c'è sotto di lei (partsOf()). Restituisce { value, last }:
+   * `last` se l'ultima volta ha dato qualcosa.
    */
-  function fill({ said, dated }, above, { day, list, lists, tasks, today }) {
+  function fill({ said, dated }, above, parts, { day, list, lists, tasks, today }) {
     let fields = PH.over({ ...BLANK, date: day || '' }, above);
     if (dated) fields = { ...fields, date: '', time: '', repeat: null }; // il quando lo dice lei
     fields = PH.over(fields, said);
@@ -153,7 +209,9 @@
       duration: Boolean(said.duration || above.duration), energy: Boolean(said.energy || above.energy), list: Boolean(chosen)
     }) : {};
     const last = Boolean(before) && RC.line(before, values, T.DEFAULTS, { lists, today }) !== '';
-    const { value } = T.validateInput({ ...fields, list: chosen || undefined, note: said.note || undefined, ...values });
+    const note = [said.note].concat(parts.note).filter(Boolean).join('\n');
+    const steps = parts.steps.length ? parts.steps : undefined;
+    const { value } = T.validateInput({ ...fields, list: chosen || undefined, note: note || undefined, steps, ...values });
     return { value, last };
   }
 
@@ -168,8 +226,6 @@
    */
   function read(text, { now, day = null, list = null, lists = [], tasks = [] }, memory = new Map()) {
     const today = utils.todayISO(now);
-    const all = lines(text);
-    const open = all.filter(row => !row.ticked);
     const rows = [];
     const base = { day, list, lists, tasks, today };
     let stack = [];
@@ -184,11 +240,19 @@
       return memory.get(key);
     };
 
-    open.slice(0, MANY.max).forEach((row, i, shown) => {
+    let ticked = 0;
+    let size = 0; // le righe che contano, con quelle della nota e dei passi
+    const queue = blocks(lines(text)).filter(({ row, notes, steps }) => {
+      if (row.ticked) ticked += 1;
+      else size += 1 + notes.length + steps.length;
+      return !row.ticked && size <= MANY.max;
+    });
+
+    /** Mette una riga al suo posto. true se è un'attività, e allora ha preso anche quello che c'è sotto (`parts`). */
+    const put = (row, parts, follows) => {
       const above = together(stack);
       const context = { now, today, chosen: above.date || day || null, lists };
       const joined = (first, second, title) => recall(JSON.stringify(['+', first.text, second.text, context.chosen]), () => join(first, second, title, context));
-      const follows = i < shown.length - 1;
       const seen = recall(JSON.stringify([row.text, row.headed, follows, context.chosen]), () => look(row, follows, context));
 
       if (seen.kind === 'title') {
@@ -196,35 +260,50 @@
         stack = nest(stack, { gives: seen.gives, kinds: kindsOf(seen.gives) }, used);
         used = false;
         rows.push({ kind: 'title', lines: [row.at], text: utils.capitalize(row.text), gives: seen.gives });
-        return;
+        return false;
       }
       const link = seen.kind === 'link';
-      const task = (text, own, from, onlyLink) => ({ kind: 'task', lines: from, text, said: own.said, onlyLink, ...fill(own, above, base) });
+      const task = (words, own, from, onlyLink, under) => (
+        { kind: 'task', lines: from, text: words, said: own.said, onlyLink, parts: under, ...fill(own, above, under, base) }
+      );
+      const from = [row.at].concat(parts.lines);
       if (link || seen.kind === 'detail') {
         const other = rows[rows.length - 1];
         const near = !loose && other && other.kind === 'task' && !(link && other.onlyLink); // due link di fila sono due attività
         const both = near ? joined(other, row, other.said.title) : null;
         if (both) {
-          rows[rows.length - 1] = task(both.text, both, other.lines.concat(row.at), other.onlyLink);
-          return;
+          const under = { note: other.parts.note.concat(parts.note), steps: other.parts.steps.concat(parts.steps) }; // «Venerdì alle 15», e sotto la nota
+          rows[rows.length - 1] = task(both.text, both, other.lines.concat(from), other.onlyLink, under);
+          return true;
         }
         if (!link) {
           lose();
           loose = row;
-          return;
+          return false;
         }
       }
       const both = loose ? joined(loose, row, seen.said.title) : null;
-      const from = both ? [loose.at, row.at] : [row.at];
+      const lead = both ? [loose.at] : [];
       if (both) loose = null;
       lose();
-      rows.push(task(both ? both.text : row.text, both || seen, from, link));
+      rows.push(task(both ? both.text : row.text, both || seen, lead.concat(from), link, parts));
       used = true;
-    });
+      return true;
+    };
+
+    while (queue.length) {
+      const block = queue.shift();
+      const inside = block.notes.concat(block.steps).sort((one, other) => one.at - other.at);
+      if (put(block.row, partsOf(block), inside.length + queue.length > 0)) continue;
+      // «Domani», con sotto delle caselle: non sono passi di niente, ma attività
+      const free = inside.filter(row => !row.ticked);
+      ticked += inside.length - free.length;
+      queue.unshift(...free.map(row => ({ row, notes: [], steps: [] })));
+    }
     lose();
 
     const found = rows.filter(row => row.kind === 'task');
-    return { rows, count: found.length, last: found.filter(row => row.last).length, ticked: all.length - open.length, over: Math.max(0, open.length - MANY.max) };
+    return { rows, count: found.length, last: found.filter(row => row.last).length, ticked, over: Math.max(0, size - MANY.max) };
   }
 
   /** Le attività di un elenco letto, nell'ordine in cui sono scritte: ognuna nasce un millesimo dopo quella sopra. */
@@ -234,12 +313,13 @@
 
   /**
    * true se un testo incollato in un campo di una riga è un elenco. Non lo è una frase, e non lo sono due righe che dicono
-   * un'attività sola («Dentista», e sotto «martedì alle 15»). `options` sono quelle di read().
+   * un'attività sola («Dentista», e sotto «martedì alle 15»); lo è se sotto ci sono la sua nota o i suoi passi, che in una riga
+   * finirebbero nel titolo. `options` sono quelle di read().
    */
   function isList(text, options) {
     if (lines(text).length < 2) return false;
     const { rows, ticked } = read(text, options);
-    return rows.length + ticked > 1;
+    return rows.length + ticked > 1 || rows.some(({ parts }) => Boolean(parts) && parts.note.length + parts.steps.length > 0);
   }
 
   /* ---------- Il testo del campo ---------- */
@@ -276,11 +356,11 @@
 
   /**
    * Come sarà un'attività (una riga di read()), sotto il suo titolo: { when, more, list, missing }. "Domani alle 15:00" o
-   * "Senza data"; la ripetizione, la durata, l'energia se non è media, l'avviso e la nota; la lista, o null; che cosa manca
-   * perché valga tutto quello che dice, o ''.
+   * "Senza data"; la ripetizione, la durata, l'energia se non è media, l'avviso, i passi e la nota; la lista, o null; che cosa
+   * manca perché valga tutto quello che dice, o ''.
    */
   function details({ value, said }, { today, lists }) {
-    const { date, time, repeat, duration, energy, lead = null, alerts = 1, note } = value;
+    const { date, time, repeat, duration, energy, lead = null, alerts = 1, note, steps = [] } = value;
     return {
       when: date ? utils.formatDateLabel(date, today) + (time ? ' alle ' + time : '') : 'Senza data',
       more: [
@@ -288,6 +368,7 @@
         utils.formatDuration(duration),
         energy !== T.DEFAULTS.energy && 'energia ' + T.ENERGY[energy].label.toLowerCase(),
         (lead !== null || alerts > 1) && Aura.reminders.alertText({ lead, alerts }),
+        steps.length > 0 && (steps.length === 1 ? 'un passo' : steps.length + ' passi'),
         note && 'con la nota'
       ].filter(Boolean),
       list: value.list ? LS.find(lists, value.list) : null,
@@ -313,8 +394,8 @@
 
   const overText = over => 'Al massimo ' + MANY.max + ' righe alla volta: ' + (over === 1 ? 'togline una.' : 'togline ' + over + '.');
 
-  /** "2 righe hanno già la spunta: non le aggiungo."; '' se non ce n'è. */
-  const tickedText = count => (!count ? '' : count === 1 ? 'Una riga ha già la spunta: non la aggiungo.' : count + ' righe hanno già la spunta: non le aggiungo.');
+  /** "2 righe sono già fatte: non le aggiungo."; '' se non ce n'è. */
+  const tickedText = count => (!count ? '' : count === 1 ? 'Una riga è già fatta: non la aggiungo.' : count + ' righe sono già fatte: non le aggiungo.');
 
   /** "Durata, energia e lista dell'ultima volta, per 2 titoli già usati."; '' se non ce n'è. */
   const lastText = count => (!count ? '' : 'Durata, energia e lista dell\'ultima volta, per ' + (count === 1 ? 'un titolo già usato.' : count + ' titoli già usati.'));

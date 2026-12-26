@@ -192,7 +192,7 @@
     page.note = 'I promemoria sono spenti.';
     const notes = () => ['many-last', 'many-ticked', 'many-alerts'].map(id => (page[id].hidden ? '' : page[id].textContent));
     page.write('[x] latte\npane\nspesa');
-    assertEqual(notes(), ['Durata, energia e lista dell\'ultima volta, per un titolo già usato.', 'Una riga ha già la spunta: non la aggiungo.', '']);
+    assertEqual(notes(), ['Durata, energia e lista dell\'ultima volta, per un titolo già usato.', 'Una riga è già fatta: non la aggiungo.', '']);
     assertEqual(page.rows()[1], 'Spesa | Senza data' + DOT + '45 min | Casa');
     page.write('volo domani alle 9, avvisami un\'ora prima');
     assertEqual(notes(), ['', '', 'I promemoria sono spenti.']);

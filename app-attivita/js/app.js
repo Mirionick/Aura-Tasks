@@ -20,11 +20,11 @@
 (function (Aura) {
   'use strict';
 
-  const { utils, repeat: RP, steps: ST, note: NT, lists: LS, tasks: T, nlp, phrase: PH, recall: RC, many: MN, draft: DR, points: P, focus: F, motivation: Mo, rewards: RW, shop: SH, challenges: C, agenda: A, later: Later, storage, sync: S, theme,
+  const { utils, repeat: RP, steps: ST, note: NT, lists: LS, tasks: T, nlp, phrase: PH, recall: RC, many: MN, draft: DR, points: P, focus: F, motivation: Mo, rewards: RW, shop: SH, challenges: C, agenda: A, later: Later, send: SD, storage, sync: S, theme,
     reminders: RM, morning: MO, remote: R, motion: M, settings: Settings, focusUI: FocusUI, assistantUI: AssistantUI, avatarUI: AvatarUI, settingsUI: SettingsUI,
     agendaUI: AgendaUI, motivationUI: MotivationUI, habitsUI: HabitsUI, weeksUI: WeeksUI, historyUI: HistoryUI, listsUI: ListsUI, listFilterUI: ListFilterUI, rewardsUI: RewardsUI, challengesUI: ChallengesUI, shopUI: ShopUI,
     musicUI: MusicUI, swipeUI: SwipeUI, soundUI: SoundUI, claudeUI: ClaudeUI, accountUI: AccountUI, syncUI: SyncUI,
-    computerUI: ComputerUI, organizeUI: OrganizeUI, catchUpUI: CatchUpUI, stepsUI: StepsUI, foldsUI: FoldsUI, noteUI: NoteUI, recallUI: RecallUI, manyUI: ManyUI, draftUI: DraftUI, searchUI: SearchUI, update: U } = Aura;
+    computerUI: ComputerUI, organizeUI: OrganizeUI, catchUpUI: CatchUpUI, stepsUI: StepsUI, foldsUI: FoldsUI, noteUI: NoteUI, recallUI: RecallUI, manyUI: ManyUI, draftUI: DraftUI, sendUI: SendUI, searchUI: SearchUI, update: U } = Aura;
 
   const byId = id => document.getElementById(id);
   const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
@@ -87,6 +87,8 @@
     editDelete: byId('edit-delete'),
     editAgain: byId('edit-again'),
     editFocus: byId('edit-focus'),
+    editSend: byId('edit-send'),
+    focusSend: byId('focus-send'),
     editNote: byId('edit-note'),
     editNoteText: byId('edit-note-text'),
     phraseField: byId('phrase-field'),
@@ -241,6 +243,7 @@
   let searchCtl = null; // la lente e il foglio «Cerca» (js/ui-search.js, P-010 passo 10.2), pronti all'avvio
   let manyCtl = null; // il foglio «Più attività» (js/ui-many.js, P-014 passo 14.4), pronto all'avvio
   let draftCtl = null; // quello che si stava scrivendo, da riprendere (js/ui-draft.js, P-015 passo 15.1), pronto all'avvio
+  let sendCtl = null; // il foglio «Invia» (js/ui-send.js, P-015 passo 15.3), pronto all'avvio
   let stepsToastId = null; // l'attività dell'avviso «Tutti i passi fatti», mentre si vede (vedi syncSteps)
   let motivationCtl = null; // livello, «La tua settimana» e «I tuoi numeri» (js/ui-motivation.js), pronti all'avvio
   let habitsCtl = null;     // «Le tue abitudini», la card in Motivazione (js/ui-habits.js, P-011 passo 11.5), pronta all'avvio
@@ -536,6 +539,7 @@
       const others = list ? state.tasks.filter(task => !LS.isShown(task, list)) : [];
       filterCtl.rest('focus', LS.restText(T.summarize(others, today).openCount, list, 'per oggi'));
     }
+    els.focusSend.hidden = !list || !mine.some(task => !task.done); // «Invia la lista» (P-015, passo 15.3)
     // Agenda: calendario, giorno scelto, Prossimi giorni e Da pianificare (js/ui-agenda.js)
     if (agendaCtl) agendaCtl.render(now);
     // Motivazione: livello, «La tua settimana» e «I tuoi numeri» (js/ui-motivation.js), «Le tue abitudini» (js/ui-habits.js),
@@ -1583,6 +1587,7 @@
     [listFold, alertsFold, repeatFold, stepsFold].forEach(fold => fold.close()); // quello che è scelto lo dicono le righe, anche chiuse
     stepsSplit.reset(); // niente nota, e una risposta chiesta prima non tocca il foglio nuovo
     els.editAgain.hidden = true;
+    els.editSend.hidden = true;
     recall.reset(!editing);
     sharedList = '';
     manyCtl.reset();
@@ -1692,6 +1697,7 @@
     }
     els.editFocus.hidden = task.done; // «Inizia focus» solo per le attività da fare, «Fai di nuovo» solo per le altre
     els.editAgain.hidden = !task.done;
+    els.editSend.hidden = task.done;
     syncFolds();
     // «Modifica passi» nel foglio «Passi» (P-009, passo 9.2): il foglio si apre su «Passi», già aperta, con il fuoco sulla riga
     const onSteps = part === 'steps' && !task.done;
@@ -1826,6 +1832,37 @@
   function closeSaved(titles = []) {
     draftCtl.done(editingId ? { id: editingId, saved: DR.changes(sheetBefore, lookOfSheet()) } : { titles });
     closeSheet(els.addSheet);
+  }
+
+  /* ---------- «Invia» (P-015, passo 15.3; js/send.js, js/ui-send.js) ---------- */
+
+  /** Nel foglio di modifica: l'attività com'è scritta adesso, senza salvarla. */
+  function onSendFromEdit() {
+    const task = state.tasks.find(t => t.id === editingId);
+    if (!task) return;
+    const { value, errors } = T.validateInput(readFields());
+    if (showErrors(errors)) return;
+    const written = { ...task, ...value };
+    sendCtl.open({
+      key: 'task:' + task.id, heading: 'Invia l\'attività', single: true,
+      make: options => SD.ofTask(written, utils.todayISO(), options)
+    });
+  }
+
+  /** In fondo a Focus, la lista scelta: tutta, anche quello che lì non si vede perché è più avanti. */
+  function sendList() {
+    const list = shownList();
+    if (!list) return;
+    sendCtl.open({ key: 'list:' + list.id, heading: 'Invia la lista', make: options => SD.ofList(list, state.tasks, utils.todayISO(), options) });
+  }
+
+  /** In fondo al giorno scelto nell'Agenda; con una lista scelta, solo le sue attività. */
+  function sendDay(day) {
+    const list = shownList();
+    sendCtl.open({
+      key: 'day:' + day + (list ? ':' + list.id : ''), heading: 'Invia la giornata',
+      make: options => SD.ofDay(day, state.tasks, utils.todayISO(), { list, ...options })
+    });
   }
 
   /**
@@ -3320,6 +3357,7 @@
     if (els.toast.parentNode === dialog) document.body.appendChild(els.toast); // l'avviso resta, nella pagina
     if (updates.ready) setTimeout(offerUpdate, 400); // l'avviso della versione nuova, se nel frattempo è pronta
     if (dialog === els.addSheet && draftCtl) draftCtl.closed(); // chiuso senza salvare: l'avviso con «Riprendi»
+    if (sendCtl) sendCtl.sheetClosed(dialog);
     if (assistantCtl) assistantCtl.sheetClosed(dialog);
     if (settingsCtl) settingsCtl.sync(); // tornando a «Impostazioni» da un altro foglio, le righe sono aggiornate
     if (avatarCtl && activeTab === 'focus') avatarCtl.shown(); // senza fogli sopra, la riga con il volto si vede
@@ -3734,6 +3772,8 @@
   els.editFocus.addEventListener('click', onFocusFromEdit);
   els.editDelete.addEventListener('click', onDeleteFromEdit);
   els.editAgain.addEventListener('click', onAgainFromEdit);
+  els.editSend.addEventListener('click', onSendFromEdit);
+  els.focusSend.firstElementChild.addEventListener('click', sendList);
   els.repeatSkip.addEventListener('click', onSkipFromEdit);
   els.repeatChips.addEventListener('click', event => {
     const chip = event.target.closest('[data-repeat]');
@@ -4279,6 +4319,17 @@
     setupSheet,
     setAutofocus
   });
+  // «Invia» (P-015, passo 15.3): un'attività, una lista o un giorno come un messaggio, da correggere e mandare con l'app che
+  // si sceglie.
+  sendCtl = SendUI.init({
+    share: typeof navigator.share === 'function' ? data => navigator.share(data) : null,
+    copyText,
+    notice: text => showToast(text, { host: els.addSheet }), // sopra «Modifica attività», se si è partiti da lì
+    openSheet,
+    closeSheet,
+    setupSheet,
+    setAutofocus
+  });
   // Quello che si stava scrivendo (P-015, passo 15.1): l'avviso con «Riprendi», la riga in cima al foglio, e il foglio che
   // si riapre se il telefono aveva chiuso Aura.
   draftCtl = DraftUI.create({
@@ -4324,6 +4375,7 @@
     showRest: text => filterCtl.rest('agenda', text),
     organizeButton: (day, now, options) => organizeCtl.button(day, now, options), // «Organizza» accanto a «In giornata» (P-008, passo 8.1)
     openPlan: list => catchUpCtl.plan(list), // «Pianificale» accanto a «Da pianificare» (P-015, passo 15.2)
+    send: sendDay, // «Invia la giornata» in fondo al giorno scelto (P-015, passo 15.3)
     commit,
     buildTask,
     showToast,

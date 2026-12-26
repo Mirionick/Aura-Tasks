@@ -26,10 +26,11 @@ Regole pure in `js/many.js` (`Aura.many`), con i test in `tests/many.test.js`; i
 ## Le righe che sono di un'altra
 - **Solo l'ora, la durata, l'energia o l'avviso** («alle 15», «1 ora»): è dell'attività sopra o, se quella dice già altro, di quella sotto. Se non è di nessuna si vede con «Scrivi anche che cosa devi fare.», e non si aggiunge.
 - **Solo un link**: va nella nota dell'attività sopra. Se sopra non ce n'è una, o se è un altro link, diventa un'attività: «Link di ilpost.it».
+- **La nota e i passi** (P-015, passo 15.3): una riga che comincia con «Nota:», subito sotto, è la nota di quell'attività, con le righe rientrate che la continuano; le caselle più rientrate di lei («☐ Spazzolino», «- [ ] Spazzolino») sono i suoi passi, già fatti se hanno la spunta. Così li scrive «Invia» ([invia.md](invia.md)). Sotto il titolo dell'attività si legge «3 passi» e «con la nota».
 
 ## Un elenco copiato
 - Trattini, pallini, numeri, caselle e spunte davanti a una riga se ne vanno. Così anche i `>` delle email, il nome e l'ora dei messaggi copiati da WhatsApp e gli asterischi del grassetto.
-- Una riga già spuntata nel suo elenco («[x] latte») non si aggiunge, e Aura lo dice.
+- Una riga già spuntata nel suo elenco («[x] latte») non si aggiunge, e così quelle sotto «Già fatte:», che scrive «Invia» ([invia.md](invia.md)). Aura lo dice: «2 righe sono già fatte: non le aggiungo.».
 
 ## Quello che una riga non dice
 - **Il giorno e la lista** si scelgono sotto il campo, in «Giorno e lista, se non li scrivi». Di solito sono «Senza data» e «Nessuna lista».
@@ -59,7 +60,7 @@ Regole pure in `js/many.js` (`Aura.many`), con i test in `tests/many.test.js`; i
 Niente di nuovo: sono attività come le altre, e si sincronizzano come le altre. Il testo dell'elenco lo legge l'app sul dispositivo: non va al server né all'IA. Lasciato a metà, resta nel browser per un giorno ([bozze.md](bozze.md), «Dati»).
 
 ## Codice
-- `js/many.js`: le righe (`lines`), come si leggono (`read`, con una memoria delle frasi già lette, così scrivendo se ne rilegge una), le attività (`create`), se un testo incollato è un elenco (`isList`), una riga tolta e rimessa (`without`, `back`) e le frasi. Niente DOM.
+- `js/many.js`: le righe (`lines`), la nota e i passi sotto la loro (`blocks`), come si leggono (`read`, con una memoria delle frasi già lette, così scrivendo se ne rilegge una), le attività (`create`), se un testo incollato è un elenco (`isList`), una riga tolta e rimessa (`without`, `back`) e le frasi. Niente DOM.
 - `js/ui-many.js`: `init(contesto)` → `open`, `reset` (a ogni apertura di «Nuova attività»), `keep` (dopo «Annulla»), `refresh`. Ridisegna solo le righe cambiate.
 - `js/phrase.js`: `over()`, i campi con sopra quello che dice una frase, `summary()`, «Capito: …», e `wordsOf()`, le parole senza i link. Le usano sia la frase sia l'elenco.
 - `js/app.js`: `openMany()`, `onPasteList()`, `addMany()`; `js/ui-recall.js`: `without()`, com'è un campo senza quello dell'ultima volta.

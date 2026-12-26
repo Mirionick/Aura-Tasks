@@ -20,7 +20,7 @@
 
   const IDS = [
     'cal-month', 'cal-today', 'cal-prev', 'cal-next', 'cal-grid', 'cal-handle', 'cal-handle-text',
-    'agenda-day-title', 'agenda-day-info', 'agenda-day-body', 'agenda-upcoming-info', 'agenda-upcoming-list',
+    'agenda-day-title', 'agenda-day-info', 'agenda-day-body', 'agenda-send', 'agenda-upcoming-info', 'agenda-upcoming-list',
     'agenda-unplanned-info', 'wk-hint', 'agenda-plan', 'agenda-unplanned-list', 'day-side-info', 'day-side-body',
     'wk-title', 'month-hint', 'view-month', 'view-week', 'wk-today', 'wk-prev', 'wk-next'
   ];
@@ -104,11 +104,12 @@
       if (id === 'cal-grid') el.className = 'cal__grid';
       if (BUTTONS.includes(id)) el.type = 'button';
       if (id === 'wk-hint' || id === 'wk-title' || id === 'wk-today') el.hidden = true;
-      const home = id.startsWith('cal-') ? cal : id.startsWith('agenda-day') ? day : id.startsWith('agenda-upcoming') ? upcoming
+      const home = id.startsWith('cal-') ? cal : id.startsWith('agenda-day') || id === 'agenda-send' ? day : id.startsWith('agenda-upcoming') ? upcoming
         : id === 'agenda-unplanned-list' ? unplanned : id === 'agenda-unplanned-info' || id === 'wk-hint' || id === 'agenda-plan' ? unplannedHead
           : id === 'wk-today' || id === 'wk-prev' || id === 'wk-next' ? nav
           : id === 'wk-title' || id === 'month-hint' || id.startsWith('view-') ? bar : side;
       home.appendChild(el);
+      if (id === 'agenda-send') el.appendChild(document.createElement('button')).type = 'button'; // «Invia la giornata»
     });
     bar.appendChild(nav);
     focus.appendChild(side);
@@ -151,7 +152,7 @@
    */
   function start({ visible = false, prefs = {} } = {}) {
     const { box, side } = fixture(visible);
-    const app = { tasks: [], lists: [], list: null, rest: null, wide: true, added: [], edited: [], planned: [], toasts: [], commits: 0, saved: true, prefs: { agendaView: 'month', agendaWideView: 'month', ...prefs } };
+    const app = { tasks: [], lists: [], list: null, rest: null, wide: true, added: [], edited: [], planned: [], sent: [], toasts: [], commits: 0, saved: true, prefs: { agendaView: 'month', agendaWideView: 'month', ...prefs } };
     const ui = UI.init({
       getState: () => ({ tasks: app.tasks, lists: app.lists }),
       shownList: () => app.list,                  // la lista scelta (P-013, passo 13.2)
@@ -174,7 +175,8 @@
       isWide: () => app.wide,
       wideLayout: () => app.wide,
       organizeButton: (day, now, options) => (app.organize ? app.organize(day, now, options) : null), // «Organizza» (P-008): di solito nessuno
-      openPlan: list => app.planned.push(list && list.id) // «Pianificale» (P-015, passo 15.2)
+      openPlan: list => app.planned.push(list && list.id), // «Pianificale» (P-015, passo 15.2)
+      send: day => app.sent.push(day)                      // «Invia la giornata» (P-015, passo 15.3)
     });
     return { ui, app, box, side, el: id => document.getElementById(id) };
   }
@@ -514,6 +516,46 @@
     app.tasks = [];
     ui.render(now);
     assertEqual(shown().slice(0, 2), [false, false], 'vuota, ma in vista: il pulsante no');
+  });
+
+  monthTest('«Invia la giornata» (P-015) in fondo al giorno scelto, se c\'è qualcosa: da fare, o che si ripete e torna lì', false, async ({ ui, app, el }) => {
+    const now = todayAt(10);
+    const today = utils.toISODate(now);
+    const row = el('agenda-send');
+    app.lists = [CASA, LAVORO];
+    ui.render(now);
+    assert(row.hidden && row.parentElement === el('agenda-day') && el('agenda-day').lastElementChild === row);
+    app.tasks = [task('e', 'Senza giorno'), task('o', 'Di oggi', { date: today, list: CASA.id })];
+    ui.render(now);
+    assert(!row.hidden);
+    row.firstElementChild.click();
+    assertEqual(app.sent, [today]);
+    app.list = LAVORO;
+    ui.render(now);
+    assert(row.hidden, 'con una lista scelta contano le sue');
+    app.list = null;
+    app.tasks = [task('r', 'Pastiglia', { date: today, repeat: { every: 'day' }, seriesId: 'r' })];
+    ui.render(now);
+    const next = utils.addDays(today, 1);
+    if (next.slice(0, 7) !== today.slice(0, 7)) el('cal-next').click(); // domani è nel mese dopo
+    el('cal-grid').querySelector('.cal__day[data-date="' + next + '"]').click();
+    assert(!row.hidden && el('agenda-day-body').textContent.includes('Pastiglia'), 'torna lì');
+    row.firstElementChild.click();
+    assertEqual(app.sent, [today, next]);
+  });
+
+  monthTest('«Invia la giornata» in un giorno passato, anche se è tutta già fatta', false, async ({ ui, app, el }) => {
+    const now = todayAt(10);
+    const today = utils.toISODate(now);
+    const before = utils.addDays(today, -1);
+    app.tasks = [task('f', 'Fatta', { date: before, done: true, completedAt: now.getTime() - 86400000 })];
+    ui.render(now);
+    assert(el('agenda-send').hidden, 'oggi non c\'è niente');
+    if (before.slice(0, 7) !== today.slice(0, 7)) el('cal-prev').click();
+    el('cal-grid').querySelector('.cal__day[data-date="' + before + '"]').click();
+    assert(!el('agenda-send').hidden);
+    el('agenda-send').firstElementChild.click();
+    assertEqual(app.sent, [before]);
   });
 
   monthTest('con il mese «Da pianificare» sta sotto il calendario, anche vuota; con la settimana e con la finestra stretta torna in fondo', true, async ({ ui, app, el }) => {
