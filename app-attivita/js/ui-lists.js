@@ -87,6 +87,7 @@
     chosen = id;
     touched = true;
     renderPicker();
+    if (ctx.onPick) ctx.onPick(); // scelta a mano: vale più di quella dell'ultima volta (js/ui-recall.js)
   }
 
   function chip(text, { id = '', list = null, pressed = false } = {}) {

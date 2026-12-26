@@ -876,6 +876,51 @@
     assertEqual(['list' in other.log[0].after, A.undoEntries([{ ...other.tasks[0], list: LAVORO.id }], other.log).tasks[0].list], [false, LAVORO.id]);
   });
 
+  /* ---------- Un titolo già usato (P-014, passo 14.3) ---------- */
+
+  const doneTask = (title, overrides) => make({ title, done: true, completedAt: at(10, 18), pointsAwarded: 12, ...overrides });
+  /** «Aggiungi `title`» detto con `message`; il modello stima sempre 90 minuti ed energia media. */
+  const added = (tasks, message, title, { list = null, lists = LISTS, action = {} } = {}) => {
+    const { refs } = A.buildRequest(tasks, { message, now: NOW, context: CHOICE });
+    const { auto, ask } = A.planReply(reply([{ type: 'add', title, duration: 90, energy: 'medium', ...action }]), {
+      tasks, refs, perms: ON, now: NOW, message, memory: [], choice: CHOICE, list, lists
+    });
+    return [...auto, ...ask][0];
+  };
+  const kept = entry => [entry.value.duration, entry.value.energy, entry.value.list || null];
+
+  test('assistente: un titolo già usato riporta la lista, la durata e l\'energia dell\'ultima volta', () => {
+    const tasks = [doneTask('Palestra', { duration: 60, energy: 'high', list: CASA.id })];
+    ['palestra domani alle 19', 'segnami la palestra per stasera', 'ciao, potresti aggiungermi palestra venerdì?', 'devo andare in palestra', 'mettimi in agenda la palestra, grazie']
+      .forEach(message => assertEqual(kept(added(tasks, message, 'Palestra')), [60, 'high', CASA.id], message));
+    assertEqual(kept(added(tasks, 'corsa domani', 'Corsa')), [90, 'medium', null], 'un titolo nuovo resta com\'è');
+    assertEqual(kept(added([make({ title: 'Palestra', duration: 45 })], 'palestra domani', 'Palestra')), [45, 'medium', null], 'anche da una ancora da fare');
+  });
+
+  test('assistente: vale quello che la frase dice, o che il modello ci ha letto', () => {
+    const tasks = [doneTask('Palestra', { duration: 60, energy: 'high', list: CASA.id })];
+    ['palestra 90 minuti domani', 'palestra domani, energia media', 'palestra tutta la mattina', 'una palestra leggera domani', 'palestra di mezza giornata']
+      .forEach(message => assertEqual(kept(added(tasks, message, 'Palestra')), [90, 'medium', CASA.id], message));
+    assertEqual(kept(added(tasks, 'palestra domani', 'Palestra', { list: LAVORO.id })), [60, 'high', LAVORO.id], 'la lista detta');
+    assertEqual(kept(added(tasks, 'palestra domani', 'Palestra', { lists: [LAVORO] })), [60, 'high', null], 'la lista di allora non c\'è più');
+  });
+
+  test('assistente: con due aggiunte insieme la frase non dice di chi parla, e torna solo la lista', () => {
+    const tasks = [doneTask('Latte', { duration: 5, energy: 'low', list: SPESA.id }), doneTask('Uova', { duration: 5, energy: 'low' })];
+    const { refs } = A.buildRequest(tasks, { message: 'x', now: NOW, context: CHOICE });
+    const { auto } = A.planReply(reply(['Latte', 'Uova'].map(title => ({ type: 'add', title, duration: 90, energy: 'medium' }))), {
+      tasks, refs, perms: ON, now: NOW, message: 'aggiungi latte e uova', memory: [], choice: CHOICE, lists: LISTS
+    });
+    assertEqual(auto.map(kept), [[90, 'medium', SPESA.id], [90, 'medium', null]]);
+  });
+
+  test('assistente: la lista ricordata si dice a chi legge, e non resta nella memoria breve', () => {
+    const tasks = [doneTask('Latte', { duration: 5, energy: 'low', list: SPESA.id })];
+    const { log } = A.applyAuto(tasks, [added(tasks, 'aggiungi il latte per domani', 'Latte', { action: { date: TOMORROW } })], { now: NOW });
+    assertEqual(A.recallDone(log[0], TODAY, LISTS), 'Ho aggiunto «Latte» per domani, in «Spesa».');
+    assert(!/spesa/i.test(A.recallDone(log[0], TODAY)), 'senza le liste il nome non c\'è');
+  });
+
   test('assistente: spostare in una lista segue i permessi; se le attività possono essere più di una chiede sempre', () => {
     const tasks = [make({ id: 'a', title: 'Riunione con Sara', date: TODAY, time: '15:00' }), make({ id: 'b', title: 'Riunione con Luca', list: LAVORO.id })];
     const run = (message, perms, memory = []) => {

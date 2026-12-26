@@ -8,7 +8,7 @@ Regole pure in `js/history.js` (`Aura.history`), con i test in `tests/history.te
 - **Chiusa**, con il numero. Un tocco la apre; senza attività completate non c'è.
 - **Un giorno alla volta**: «Oggi», «Ieri», «Martedì 15 dicembre», con l'anno se non è questo; accanto, quante attività e quanto tempo. Il giorno è quello in cui sono state completate, non quello per cui erano previste.
 - **Trenta per volta**, a giorni interi: poi «Mostra altre», che aggiunge i giorni prima. La pagina resta dov'è, e il fuoco va al titolo del primo giorno nuovo.
-- Le card sono quelle di sempre: si toglie la spunta, si modifica, si elimina. Sul computer stanno su due colonne.
+- Le card sono quelle di sempre: si toglie la spunta, si modifica, si elimina. Nel foglio, «Fai di nuovo» ne prepara una uguale, da fare ([si-ricorda.md](si-ricorda.md)). Sul computer stanno su due colonne.
 - Chiudendola si ricomincia dai giorni più recenti.
 
 ## Da «Cerca»

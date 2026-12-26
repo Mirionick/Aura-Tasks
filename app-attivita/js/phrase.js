@@ -157,6 +157,26 @@
   }
 
   /**
+   * La frase con un titolo già usato al posto di quello che si sta scrivendo (P-014, passo 14.3; Aura.recall.suggest): «spes
+   * domani alle 18» con «Spesa al mercato» → «Spesa al mercato domani alle 18». null se quel titolo in una frase non resta
+   * uguale («Riunione del lunedì» mette un giorno) o se quello scritto è in più pezzi: allora si scrive nel suo campo.
+   */
+  function complete(text, title, now, options) {
+    const said = oneLine(read(text));
+    const before = parse(said, now, options);
+    const typed = before.title.toLowerCase();
+    const details = ({ duration, energy, date, time, repeat, alert, list }) => JSON.stringify([duration, energy, date, time, repeat, alert, list]);
+    for (let at = said.length - typed.length; typed && at >= 0; at--) {
+      const end = at + typed.length;
+      if (said.slice(at, end).toLowerCase() !== typed || /[\p{L}\p{N}]/u.test(said.charAt(at - 1) + said.charAt(end))) continue;
+      const phrase = said.slice(0, at) + title + said.slice(end);
+      const after = parse(phrase, now, options);
+      if (after.title === title && details(after) === details(before)) return phrase;
+    }
+    return null;
+  }
+
+  /**
    * Quello che arriva da «Condividi» di un'altra app, o da un link «?add=»: { title, text, url }, ognuno facoltativo (su
    * Android l'indirizzo di solito arriva in `text`).
    * - Con un titolo, quello è il titolo, com'è scritto: niente giorno, ora né lista, perché il titolo di una pagina («10 cose
@@ -218,5 +238,5 @@
     return all[n % all.length];
   }
 
-  Aura.phrase = { TEXTS, hasLink, parse, share, example };
+  Aura.phrase = { TEXTS, hasLink, parse, complete, share, example };
 })(window.Aura = window.Aura || {});

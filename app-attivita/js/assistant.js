@@ -9,7 +9,7 @@
 (function (Aura) {
   'use strict';
 
-  const { utils, lists: LS, tasks: T, nlp, suggest: SG, steps: ST } = Aura;
+  const { utils, lists: LS, tasks: T, nlp, recall: RC, suggest: SG, steps: ST } = Aura;
 
   const ASSISTANT = {
     messageMax: 500,
@@ -254,7 +254,7 @@
         return;
       }
       let entry = null;
-      if (action.type === 'add') entry = planAdd(action, { tasks, entries, words, today, spokenDay, at, list });
+      if (action.type === 'add') entry = planAdd(action, { tasks, entries, words, today, spokenDay, at, list, lists });
       else if (action.type === 'update') {
         entry = planUpdate(action, { refs, openTask, words, said, today, spokenDay, at, recent, message, target: action === lone ? redirect : null, list: move || edits === 1 ? list : null });
         if (entry && move === 'which') entry.brake = 'which';
@@ -530,8 +530,31 @@
     };
   }
 
+  // Come si chiede di aggiungere qualcosa: i verbi con tutte le loro forme («aggiungimi», «metteresti»), e le parole intorno
+  const ADD_VERBS = /^(?:aggiung|annot|crea|inseri|mett|mess[aeio]$|ricord|scriv|segna)/;
+  const ADD_WORDS = new Set(('ciao puoi potresti potrei posso vorrei voglio devo dovrei bisogna serve fare andare agenda promemoria attivita impegno ' +
+    'nuova nuovo proprio poi per con del della dello dei delle degli dal alla alle allo agli una uno gli').split(' '));
+
+  /** true se la frase, tolti giorno e ora, dice solo il titolo: niente che il modello abbia letto come durata o energia. */
+  function saysOnly(words, title) {
+    if (!words || words.duration || words.energy) return false;
+    const named = tokens(title);
+    return tokens(words.title).every(word => named.includes(word) || ADD_WORDS.has(word) || SMALL_TALK.has(word) || ADD_VERBS.test(word));
+  }
+
+  /**
+   * Quello che un titolo già usato riporta (P-014, passo 14.3; Aura.recall): la lista, se la frase non ne dice una, e la
+   * durata e l'energia dell'ultima volta al posto di quelle che il modello stima, se la frase non dice altro.
+   */
+  function rememberedFor(title, { tasks, words, list, lists }) {
+    const last = RC.find(tasks, title);
+    if (!last) return {};
+    const guessed = saysOnly(words, title);
+    return RC.details(last, lists, { duration: !guessed, energy: !guessed, list: Boolean(list) });
+  }
+
   /** Un'aggiunta: giorno e ora con la regola dell'aggiunta rapida, poi la validazione del modulo e i freni. */
-  function planAdd(action, { tasks, entries, words, today, spokenDay, at, list }) {
+  function planAdd(action, { tasks, entries, words, today, spokenDay, at, list, lists }) {
     let date = action.date || null;
     let time = action.time || null;
     let brake = null;
@@ -556,10 +579,12 @@
       }
     }
     if (time && !date) date = utils.dayForTime(time, at);
+    const title = titleOf(action.title, words);
     const { value, errors } = T.validateInput({
-      title: titleOf(action.title, words),
+      title,
       duration: action.duration || T.DEFAULTS.duration,
       energy: action.energy || T.DEFAULTS.energy,
+      ...rememberedFor(title, { tasks, words, list, lists }),
       date,
       time,
       ...alertFields(words && words.alert),
