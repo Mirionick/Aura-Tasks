@@ -372,7 +372,7 @@
         note && 'con la nota'
       ].filter(Boolean),
       list: value.list ? LS.find(lists, value.list) : null,
-      missing: said.alert && !time ? utils.capitalize(NO_TIME) : ''
+      missing: said.alert && said.alert.lead !== T.NO_ALERT && !time ? utils.capitalize(NO_TIME) : ''
     };
   }
 

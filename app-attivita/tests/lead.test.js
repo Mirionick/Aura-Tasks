@@ -1,13 +1,14 @@
 /*
  * Test di «Quanto prima avvisarti» in una sola attività (P-011, passo 11.3; docs/promemoria-e-siri.md): il campo `lead`
- * nei dati (js/tasks.js, js/storage.js, js/sync.js) e gli avvisi più di un'ora prima (js/reminders.js).
+ * nei dati (js/tasks.js, js/storage.js, js/sync.js) e gli avvisi più di un'ora prima (js/reminders.js). E un'attività che non
+ * avvisa, «Nessuno» (P-015, passo 15.4).
  * Adesso fisso: giovedì 29/10/2026 alle 9:00, così i risultati non dipendono dal giorno in cui girano.
  */
 (function () {
   'use strict';
 
   const { test, assert, assertEqual } = window.AuraTest;
-  const { reminders: RM, tasks: T, storage, sync: S, utils } = window.Aura;
+  const { reminders: RM, tasks: T, storage, sync: S, focus: F, morning: MO, utils } = window.Aura;
 
   const NOW = new Date(2026, 9, 29, 9, 0);
   const NOW_MS = NOW.getTime();
@@ -28,7 +29,7 @@
 
   test('quanto prima, nei dati: minuti interi da 0 a un giorno, solo con l\'ora; senza il campo è «Come sempre»', () => {
     [0, 1, 10, 60, 90, 120, 1440].forEach(lead => assertEqual(T.leadOf(task('a', { lead })), lead));
-    [undefined, null, -1, 1441, 10.5, '60', NaN, Infinity, true, {}].forEach(lead => assertEqual(T.leadOf(task('a', { lead })), null, String(lead)));
+    [undefined, null, -2, 1441, 10.5, '60', NaN, Infinity, true, {}].forEach(lead => assertEqual(T.leadOf(task('a', { lead })), null, String(lead)));
     assertEqual([T.leadOf(task('a', { lead: 60, time: null })), T.leadOf(task('a')), T.leadOf(null)], [null, null, null]);
 
     assertEqual(T.validateInput({ ...INPUT, lead: 60 }).value.lead, 60);
@@ -103,7 +104,7 @@
   test('quanto prima, nei dati salvati e nei backup: resta se va bene, vuoto se non vale, e i dati di prima sono uguali', () => {
     const clean = fields => storage.sanitizeTask(task('a', fields));
     assertEqual([clean({ lead: 0 }).lead, clean({ lead: 1440 }).lead, clean({ lead: null }).lead], [0, 1440, null]);
-    [1441, -1, 7.5].forEach(lead => assertEqual(clean({ lead }).lead, null, String(lead)));
+    [1441, -2, 7.5].forEach(lead => assertEqual(clean({ lead }).lead, null, String(lead)));
     assertEqual([clean({ lead: 60, time: null }).lead, clean({ lead: 60, date: null }).lead], [null, null], 'senza ora');
     ['60', true, {}, [60]].forEach(lead => assert(!has(clean({ lead }), 'lead'), JSON.stringify(lead)));
     assert(!has(clean({}), 'lead'));
@@ -136,7 +137,7 @@
       { name: '', minutes: -1440, end: false }, { name: '2', minutes: -60, end: false }, { name: '3', minutes: 0, end: false }, { name: 'fine', minutes: 45, end: true }
     ]);
     assertEqual(minutes({ alerts: 2, lead: 7 }), [-7, 0], 'ogni minuto va bene');
-    [1441, -1, 0.5, '60', null].forEach(lead => assertEqual(minutes({ lead }), [-10], String(lead)));
+    [1441, -2, 0.5, '60', null].forEach(lead => assertEqual(minutes({ lead }), [-10], String(lead)));
   });
 
   test('avvisi oltre un\'ora prima: se quel momento era già passato quando l\'attività è nata, il primo ancora possibile', () => {
@@ -332,6 +333,60 @@
       });
     }))));
     assertEqual(checked, 360);
+  });
+
+  /* ---------- «Nessuno» (P-015, passo 15.4) ---------- */
+
+  const NONE = T.NO_ALERT;
+
+  test('senza avviso, nei dati: resta solo con l\'ora, e non c\'è un «quante volte»', () => {
+    assertEqual([T.leadOf(task('a', { lead: NONE })), T.leadOf(task('a', { lead: NONE, time: null }))], [NONE, null]);
+    assertEqual([T.alertsOf(task('a', { lead: NONE, alerts: 3 })), T.alertsOf(task('a', { alerts: 3 }))], [1, 3]);
+    const { value, errors } = T.validateInput({ ...INPUT, lead: NONE, alerts: 3 });
+    assertEqual([value.lead, has(value, 'alerts'), Object.keys(errors)], [NONE, false, []]);
+    assertEqual(T.createTask(value, 1).lead, NONE);
+    assertEqual(T.validateInput({ ...INPUT, time: '', lead: NONE }).value.lead, null, 'senza ora');
+
+    const clean = storage.sanitizeTask(task('a', { lead: NONE, alerts: 2 }));
+    assertEqual([clean.lead, has(clean, 'alerts')], [NONE, false], 'nei dati salvati e nei backup');
+    assertEqual(storage.sanitizeTask(task('a', { lead: NONE, date: null })).lead, null);
+  });
+
+  test('senza avviso: si sceglie dal foglio, si toglie, «Annulla» rimette tutto, e vale per le prossime volte', () => {
+    const twice = task('a', { lead: 60, alerts: 2 });
+    const none = T.updateTask([twice], 'a', { ...T.editableFields(twice), lead: NONE });
+    assertEqual([none.changed, none.tasks[0].lead, has(none.tasks[0], 'alerts')], [true, NONE, false]);
+    assertEqual(T.updateTask(none.tasks, 'a', T.editableFields(none.previous)).tasks[0], twice, '«Annulla»: un\'ora prima, due volte');
+    const usual = T.updateTask(none.tasks, 'a', { ...T.editableFields(none.tasks[0]), lead: null }).tasks[0];
+    assertEqual([usual.lead, T.alertsOf(usual)], [null, 1], 'di nuovo «Come sempre»');
+    const fields = T.editableFields(task('a'));
+    assert(!T.sameFields(fields, { ...fields, lead: NONE }), 'è una scelta');
+    assert(T.sameFields({ ...fields, lead: NONE }, { ...fields, lead: NONE, alerts: 3 }), 'senza avviso, quante volte non conta');
+
+    const weekly = task('s', { repeat: { every: 'week', days: [6] }, seriesId: 's', lead: NONE });
+    assertEqual(T.nextOccurrence(weekly, NOW_MS).lead, NONE);
+    const merged = S.merge('task', 'a', task('a'), task('a', { lead: NONE }), task('a', { title: 'Dentista' }));
+    assertEqual([merged.lead, merged.title], [NONE, 'Dentista'], 'scelto qui, titolo cambiato altrove');
+  });
+
+  test('senza avviso: nell\'elenco per il server non c\'è, nemmeno alla fine; le altre sì', () => {
+    const tasks = [task('a', { lead: NONE }), task('b'), task('c', { lead: NONE, alerts: 3 })];
+    const ids = options => RM.buildReminders(tasks, { lead: 10, now: NOW, ...options }).map(item => item.id);
+    assertEqual([ids(), ids({ end: true })], [['b'], ['b', 'b--fine']]);
+    assertEqual(RM.alertPlan({ lead: NONE, alerts: 3, end: true }), []);
+    assertEqual(ids({ focus: F.start(tasks[0], NOW_MS) }), ['focus-a', 'b'], 'la fine del focus è un\'altra cosa');
+    assertEqual(RM.badgeDays(tasks, TODAY), { '2026-10-31': 3 }, 'il numero sull\'icona le conta tutte');
+    assertEqual(Object.keys(MO.texts([tasks[0]], { now: NOW, time: '08:00' })), ['2026-10-31'], 'e il buongiorno la dice');
+  });
+
+  test('senza avviso, a parole: nel foglio, in una frase, e niente «Vuoi un avviso?»', () => {
+    const item = task('a', { lead: NONE, createdAt: NOW_MS });
+    [true, false].forEach(enabled => assertEqual(RM.alertsLabel(item, { enabled, lead: 10, end: true, now: NOW }), 'Nessuno', 'anche con i promemoria spenti'));
+    assertEqual(RM.alertsHint(item, { lead: 10, end: true, now: NOW }), 'Per questa attività non ti avviso.');
+    assertEqual([RM.isSilent(item), RM.isSilent(task('a')), RM.isSilent(task('a', { lead: NONE, time: null })), RM.hasOwnAlerts(item)], [true, false, false, true]);
+    assertEqual(RM.alertText({ lead: NONE, alerts: null }), 'senza avviso');
+    const offer = fields => RM.shouldOffer(task('a', fields), { reminders: { enabled: false }, now: NOW, canEnable: true });
+    assertEqual([offer({}), offer({ lead: 60 }), offer({ lead: NONE })], [true, true, false]);
   });
 
   test('«Vuoi un avviso?» dice l\'anticipo dell\'attività', () => {

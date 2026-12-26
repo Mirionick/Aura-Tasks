@@ -991,12 +991,14 @@
             </button>
             <div class="fold__body" id="alerts-fold-body" hidden>
               <!-- Quanto prima avvisare (P-011, passo 11.3). «Come sempre» è l'anticipo di tutte, nel foglio dei promemoria;
-                   l'ultima chip c'è quando una frase ne dice un altro («la sera prima»: «13 ore prima») -->
+                   «Nessuno» (P-015, passo 15.4) vale solo per questa attività; l'ultima chip c'è quando una frase dice un
+                   altro anticipo («la sera prima»: «13 ore prima») -->
               <fieldset class="field" id="lead-field">
                 <legend class="field__label">Quanto prima avvisarti</legend>
                 <div class="lead-box">
                   <div class="chips chips--grid chips--lead" id="lead-chips">
                     <button class="chip" type="button" data-lead="" aria-pressed="true">Come sempre</button>
+                    <button class="chip" type="button" data-lead="-1" aria-pressed="false" aria-label="Nessuno: non avvisare">Nessuno</button>
                     <button class="chip" type="button" data-lead="0" aria-pressed="false" aria-label="All'ora esatta">All'ora</button>
                     <button class="chip" type="button" data-lead="10" aria-pressed="false" aria-label="10 minuti prima">10 min</button>
                     <button class="chip" type="button" data-lead="30" aria-pressed="false" aria-label="30 minuti prima">30 min</button>

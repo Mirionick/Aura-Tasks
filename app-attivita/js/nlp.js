@@ -863,6 +863,34 @@
     ASK_ME + ' ' + TIMES + '()'
   ];
 
+  // Chi non ne vuole (P-015, passo 15.4). «Senza avviso di sfratto» è un'altra cosa; «studiare senza notifiche» resta nel
+  // titolo, perché può voler dire quelle del telefono, e un avviso di troppo dà meno fastidio di uno che non arriva
+  const NOTICES = '(?:avvis[oi]|promemoria|notific(?:a|he))';
+  const NOT_OF = '(?! (?:di|de[il]|dell[aeo]?|degli|da[il]|dall[ao]?|dagli|al|allo|alla|ai|agli)(?![a-z]))';
+  const NOT_WHEN = '(?! (?:quando|se|che|fino|finche|prima|dopo|alle|un[ao]?|\\d+|il giorno|la sera)(?![a-z]))';
+  const ANY = 'nessun[oa]?';
+  const NO_ALERTS = [
+    AND + 'senza (?:(?:' + ANY + '|alcun[oa]?|il) |l\'\\s*)?(?!notifiche)' + NOTICES + NOT_OF,
+    AND + '(?:(?:con )?(?:' + ANY + '|zero)|niente|no) ' + NOTICES + NOT_OF,
+    AND + '(?:senza|non(?: (?:serve|voglio|c\'e bisogno di))?) (?:avvisarmi|avvertirmi|ricordarmel[oaie])(?: piu)?' + NOT_WHEN,
+    AND + '(?:non|senza che(?: tu)?) (?:mi avvis(?:are|i)|mi avvert(?:ire|a)|me l[oaie] ricord(?:are|i))(?: piu)?' + NOT_WHEN,
+    AND + 'non (?:voglio|mandarmi|darmi|mi serv(?:e|ono)|serv(?:e|ono))(?: piu)? (?:(?:l\'\\s*|(?:un|gli|il|i|la|le|' + ANY + ') )?' + NOTICES + NOT_OF +
+      '|essere avvisat[oa]' + NOT_WHEN + ')'
+  ];
+  // Solo nella chat, per un'attività che c'è già: «togli l'avviso alla palestra», «non ricordarmi più la palestra»
+  const DROP_ALERTS = [
+    '(?:(?:togli|leva|rimuovi|elimina|cancella|annulla|disattiva|spegni)(?:mi)?|non (?:voglio|(?:mi )?serv(?:e|ono))(?: piu)?) ' +
+      '(?:l\'\\s*avviso|gli avvisi|(?:il|i) promemoria|la notifica|le notifiche)',
+    'smetti(?:la)? di (?:avvisarmi|ricordarmel[oaie]|mandarmi ' + NOTICES + ')',
+    'non ricordarmi(?: piu)?(?= (?:il|lo|la|i|gli|le|l|di|del|dell[aeo]?|dei|degli)(?![a-z]))'
+  ];
+
+  /** «Telefonare se non arriva nessun avviso»: il «non» di prima vuole il suo «nessuno», e Aura non c'entra. */
+  function isDouble(piece, scan) {
+    return /^(?:(?:e|ed|poi|con)\s+)*(?:nessun|niente|no\s)/.test(piece.text) &&
+      /(?:^|[^a-z])non\s+(?:[a-z']+\s+){1,3}$/.test(scan.left(piece));
+  }
+
   /** «Mandare un avviso un'ora prima», «avvisa la sera prima i vicini»: qui l'avviso è la cosa da fare, non una richiesta ad Aura. */
   function forAura(piece, scan) {
     if (regexOf('(?:^|[^a-z])' + INFINITIVE + '\\s+(?:(?:un|una|il|la) |l\'\\s*)?$').test(scan.left(piece))) return false;
@@ -889,9 +917,17 @@
   /**
    * L'avviso che la frase chiede: { piece, whens, count, of }, oppure null. `whens` sono i momenti detti (readWhen o
    * readMoment), null se Aura non sa tenerli; `count` quante volte, null se non è detto. `of`: «avvisami un'ora prima di
-   * cena» vale solo se la frase dice quando è la cena. Va cercato per primo: «un'ora prima» non è una durata.
+   * cena» vale solo se la frase dice quando è la cena. `none`: non ne vuole («senza avviso»; con `chat` anche «togli
+   * l'avviso»). Va cercato per primo: «un'ora prima» non è una durata.
    */
-  function findAlert(scan, now) {
+  function findAlert(scan, now, chat = false) {
+    const none = NO_ALERTS.concat(chat ? DROP_ALERTS : [])
+      .reduce((found, pattern) => found || scan.find(pattern, piece => !isDouble(piece, scan)), null);
+    if (none) {
+      const piece = none.take();
+      scan.before(piece, '([.;:])', '()');
+      return { piece, whens: [], count: null, of: false, none: true };
+    }
     const mine = piece => forAura(piece, scan);
     const other = scan.find('(?:' + ASK_ONE + '|' + AND + '(?:' + TO_ME + ' )?' + SOME + ')(?: ' + TIMES + ')?' + THEN + OTHER_WHEN, ({ text }) =>
       !regexOf('(?:' + AMOUNT + '|(?:^| )(?:un|il|1) giorno) prima$').test(text));
@@ -970,8 +1006,10 @@
    * L'avviso detto, messo d'accordo con il giorno e l'ora della frase: { lead, alerts, minutes }. `lead` sono i minuti prima,
    * `alerts` quante volte (null se la frase non lo dice), `minutes` l'ora dell'attività: con «il giorno prima» e senza
    * un'ora la scelgono le regole, perché senza un'ora non c'è nessun avviso. null se Aura non sa farlo: resta nel titolo.
+   * Con `none` l'anticipo è Aura.tasks.NO_ALERT, «Nessuno».
    */
-  function settleAlert({ whens, count, of }, when, hasClock, today) {
+  function settleAlert({ whens, count, of, none = false }, when, hasClock, today) {
+    if (none) return { lead: Aura.tasks.NO_ALERT, alerts: null, minutes: when.minutes };
     if (!whens || (of && !hasClock && !when.date)) return null;
     let start = when.minutes;
     if (start === null && when.date && when.date > today && whens.some(({ day }) => day)) {
@@ -1350,19 +1388,20 @@
    * parseTaskText(). null se non ne chiede, o se Aura non sa farlo.
    */
   function alertFor(text, now, { date, time }) {
-    const said = date && time ? findAlert(scanner(sourceOf(text)), now) : null;
+    const said = date && time ? findAlert(scanner(sourceOf(text)), now, true) : null;
     const alert = said && settleAlert({ ...said, of: false }, { date, minutes: minutesIn(time) }, true, utils.todayISO(now));
     return alert ? { lead: alert.lead, alerts: alert.alerts } : null;
   }
 
   /**
-   * «Avvisami un'ora prima del dentista», «ricordamelo la sera prima»: una frase che chiede solo un avviso. Restituisce
-   * { about, date }: le parole che dicono per quale attività ('' se nessuna) e il suo giorno, se è detto. null per le altre
-   * frasi: con un'ora, una durata o una ripetizione è un'attività nuova, o un'altra modifica.
+   * «Avvisami un'ora prima del dentista», «ricordamelo la sera prima», «togli l'avviso alla palestra»: una frase che dice
+   * solo quando avvisare, o di non farlo. Restituisce { about, date }: le parole che dicono per quale attività ('' se
+   * nessuna) e il suo giorno, se è detto. null per le altre frasi: con un'ora, una durata o una ripetizione è un'attività
+   * nuova, o un'altra modifica.
    */
   function alertIntent(text, now) {
     const scan = scanner(sourceOf(text));
-    const said = findAlert(scan, now);
+    const said = findAlert(scan, now, true);
     if (!said || !said.whens || findRepeat(scan) || findRange(scan) || findMoment(scan, now) || findClock(scan, true) || findDuration(scan)) return null;
     const day = findDay(scan, now);
     return { about: cleanTitle(scan.rest(), true, DATED), date: day ? day.date : null };

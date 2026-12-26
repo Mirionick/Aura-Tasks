@@ -4,7 +4,7 @@
   'use strict';
 
   const { test, assert, assertEqual } = window.AuraTest;
-  const { assistant: A } = window.Aura;
+  const { assistant: A, tasks: T } = window.Aura;
 
   const at = (d, h, m) => new Date(2026, 10, d, h, m || 0).getTime();
   const NOW = at(12, 9);
@@ -735,6 +735,27 @@
     assertEqual(ask('avvisami un\'ora prima della TV', { memory }), null, 'un nome corto è un nome');
     ['e avvisami mezz\'ora prima', 'avvisami un\'ora prima della palestra', 'dentista domani alle 15, avvisami un\'ora prima', 'avvisami due giorni prima del dentista', 'sposta il dentista a lunedì']
       .forEach(message => assertEqual(ask(message), null, '«' + message + '»'));
+  });
+
+  test('assistente: un\'attività senza avviso, nuova o che c\'è già (P-015, passo 15.4)', () => {
+    const said = 'Dentista domani alle 15 senza avviso';
+    const add = plan([], [{ ...DENTIST, title: 'Dentista senza avviso' }], { message: said }).auto[0];
+    assertEqual([add.value.title, add.value.lead], ['Dentista', T.NO_ALERT]);
+    const { tasks, log } = A.applyAuto([], [add], { now: NOW, said });
+    assertEqual([tasks[0].lead, A.describeDone(log[0], TODAY)], [T.NO_ALERT, 'Aggiunta: Dentista · Domani alle 15:00, senza avviso']);
+    assertEqual(A.setsAlert(log[0]), false, 'con i promemoria spenti non c\'è niente da dire');
+
+    const task = make({ id: 'den', title: 'Dentista', date: TOMORROW, time: '15:00', lead: 60, alerts: 2 });
+    ['togli l\'avviso al dentista', 'non avvisarmi per il dentista', 'dentista senza avviso', 'Elimina i promemoria del dentista'].forEach(message => {
+      const reply = A.alertReply(message, { tasks: [task], memory: [], now: NOW });
+      assertEqual(reply && reply.refs, { t1: 'den' }, '«' + message + '»');
+      const [entry] = A.planReply(reply.data, { tasks: [task], refs: reply.refs, perms: { autoEdit: true }, now: NOW, message, choice: CHOICE }).auto;
+      assertEqual([entry.value.lead, 'alerts' in entry.value], [T.NO_ALERT, false]);
+      const done = A.applyAuto([task], [entry], { now: NOW });
+      assertEqual(A.describeDone(done.log[0], TODAY), 'Cambiata: Dentista · senza avviso');
+      assertEqual(A.undoEntries(done.tasks, done.log).tasks, [task], '«Annulla»: di nuovo due avvisi');
+    });
+    assertEqual(A.alertReply('togli l\'avviso alla palestra', { tasks: [task], memory: [], now: NOW }), null, 'non c\'è: decide il modello');
   });
 
   /* ---------- Proposta all'apertura ---------- */

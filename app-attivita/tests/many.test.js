@@ -288,6 +288,8 @@
     assertEqual([medical, milk, call].map(row => row.missing), ['', '', '']);
     const [late] = tasksOf(read('bucato, avvisami un\'ora prima')).map(row => M.details(row, WORDS));
     assertEqual([late.when, late.more, late.missing], ['Senza data', ['30 min'], 'Per l\'avviso scrivi l\'ora'], 'l\'avviso senza un\'ora non si perde in silenzio');
+    const none = tasksOf(read('bucato senza avviso\nyoga domani alle 18 senza avviso')).map(row => M.details(row, WORDS));
+    assertEqual(none.map(row => [row.when, row.more, row.missing]), [['Senza data', ['30 min'], ''], ['Domani alle 18:00', ['30 min', 'senza avviso'], '']]);
   });
 
   /* ---------- La nota, i passi e le già fatte, come le scrive «Invia» (P-015, passo 15.3) ---------- */

@@ -24,23 +24,26 @@
    * solo quando vale 2 o 3, e solo con l'ora: senza vale 1, come prima. Così i dati di prima restano uguali.
    */
   const ALERTS = [1, 2, 3];
+  /** Il valore di `lead` per un'attività che non avvisa («Nessuno», P-015, passo 15.4): vedi leadOf. */
+  const NO_ALERT = -1;
 
-  /** Quante volte avvisare per questa attività: 2 o 3 se li ha scelti (con un'ora), altrimenti 1. */
+  /** Quante volte avvisare per questa attività: 2 o 3 se li ha scelti (con un'ora, e un avviso), altrimenti 1. */
   function alertsOf(task) {
-    return task && task.time && (task.alerts === 2 || task.alerts === 3) ? task.alerts : 1;
+    return task && task.time && task.lead !== NO_ALERT && (task.alerts === 2 || task.alerts === 3) ? task.alerts : 1;
   }
 
   /**
    * Quanto prima avvisare per una sola attività (P-011, passo 11.3): il campo `lead`, minuti interi da 0 («All'ora») a un
-   * giorno, il massimo che il server accetta. C'è solo con l'ora; senza vale l'anticipo scelto in «Promemoria e Siri»
-   * («Come sempre»), come prima.
+   * giorno, il massimo che il server accetta, oppure NO_ALERT («Nessuno», P-015, passo 15.4). C'è solo con l'ora; senza vale
+   * l'anticipo scelto in «Promemoria e Siri» («Come sempre»), come prima. Una versione dell'app che non conosce NO_ALERT lo
+   * legge come «Come sempre», e avvisa.
    */
   const LEAD_MAX = 24 * 60;
   const hasLead = task => Object.prototype.hasOwnProperty.call(task, 'lead');
 
-  /** Quanto prima avvisare per questa attività, in minuti; null è «Come sempre». */
+  /** Quanto prima avvisare per questa attività, in minuti; NO_ALERT è mai, null «Come sempre». */
   function leadOf(task) {
-    return task && task.time && Number.isInteger(task.lead) && task.lead >= 0 && task.lead <= LEAD_MAX ? task.lead : null;
+    return task && task.time && Number.isInteger(task.lead) && task.lead >= NO_ALERT && task.lead <= LEAD_MAX ? task.lead : null;
   }
 
   /** Sezioni della lista, nell'ordine in cui compaiono. */
@@ -90,7 +93,7 @@
 
     const value = { title, duration, energy, date, time, repeat };
     // Quante volte avvisare: c'è solo con 2 o 3 e con un'ora valida (alertsOf); un valore diverso vale 1, senza errori.
-    const alerts = alertsOf({ time: time && !errors.time ? time : null, alerts: Number(input.alerts) });
+    const alerts = alertsOf({ time: time && !errors.time ? time : null, alerts: Number(input.alerts), lead: input.lead });
     if (alerts > 1) value.alerts = alerts;
     // Quanto prima avvisare (P-011, passo 11.3), solo quando lo manda chi chiama: null è «Come sempre», e anche un valore
     // che non va o senza un'ora valida, senza errori.
@@ -190,7 +193,7 @@
       time: date && task.time ? task.time : null,
       repeat: date && task.repeat ? task.repeat : null
     };
-    const alerts = alertsOf({ time: fields.time, alerts: task.alerts });
+    const alerts = alertsOf({ time: fields.time, alerts: task.alerts, lead: task.lead });
     if (alerts > 1) fields.alerts = alerts;
     if (hasLead(task)) fields.lead = leadOf({ time: fields.time, lead: task.lead });
     return fields;
@@ -500,6 +503,7 @@
     TAB_SECTIONS,
     EDITABLE_FIELDS,
     ALERTS,
+    NO_ALERT,
     alertsOf,
     LEAD_MAX,
     leadOf,

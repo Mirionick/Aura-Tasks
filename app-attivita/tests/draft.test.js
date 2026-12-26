@@ -88,6 +88,11 @@
     assertEqual(made('Dentista', { fields: { ...FIELDS, title: 'Dentista', duration: '900' } }).fields.duration, '900', 'una durata sbagliata resta: l\'errore si vede salvando');
   });
 
+  test('draft.clean: «Nessuno» nella riga «Avviso» si riprende com\'era (P-015, passo 15.4)', () => {
+    const lead = value => made('Yoga', { fields: { ...FIELDS, title: 'Yoga', date: '2026-12-18', time: '18:00', lead: value } }).fields.lead;
+    assertEqual([-1, 0, 60, null, -2, 1.5, '60'].map(lead), [-1, 0, 60, null, null, null, null]);
+  });
+
   test('draft.clean: la riga di chi si è riaperto da solo non è da dove veniva', () => {
     const label = text => made('Dentista', { source: { text, icon: '#i-restore' } }).source;
     assertEqual(label(D.TEXTS.back.task), null);

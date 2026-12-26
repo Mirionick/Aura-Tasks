@@ -21,7 +21,7 @@ const APP_WORKER = fileURLToPath(new URL('../../app-attivita/sw.js', import.meta
 const MODULES = ['utils.js', 'repeat.js', 'steps.js', 'note.js', 'lists.js', 'tasks.js', 'points.js', 'focus.js', 'agenda.js', 'reminders.js', 'morning.js'];
 globalThis.window = globalThis; // i moduli dell'app si appendono a window.Aura
 MODULES.forEach(file => vm.runInThisContext(readFileSync(APP_JS + file, 'utf8'), { filename: 'app-attivita/js/' + file }));
-const { reminders: RM, morning: MO, focus: F, utils } = globalThis.Aura;
+const { reminders: RM, morning: MO, focus: F, utils, tasks: T } = globalThis.Aura;
 
 const MINUTE = 60 * 1000;
 const DAY = 24 * 60 * MINUTE;
@@ -78,9 +78,10 @@ test('qualunque attività ci sia, il server accetta l\'elenco dell\'app: 60 elen
   const pad = n => String(n).padStart(2, '0');
   const TITLES = ['Dentista', '🧪'.repeat(60), 'x🧪'.repeat(40), '\u0001\u0002', '\u007f', 'Caffe\u0300 con «Gio» \\ "Bar"', '\ud83d', 'a'.repeat(120), '日本語'.repeat(40)];
   const IDS = [n => 'id-' + n, n => 'à ' + n, n => 'focus-' + n, n => 'giorno-' + (20261029 + n), n => 'x-' + n, n => 'a--' + n, n => 'l'.repeat(70) + n, n => '3f2c8d1e-0b5a-4c77-9a41-5d6e7f80' + pad(n)];
-  // L'anticipo scelto in un'attività (P-011, passo 11.3): fino a un giorno, e quando è nata decide gli avvisi ancora possibili
+  // L'anticipo scelto in un'attività (P-011, passo 11.3): fino a un giorno, o «Nessuno» (P-015, passo 15.4), e quando è nata
+  // decide gli avvisi ancora possibili
   const own = () => ({
-    ...(random() < .5 ? { lead: random() < .5 ? pick([0, 10, 30, 60, 120, 1440]) : int(1441) } : {}),
+    ...(random() < .5 ? { lead: random() < .5 ? pick([T.NO_ALERT, 0, 10, 30, 60, 120, 1440]) : int(1441) } : {}),
     ...(random() < .5 ? { createdAt: NOW - int(3 * DAY) } : {})
   });
   let far = 0;
@@ -163,7 +164,7 @@ async function phone(now) {
 /** Il giorno, l'ora, il titolo e il testo di una notifica: «29 10:00 Volo: Domani alle 10:00». */
 const seenAt = (now, notice) => [utils.toISODate(new Date(now)).slice(8), utils.formatTime(new Date(now)), notice.title + ': ' + notice.body].join(' ');
 
-test('dall\'attività alla notifica: un giorno prima, la sera prima, due ore prima, e il tocco ritrova l\'attività', async () => {
+test('dall\'attività alla notifica: un giorno prima, la sera prima, due ore prima, mai, e il tocco ritrova l\'attività', async () => {
   const s = await phone(at(29, 9));
   const born = { createdAt: at(29, 9) };
   const tasks = [
@@ -173,7 +174,9 @@ test('dall\'attività alla notifica: un giorno prima, la sera prima, due ore pri
     task('medico', '2026-10-30', '12:30', { title: 'Medico', lead: 90, ...born }),
     task('treno', '2026-10-30', '15:00', { title: 'Treno', lead: 1140, ...born }),
     // Nata quando mancavano sei ore: il giorno prima è già passato, e il primo avviso è un'ora prima
-    task('cassa', '2026-10-29', '15:00', { title: 'Cassa', lead: 1440, alerts: 2, ...born })
+    task('cassa', '2026-10-29', '15:00', { title: 'Cassa', lead: 1440, alerts: 2, ...born }),
+    // «Nessuno» (P-015, passo 15.4): non arriva niente
+    task('yoga', '2026-10-29', '19:00', { title: 'Yoga', lead: T.NO_ALERT, ...born })
   ];
   assert.equal(await s.put(RM.planReminders(tasks, { lead: 10, now: at(29, 9) }).list), 200);
 

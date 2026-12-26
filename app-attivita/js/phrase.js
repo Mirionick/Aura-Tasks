@@ -166,7 +166,7 @@
 
   /**
    * "Capito: Domani · alle 10:00 · 30 min · energia alta · lista «Lavoro» · link nella nota": che cosa dice una frase, sotto il
-   * suo campo. `untimed` sta al posto dell'avviso quando manca l'ora, che gli serve ('' se c'è).
+   * suo campo. `untimed` sta al posto dell'avviso quando manca l'ora, che gli serve ('' se c'è); a «senza avviso» no.
    */
   function summary(said, { today, lists = [], untimed = '' }) {
     const parts = [];
@@ -175,7 +175,7 @@
     if (said.time) parts.push('alle ' + said.time);
     if (said.duration) parts.push(utils.formatDuration(said.duration));
     if (said.energy) parts.push('energia ' + T.ENERGY[said.energy].label.toLowerCase());
-    if (said.alert) parts.push(untimed || Aura.reminders.alertText(said.alert));
+    if (said.alert) parts.push((said.alert.lead !== T.NO_ALERT && untimed) || Aura.reminders.alertText(said.alert));
     if (said.list) parts.push('lista «' + LS.find(lists, said.list).name + '»');
     if (said.whole && !said.left) parts.push('tutta la frase nella nota');
     else if (said.links) parts.push(said.links === 1 ? 'link nella nota' : said.links + ' link nella nota');
