@@ -194,7 +194,7 @@
       const time = document.createElement('span');
       time.className = 'alt__time';
       time.textContent = utils.formatDuration(item.task.duration);
-      button.append(title, time);
+      button.append(title, ' ', time); // lo spazio non si vede: separa titolo e durata per chi legge il testo di fila
       li.appendChild(button);
       return li;
     }));

@@ -197,7 +197,7 @@
     const label = (date, count, returns) => A.cellLabel({ date, count, returns, isToday: false, isPast: false }, TODAY);
     assertEqual(label('2026-11-26', 0, 1), 'Giovedì 26 novembre, libero, torna un\'attività che si ripete');
     assertEqual(label('2026-11-23', 1, 2), 'Lunedì 23 novembre, 1 attività, tornano 2 attività che si ripetono');
-    assertEqual([A.returnText(gym), A.returnText(run)], ['Torna: Palestra · 18:00', 'Torna: Corsa']);
+    assertEqual([A.returnText(gym), A.returnText(run)], ['Torna: Palestra\u00a0· 18:00', 'Torna: Corsa']);
     assertEqual(A.returnSpoken(gym), 'Torna: Palestra alle 18:00, ogni lunedì e giovedì. Apri quella da fare');
     assertEqual(A.returnSpoken(make({ title: 'Diario', date: TODAY, repeat: { every: 'week', days: [1, 2, 3, 4, 5] } })),
       'Torna: Diario, dal lunedì al venerdì. Apri quella da fare');

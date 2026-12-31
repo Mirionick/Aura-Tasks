@@ -622,7 +622,7 @@
     days.forEach(day => {
       const col = columnOf(el, day);
       const returns = Array.from(col.querySelectorAll('.wk-card--return'), node => node.textContent);
-      assertEqual(returns, day > today ? ['Torna: Palestra · 18:00Ogni giorno'] : [], 'le volte in cui torna: ' + day);
+      assertEqual(returns, day > today ? ['Torna: Palestra\u00a0· 18:00Ogni giorno'] : [], 'le volte in cui torna: ' + day);
       assertEqual(Boolean(col.querySelector('[data-add-day]')), day >= today, '«Aggiungi» da oggi in poi: ' + day);
       assertEqual(col.classList.contains('is-past'), day < today);
       if (day !== today) assertEqual(col.querySelector('.wk-col__info').textContent, day < today ? 'Nessuna attività' : 'Libero');

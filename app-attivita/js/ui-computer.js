@@ -192,6 +192,7 @@
       title.id = 'keys-group-' + index;
       title.textContent = group.title;
       const list = document.createElement('ul');
+      list.setAttribute('role', 'list');
       list.className = 'keys';
       list.setAttribute('aria-labelledby', title.id);
       group.rows.forEach(row => {

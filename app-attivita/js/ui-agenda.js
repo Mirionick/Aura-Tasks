@@ -195,6 +195,7 @@
     }
     if (info.untimed.length) {
       const items = document.createElement('ul');
+      items.setAttribute('role', 'list');
       items.className = 'task-list';
       info.untimed.forEach(task => items.appendChild(card(task, now)));
       blocks.push(group('In giornata', 'untimed', items, action));
@@ -212,6 +213,7 @@
   /** Le righe di A.schedule(), in un elenco. `options` sono quelle delle card (ctx.buildTask). */
   function scheduleList(rows, now, options) {
     const list = document.createElement('ol');
+    list.setAttribute('role', 'list');
     list.className = 'sched';
     rows.forEach(row => list.appendChild(scheduleRow(row, now, options)));
     return list;
@@ -374,6 +376,7 @@
     col.append(head, info);
     if (column.tasks.length || column.returns.length) {
       const items = document.createElement('ul');
+      items.setAttribute('role', 'list');
       items.className = 'wk-list';
       column.tasks.forEach(task => items.appendChild(weekItem(task, now)));
       column.returns.forEach(task => items.appendChild(weekReturn(task, column.date)));
@@ -513,6 +516,7 @@
    */
   function returnBlock(list) {
     const block = document.createElement('ul');
+    block.setAttribute('role', 'list');
     block.className = 'day__block returns';
     block.dataset.flip = 'day:returns';
     block.setAttribute('aria-label', 'Attività che si ripetono e tornano in questo giorno');
@@ -631,6 +635,7 @@
     }
     time.appendChild(document.createTextNode(task.time));
     const list = document.createElement('ul');
+    list.setAttribute('role', 'list');
     list.className = 'task-list sched__card';
     const node = card(task, now, { showTime: false, ...options });
     delete node.dataset.flip;
@@ -687,6 +692,7 @@
     number.textContent = Number(date.slice(8));
     head.append(spoken, name, number);
     const list = document.createElement('ul');
+    list.setAttribute('role', 'list');
     list.className = 'task-list';
     tasks.forEach(task => list.appendChild(card(task, now)));
     block.append(head, list);

@@ -207,12 +207,74 @@ def check_guide() -> str | None:
     return None
 
 
+def check_lists() -> str | None:
+    """Gli elenchi si annunciano come elenchi anche con VoiceOver: senza i pallini (list-style: none) Safari smette di dirlo,
+    e di dire quante voci ci sono. Lo rimette role="list", su ogni <ul> e <ol> di index.html e su quelli creati dagli script
+    (docs/accessibilita.md, «Il lettore dello schermo»)."""
+    page = re.sub(r"<!--.*?-->", "", (APP_DIR / "index.html").read_text(encoding="utf-8"), flags=re.DOTALL)
+    report = ["  index.html: " + tag for tag in re.findall(r"<(?:ul|ol)\b[^>]*>", page) if 'role="list"' not in tag]
+    for path in sorted((APP_DIR / "js").glob("*.js")):
+        lines = path.read_text(encoding="utf-8").splitlines()
+        for number, line in enumerate(lines, 1):
+            made = re.search(r"(\w+) = document\.createElement\('(?:ul|ol)'\)", line)
+            if made and f"{made.group(1)}.setAttribute('role', 'list');" not in "\n".join(lines[number:number + 3]):
+                report.append(f"  js/{path.name}:{number}: {line.strip()}")
+    if report:
+        return 'Questi elenchi non hanno role="list":\n' + "\n".join(report)
+    return None
+
+
+# I colori che un tema a contrasto elevato può usare: quelli di sistema, più quello del testo intorno
+SYSTEM_COLORS = {"canvas", "canvastext", "buttontext", "buttonface", "graytext", "highlight", "highlighttext", "mark", "marktext", "inherit", "none", "0"}
+
+
+def check_contrast() -> str | None:
+    """css/contrast.css vale solo con i temi a contrasto elevato di Windows (il suo <link> ha media="(forced-colors: active)"):
+    senza, i suoi bordi e i suoi colori comparirebbero a tutti. E lì i colori li sceglie chi usa il computer: il foglio usa
+    solo quelli di sistema, mai uno di Aura (docs/accessibilita.md)."""
+    page = re.sub(r"<!--.*?-->", "", (APP_DIR / "index.html").read_text(encoding="utf-8"), flags=re.DOTALL)
+    link = re.search(r'<link\b[^>]*\bhref="css/contrast\.css"[^>]*>', page)
+    if not link or 'media="(forced-colors: active)"' not in link.group(0):
+        return 'In index.html il <link> di css/contrast.css deve avere media="(forced-colors: active)"'
+    css = re.sub(r"/\*.*?\*/", "", (APP_DIR / "css" / "contrast.css").read_text(encoding="utf-8"), flags=re.DOTALL)
+    report = []
+    for name, value in re.findall(r"([\w-]*(?:color|background|border|outline|shadow|stroke|fill))\s*:\s*([^;}]+)", css):
+        words = re.findall(r"#[\da-f]+|[a-z-]+\(|[a-z][a-z-]*|(?<![\w.])0(?![\w.])", value.replace("!important", "").lower())
+        if any(word not in SYSTEM_COLORS and word not in ("px", "solid", "dashed") for word in words):
+            report.append(f"  {name}: {value.strip()}")
+    if report:
+        return "In css/contrast.css questi colori non sono di sistema:\n" + "\n".join(report)
+    return None
+
+
+def check_more_contrast() -> str | None:
+    """«Aumenta contrasto» (@media (prefers-contrast: more) in css/style.css) cambia le stesse variabili nel tema chiaro e in
+    quello scuro. Una dimenticata in un tema resterebbe tenue lì, e nessuno se ne accorgerebbe: chi prova l'app quasi mai ha
+    acceso «Aumenta contrasto». Ogni variabile deve anche esistere tra i colori di sempre: un nome sbagliato non cambia niente."""
+    css = re.sub(r"/\*.*?\*/", "", (APP_DIR / "css" / "style.css").read_text(encoding="utf-8"), flags=re.DOTALL)
+    found = re.search(r"@media \(prefers-contrast: more\) \{(.*?)\n\}", css, re.DOTALL)
+    if not found:
+        return "In css/style.css manca il blocco @media (prefers-contrast: more)"
+    themes = [re.search(rf"^  {re.escape(name)} \{{(.*?)\n  \}}", found.group(1), re.DOTALL | re.MULTILINE)
+              for name in (":root", ':root[data-theme="dark"]')]
+    if not all(themes):
+        return "In @media (prefers-contrast: more) servono i colori dei due temi, :root e :root[data-theme=\"dark\"]"
+    light, dark = (set(re.findall(r"(--[\w-]+)\s*:", theme.group(1))) for theme in themes)
+    if light != dark:
+        return "In @media (prefers-contrast: more) queste variabili ci sono in un tema solo: " + ", ".join(sorted(light ^ dark))
+    unknown = light - set(re.findall(r"(--[\w-]+)\s*:", css.replace(found.group(0), "")))
+    if unknown:
+        return "In @media (prefers-contrast: more) queste variabili non esistono: " + ", ".join(sorted(unknown))
+    return None
+
+
 def main() -> int:
     if not (APP_DIR / "tests" / "index.html").is_file():
         print(f"Pagina di test non trovata: {APP_DIR / 'tests' / 'index.html'}", file=sys.stderr)
         return 1
 
-    for problem in (check_versions(), check_font_sizes(), check_wide_layout(), check_privacy_words(), check_privacy_shared(), check_app_files(), check_guide()):
+    for problem in (check_versions(), check_font_sizes(), check_wide_layout(), check_privacy_words(), check_privacy_shared(), check_app_files(), check_guide(), check_lists(), check_contrast(),
+                    check_more_contrast()):
         if problem:
             print(problem, file=sys.stderr)
             return 1

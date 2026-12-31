@@ -51,6 +51,7 @@
       info.textContent = H.info(day);
       header.append(title, info);
       const tasks = document.createElement('ul');
+      tasks.setAttribute('role', 'list');
       tasks.className = 'task-list';
       tasks.append(...day.tasks.map(task => ctx.buildTask(task, now)));
       section.setAttribute('aria-labelledby', title.id);

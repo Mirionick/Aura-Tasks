@@ -853,6 +853,7 @@
   /** Un elenco (`tag`: 'ol' o 'ul') sotto il testo di una riga. */
   function addItems(li, tag, texts) {
     const list = document.createElement(tag);
+    list.setAttribute('role', 'list');
     list.className = 'ask__steps';
     texts.forEach(text => {
       const item = document.createElement('li');
