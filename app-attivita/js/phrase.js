@@ -7,7 +7,7 @@
 (function (Aura) {
   'use strict';
 
-  const { utils, note: NT, repeat: RP, tasks: T, lists: LS, nlp, spoken: SP } = Aura;
+  const { utils, note: NT, repeat: RP, tasks: T, lists: LS, deadline: DL, nlp, spoken: SP } = Aura;
 
   const TITLE_MAX = T.LIMITS.titleMax;
   const TEXT_MAX = 20000; // di un testo condiviso si guarda l'inizio: in una nota ci stanno mille caratteri
@@ -20,7 +20,7 @@
   };
   // Gli esempi nel campo vuoto, corti quanto il primo: fanno vedere che cosa si può dire (P-011, passo 11.1)
   const EXAMPLES = ['domani alle 10 dentista', 'tra un\'ora lavatrice', 'venerdì sera cinema', 'ogni lunedì palestra',
-    'alle 8 e mezza treno', 'dalle 15 alle 16 corso'];
+    'alle 8 e mezza treno', 'bolletta entro venerdì', 'dalle 15 alle 16 corso'];
   // … e, per chi ha una lista pronta, uno con la sua (P-013, passo 13.3); la «Spesa» da spuntare si dice più in breve (P-016)
   const LIST_EXAMPLES = [['Spesa', 'latte'], ['Lavoro', 'email'], ['Studio', 'ripasso'], ['Casa', 'bolletta']];
   const TICK_EXAMPLE = 'latte e pane nella spesa';
@@ -138,8 +138,8 @@
    * `now` è quando la frase è stata detta: una di Siri può essere di ieri (P-011, passo 11.1), e allora `today`, il giorno di
    * adesso, è quello da cui comincia una ripetizione. `note` è la nota che c'è già nel foglio, `chosen` il giorno già scelto,
    * `lists` le liste che ci sono.
-   * Restituisce { title, duration, energy, date, time, repeat, alert, list, whole, note, added, links, left }: le ultime
-   * quattro sono quelle di intoNote.
+   * Restituisce { title, duration, energy, date, time, repeat, deadline, alert, list, whole, note, added, links, left }: le
+   * ultime quattro sono quelle di intoNote.
    */
   function parse(text, now, { note = '', today = null, chosen = null, lists = [] } = {}) {
     const said = oneLine(read(text));
@@ -161,6 +161,10 @@
     if (said.date) next.date = said.date;
     if (said.time) next.time = said.time;
     if (said.repeat) next.repeat = said.repeat;
+    if (said.deadline) {
+      next.deadline = said.deadline;
+      if (!said.date && next.date > said.deadline) next.date = ''; // scritta nell'Agenda, su un giorno più avanti
+    }
     if (said.alert && said.alert.lead !== null) next.lead = said.alert.lead;
     if (said.alert && said.alert.alerts) next.alerts = said.alert.alerts;
     return next;
@@ -173,9 +177,11 @@
    */
   function summary(said, { today, lists = [], untimed = '' }) {
     const parts = [];
-    if (said.date) parts.push(utils.formatDateLabel(said.date, today));
+    const timed = Boolean(said.deadline && said.time) && said.date === said.deadline; // «entro venerdì alle 12»: l'ora è della scadenza
+    if (said.date && !timed) parts.push(utils.formatDateLabel(said.date, today));
     if (said.repeat) parts.push(RP.label(said.repeat).toLowerCase());
-    if (said.time) parts.push('alle ' + said.time);
+    if (said.time && !timed) parts.push('alle ' + said.time);
+    if (said.deadline) parts.push(DL.dayText(said.deadline, today) + (timed ? ' alle ' + said.time : ''));
     if (said.duration) parts.push(utils.formatDuration(said.duration));
     if (said.energy) parts.push('energia ' + T.ENERGY[said.energy].label.toLowerCase());
     if (said.alert) parts.push((said.alert.lead !== T.NO_ALERT && untimed) || Aura.reminders.alertText(said.alert));
@@ -200,7 +206,7 @@
     const said = oneLine(read(text));
     const before = parse(said, now, options);
     const typed = before.title.toLowerCase();
-    const details = ({ duration, energy, date, time, repeat, alert, list }) => JSON.stringify([duration, energy, date, time, repeat, alert, list]);
+    const details = ({ duration, energy, date, time, repeat, deadline, alert, list }) => JSON.stringify([duration, energy, date, time, repeat, deadline, alert, list]);
     for (let at = said.length - typed.length; typed && at >= 0; at--) {
       const end = at + typed.length;
       if (said.slice(at, end).toLowerCase() !== typed || /[\p{L}\p{N}]/u.test(said.charAt(at - 1) + said.charAt(end))) continue;
@@ -221,7 +227,7 @@
    * - Senza titolo e di più righe, la prima si legge come una frase, insieme a quelle accanto che dicono solo il giorno,
    *   l'ora, la durata o la lista («Cena di classe», poi «venerdì alle 20:30»). Le altre vanno nella nota, con i loro a capo.
    * `lists` sono le liste che ci sono. Quando non è una frase restituisce { phrase: '', title, duration, energy, date, time,
-   * repeat, alert, list, note, added, links, left }.
+   * repeat, deadline, alert, list, note, added, links, left }.
    */
   function share({ title, text, url } = {}, now, { lists = [] } = {}) {
     const heading = oneLine(read(title));
@@ -238,7 +244,7 @@
       // Molte app ripetono il titolo nel testo, prima del link
       const lines = same(wordsOf(body), name) ? textsOf(inBody) : [body];
       return {
-        phrase: '', title: shorten(name), duration: null, energy: null, date: null, time: null, repeat: null, alert: null, list: null,
+        phrase: '', title: shorten(name), duration: null, energy: null, date: null, time: null, repeat: null, deadline: null, alert: null, list: null,
         ...intoNote('', [long && name].concat(lines, textsOf(others)), all)
       };
     }

@@ -47,6 +47,26 @@
     assertEqual(line(late), 'Oggi niente in programma. In ritardo: Bolletta, Revisione auto e altre 2.');
   });
 
+  test('Buongiorno: quelle che scadono si dicono sempre, per nome', () => {
+    const due = (title, date = null, time = null, extra = {}) => task(title, date, time, { deadline: tomorrow, ...extra });
+    const line = (...tasks) => textOn(tasks, tomorrow);
+    const own = [task('Dentista', tomorrow, '10:00'), task('Riunione', tomorrow, '15:00'), task('Bucato', tomorrow)];
+    assertEqual(line(due('Bolletta')), 'Oggi hai una cosa: Bolletta (scade oggi).', 'senza un giorno, è del suo ultimo');
+    assertEqual(line(due('Relazione', tomorrow, '12:00')), 'Oggi hai una cosa: Relazione alle 12:00 (scade oggi).');
+    assertEqual(line(own[0], due('Bolletta')), 'Oggi hai 2 cose: Dentista alle 10:00 e Bolletta (scade oggi).');
+    assertEqual(line(...own, due('Bolletta')), 'Oggi hai 4 cose: Dentista alle 10:00, Riunione alle 15:00 e altre 2. Scade oggi: Bolletta.', 'mai nascosta tra le altre');
+    assertEqual(line(...own, due('Bolletta'), due('Relazione')), 'Oggi hai 5 cose: Dentista alle 10:00, Riunione alle 15:00 e altre 3. Scadono oggi: Bolletta e Relazione.');
+    // Messa in un altro giorno: rimasta indietro, o più avanti
+    assertEqual(line(due('Bolletta', '2026-12-20')), 'Oggi niente in programma. In ritardo: Bolletta (scade oggi).');
+    assertEqual(line(own[0], due('Bolletta', '2026-12-20')), 'Oggi hai una cosa: Dentista alle 10:00. In ritardo: Bolletta (scade oggi).');
+    assertEqual(line(own[0], due('Bolletta', '2026-12-20'), task('Lettera', '2026-12-21')), 'Oggi hai una cosa: Dentista alle 10:00. Altre 2 sono in ritardo. Scade oggi: Bolletta.');
+    assertEqual(line(due('Bolletta', '2026-12-30')), 'Oggi niente in programma. Scade oggi: Bolletta.');
+    // Anche nei giorni dopo il primo, e mai di una già fatta
+    assertEqual(textOn([task('Lettera', tomorrow), due('Bolletta', '2026-12-20', null, { deadline: '2026-12-28' })], '2026-12-28'), 'Oggi niente in programma. Scade oggi: Bolletta.');
+    assertEqual(daysOf([due('Bolletta', null, null, { done: true, completedAt: at(25, 9) }), due('Fra un mese', null, null, { deadline: '2027-01-25' })]), []);
+    assertEqual([0, 14, 15, -1].map(n => MO.covers(utils.addDays(TODAY, n), EVENING)), [true, true, false, false]);
+  });
+
   test('Buongiorno: titoli lunghi, con la loro punteggiatura o senza lettere', () => {
     const one = title => textOn([task(title, tomorrow)], tomorrow);
     assertEqual(one('Chiamare Luca?'), 'Oggi hai una cosa: Chiamare Luca?', 'il suo segno chiude la frase');

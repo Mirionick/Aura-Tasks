@@ -408,7 +408,7 @@ Cosa è cambiato durante il ripasso:
 - **Sul computer**, con la finestra larga almeno 1200 px, la barra diventa una barra laterale a sinistra, con «Nuova attività» in cima e l'account in fondo; gli avvisi stanno al centro del contenuto (P-007, passo 7.1; vedi [computer.md](computer.md)).
 
 ## Focus: per fare
-- **In cima**, «Cosa faccio adesso?»; sotto, per chi ha delle liste, i pulsanti per vederne una alla volta, che valgono anche per l'Agenda ([liste.md](liste.md)). Poi **In ritardo**, **Oggi** (in ordine d'ora) e **Senza data**. In fondo, «Completate oggi», chiusa.
+- **In cima**, «Cosa faccio adesso?»; sotto, per chi ha delle liste, i pulsanti per vederne una alla volta, che valgono anche per l'Agenda ([liste.md](liste.md)). Poi **In ritardo**, **Oggi** (in ordine d'ora), **In scadenza** (senza un giorno e da fare entro i prossimi sette, P-021; [scadenze.md](scadenze.md)) e **Senza data**. In fondo, «Completate oggi», chiusa.
 - **Intestazione**, compatta (sotto i 220 px su iPhone 13): saluto, data e i riquadri "Per oggi", "Tempo" e "Fatte oggi" in una riga sola, con etichetta e valore affiancati. «Per oggi» e «Tempo» contano le attività da fare di oggi e quelle in ritardo (`summarize()` in `js/tasks.js`), non quelle dei prossimi giorni né quelle senza giorno: prima del passo 12.2 di [P-012](../../docs/proposte/P-012.md) il primo si chiamava "Da fare" e le contava tutte.
 - **Serie e punti** restano visibili in piccolo, in due chip nella riga del saluto (fiamma con i giorni, stella con i punti), con gli effetti di sempre. Un tocco porta a Motivazione.
 - **Musica** (P-004, passo 4.2; vedi [musica.md](musica.md)): sotto «Cosa faccio adesso?», senza un servizio scelto, l'avviso «Musica mentre ti concentri?», che si rimanda; con un servizio, il carosello «Musica per concentrarti», che si riduce a una riga. Solo quando c'è la striscia.
@@ -525,7 +525,7 @@ Da [P-003](../../docs/proposte/P-003.md), passo 3.2 (v16): un calendario, con il
   - le frecce portano al mese prima e dopo; anche scorrendo di lato con il dito (almeno 40 px, e più di lato che in verticale). Nel mese nuovo il giorno scelto è oggi, se è il mese di oggi, altrimenti il primo del mese;
   - settimane da lunedì; i giorni degli altri mesi restano vuoti; un mese ha da 4 a 6 righe;
   - oggi ha l'anello; il giorno scelto è pieno, del colore dell'accento; i giorni passati hanno il numero più tenue; dal passo 18.3 di P-018 i giorni di vacanza hanno una striscia dietro i numeri, e il giorno scelto comincia da «In vacanza» ([vacanza.md](vacanza.md));
-  - sotto ogni giorno fino a tre puntini, uno per attività da fare, del colore della sua energia; nei giorni passati sono rossi (in ritardo);
+  - sotto ogni giorno fino a tre puntini, uno per attività da fare, del colore della sua energia; nei giorni passati sono rossi (in ritardo). Accanto, un rombo se quel giorno scade un'attività che si fa in un altro, o che un giorno non ce l'ha ancora (P-021, passo 21.1; [scadenze.md](scadenze.md));
   - dal passo 5.3 di P-005, dopo i puntini un cerchietto vuoto nei giorni in cui torna un'attività che si ripete, fino a 8 settimane da oggi; nel giorno scelto, sotto le attività, la riga «Torna: Palestra · 18:00», che apre quella da fare (vedi [ripetizioni.md](ripetizioni.md), «In Agenda»).
 - **Maniglia** in fondo al calendario: «Solo la settimana» lo riduce alla settimana del giorno scelto, e allora frecce e dito spostano il giorno scelto di 7 giorni; «Tutto il mese» lo riapre. All'inizio si vede il mese; la scelta si ricorda. Sul computer la maniglia non c'è: al suo posto «Mese | Settimana», con una scelta a parte (vedi [computer.md](computer.md), «Agenda»).
 - **Il giorno scelto**, sotto il calendario:
@@ -537,6 +537,7 @@ Da [P-003](../../docs/proposte/P-003.md), passo 3.2 (v16): un calendario, con il
   - se un'attività comincia prima che finisca una di quelle prima, sotto il titolo c'è «Si sovrappone a «…»». Un'attività che finisce dopo mezzanotte conta fino alla sua fine;
   - un giorno passato mostra le attività rimaste da fare (in ritardo) e quelle completate quel giorno, barrate, senza spazi liberi né sovrapposizioni. Una completata senza giorno conta nel giorno in cui è stata completata;
   - un giorno senza niente dice «Giornata libera. Con «Nuova attività» aggiungi qualcosa per oggi.» (o per quel giorno); un giorno passato, «Nessuna attività in questo giorno.»;
+  - sotto le attività, una riga per ognuna che scade quel giorno e si fa in un altro, «Scade: Bollo auto», con «In programma per lunedì» o «Ancora senza un giorno»: un tocco la apre ([scadenze.md](scadenze.md));
   - in fondo, se c'è qualcosa, «Invia la giornata» la scrive come un messaggio, da mandare a chi si vuole (P-015, passo 15.3; vedi [invia.md](invia.md)).
 - **«Prossimi giorni»**: tutte le attività da fare da domani in poi, in ordine di data e ora, tranne quelle del giorno scelto, che stanno già sopra. Così nessuna attività lontana resta nascosta. Dal passo 12.4 di [P-012](../../docs/proposte/P-012.md) è divisa per giorno, con la griglia di «Con orario»: a sinistra «Domani» o il nome breve del giorno, con il numero sotto, a destra le sue card, che non ripetono più la data. Dove comincia un mese che non è quello di oggi c'è sopra il suo nome («Gennaio 2027»).
 - **«Da pianificare»**: le attività senza giorno, nell'ordine che si vuole (di creazione, se non si sceglie), ognuna con «Metti a gio 26» (il giorno scelto: anche «Metti a oggi», «Metti a domani»). Con un giorno passato scelto il pulsante non c'è. L'avviso «Pianificata per …» ha «Annulla». Da due attività in su, accanto al titolo c'è «Pianificale», che le chiede una alla volta con quanto è già pieno ogni giorno (P-015, passo 15.2; vedi [pianificale.md](pianificale.md)).
@@ -544,7 +545,7 @@ Da [P-003](../../docs/proposte/P-003.md), passo 3.2 (v16): un calendario, con il
 - Il pulsante **«Nuova attività»** propone il giorno scelto, se non è passato. Se un'attività aggiunta o modificata finisce dove l'Agenda non la mostra (per esempio oggi, con domani scelto), l'avviso dice in quale scheda è, come tra le altre schede.
 - **Movimenti** (solo `transform` e `opacity`; con «Riduci movimento» niente): cambiando mese o settimana il calendario nuovo entra di lato, dalla parte verso cui si va; il giorno scelto sfuma; «Prossimi giorni» e «Da pianificare» scivolano al posto nuovo. Con la maniglia il contenuto sotto scivola alla nuova altezza e i giorni sfumano.
 - **Accessibilità**:
-  - i giorni sono pulsanti; il lettore di schermo dice la data, «oggi» e quante attività («Giovedì 19 novembre, oggi, 3 attività»; «…, 2 attività in ritardo»; «…, libero»). Il giorno scelto ha `aria-pressed="true"`; le caselle vuote sono nascoste al lettore;
+  - i giorni sono pulsanti; il lettore di schermo dice la data, «oggi» e quante attività («Giovedì 19 novembre, oggi, 3 attività»; «…, 2 attività in ritardo»; «…, libero»; «…, scade un'attività»). Il giorno scelto ha `aria-pressed="true"`; le caselle vuote sono nascoste al lettore;
   - con la tastiera il calendario è un solo passo di Tab (il giorno scelto); le frecce si spostano di un giorno o di una settimana, Invio o Spazio sceglie. Oltre il bordo si passa al mese o alla settimana accanto, come con le frecce in alto, e il fuoco segue;
   - il mese nuovo viene annunciato (`aria-live="polite"`); la maniglia ha `aria-expanded`; le frecce dicono se cambiano mese o settimana;
   - la linea dell'ora si legge «Adesso, 11:07»; un'ora passata «In ritardo, era alle 09:00»; il «+» «Aggiungi un'attività alle 11:10»; «Metti a…» dice anche il titolo dell'attività;
@@ -652,7 +653,7 @@ Non realizzato: P-003 lo ha sostituito (vedi «Rapporto con il piano di prima» 
 ## Collegamenti e notifiche
 - `?add=`, casella di Siri, promemoria, modifica e backup restano come oggi. Il foglio "Nuova attività" si apre sopra la scheda in cui si è.
 - **Notifica toccata** (`?task=` con l'id del promemoria, o messaggio `open-task`): `showReminder(id)` ritrova l'attività (`Aura.reminders.taskOfReminder()`, vedi [promemoria-e-siri.md](promemoria-e-siri.md)) e `showTask(id)`, lo stesso di «Mostra» e di «Cerca» ([cerca.md](cerca.md)), apre la scheda in cui si vede, la porta in vista e la evidenzia:
-  - In ritardo, Oggi o Senza data → Focus;
+  - In ritardo, Oggi, In scadenza o Senza data → Focus;
   - un giorno futuro → Agenda: nel giorno scelto, se è quello, altrimenti in «Prossimi giorni»; sul computer, con «Settimana», nella settimana del suo giorno (dal passo 10.2 di P-010);
   - completata → Motivazione, nello storico.
 - **Buongiorno toccato** (`?open=today`, o messaggio `open-day`; P-011, passo 11.4): `showDay()` apre Focus dall'inizio.
@@ -666,7 +667,7 @@ Non realizzato: P-003 lo ha sostituito (vedi «Rapporto con il piano di prima» 
 | Riquadri "Serie" e "Punti", con i loro effetti | In piccolo in Focus, in grande in Motivazione |
 | Sezioni "In ritardo" e "Oggi" | Focus |
 | Sezioni "Domani" e "Prossimi giorni" | Agenda: nel giorno scelto e nell'elenco «Prossimi giorni», con tutte le attività da domani in poi in ordine di data |
-| Sezione "Senza data" | Focus (da fare) e Agenda (da pianificare) |
+| Sezione "Senza data" | Focus (da fare, con «In scadenza» sopra) e Agenda (da pianificare) |
 | «Completate» con «Svuota» | Storico in Motivazione, con «Svuota». In Focus resta «Completate oggi» |
 | Spunta, modifica, cestino e "Annulla" | Su ogni card, in ogni scheda; dal passo 12.3 di P-012 si elimina anche dal foglio, e il cestino sulla card c'è con il mouse |
 | «+ Nuova attività» | Sopra la barra, in tutte le schede. In Agenda propone il giorno scelto |

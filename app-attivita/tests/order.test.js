@@ -169,8 +169,10 @@
 
   test('ordine: le frasi', () => {
     assertEqual([O.placeText(2, 5), O.timedText(make('t', { time: '15:00' }))], ['2ª di 5', 'Ha un\'ora: resta alle 15:00']);
-    assertEqual([{ total: 1, left: 0 }, { total: 3, left: 0 }, { total: 2, left: 1 }, { total: 1, left: 3 }].map(O.topText).map(text => text.replace(/\u00a0/g, ' ')),
+    const top = (total, left, timed) => O.topText({ total, left, timed }).replace(/\u00a0/g, ' ');
+    assertEqual([top(1, 0), top(3, 0), top(2, 1, true), top(1, 3, true)],
       ['In cima', '3 attività in cima', '2 attività in cima · 1 resta alla sua ora', 'In cima · 3 restano alla loro ora']);
+    assertEqual([top(2, 1, false), top(1, 3, false)], ['2 attività in cima · 1 resta dov\'è', 'In cima · 3 restano dove sono'], 'anche una che scade presto');
   });
 
   test('ordine.movedText: portata in un altro giorno; a oggi con un\'ora già passata, resta senza', () => {

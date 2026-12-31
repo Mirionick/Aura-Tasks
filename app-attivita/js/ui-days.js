@@ -7,7 +7,7 @@
 (function (Aura) {
   'use strict';
 
-  const { utils, agenda: A, vacation: V, agendaUI: AgendaUI, motion: M } = Aura;
+  const { utils, deadline: DL, agenda: A, vacation: V, agendaUI: AgendaUI, motion: M } = Aura;
 
   const SLIDE = 24; // px da cui entra il mese che segue
   const SWIPE = { min: 40, ratio: 1.3, clickMs: 400 }; // di lato si cambia mese, come nel calendario dell'Agenda
@@ -30,13 +30,19 @@
     fill.style.setProperty('--share', share.toFixed(3));
   }
 
-  /** Il pulsante di un giorno (`choice`, da js/catchup.js o js/planner.js; senza, si nasconde). `words`: come lo dice la voce. */
-  function fillDay(btn, choice, today, words) {
+  /**
+   * Il pulsante di un giorno (`choice`, da js/catchup.js o js/planner.js; senza, si nasconde). `words`: come lo dice la voce. Di
+   * un'attività sola (`task`) i giorni dopo la sua scadenza dicono «scaduta»; si scelgono lo stesso.
+   */
+  function fillDay(btn, choice, today, words, task = null) {
     btn.hidden = !choice;
     if (!choice) return;
+    const late = task !== null && DL.isAfter({ ...task, date: choice.date }, today);
     btn.dataset.date = choice.date;
-    btn.setAttribute('aria-label', utils.capitalize(A.dayWords(choice.date, today)) + ', ' + words); // "Sabato 19 dicembre, libero"
-    write(btn, choice.label, choice.text);
+    btn.classList.toggle('is-late', late);
+    // "Sabato 19 dicembre, libero", "Lunedì 21 dicembre, già 1 h, scaduta"
+    btn.setAttribute('aria-label', utils.capitalize(A.dayWords(choice.date, today)) + ', ' + words + (late ? ', scaduta' : ''));
+    write(btn, choice.label, late ? 'scaduta' : choice.text);
     if (choice.share !== undefined) fillBar(btn.querySelector('.day-load'), choice.share);
   }
 

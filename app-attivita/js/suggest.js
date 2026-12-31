@@ -8,7 +8,7 @@
 (function (Aura) {
   'use strict';
 
-  const { utils, lists: LS, tasks: T } = Aura;
+  const { utils, lists: LS, deadline: DL, tasks: T } = Aura;
 
   const SUGGEST = {
     minutes: [10, 15, 30, 45, 60, 90, null], // scelte di «Quanto tempo hai?», in ordine; null = «120+», senza limite
@@ -24,6 +24,8 @@
       overduePerDay: 5,  // …più 5 per ogni giorno di ritardo…
       overdueMax: 30,    // …fino a +30
       today: 30,
+      dueToday: 45,      // oggi è l'ultimo giorno
+      due: 22,           // con una scadenza vicina, diviso i giorni che mancano: domani 32, più di una di oggi; tra una settimana 13
       someday: 10,       // senza data
       timeUse: 20,       // × durata / minuti a disposizione
       energyMatch: 10,   // energia uguale a quella che hai
@@ -43,12 +45,12 @@
   }
 
   /**
-   * Da fare adesso: non completata, senza data oppure di oggi o in ritardo.
+   * Da fare adesso: non completata, senza data oppure di oggi o in ritardo, o in scadenza (Aura.deadline.isNear).
    * Se è di oggi e ha l'orario, solo quando l'ora è passata o manca poco (SUGGEST.soonMinutes):
    * di mattina «Dentista» delle 16:30 non si propone. `now` è un istante in millisecondi.
    */
   function isNow(task, today, now) {
-    if (task.done || (task.date && task.date > today)) return false;
+    if (task.done || (task.date && task.date > today && !DL.isNear(task, today))) return false;
     const left = minutesLeft(task, today, now);
     return left === null || left <= SUGGEST.soonMinutes;
   }
@@ -98,6 +100,8 @@
     } else if (task.date === today) {
       urgency = T.isTimePassed(task, now) ? w.passed : w.today;
     }
+    const left = DL.daysLeft(task, today);
+    if (left !== null && left <= DL.DEADLINE.near) urgency = Math.max(urgency, left > 0 ? w.someday + w.due / left : w.dueToday);
     const cap = Math.min(minutes === null ? SUGGEST.openEnded : minutes, limit ? limit.minutes : Infinity);
     const timeUse = w.timeUse * Math.min(task.duration, cap) / cap;
     const energyMatch = task.energy === energy ? w.energyMatch : 0;
@@ -137,12 +141,16 @@
       if (left < 0) return 'È adesso, dalle ' + task.time + ' alle ' + endTime(task);
       return (left === 0 ? 'Comincia adesso' : 'Comincia tra ' + minutesLabel(left)) + ' e dura ' + minutesLabel(task.duration);
     }
+    const due = DL.of(task);
     let why;
     if (task.date && task.date < today) {
       const late = utils.daysBetween(task.date, today);
-      why = late === 1 ? 'È in ritardo da ieri' : 'È in ritardo da ' + late + ' giorni';
+      why = due === task.date ? (late === 1 ? 'È scaduta ieri' : 'È scaduta da ' + late + ' giorni')
+        : late === 1 ? 'È in ritardo da ieri' : 'È in ritardo da ' + late + ' giorni';
     } else if (task.date === today) {
-      why = task.time ? 'Era alle ' + task.time : 'È per oggi';
+      why = task.time ? 'Era alle ' + task.time : due === today ? 'Scade oggi' : 'È per oggi';
+    } else if (due) {
+      why = DL.aloneText(task, today);
     } else {
       const age = ageDays(task, today);
       why = age >= 7 ? 'Aspetta da ' + age + ' giorni' : 'Non ha una data';

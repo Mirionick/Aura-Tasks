@@ -11,9 +11,9 @@ Regole pure in `js/many.js` (`Aura.many`), con i test in `tests/many.test.js`; i
 - Un elenco condiviso da un'altra app apre «Nuova attività» come prima ([condividi.md](condividi.md)); da lì «Più di una» ne fa tante attività.
 
 ## Una per riga
-- **Ogni riga si scrive come la si direbbe**: giorno, ora, durata, energia, ripetizione, avviso, lista, link, con le stesse regole della frase ([linguaggio-naturale.md](linguaggio-naturale.md)).
+- **Ogni riga si scrive come la si direbbe**: giorno, ora, scadenza, durata, energia, ripetizione, avviso, lista, link, con le stesse regole della frase ([linguaggio-naturale.md](linguaggio-naturale.md)).
 - **Sotto il campo** si legge che cosa ha capito della riga in cui si scrive («Capito: mar 22 dic · alle 15:00»); se è vuota, quante sono («Fin qui 3 attività.»).
-- **«Le ho capite così»**, sotto o, sul computer, accanto: ogni attività con il suo giorno, l'ora, la durata e la lista. Un tocco porta il cursore alla sua riga nel testo, per correggerla; la × la toglie, e «Annulla» la rimette dov'era.
+- **«Le ho capite così»**, sotto o, sul computer, accanto: ogni attività con il suo giorno o la sua scadenza («Entro venerdì»), l'ora, la durata e la lista. Un tocco porta il cursore alla sua riga nel testo, per correggerla; la × la toglie, e «Annulla» la rimette dov'era.
 - **Il pulsante dice quante sono**: «Aggiungi 5 attività». Al massimo 100 righe alla volta: oltre, Aura dice quante toglierne e non ne aggiunge nessuna.
 
 ## Le righe che valgono per quelle sotto

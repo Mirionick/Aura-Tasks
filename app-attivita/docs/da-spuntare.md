@@ -34,7 +34,7 @@ Scelta la lista in Focus, in cima c'è un campo: «Aggiungi: latte, pane, uova»
 I tre puntini aprono un foglio piccolo: il nome, il reparto se la lista è divisa così, una nota («quello senza lattosio», anche con un link) e la lista; se è una che torna, anche «Tra le solite cose» ([le-solite.md](le-solite.md)). «Elimina» la toglie, con «Annulla». Spostata in una lista che non si spunta, diventa un'attività senza un giorno, e il foglio lo dice prima.
 
 ## Una cosa o un'attività
-**In una lista da spuntare è una cosa quello che non ha altro**: da fare, senza un giorno, senza una ripetizione e senza passi. «Fare la spesa, sabato alle 10» resta un'attività, con il suo avviso, sotto le cose della stessa lista, e la sua card dice quante ce ne sono da prendere: «Spesa · 12 cose», e un tocco lì la apre. Lo stesso succede dappertutto:
+**In una lista da spuntare è una cosa quello che non ha altro**: da fare, senza un giorno, una scadenza, una ripetizione né passi. «Fare la spesa, sabato alle 10» resta un'attività, con il suo avviso, sotto le cose della stessa lista, e la sua card dice quante ce ne sono da prendere: «Spesa · 12 cose», e un tocco lì la apre. Lo stesso succede dappertutto:
 - **«Nuova attività»** con quella lista e senza un giorno aggiunge una cosa, e il foglio lo dice («Senza un giorno va tra le cose da spuntare di «Spesa».»). «latte, pane, uova» nel titolo sono tre cose, e il foglio ne dice i nomi.
 - **Un'attività a cui si toglie il giorno**, dal foglio o da «Sistemale» ([in-pari.md](in-pari.md)), diventa una cosa. «Annulla» e «Indietro» la rimettono com'era.
 - **Una card lasciata sulla lista**, al computer ([computer.md](computer.md)), diventa una cosa se non ha un giorno.

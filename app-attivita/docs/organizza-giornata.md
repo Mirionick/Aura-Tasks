@@ -23,8 +23,8 @@ Una riga che non va a capo (`.day__head`, «In giornata») ha solo i primi due m
 
 ## Che cosa mette in fila
 `candidates(tasks, day, today, focusId)`:
-- le attività da fare del giorno senza ora, nell'ordine di «In giornata» (di creazione);
-- se il giorno è oggi, prima ancora quelle in ritardo senza ora, dalla più vecchia: il piano le porta a oggi, e la loro riga lo dice («Era per ieri», «Era per lun 14»).
+- le attività da fare del giorno senza ora: prima quelle al loro ultimo giorno ([scadenze.md](scadenze.md)), poi le altre, nell'ordine di «In giornata» ([ordine.md](ordine.md));
+- se il giorno è oggi, prima ancora quelle in ritardo senza ora, dalla più vecchia: il piano le porta a oggi, e la loro riga lo dice («Era per ieri», «Era per lun 14»; «Scadeva ieri», se quel giorno era la scadenza).
 
 Restano come sono, e fuori dal piano:
 - le attività che si ripetono: l'ora data a una volta passerebbe a tutte quelle dopo, perché la volta nuova copia quella completata ([ripetizioni.md](ripetizioni.md)). Se nel giorno ce ne sono senza ora, il foglio lo dice: «Meditare» si ripete: resta senza ora;

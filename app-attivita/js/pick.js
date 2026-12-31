@@ -8,7 +8,7 @@
 (function (Aura) {
   'use strict';
 
-  const { utils, tasks: T, lists: LS, points: P, agenda: A, catchUp: CU, order: OR } = Aura;
+  const { utils, tasks: T, lists: LS, deadline: DL, points: P, agenda: A, catchUp: CU, order: OR } = Aura;
 
   const find = (tasks, id) => tasks.find(task => task.id === id) || null;
   const isOpen = task => Boolean(task) && !task.done;
@@ -130,7 +130,7 @@
   /**
    * L'avviso dopo un'azione, a pezzi: "3 attività a domani", "5 attività in «Casa»", "Eliminate 4 attività". `praise`, dopo
    * «Fatte»: la festa con i punti ("🔥 3 giorni di fila · +42 punti", app.js). In più, quello che non ci si aspetta: un'ora già
-   * passata che non c'è più, spostando a oggi, e una ripetizione eliminata, che non torna.
+   * passata che non c'è più, spostando a oggi, un giorno dopo la scadenza, e una ripetizione eliminata, che non torna.
    */
   function doneText(step, { today, lists = [], praise = '' } = {}) {
     const total = step.kind === 'done' ? step.done.length : step.changes.length;
@@ -147,7 +147,8 @@
     }
     const timeless = step.date === null ? 0 : step.changes.filter(({ before, after }) => before.time && !after.time).length;
     return [tasks + (step.date === null ? ' senza data' : ' a ' + A.dayShort(step.date, today)),
-      timeless ? count(timeless, 'senza l\'ora, già passata', 'senza l\'ora, già passata') : ''].filter(Boolean);
+      timeless ? count(timeless, 'senza l\'ora, già passata', 'senza l\'ora, già passata') : '',
+      DL.manyNote(step.changes.map(change => change.before), step.date, today)].filter(Boolean);
   }
 
   Aura.pick = {

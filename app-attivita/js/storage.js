@@ -8,7 +8,7 @@
 (function (Aura) {
   'use strict';
 
-  const { utils, repeat: RP, steps: ST, note: NT, lists: LS, vacation: VC, tasks: T, checklist: CK, points: P, focus: F, challenges: CH, suggest: S, assistant: A, avatar: AV, agenda: AG, organize: OR, motivation: MO, rewards: RW, shop: SH, music: MU, news: NW } = Aura;
+  const { utils, repeat: RP, steps: ST, note: NT, lists: LS, deadline: DL, vacation: VC, tasks: T, checklist: CK, points: P, focus: F, challenges: CH, suggest: S, assistant: A, avatar: AV, agenda: AG, organize: OR, motivation: MO, rewards: RW, shop: SH, music: MU, news: NW } = Aura;
 
   const KEY = 'aura-tasks:data';
   const BACKUP_PREFIX = 'aura-tasks:backup-';
@@ -144,6 +144,8 @@
     if (LS.hasField(task) && LS.cleanField(task.list) === undefined) delete task.list;
     // Il posto scelto trascinandola (P-020, passo 20.3): un numero; se non va sparisce, e l'attività torna in ordine di creazione.
     if ('order' in task && !T.hasOrder(task)) delete task.order;
+    // La scadenza (P-021, passo 21.1): un giorno, solo se l'attività non si ripete; altrimenti il campo sparisce.
+    if ('deadline' in task && DL.of(task) === null) delete task.deadline;
     // Ferma per una vacanza (P-018, passo 18.3): il campo ripulito; se non va sparisce, e l'attività resta nel suo giorno.
     if ('pause' in task) {
       task.pause = VC.cleanPause(task.pause);

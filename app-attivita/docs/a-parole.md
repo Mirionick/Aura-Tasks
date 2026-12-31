@@ -28,7 +28,7 @@ Le regole stanno in `js/spoken.js` (`Aura.spoken`, senza DOM), con i test in `te
 
 ## Quando è la spesa e quando no
 Nel dubbio resta un'attività: la si sposta in un attimo, mentre una faccenda finita tra le cose da comprare non avviserebbe più.
-- **Con un giorno, un'ora, una ripetizione o un avviso** è sempre un'attività: «comprare il latte domani», «latte nella spesa di domani alle 18». Senza dire la lista lo è anche con una durata: «pane 45 minuti».
+- **Con un giorno, un'ora, una scadenza, una ripetizione o un avviso** è sempre un'attività: «comprare il latte domani», «latte entro venerdì», «latte nella spesa di domani alle 18». Senza dire la lista lo è anche con una durata: «pane 45 minuti».
 - **Senza dire la lista** valgono solo i nomi che Aura conosce, da soli o con una parola che dice come sono: «birra artigianale», «detersivo per la lana». «Pizza con gli amici», «latte alla nonna», «pasta per 4», «crocchette al gatto», «mele da raccogliere» e «carta di credito» restano attività.
 - **Quello che si prende anche fuori** («un caffè», «gelato», «pizza e birra») e le medicine («prendere le vitamine») vogliono «comprare», «serve» o la lista.
 - **Una parola sola** come «latte» vale con Siri e nella chat, dove la frase è finita; in «Nuova attività» resta un titolo.

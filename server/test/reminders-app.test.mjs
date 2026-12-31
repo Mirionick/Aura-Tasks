@@ -18,10 +18,10 @@ import { createSubscription, createVapidKeys, decryptPayload } from './helpers/p
 const SCHEMA = fileURLToPath(new URL('../schema.sql', import.meta.url));
 const APP_JS = fileURLToPath(new URL('../../app-attivita/js/', import.meta.url));
 const APP_WORKER = fileURLToPath(new URL('../../app-attivita/sw.js', import.meta.url));
-const MODULES = ['utils.js', 'repeat.js', 'steps.js', 'note.js', 'lists.js', 'vacation.js', 'tasks.js', 'checklist.js', 'points.js', 'focus.js', 'agenda.js', 'reminders.js', 'morning.js'];
+const MODULES = ['utils.js', 'repeat.js', 'steps.js', 'note.js', 'lists.js', 'deadline.js', 'vacation.js', 'tasks.js', 'checklist.js', 'points.js', 'focus.js', 'agenda.js', 'reminders.js', 'morning.js', 'due-notice.js'];
 globalThis.window = globalThis; // i moduli dell'app si appendono a window.Aura
 MODULES.forEach(file => vm.runInThisContext(readFileSync(APP_JS + file, 'utf8'), { filename: 'app-attivita/js/' + file }));
-const { reminders: RM, morning: MO, focus: F, utils, tasks: T } = globalThis.Aura;
+const { reminders: RM, morning: MO, dueNotice: DN, focus: F, utils, tasks: T } = globalThis.Aura;
 
 const MINUTE = 60 * 1000;
 const DAY = 24 * 60 * MINUTE;
@@ -87,25 +87,32 @@ test('qualunque attività ci sia, il server accetta l\'elenco dell\'app: 60 elen
   let far = 0;
   let dayBefore = 0;
   let mornings = 0;
+  let deadlines = 0;
+  // Una scadenza (P-021, passo 21.1) può essere passata, vicina o lontanissima, con o senza un giorno in cui farla
+  const due = () => (random() < .3 ? { deadline: random() < .02 ? '9999-12-31' : utils.addDays(today, int(500) - 5), ...(random() < .6 ? { date: null, time: null } : {}) } : {});
   for (let round = 0; round < 60; round++) {
     const s = await server();
     const tasks = Array.from({ length: 1 + int(260) }, (_, n) => task(pick(IDS)(n), random() < .02 ? '9999-12-31' : utils.addDays(today, int(900) - 5),
-      pad(int(24)) + ':' + pad(int(60)), { title: pick(TITLES), duration: 1 + int(600), alerts: 1 + int(3), done: random() < .1, ...own() }));
+      pad(int(24)) + ':' + pad(int(60)), { title: pick(TITLES), duration: 1 + int(600), alerts: 1 + int(3), done: random() < .1, ...own(), ...due() }));
     let focus = random() < .5 ? F.start(pick(tasks), NOW - MINUTE) : null;
     if (focus && random() < .3) focus = F.startBreak(F.pause(focus, NOW), NOW, pick(F.BREAK.minutes));
     // Con un'attività di ogni giorno i buongiorno sono quindici, il massimo
     if (random() < .5) tasks.push(task('ogni-giorno', today, null, { repeat: { every: 'day' }, seriesId: 'ogni-giorno' }));
-    const good = random() < .5 ? MO.notices(tasks, { now: NOW, time: pad(int(24)) + ':' + pad(int(60)) }) : [];
-    const { list, cut } = RM.planReminders(tasks, { lead: pick(RM.LEADS), now: NOW, end: random() < .5, focus, mornings: good });
+    const morning = random() < .5 ? pad(int(24)) + ':' + pad(int(60)) : null;
+    const good = morning ? MO.notices(tasks, { now: NOW, time: morning }) : [];
+    const dues = DN.notices(tasks, { time: pad(int(24)) + ':' + pad(int(60)), morning, now: NOW });
+    const { list, cut } = RM.planReminders(tasks, { lead: pick(RM.LEADS), now: NOW, end: random() < .5, focus, mornings: good, dues });
     assert.equal(await s.put(list), 200, 'elenco ' + round);
     assert.equal(s.ids().length, list.length, 'tutte le voci, una volta sola');
     far += cut;
     dayBefore += list.filter(item => item.at - item.fireAt === DAY).length;
     mornings += list.filter(item => item.title === 'Buongiorno' && item.id.startsWith('giorno-')).length;
+    deadlines += list.filter(item => /--2?scade\d{8}/.test(item.id)).length;
   }
   assert.ok(far > 0, 'nelle prove ci sono anche attività troppo lontane');
   assert.ok(dayBefore > 0, 'e avvisi di un giorno prima, il massimo che il server accetta');
   assert.ok(mornings > 100, 'e i buongiorno: ' + mornings);
+  assert.ok(deadlines > 100, 'e gli avvisi delle scadenze: ' + deadlines);
 });
 
 /**
@@ -201,6 +208,52 @@ test('dall\'attività alla notifica: un giorno prima, la sera prima, due ore pri
     '30 09:00 Volo: Tra un\'ora, alle 10:00',
     '30 10:00 Volo: Adesso, alle 10:00',
     '30 11:00 Medico: Oggi alle 12:30'
+  ]);
+});
+
+test('dalla scadenza alla notifica: il giorno prima, l\'ultimo giorno alle 9, e con il buongiorno lo dice lui', async () => {
+  const born = { createdAt: at(27, 9) };
+  const tasks = [
+    task('bollo', null, null, { title: 'Bollo auto', deadline: '2026-10-30', ...born }),
+    task('relazione', '2026-10-30', '12:00', { title: 'Relazione', deadline: '2026-10-30', ...born }),
+    // Da fare un altro giorno, e rimasta indietro
+    task('moduli', '2026-10-28', null, { title: 'Moduli', deadline: '2026-10-30', ...born }),
+    // «Entro domani», scritta la sera prima, quando l'ora dell'avviso è già passata
+    task('pacco', null, null, { title: 'Pacco', deadline: '2026-10-30', createdAt: at(29, 18, 20) }),
+    task('fatta', null, null, { title: 'Fatta', deadline: '2026-10-30', done: true, completedAt: at(28, 9), ...born }),
+    task('lontana', null, null, { title: 'Lontana', deadline: '2026-12-31', ...born })
+  ];
+  /** Tutte le notifiche dal 29 mattina al 30 sera, con l'elenco che l'app rifà a queste ore; `morning` è l'ora del buongiorno. */
+  const follow = async (openAt, morning) => {
+    const s = await phone(at(29, 9));
+    const texts = morning ? MO.texts(tasks, { now: openAt[openAt.length - 1], time: morning }) : {};
+    const show = worker({ 'morning.json': { texts } });
+    const seen = [];
+    for (let now = at(29, 9); now <= at(30, 20); now += MINUTE) {
+      if (openAt.includes(now)) {
+        const here = tasks.filter(item => item.createdAt <= now);
+        const mornings = morning ? MO.notices(here, { now, time: morning }) : [];
+        assert.equal(await s.put(RM.planReminders(here, { lead: 10, now, mornings, dues: DN.notices(here, { time: '18:00', morning, now }) }).list), 200);
+      }
+      const messages = (await s.arrived(now)).sort((a, b) => (a.title < b.title ? -1 : 1)); // quelli dello stesso minuto, per nome
+      for (const message of messages) {
+        const notice = await show(message, now);
+        const owner = RM.taskOfReminder(tasks, new URL(notice.data.url, 'https://aura.test/').searchParams.get('task'));
+        assert.equal(owner ? owner.title : 'Buongiorno', notice.title, 'il tocco apre la sua attività');
+        seen.push(seenAt(now, notice));
+      }
+    }
+    return seen;
+  };
+  const eve = ['29 18:00 Bollo auto: Scade domani', '29 18:00 Moduli: Scade domani', '29 18:00 Relazione: Scade domani alle 12:00'];
+  // Aura si apre alle 9, proprio alle 18 (l'avviso sta partendo) e la sera: nessuna notifica si perde o arriva due volte
+  assert.deepEqual(await follow([at(29, 9), at(29, 18), at(29, 18, 1), at(29, 18, 20)], null), [
+    ...eve, '30 09:00 Bollo auto: Scade oggi', '30 09:00 Moduli: Scade oggi', '30 09:00 Pacco: Scade oggi', '30 11:50 Relazione: Tra 10 minuti, alle 12:00'
+  ]);
+  assert.deepEqual(await follow([at(29, 9), at(29, 18, 20)], '07:30'), [
+    ...eve,
+    '30 07:30 Buongiorno: Oggi hai 3 cose: Relazione alle 12:00 (scade oggi), Bollo auto (scade oggi) e Pacco (scade oggi). In ritardo: Moduli (scade oggi).',
+    '30 11:50 Relazione: Tra 10 minuti, alle 12:00'
   ]);
 });
 

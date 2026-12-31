@@ -332,6 +332,26 @@
     assertEqual(await line('aura-volo', 'Alle 10:00', on(30, 8)), 'Alle 10:00', 'un avviso senza il giorno nel nome');
   });
 
+  test('Service worker: l\'avviso di una scadenza dice quando scade', async () => {
+    const show = (tag, now, before) => push({ title: 'Bollo auto', body: 'Alle 18:00', tag, url: './?task=' + tag.slice(5) }, now, before);
+    const line = async (tag, now) => (await show(tag, now)).body;
+    const DUE = 'aura-bollo--scade20261230';
+    assertEqual(await line(DUE, on(29, 18)), 'Scade domani');
+    assertEqual(await line(DUE, on(30, 7)), 'Scade oggi', 'il telefono era spento, e lo si accende la mattina dopo');
+    assertEqual(await line('aura-bollo--2scade20261230', on(30, 9)), 'Scade oggi');
+    assertEqual(await line('aura-bollo--scade202612301200', on(29, 18)), 'Scade domani alle 12:00');
+    assertEqual(await line('aura-bollo--scade202612301200', on(30, 8)), 'Scade oggi alle 12:00');
+    assertEqual(await line('aura-bollo--scade20270101', on(31, 18)), 'Scade domani', 'a cavallo dell\'anno');
+    assertEqual(await line('aura-bollo--scade20270328', new Date(2027, 2, 27, 23, 30)), 'Scade domani', 'al cambio dell\'ora');
+    assertEqual(await line(DUE, on(28, 9)), 'Scade mercoledì 30 dicembre', 'un altro giorno si dice per intero');
+    // Il tocco apre l'attività, e ogni avviso toglie quello di prima
+    const last = await show('aura-bollo--2scade20261230', on(30, 9), [DUE, 'aura-bollo', 'aura-altro--scade20261230', 'aura-giorno-20261230']);
+    assertEqual([last.closed, last.data.url], [[DUE, 'aura-bollo'], './?task=bollo--2scade20261230']);
+    assertEqual((await push({ title: 'Bollo auto', body: 'Tra 10 minuti, alle 12:00', tag: 'aura-bollo' }, on(30, 11, 50), ['aura-bollo--scade202612301200'])).closed,
+      ['aura-bollo--scade202612301200']);
+    assertEqual(await line('aura-bollo--scade2026123', on(29, 18)), 'Alle 18:00', 'un nome che non è il suo');
+  });
+
   test('Service worker: la fine del focus, gli avvisi dopo l\'inizio e quelli che si tolgono', async () => {
     const focus = await push({ title: 'Tempo finito: Volo', body: 'Adesso, alle 10:25', tag: 'aura-focus-volo', url: './?task=x' }, on(30, 10, 25));
     assertEqual([focus.body, focus.data.url], ['Tocca per completarla o per aggiungere 5 minuti.', './']);

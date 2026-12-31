@@ -7,7 +7,7 @@
 (function (Aura) {
   'use strict';
 
-  const { utils, tasks: T, focus: F, agenda: A } = Aura;
+  const { utils, deadline: DL, tasks: T, focus: F, agenda: A } = Aura;
 
   const ORGANIZE = {
     day: { from: '09:00', to: '20:00' }, // «la tua giornata» all'inizio; si cambia nel foglio e si salva in prefs.organize
@@ -43,7 +43,8 @@
     const late = day === today
       ? open.filter(task => task.date < today).sort((a, b) => (a.date === b.date ? T.compareByPlace(a, b) : a.date < b.date ? -1 : 1))
       : [];
-    return late.concat(open.filter(task => task.date === day).sort(T.compareByPlace));
+    const last = task => Number(DL.isLast(task, day));
+    return late.concat(open.filter(task => task.date === day).sort((a, b) => last(b) - last(a) || T.compareByPlace(a, b)));
   }
 
   /**
@@ -319,7 +320,7 @@
 
   /** Sotto un'attività in ritardo del piano: "Era per ieri", "Era per lun 14". */
   function lateText(task, today) {
-    return 'Era per ' + (utils.daysBetween(task.date, today) === 1 ? 'ieri' : A.dayShort(task.date, today));
+    return (DL.of(task) === task.date ? 'Scadeva ' : 'Era per ') + (utils.daysBetween(task.date, today) === 1 ? 'ieri' : A.dayShort(task.date, today));
   }
 
   /** Sotto il piano: "Meditare si ripete: resta senza ora.", "Meditare e Leggere si ripetono: restano senza ora." */

@@ -158,7 +158,7 @@
       return;
     }
     const choices = job.rules.dayChoices(tasks, day);
-    els.days.forEach((btn, i) => DU.fillDay(btn, choices[i], day, choices[i] && job.dayLabel(choices[i])));
+    els.days.forEach((btn, i) => DU.fillDay(btn, choices[i], day, choices[i] && job.dayLabel(choices[i]), task));
     DU.write(els.none, ...job.none.texts(task, day));
   }
 

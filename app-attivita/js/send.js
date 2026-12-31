@@ -7,7 +7,7 @@
 (function (Aura) {
   'use strict';
 
-  const { utils, repeat: RP, steps: ST, note: NT, tasks: T, lists: LS, agenda: A, checklist: CK, aisles: AI } = Aura;
+  const { utils, repeat: RP, steps: ST, note: NT, tasks: T, lists: LS, deadline: DL, agenda: A, checklist: CK, aisles: AI } = Aura;
 
   const SEND = { recent: 7 }; // di una lista, quelle già fatte da mandare sono degli ultimi sette giorni
   const INDENT = '  ';        // la nota e i passi stanno sotto la loro attività
@@ -18,15 +18,20 @@
   /* ---------- Una riga ---------- */
 
   /**
-   * Quando: "venerdì 18 dicembre alle 15:00", "ogni giovedì alle 18:00"; dentro il suo giorno (`inDay`) solo "alle 15:00".
-   * '' senza data, e per un giorno passato: a chi riceve interessa che è da fare.
+   * Quando: "venerdì 18 dicembre alle 15:00", "ogni giovedì alle 18:00"; dentro il suo giorno (`inDay`) solo "alle 15:00". Con
+   * una scadenza (P-021), "entro venerdì 18 dicembre", dopo il giorno in cui si fa se è un altro. '' senza data, e per un
+   * giorno passato: a chi riceve interessa che è da fare.
    */
-  function whenText({ date, time, repeat }, today, inDay = false) {
+  function whenText(task, today, inDay = false) {
+    const { date, time, repeat } = task;
     const hour = time ? 'alle ' + time : '';
-    if (inDay) return hour;
-    if (!repeat && (!date || date < today)) return '';
+    const due = DL.of(task);
+    const last = due && due >= today ? 'entro ' + A.dayLong(due, today) : '';
+    if (inDay) return [hour, last && due !== date ? last : ''].filter(Boolean).join(', ');
+    if (!repeat && (!date || date < today)) return last;
     const day = repeat ? lower(RP.label(repeat).replace(/ \([^)]*\)$/, '')) : A.dayLong(date, today); // senza «(a febbraio l'ultimo)»
-    return [day, hour].filter(Boolean).join(' ');
+    if (last && due === date) return [last, hour].filter(Boolean).join(' ');
+    return [[day, hour].filter(Boolean).join(' '), last].filter(Boolean).join(', ');
   }
 
   /** Il titolo senza i due punti in fondo: rileggendolo sembrerebbe il titolo di un elenco. */
@@ -89,23 +94,25 @@
   }
 
   /**
-   * Una lista: prima quelle con un giorno, in ordine, poi le altre; e quelle fatte negli ultimi sette giorni. Di una da
+   * Una lista: prima quelle con un giorno, in ordine, poi quelle con una scadenza e le altre; e quelle fatte negli ultimi sette giorni. Di una da
    * spuntare anche le sue cose, nell'ordine in cui si vedono, e tutte le spuntate; `items` sono quelle di tutte le liste.
    */
   function ofList(list, tasks, today, { notes = false, done = false, items = [] } = {}) {
     const mine = LS.only(tasks, list);
     const open = mine.filter(task => !task.done);
     const dated = open.filter(task => task.date).sort(T.compareByDate);
-    const loose = open.filter(task => !task.date).sort(T.compareByPlace);
+    const loose = open.filter(task => !task.date && !DL.of(task)).sort(T.compareByPlace);
+    const due = open.filter(task => !task.date && DL.of(task)).sort(DL.byDeadline(T.compareByPlace));
     const from = utils.addDays(today, 1 - SEND.recent);
     const finished = mine.filter(task => task.done && Number.isFinite(task.completedAt) && utils.todayISO(task.completedAt) >= from);
     const things = CK.ofList(items, list.id);
     const got = things.got.map(({ title, got: completedAt }) => ({ title, completedAt }));
-    return listed(list.name, dated.concat(loose, AI.inOrder(list, things.open)), finished.concat(got), today, false, { notes, done, tick: LS.isTick(list) });
+    return listed(list.name, dated.concat(due, loose, AI.inOrder(list, things.open)), finished.concat(got), today, false, { notes, done, tick: LS.isTick(list) });
   }
 
   /**
-   * Un giorno dell'Agenda, nello stesso ordine: prima quelle senza ora. Ci sono anche quelle che si ripetono e tornano lì.
+   * Un giorno dell'Agenda, nello stesso ordine: prima quelle senza ora. Ci sono anche quelle che si ripetono e tornano lì, e in
+   * fondo quelle che scadono quel giorno.
    * Con una lista scelta (`list`) solo le sue, e il titolo la dice: "Casa, venerdì 18 dicembre".
    */
   function ofDay(day, tasks, today, { list = null, notes = false, done = false } = {}) {
@@ -115,10 +122,11 @@
     const open = mine.filter(task => !task.done && task.date === day).concat(back);
     const untimed = open.filter(task => !task.time).sort(T.compareByPlace);
     const timed = open.filter(task => task.time).sort(T.compareByTime);
+    const due = A.dueOn(mine, day);
     // Di oggi le completate oggi, come in Focus; degli altri giorni quelle che l'Agenda mostra lì
     const finished = day === today ? T.completedOn(mine, today) : mine.filter(task => task.done && A.doneDay(task) === day);
     const label = A.dayLong(day, today);
-    return listed(list ? list.name + ', ' + label : utils.capitalize(label), untimed.concat(timed), finished, today, true, { notes, done });
+    return listed(list ? list.name + ', ' + label : utils.capitalize(label), untimed.concat(timed, due), finished, today, true, { notes, done });
   }
 
   /* ---------- Le frasi ---------- */

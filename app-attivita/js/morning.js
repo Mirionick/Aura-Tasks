@@ -9,7 +9,7 @@
 (function (Aura) {
   'use strict';
 
-  const { utils, repeat: RP, note: NT, vacation: V, tasks: T, agenda: A, reminders: RM } = Aura;
+  const { utils, repeat: RP, note: NT, vacation: V, tasks: T, agenda: A, reminders: RM, deadline: DL } = Aura;
 
   const MINUTE_MS = 60 * 1000;
   /**
@@ -47,35 +47,47 @@
   /**
    * Il testo della notifica: «Oggi hai una cosa: Dentista alle 10:00.», «Oggi hai 5 cose: Dentista alle 10:00, Riunione alle
    * 15:00 e altre 3.» Poi quelle in ritardo (`late`): «In ritardo: Bolletta.», «Altre 2 sono in ritardo.»; se di oggi non
-   * c'è niente, per nome. Tutti e due gli elenchi sono già in ordine.
+   * c'è niente, per nome. Quelle che scadono (`due`; P-021, passo 21.1) si dicono sempre: «Bolletta (scade oggi)», e in fondo
+   * «Scade oggi: Relazione.» se non ce n'è già il nome. Gli elenchi sono già in ordine.
    */
-  function textOf(tasks, late) {
+  function textOf(tasks, late, due) {
     const parts = [];
+    const named = new Set();
+    const names = (list, text) => listed(list.map((task, n) => {
+      if (list.length <= MORNING.named || n < 2) named.add(task); // le altre sono in «e altre 3»
+      return text(task) + (due.includes(task) ? ' (scade oggi)' : '');
+    }));
     if (tasks.length) {
-      parts.push(sentence('Oggi hai ' + (tasks.length === 1 ? 'una cosa' : tasks.length + ' cose') + ': ' + listed(tasks.map(withTime))));
-      if (late.length === 1) parts.push(sentence('In ritardo: ' + nameOf(late[0])));
+      parts.push(sentence('Oggi hai ' + (tasks.length === 1 ? 'una cosa' : tasks.length + ' cose') + ': ' + names(tasks, withTime)));
+      if (late.length === 1) parts.push(sentence('In ritardo: ' + names(late, nameOf)));
       if (late.length > 1) parts.push('Altre ' + late.length + ' sono in ritardo.');
     } else {
-      parts.push('Oggi niente in programma.', sentence('In ritardo: ' + listed(late.map(nameOf))));
+      parts.push('Oggi niente in programma.');
+      if (late.length) parts.push(sentence('In ritardo: ' + names(late, nameOf)));
     }
+    const rest = due.filter(task => !named.has(task));
+    if (rest.length) parts.push(sentence((rest.length === 1 ? 'Scade' : 'Scadono') + ' oggi: ' + listed(rest.map(nameOf))));
     return parts.join(' ');
   }
 
   /**
-   * I giorni del buongiorno, da oggi a MORNING.days giorni dopo: [{ date, moment, tasks, late, text }], solo quelli con
+   * I giorni del buongiorno, da oggi a MORNING.days giorni dopo: [{ date, moment, tasks, late, due, text }], solo quelli con
    * qualcosa da fare. `moment` è l'istante in ora locale, anche quando è già passato (il testo di oggi serve ancora, se la
    * notifica arriva in ritardo).
    * - `tasks`: le attività di quel giorno e quelle che si ripetono e tornano quel giorno, come nell'Agenda. Una volta rimasta
-   *   indietro di un'attività di ogni giorno è quella di oggi: completandola si passa a domani.
+   *   indietro di un'attività di ogni giorno è quella di oggi: completandola si passa a domani. Una senza data con una
+   *   scadenza (P-021, passo 21.1) è del suo ultimo giorno.
    * - `late`: le altre rimaste indietro. Solo fino al primo buongiorno che deve ancora arrivare: per i giorni dopo non si sa
    *   che cosa sarà stato fatto, e ripeterle ogni mattina a chi non apre Aura non serve. Con `lateBefore` (un giorno)
    *   contano solo quelle di prima. Nei giorni di vacanza (`vacations`; P-018, passo 18.3) non se ne parla.
+   * - `due`: quelle che scadono quel giorno, anche quando le si era messe in un altro.
    * `now` (Date o ms) è un parametro, così i test non dipendono dall'orologio.
    */
   function plan(tasks, { now, time = MORNING.time, lateBefore = null, vacations = [] }) {
     const nowMs = typeof now === 'number' ? now : now.getTime();
     const today = utils.todayISO(nowMs);
-    const own = A.openByDay(tasks);
+    const settled = DL.settle(tasks, utils.addDays(today, MORNING.days));
+    const own = A.openByDay(settled);
     const back = A.returnsByDay(tasks, utils.addDays(today, -1), utils.addDays(today, MORNING.days));
     const days = [];
     let waiting = true; // finché non si passa il primo buongiorno che deve ancora arrivare
@@ -88,10 +100,17 @@
       const late = waiting && !V.current(vacations, date)
         ? tasks.filter(task => !task.done && task.date && task.date < limit && !series.has(seriesOf(task))).sort(T.compareByDate)
         : [];
+      const due = settled.filter(task => !task.done && DL.of(task) === date).sort(T.compareByDate);
       if (moment > nowMs) waiting = false;
-      if (here.length || late.length) days.push({ date, moment, tasks: here, late, text: textOf(here, late) });
+      if (here.length || late.length || due.length) days.push({ date, moment, tasks: here, late, due, text: textOf(here, late, due) });
     }
     return days;
+  }
+
+  /** true se di quel giorno Aura prepara il buongiorno: allora le scadenze le dice lui (Aura.dueNotice). */
+  function covers(day, now) {
+    const left = utils.daysBetween(utils.todayISO(now), day);
+    return left >= 0 && left <= MORNING.days;
   }
 
   /** I testi da lasciare sul dispositivo, uno per giorno: { 'AAAA-MM-GG': testo }. */
@@ -146,5 +165,5 @@
 
   const QUESTION = 'Vuoi un buongiorno alle 8, con le cose del giorno?';
 
-  Aura.morning = { MORNING, QUESTION, isOn, plan, texts, notices, hint, shouldAsk };
+  Aura.morning = { MORNING, QUESTION, isOn, plan, covers, texts, notices, hint, shouldAsk };
 })(window.Aura = window.Aura || {});

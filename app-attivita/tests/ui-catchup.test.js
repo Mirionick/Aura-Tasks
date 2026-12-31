@@ -420,6 +420,16 @@
     assertEqual([page.labels(page['catchup-none']), page.text('catchup-all'), page['catchup-all'].getAttribute('aria-label')], ['Senza data / ', 'Scegli tu (3)', 'Scegli tu (3): ognuna nel giorno più libero']);
   });
 
+  planTest('con una scadenza: viene prima, e i giorni dopo dicono «scaduta»', page => {
+    assertEqual([page.at(), page.text('catchup-when')], ['1 di 2 Bollo', 'Scade sabato']);
+    assertEqual(page.choices(), ['Oggi / libero', 'Domani / libero', 'Sab 19 / 1 h', 'Dom 20 / scaduta', 'Lun 21 / scaduta', 'Mar 22 / scaduta', 'Mer 23 / scaduta']);
+    assertEqual(page.days.map(day => day.classList.contains('is-late')), [false, false, false, true, true, true, true]);
+    assertEqual([2, 3].map(i => page.days[i].getAttribute('aria-label').replace(/\u00a0/g, ' ')), ['Sabato 19 dicembre, già 1 h', 'Domenica 20 dicembre, già 30 min, scaduta']);
+    page.tap(page.days[3]);
+    assertEqual([page.date('Bollo'), page.text('catchup-last').replace(/\u00a0/g, ' ')], ['2026-12-20', 'Per dom 20 · scade sabato · Bollo'], 'si sceglie lo stesso, e l\'avviso lo ricorda');
+    assertEqual([page.at(), page.choices()[3]], ['2 di 2 Libro', 'Dom 20 / 1 h'], 'quella dopo non ha una scadenza');
+  }, { tasks: () => [task('Libro', null), task('Bollo', null, { deadline: '2026-12-19', createdAt: 2 }), task('Cena', '2026-12-19', { duration: 60 }), task('Gita', '2026-12-20')] });
+
   planTest('un giorno, o senza data: ogni risposta passa alla prossima, e «Indietro» ci ripensa', page => {
     const before = page.state.tasks;
     page.tap(page.days[4]);

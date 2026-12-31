@@ -145,6 +145,9 @@
     // che la domanda è già stata fatta, o che l'interruttore è già stato toccato.
     if (utils.isTime(reminders.morning)) result.reminders.morning = reminders.morning;
     if (reminders.morningAsked === true) result.reminders.morningAsked = true;
+    // L'avviso delle scadenze (P-021, passo 21.1), acceso all'inizio alle 18:00: `due` c'è solo da cambiato, ed è l'altra ora
+    // scelta, o `false` se lo si è spento.
+    if (reminders.due === false || utils.isTime(reminders.due)) result.reminders.due = reminders.due;
     result.vapidKey = typeof raw.vapidKey === 'string' && raw.vapidKey.length <= 200 ? raw.vapidKey : null;
     result.sent = {
       endpoint: typeof sent.endpoint === 'string' ? sent.endpoint : null,

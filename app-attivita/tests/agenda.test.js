@@ -107,8 +107,8 @@
     assertEqual(cal.rows.length, 6);
     const cells = [].concat(...cal.rows).filter(Boolean);
     const at = date => cells.find(cell => cell.date === date);
-    assertEqual(at(TODAY), { date: TODAY, day: 19, isToday: true, isSelected: false, isPast: false, count: 4, dots: ['low', 'medium', 'high'], returns: 0, rest: null }, 'oggi: in ordine d\'ora');
-    assertEqual(at('2026-11-17'), { date: '2026-11-17', day: 17, isToday: false, isSelected: true, isPast: true, count: 2, dots: ['late', 'late'], returns: 0, rest: null });
+    assertEqual(at(TODAY), { date: TODAY, day: 19, isToday: true, isSelected: false, isPast: false, count: 4, dots: ['low', 'medium', 'high'], due: 0, returns: 0, rest: null }, 'oggi: in ordine d\'ora');
+    assertEqual(at('2026-11-17'), { date: '2026-11-17', day: 17, isToday: false, isSelected: true, isPast: true, count: 2, dots: ['late', 'late'], due: 0, returns: 0, rest: null });
     assertEqual([at('2026-11-20').count, at('2026-11-20').dots], [0, []], 'le completate non hanno puntini');
     assertEqual(cal.rows[0].slice(0, 6), [null, null, null, null, null, null], 'i giorni di ottobre restano vuoti');
   });
@@ -594,21 +594,21 @@
     const now = new Date(2026, 10, 19, 15, 0);
     const card = (fields, list) => A.weekCard(make({ title: 'Palestra', duration: 60, energy: 'high', ...fields }), now, list);
     assertEqual(card({ date: TODAY, time: '18:00', repeat: { every: 'week', days: [1, 4] } }), {
-      time: '18:00', late: false, overdue: false, meta: nb('1 h · Alta'), repeat: true,
+      time: '18:00', late: false, overdue: false, meta: nb('1 h · Alta'), due: null, repeat: true,
       label: 'Modifica: Palestra, alle 18:00, 1 h, energia alta, si ripete ogni lunedì e giovedì'
     });
     assertEqual(card({ date: TODAY, time: '09:00' }), {
-      time: '09:00', late: true, overdue: false, meta: nb('1 h · Alta'), repeat: false, label: 'Modifica: Palestra, in ritardo, era alle 09:00, 1 h, energia alta'
+      time: '09:00', late: true, overdue: false, meta: nb('1 h · Alta'), due: null, repeat: false, label: 'Modifica: Palestra, in ritardo, era alle 09:00, 1 h, energia alta'
     }, 'oggi, con l\'ora passata');
     assertEqual(card({ date: '2026-11-18', energy: 'low', duration: 20 }), {
-      time: '', late: true, overdue: true, meta: nb('20 min · Bassa · in ritardo'), repeat: false, label: 'Modifica: Palestra, 20 min, energia bassa, in ritardo'
+      time: '', late: true, overdue: true, meta: nb('20 min · Bassa · in ritardo'), due: null, repeat: false, label: 'Modifica: Palestra, 20 min, energia bassa, in ritardo'
     }, 'in un giorno passato');
     assertEqual(card({ date: '2026-11-17', time: '19:00', done: true, completedAt: 1, repeat: { every: 'day' } }), {
-      time: '19:00', late: false, overdue: false, meta: nb('1 h'), repeat: false, label: 'Modifica: Palestra, alle 19:00, 1 h, completata'
+      time: '19:00', late: false, overdue: false, meta: nb('1 h'), due: null, repeat: false, label: 'Modifica: Palestra, alle 19:00, 1 h, completata'
     }, 'completata: solo la durata');
     assertEqual(card({}).meta, nb('1 h · Alta'), 'senza giorno');
     assertEqual(card({ date: TODAY, time: '18:00' }, 'Sport'), {
-      time: '18:00', late: false, overdue: false, meta: nb('1 h · Alta'), repeat: false, label: 'Modifica: Palestra, alle 18:00, 1 h, energia alta, lista Sport'
+      time: '18:00', late: false, overdue: false, meta: nb('1 h · Alta'), due: null, repeat: false, label: 'Modifica: Palestra, alle 18:00, 1 h, energia alta, lista Sport'
     }, 'con una lista: detta per ultima');
     assertEqual(card({ done: true, completedAt: 1 }, 'Sport').label, 'Modifica: Palestra, 1 h, completata, lista Sport');
     assertEqual(A.moveText(TODAY, '2026-11-20', TODAY), 'Spostata a domani');

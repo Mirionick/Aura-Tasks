@@ -4,12 +4,12 @@
  *   e un riquadro dice dove starebbe;
  * - la tastiera: Alt con ↑ o ↓ sposta l'attività che ha il fuoco, e il lettore di schermo sente «2ª di 5».
  * Gli elenchi dove l'ordine si sceglie hanno `data-order` con il loro giorno (vuoto: senza data); con `data-loose` tengono solo le
- * attività senza ora. I conti e le regole stanno in js/order.js. Le card si spostano solo con transform.
+ * attività senza ora, con `data-far` solo quelle che non scadono nei prossimi giorni. I conti e le regole stanno in js/order.js. Le card si spostano solo con transform.
  */
 (function (Aura) {
   'use strict';
 
-  const { order: OR, motion: M } = Aura;
+  const { utils, deadline: DL, order: OR, motion: M } = Aura;
 
   const FOCUSABLE = 'a[href], button, input';
 
@@ -83,7 +83,7 @@
         const task = OR.landing(tasks, id, date, now);
         const cards = cardsOf(el).filter(other => other !== block);
         const rest = tasksOf(cards, tasks);
-        const fits = task && !(task.time && 'loose' in el.dataset) && !rest.includes(undefined);
+        const fits = task && !(task.time && 'loose' in el.dataset) && !('far' in el.dataset && DL.isNear(task, utils.todayISO(now))) && !rest.includes(undefined);
         return { el, date, task, rest, list: els.indexOf(el), cards: cards.map(other => els.indexOf(other)), ...(fits ? OR.slots(task, rest) : OR.NOWHERE) };
       }));
     }

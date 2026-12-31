@@ -18,7 +18,7 @@
 (function (Aura) {
   'use strict';
 
-  const { utils, vacation: V, tasks: T, lists: L, agenda: A, planner: PL, order: OR, motion: M, repeat: R, dragUI: D } = Aura;
+  const { utils, vacation: V, deadline: DL, tasks: T, lists: L, agenda: A, planner: PL, order: OR, motion: M, repeat: R, dragUI: D } = Aura;
 
   const byId = id => document.getElementById(id);
   const SVG = 'http://www.w3.org/2000/svg';
@@ -154,6 +154,12 @@
       dot.className = 'cal__dot cal__dot--' + kind;
       dots.appendChild(dot);
     });
+    if (cell.due) {
+      // Scade qualcosa che si fa in un altro giorno: un rombo, uno solo
+      const mark = document.createElement('span');
+      mark.className = 'cal__dot cal__dot--due';
+      dots.appendChild(mark);
+    }
     if (cell.returns) {
       // Un'attività che si ripete torna quel giorno: un cerchietto vuoto, uno solo, dopo i puntini delle attività vere
       const ring = document.createElement('span');
@@ -176,8 +182,8 @@
   }
 
   /**
-   * I blocchi di un giorno: «In giornata» e «Con orario», oppure la frase del giorno libero; sotto, le attività che si
-   * ripetono e tornano quel giorno (`returns`, da A.returnsByDay()). Con una lista scelta (`list`) solo le sue, ma le
+   * I blocchi di un giorno: «In giornata» e «Con orario», oppure la frase del giorno libero; sotto, quelle che scadono quel
+   * giorno e quelle che si ripetono e ci tornano (`returns`, da A.returnsByDay()). Con una lista scelta (`list`) solo le sue, ma le
    * sovrapposizioni si guardano su tutte. Restituisce { info, blocks, rows }.
    */
   function dayBlocks(tasks, day, now, today, returns, list) {
@@ -212,6 +218,8 @@
       rows = A.schedule(whole.timed, day, now, list);
       blocks.push(group('Con orario', 'timed', scheduleList(rows, now), action));
     }
+    const due = A.dueOn(list ? L.only(tasks, list) : tasks, day);
+    if (due.length) blocks.push(dueBlock(due, today));
     const back = returns[day] || [];
     if (back.length) blocks.push(returnBlock(back));
     return { info, blocks, rows };
@@ -235,7 +243,7 @@
     els.dayTitle.textContent = A.dayTitle(day, today);
     els.dayInfo.textContent = A.joinTight(A.dayInfo(info, restDays().has(day)).split(' · ')); // con il testo grande può andare a capo
     els.dayBody.replaceChildren(...blocks);
-    els.send.hidden = info.openCount + info.doneCount + (returns[day] || []).length === 0; // «Invia la giornata», se c'è qualcosa
+    els.send.hidden = !els.dayBody.querySelector('.task, .returns__row'); // «Invia la giornata», se c'è qualcosa
     shownSchedule = scheduleKey(rows);
     restoreFocus(els.dayBody, spot);
   }
@@ -358,7 +366,7 @@
 
   /**
    * Una colonna: il giorno («Gio 10», per il lettore di schermo «Giovedì 10 dicembre, oggi»), i suoi numeri, le card delle
-   * attività, le righe «Torna: …» e, da oggi in poi, «Aggiungi». Ci si lascia una card trascinata (data-drop-day).
+   * attività, le righe «Scade: …» e «Torna: …» e, da oggi in poi, «Aggiungi». Ci si lascia una card trascinata (data-drop-day).
    */
   function weekColumn(column, now, today, list, resting) {
     const col = document.createElement('section');
@@ -384,11 +392,12 @@
     info.className = 'wk-col__info';
     info.textContent = A.columnInfo(column.info, column.date, today, list, resting);
     col.append(head, info);
-    if (column.tasks.length || column.returns.length) {
+    if (column.tasks.length || column.due.length || column.returns.length) {
       const items = document.createElement('ul');
       items.setAttribute('role', 'list');
       items.className = 'wk-list';
       column.tasks.forEach(task => items.appendChild(weekItem(task, now)));
+      column.due.forEach(task => items.appendChild(weekDue(task, column.date, today)));
       column.returns.forEach(task => items.appendChild(weekReturn(task, column.date)));
       col.appendChild(items);
     }
@@ -452,6 +461,12 @@
     meta.textContent = info.meta;
     if (info.repeat) meta.appendChild(icon('i-repeat'));
     card.append(title, meta);
+    if (info.due) {
+      const due = document.createElement('span');
+      due.className = 'wk-card__due' + (info.due.tone ? ' meta--' + info.due.tone : '');
+      due.append(icon('i-flag'), Aura.deadlineUI.solid(info.due.text));
+      card.appendChild(due);
+    }
     if (list) {
       const mark = document.createElement('span');
       mark.className = 'wk-card__list list-mark';
@@ -463,20 +478,28 @@
   }
 
   /** Una riga «Torna: …» nella settimana (P-005, passo 5.3): apre la modifica della volta da fare; non si trascina. */
-  function weekReturn(task, day) {
+  const weekReturn = (task, day) => weekRow(task, 'returns:' + day, A.returnText(task), R.label(task.repeat), A.returnSpoken(task));
+
+  /** Una riga «Scade: …» (P-021, passo 21.1): l'attività si fa in un altro giorno, e un tocco la apre. */
+  function weekDue(task, day, today) {
+    const { title, note } = DL.dayRow(task, today);
+    return weekRow(task, 'due:' + day, title, note, title + '. ' + note);
+  }
+
+  function weekRow(task, key, text, note, spoken) {
     const li = document.createElement('li');
-    li.dataset.flip = WEEK + 'returns:' + day + ':' + task.id;
+    li.dataset.flip = WEEK + key + ':' + task.id;
     const button = document.createElement('button');
     button.type = 'button';
     button.className = 'wk-card wk-card--return';
     button.dataset.openTask = task.id;
-    button.setAttribute('aria-label', A.returnSpoken(task));
+    button.setAttribute('aria-label', spoken);
     const title = document.createElement('span');
     title.className = 'wk-card__title';
-    title.textContent = A.returnText(task);
+    title.textContent = text;
     const rule = document.createElement('span');
     rule.className = 'wk-card__meta';
-    rule.textContent = R.label(task.repeat);
+    rule.textContent = note;
     button.append(title, rule);
     li.appendChild(button);
     return li;
@@ -525,29 +548,39 @@
    * Le attività che si ripetono e tornano nel giorno scelto (P-005, passo 5.3): una riga per serie, «Torna: Palestra · 18:00»
    * con la regola sotto. Sono anteprime, non attività: niente spunta né promemoria; un tocco apre la modifica di quella da fare.
    */
-  function returnBlock(list) {
+  const returnBlock = list => rowBlock('returns', 'Attività che si ripetono e tornano in questo giorno', list.map(task => (
+    { task, symbol: 'i-repeat', title: A.returnText(task), note: R.label(task.repeat), spoken: A.returnSpoken(task) })));
+
+  /** Le attività che scadono nel giorno scelto e si fanno in un altro, o non ne hanno ancora uno (P-021, passo 21.1): un tocco le apre. */
+  const dueBlock = (list, today) => rowBlock('due', 'Attività che scadono in questo giorno', list.map(task => {
+    const { title, note } = DL.dayRow(task, today);
+    return { task, symbol: 'i-flag', title, note, spoken: title + '. ' + note };
+  }));
+
+  /** Righe che non sono card: un segno, il titolo e una nota sotto. `rows`: [{ task, symbol, title, note, spoken }]. */
+  function rowBlock(key, label, rows) {
     const block = document.createElement('ul');
     block.setAttribute('role', 'list');
     block.className = 'day__block returns';
-    block.dataset.flip = 'day:returns';
-    block.setAttribute('aria-label', 'Attività che si ripetono e tornano in questo giorno');
-    list.forEach(task => {
+    block.dataset.flip = 'day:' + key;
+    block.setAttribute('aria-label', label);
+    rows.forEach(({ task, symbol, title, note, spoken }) => {
       const li = document.createElement('li');
       const button = document.createElement('button');
       button.type = 'button';
       button.className = 'returns__row';
       button.dataset.openTask = task.id;
-      button.setAttribute('aria-label', A.returnSpoken(task));
+      button.setAttribute('aria-label', spoken);
       const text = document.createElement('span');
       text.className = 'returns__text';
-      const title = document.createElement('span');
-      title.className = 'returns__title';
-      title.textContent = A.returnText(task);
-      const rule = document.createElement('span');
-      rule.className = 'returns__rule';
-      rule.textContent = R.label(task.repeat);
-      text.append(title, rule);
-      button.append(icon('i-repeat'), text);
+      const name = document.createElement('span');
+      name.className = 'returns__title';
+      name.textContent = title;
+      const more = document.createElement('span');
+      more.className = 'returns__rule';
+      more.textContent = note;
+      text.append(name, more);
+      button.append(icon(symbol), text);
       li.appendChild(button);
       block.appendChild(li);
     });
@@ -944,7 +977,7 @@
     ctx.setEdited(id); // nel mese la card arriva con il bagliore della modifica
     landedId = id;     // nella settimana anche
     if (!ctx.commit(result.tasks)) return false;
-    ctx.showToast(A.moveText(result.previous.date, date, today, result.previous.repeat), {
+    ctx.showToast(A.moveText(result.previous.date, date, today, result.previous.repeat) + DL.moveNote(result.previous, date, today), {
       action: 'Annulla',
       onAction: () => {
         const undo = T.updateTask(ctx.stateWith([id]).tasks, id, T.editableFields(result.previous));
@@ -1000,11 +1033,17 @@
     if (refusal === 'repeat') ctx.showToast(A.REPEAT_NEEDS_DAY, { duration: 6000 });
   }
 
-  /** Lasciata nell'elenco del giorno `date`, dove non può scegliere il posto: una con un'ora, o una che si ripete tra quelle senza data. */
+  /**
+   * Lasciata nell'elenco del giorno `date`, dove non può scegliere il posto: una con un'ora, una che si ripete tra quelle senza data, o
+   * una che scade nei prossimi giorni. Quella, se aveva un giorno, lo perde lo stesso, e va sotto «In scadenza».
+   */
   function explainStay(id, date) {
     const task = ctx.getState().tasks.find(item => item.id === id);
     if (!task) return;
+    const today = utils.todayISO();
     if (task.time && (task.date || null) === date) ctx.showToast(OR.timedText(task));
+    else if (date === null && !task.date) ctx.showToast(OR.dueText(task, today));
+    else if (date === null && DL.of(task)) dropTask(id, { date });
     else refuseDrop(id, null, A.dropRefusal(task, date, utils.todayISO()));
   }
 
@@ -1086,7 +1125,7 @@
     if (!result.changed) return;
     ctx.setEdited(id); // la card arriva nel giorno scelto (o in «Prossimi giorni») con il bagliore della modifica
     if (!ctx.commit(result.tasks)) return;
-    ctx.showToast('Pianificata per ' + A.dayShort(date, today), {
+    ctx.showToast('Pianificata per ' + A.dayShort(date, today) + DL.moveNote(task, date, today), {
       action: 'Annulla',
       onAction: () => {
         const undo = T.updateTask(ctx.getState().tasks, id, T.editableFields(result.previous));

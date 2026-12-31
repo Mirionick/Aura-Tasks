@@ -3,8 +3,9 @@
  * parseTaskText("domani alle 10 dentista", adesso) → { title: 'Dentista', date: '2026-10-30', time: '10:00', … }.
  * Con «ogni lunedì», «ogni giorno», «ogni mese»… anche la regola della ripetizione (P-005, passo 5.1).
  * Le frasi come si dicono («alle 8 e mezza», «tra un'ora», «domani mattina», «dalle 15 alle 16:30»…) sono del passo 11.1 di
- * P-011; le liste («nella lista Spesa», «#lavoro») del passo 13.3 di P-013. Che cosa si riconosce, con gli esempi, è in
- * docs/linguaggio-naturale.md; le frasi provate in tests/nlp-frasi.test.js.
+ * P-011; le liste («nella lista Spesa», «#lavoro») del passo 13.3 di P-013; le scadenze («entro venerdì», «scade il 15») del
+ * passo 21.1 di P-021. Che cosa si riconosce, con gli esempi, è in docs/linguaggio-naturale.md; le frasi provate in
+ * tests/nlp-frasi.test.js e in tests/nlp-scadenze.test.js.
  * Quello che Aura non sa tenere («ogni 2 ore», «fino alle 18») resta nel titolo, intero: niente sparisce.
  * Funzioni pure, a regole, offline. Niente DOM, niente localStorage. `now` è sempre un parametro (test ripetibili).
  * Le regex non usano lookbehind né gruppi con nome: Safari su iPhone meno recenti non li supporta.
@@ -55,6 +56,9 @@
   /** Parole che, rimaste ai bordi del titolo dopo aver tolto data e ora, non servono più. */
   const LOOSE_WORDS = ['a', 'al', 'alle', 'all', 'il', 'lo', 'la', 'le', 'i', 'gli', 'per', 'di', 'del', 'della', 'da', 'dal', 'dalle',
     'e', 'ed', 'entro', 'verso', 'ore', 'tra', 'fra', 'in', 'con', 'circa', 'poi'];
+
+  /** Ma all'inizio dicono qualcosa «da portare», «con Anna», «al massimo tre pagine». */
+  const KEPT_START = /^(?:(?:da|con)(?: |$)|al (?:massimo|piu)$)/;
 
   /** Ogni carattere in minuscolo e senza accento, con la stessa lunghezza del testo originale. */
   function fold(text) {
@@ -145,6 +149,8 @@
       /** Il testo, piegato, prima e dopo un pezzo: serve ad `accept`. */
       left: piece => work.slice(0, piece.start),
       right: piece => work.slice(piece.end),
+      /** Il testo com'è scritto, dopo un pezzo. */
+      raw: piece => text.slice(piece.end),
       /** True se si è riconosciuto qualcosa. */
       touched: () => pieces.length > 0,
       rest() {
@@ -288,10 +294,13 @@
     return h * 60 + minute;
   }
 
-  const AT = '(?:(?:alle ore|alle|ore|per le|verso le|entro le|dopo le|intorno alle|attorno alle|sulle|a partire dalle|dalle) |(?:alle )?h\\.?\\s*)';
+  // «Al massimo venerdì», «alle 18 al più tardi», «non più tardi di marzo»: entro allora
+  const MOST = '(?:al massimo|(?:al|non) piu tardi)';
+  const AT_MOST = 'al (?:massimo|piu tardi)';
+  const AT = '(?:(?:alle ore|alle|ore|per le|verso le|entro (?:(?:al )?massimo )?le|dopo le|intorno alle|attorno alle|sulle|a partire dalle|dalle|non piu tardi delle) |(?:alle )?h\\.?\\s*)';
   const AT_ONE = '(?:(?:all|per l|verso l|entro l|dopo l|intorno all|attorno all|sull|dall)\'\\s*|alla )';
   const AT_NOON = '(?:(?:a|per|verso|entro|dopo|di|da) )?';
-  const SAID_CLOCK = '(?:' + AT + '(' + CLOCK + ')' + NOT_THINGS + '|' + AT_ONE + '(' + ONE + ')|' + AT_NOON + '(' + NOON + '))';
+  const SAID_CLOCK = '(?:' + AT_MOST + ' )?(?:' + AT + '(' + CLOCK + ')' + NOT_THINGS + '|' + AT_ONE + '(' + ONE + ')|' + AT_NOON + '(' + NOON + '))';
   // Restano nel titolo anche se danno l'ora: «il treno delle 8:30», «chiamare prima delle 10»
   const KEPT_CLOCK = '(?:(?:non )?prima (?:delle (' + CLOCK + ')' + NOT_THINGS + '|dell\'\\s*(' + ONE + ')|di (' + NOON + '))|' +
     'delle (' + HOUR + MINUTES + ')|dell\'\\s*(' + ONE + '))';
@@ -324,7 +333,9 @@
       const g = said.groups;
       const piece = said.take();
       const to = readClock(firstOf(g.slice(4)));
-      return { from: readClock(firstOf(g.slice(0, 3))), to, part: partOf(g[3]), toPart: partAfterClock(scan, piece, to), piece };
+      const toPart = partAfterClock(scan, piece, to);
+      scan.after(piece, AT_MOST);
+      return { from: readClock(firstOf(g.slice(0, 3))), to, part: partOf(g[3]), toPart, piece };
     }
     const bare = scan.find(BARE_RANGE, ({ groups }) => groups.filter(Boolean).every(isClock));
     if (!bare) return null;
@@ -340,12 +351,15 @@
   }
 
   /**
-   * L'ora detta: { from, part, piece }. null se non c'è: un'ora impossibile («alle 25») resta nel titolo. `asked`: la frase
+   * L'ora detta: { from, part, piece, by }, con `by` se è l'ultima utile («entro le 18»). null se non c'è: un'ora impossibile («alle 25») resta nel titolo. `asked`: la frase
    * chiede un avviso, e allora anche «la riunione delle 15» dice l'ora; da sola no («il treno delle 8» può essere un altro).
    */
   function findClock(scan, asked = false) {
-    const found = (piece, text) => ({ from: readClock(text), part: partAfterClock(scan, piece, readClock(text)), piece });
-    const kept = scan.find(KEPT_CLOCK, ({ groups }) => isClock(firstOf(groups)));
+    const found = (piece, text) => {
+      const part = partAfterClock(scan, piece, readClock(text));
+      return { from: readClock(text), part, piece, by: Boolean(scan.after(piece, AT_MOST)) || regexOf('^(?:entro|' + MOST + ') ').test(piece.text) };
+    };
+    const kept = scan.find(KEPT_CLOCK, piece => isClock(firstOf(piece.groups)) && !/ piu tardi\s+$/.test(scan.left(piece)));
     if (kept) return found(kept.keep(), firstOf(kept.groups));
     const said = scan.find(SAID_CLOCK, piece => isClock(firstOf(piece.groups)) && !isAmount(scan, piece));
     if (said) {
@@ -384,7 +398,7 @@
 
   /** I minuti della prima durata detta, da 1 a 600; null se non c'è. Più lunga di così resta nel titolo. */
   function findDuration(scan) {
-    const said = scan.find('((?:(?:per|di|da|in|circa|durata:?|dura|lung[ao]|le) )*)(' + AMOUNT + ')(?: circa)?');
+    const said = scan.find('((?:(?:per|di|da|in|circa|al massimo|durata:?|dura|lung[ao]|le) )*)(' + AMOUNT + ')(?: circa| al massimo)?');
     const minutes = said ? minutesOf(said.groups[1]) : 0;
     if (minutes < 1 || minutes > DURATION_MAX) return null;
     const alone = !said.groups[0] && /(?:^|re\s+|[,;:\u0001]\s*)$/.test(scan.left(said));
@@ -500,8 +514,9 @@
   ];
 
   // Le parole davanti a un giorno se ne vanno con lui: «entro venerdì», «per il 15 novembre», «la riunione di lunedì»
-  const LEAD = '((?:(?:a partire )?(?:per|entro|verso|di|del|della|da|dal|dalla|a|ad|al|alla|il|la|in|nel|nella|questo|questa|prima|dopo) |' +
-    '(?:l|d|dell|dall|all|nell)\'\\s*)*)';
+  const LEAD = '((?:(?:a partire )?(?:(?:entro (?:e )?)?non oltre|' + MOST + '|entro massimo|per|entro|verso|di|del|della|da|dal|dalla|a|ad|al|alla|il|la|in|nel|nella|questo|questa|prima|dopo) |' +
+    '(?:l|d|dell|dall|all|nell|quest)\'\\s*)*)';
+  const BY = /(?:^| )(?:entro|oltre|massimo|tardi) /; // «entro venerdì», «entro e non oltre il 15», «al massimo lunedì»
 
   /**
    * I giorni che si dicono, in ordine: [schema dopo LEAD, (gruppi, oggi, come) → giorno, [primo, ultimo] o null, opzioni].
@@ -530,7 +545,7 @@
     // Le feste solo quando sono un giorno: «a Natale», «entro Pasqua», «la vigilia di Natale»; «i regali di Natale» no
     ['((?:giorno (?:di|della|dell\'\\s*) ?)?)(' + Object.keys(HOLIDAYS).join('|') + '|pasquetta|lunedi (?:di pasqua|dell\'\\s*angelo)|pasqua)' + YEAR,
     ([day, name, year], today, { lead, part }) => {
-      if (!day && !part && !/^(?:vigilia|lunedi)/.test(name) && !/(?:^| )(?:a|ad|al|alla|entro|verso|prima (?:di|del|della)|dopo(?: la)?) $|all' ?$/.test(lead)) return null;
+      if (!day && !part && !/^(?:vigilia|lunedi)/.test(name) && !/(?:^| )(?:a|ad|al|alla|entro|oltre|massimo|tardi(?: di)?|verso|prima (?:di|del|della)|dopo(?: la)?) $|all' ?$/.test(lead)) return null;
       return utils.addDays(holiday(name.replace(/\s+/g, ' '), year, today), /nott/.test(part) ? -1 : 0); // «la notte di Natale» comincia la sera prima
     }],
     // «il 15», «l'8», «dal 3», «la mattina del 23», «il giorno 15»
@@ -551,14 +566,35 @@
     [NEXT_WEEK, (groups, today) => [weekdayNextWeek(1, today), weekdayNextWeek(7, today)]],
     [NEXT_MONTH, (groups, today) => monthAt(addMonths(today.slice(0, 8) + '01', 1))],
     ['(?:anno prossimo|prossimo anno)', (groups, today) => [Number(today.slice(0, 4)) + 1 + '-01-01', Number(today.slice(0, 4)) + 1 + '-12-31']],
-    // «a gennaio», «entro marzo»; «la bolletta di gennaio» no
-    ['(' + MONTH_FULL + ')' + YEAR, ([month, year], today, { lead }) =>
-      (/(?:^| )(?:a|ad|in|per|entro|da|verso|prima di|dopo) $/.test(lead) ? monthAt(withYear(1, monthNumber(month), year, utils.addDays(today, 1))) : null)]
+    // «a gennaio», «entro marzo», «nel mese di aprile», «scadenza maggio»; «la bolletta di gennaio» no
+    ['(mese di )?(' + MONTH_FULL + ')' + YEAR, ([named, month, year], today, { lead, left, due }) => {
+      const said = named ? /(?:^| )(?:nel|al|dal|(?:per|entro|oltre|verso) il) $/ :
+        /(?:^| )(?:a|ad|in|per|entro|oltre|massimo|tardi(?: di)?|da|verso|prima di|dopo) $/;
+      if (!said.test(lead) && (lead || !/(?:^|\s)scadenza(?:\s+e)?\s*:?\s*$/.test(left))) return null;
+      return namedMonth(monthNumber(month), year, today, /prima di $/.test(lead) ? 'after' : due || BY.test(lead) || /(?:^| )dal? $/.test(lead) ? 'now' : null);
+    }],
+    // «entro la settimana», «entro la fine della settimana», «entro questo mese», «entro l'anno»: finché dura
+    ['(?:fine della )?(settimana|mese|anno)(?! (?:prossim[oa]|scors[oa]|che|entrante|di|del|della|dopo|santa|bianca)(?![a-z]))', ([unit], today, { lead }) => {
+      if (!BY.test(lead)) return null;
+      return wide(unit === 'settimana' ? utils.addDays(today, 7 - weekdayOf(today)) : partOfPeriod(['fine', '', unit], today));
+    }]
   ];
 
   const wide = iso => iso && [iso, iso];
   /** Il primo e l'ultimo giorno del mese che comincia con `first`. */
   const monthAt = first => first && [first, lastOfMonth(Number(first.slice(0, 4)), Number(first.slice(5, 7)))];
+
+  /**
+   * Un mese detto per nome: [primo, ultimo]. Quello in corso («a gennaio», detto a gennaio) comincia da oggi; se sta per finire è
+   * quello dell'anno dopo, ma non con `which` 'now', per quello che scade o comincia in quel mese. 'after': quello che deve ancora
+   * cominciare («prima di gennaio»).
+   */
+  function namedMonth(month, year, today, which) {
+    const first = withYear(1, month, year, which === 'after' ? utils.addDays(today, 1) : today.slice(0, 8) + '01');
+    const [from, to] = monthAt(first);
+    if (from > today || to < today) return [from, to];
+    return year || which === 'now' || utils.daysBetween(today, to) >= 7 ? [today, to] : monthAt(addMonths(first, 12));
+  }
 
   /** «Fine mese», «metà novembre», «inizio anno»: il prossimo da oggi in poi. */
   function partOfPeriod([which, nextMonth, period, month, year], today) {
@@ -594,27 +630,30 @@
   /**
    * Il giorno detto: { date, vague, part }. `vague`: la frase lo dice largo («nel weekend», «prima di venerdì»), e il
    * giorno l'hanno scelto le regole. `part` è la parte del giorno attaccata: «domani sera», «la mattina del 23».
-   * Per dayIn() anche `last`, l'ultimo se è largo, `lead`, le parole davanti («dal »), e `start`, dove comincia.
+   * Per dayIn() anche `last`, l'ultimo se è largo, `lead`, le parole davanti («dal »), e `start`, dove comincia; per le
+   * scadenze il pezzo (`piece`) e il giorno della settimana, se è detto solo quello (`weekday`, da 1 a 7). Con `only` valgono
+   * soltanto i pezzi che le vanno bene.
    */
-  function findDay(scan, now) {
+  function findDay(scan, now, only = null) {
     const today = utils.todayISO(now);
-    const finish = (piece, days, own) => {
+    const finish = (piece, days, own, weekday = 0) => {
       const lead = piece.groups[0].replace(/\s+/g, ' ');
       const [from, to] = Array.isArray(days) ? days : [days, days];
       piece.take();
       const part = scan.after(piece, PART_SAID) || scan.after(piece, PART_BARE) || (/^d/.test(lead) && scan.before(piece, PART_BEFORE));
       const before = /(?:^| )prima /.test(lead);
       const after = /(?:^| )dopo /.test(lead);
-      let date = /(?:^| )entro /.test(lead) ? to : from;
-      if (before) date = from > today ? utils.addDays(from, -1) : today;
+      const week = before && scan.before(piece, '(?:(?:il|al|la|nella) )?(giorno|settimana)') === 'settimana'; // «la settimana prima di Natale»
+      let date = BY.test(lead) ? to : from;
+      if (before) date = [utils.addDays(from, week ? -7 : -1), today].sort()[1]; // mai prima di oggi
       if (after) date = utils.addDays(to, 1);
       return {
         date, vague: before || after || Array.isArray(days), part: partOf(part || own),
-        last: before || after ? date : to, lead, start: piece.start
+        last: before || after ? date : to, lead, start: piece.start, piece, weekday
       };
     };
     for (const [pattern, ahead] of NAMED_DAYS) {
-      const piece = scan.find(LEAD + pattern);
+      const piece = scan.find(LEAD + pattern, only);
       if (!piece) continue;
       const date = utils.addDays(today, ahead);
       const found = finish(piece, date, piece.groups[1]);
@@ -622,8 +661,8 @@
       scan.after(piece, WEEKDAYS[weekdayOf(date) % 7] + '(?: ' + Number(date.slice(8)) + '(?: ' + MONTHS[Number(date.slice(5, 7)) - 1] + ')?)?');
       return found;
     }
-    const ahead = scan.find(LEAD + '(?:tra|fra) (?:circa )?(' + COUNT + ') (giorn[io]|settiman[ae]|mes[ei]|ann[io])') ||
-      scan.find('(entro )(' + COUNT + ') (giorn[io]|settiman[ae]|mes[ei]|ann[io])');
+    const ahead = scan.find(LEAD + '(?:tra|fra) (?:circa )?(' + COUNT + ') (giorn[io]|settiman[ae]|mes[ei]|ann[io])', only) ||
+      scan.find('((?:' + AT_MOST + ' )?(?:(?:entro (?:e )?)?non oltre |entro (?:(?:al )?massimo )?))(?:(?:i|le) prossim[ie] )?(' + COUNT + ') (giorn[io]|settiman[ae]|mes[ei]|ann[io])', only);
     if (ahead) {
       const count = toNumber(ahead.groups[1]);
       const unit = ahead.groups[2];
@@ -633,15 +672,57 @@
     for (const [pattern, read, options] of DAY_RULES) {
       let days = null;
       const piece = scan.find(LEAD + pattern, found => {
-        if (options && options.name && isName(scan, found, found.groups[1])) return false;
+        if ((only && !only(found)) || (options && options.name && isName(scan, found, found.groups[1]))) return false;
         const lead = found.groups[0].replace(/\s+/g, ' ');
-        const part = (regexOf(START + PART_BEFORE + '\\s+$').exec(scan.left(found)) || [])[2];
-        days = read(found.groups.slice(1), today, { lead, part });
+        const left = scan.left(found);
+        const part = (regexOf(START + PART_BEFORE + '\\s+$').exec(left) || [])[2];
+        days = read(found.groups.slice(1), today, { lead, part, left, due: Boolean(only) });
         return Boolean(days);
       });
-      if (piece) return finish(piece, days);
+      if (piece) return finish(piece, days, null, options && options.name ? weekdayNumber(piece.groups[1]) : 0);
     }
     return null;
+  }
+
+  /* ---------- Scadenza (P-021, passo 21.1) ---------- */
+
+  const EXPIRES = '(?:(?:e|ed|che) )?scad(?:e|ono|ra|ranno)';
+  const EXPIRY = '(?:' + EXPIRES + '|(?:(?:con|in|la|data di) )*scadenza(?: e)?)(?:\\s*:)?';
+  // «Vedere cosa scade domani», «quando scade la tessera»: qui si cerca quello che scade
+  const ASKED = /(?:^|[^a-z])(?:cos[ae]|che|chi|cio|quando|se|dove|quell[oaie]|quant[oaie]|qual[ei]?)\s+$/;
+  // «Il giorno prima di Natale», «due ore prima di lunedì»: è un momento
+  const JUST_BEFORE = /(?:^|[^a-z])(?:giorn[oi]|settiman[ae]|mes[ei]|or[ae]|minut[oi]|mattin[ao]|pomeriggio|sera|notte|poco|subito|appena)\s+$/;
+
+  /**
+   * Entro quando. Tre modi: «entro venerdì», «entro e non oltre il 15», «al massimo lunedì», «prima di Natale» (il giorno prima);
+   * «scade lunedì», «con scadenza il 15», «domani scade il bollo»; e, con la parola all'inizio, «scade il bollo il 31 gennaio», «scadenza bollo
+   * 31 gennaio». Come findDay(), con `said`: c'è «scade» o «scadenza». Quelle parole vanno via dal titolo, tranne nell'ultimo
+   * modo, dove lo aprono. `alone`: non resta altro («scadenza venerdì»), e allora è solo un giorno. null se la frase non lo dice.
+   */
+  function findDeadline(scan, now) {
+    const first = regexOf('^\\s*(?:' + REMEMBER + ' (?:che )?)?(?:(' + EXPIRES + ')|(?:la )?scadenza)(?= )').exec(scan.right({ end: 0 }));
+    const day = findDay(scan, now, piece => {
+      const lead = piece.groups[0].replace(/\s+/g, ' ');
+      const left = scan.left(piece);
+      if (BY.test(lead)) return true;
+      if (/(?:^| )prima d(?:i|el|ella) |(?:^| )prima dell'/.test(lead)) return !JUST_BEFORE.test(left);
+      if (/(?:^| )(?:prima|dopo|verso|da|dal|dalla) |(?:^| )dall'/.test(lead)) return false;
+      if (regexOf('^\\s*' + AT_MOST + '(?! (?:\\d|' + words(1, 120) + '|un)(?![a-z]))' + END).test(scan.right(piece))) return true; // «venerdì al massimo»
+      const word = regexOf(START + EXPIRY + '\\s*$').exec(left);
+      if (word) return !ASKED.test(left.slice(0, word.index + word[1].length));
+      if (first) return !/^(?:di|del|della) |^d(?:ell)?'/.test(lead); // «scade la tessera di sabato»
+      return !ASKED.test(left) && regexOf('^\\s*' + EXPIRES + '(?![a-z])').test(scan.right(piece));
+    });
+    if (!day) return null;
+    if (day.date === utils.todayISO(now)) day.date = day.last; // «scade a gennaio», detto a gennaio: è cominciato, vale l'ultimo giorno
+    scan.after(day.piece, BY.test(day.lead) && /^\s+massimo/.test(scan.raw(day.piece)) ? 'massimo' : '(?:e non oltre|' + AT_MOST + ')'); // Massimo è un nome
+    const besideDay = piece => regexOf('^\\s*' + HOLE).test(scan.right(piece)) || regexOf(HOLE + '\\s*$').test(scan.left(piece));
+    const word = scan.find(EXPIRY, piece => besideDay(piece) || Boolean(first && first[1] && piece.end === first[0].length));
+    if (!word) return { ...day, said: Boolean(first), alone: false };
+    word.take();
+    const alone = isOpener(cleanTitle(scan.rest(), true, DATED));
+    word.kept = alone;
+    return { ...day, said: true, alone };
   }
 
   /**
@@ -1259,7 +1340,7 @@
     const loose = word => LOOSE_WORDS.indexOf(fold(word).replace(/[,.;:!?']+$/, '')) >= 0 || /^[,.;:!?/|–—-]+$/.test(word);
     if (touched || opened !== flat) {
       while (items.length && loose(items[items.length - 1]) && !/^\d/.test(items[items.length - 2] || '')) items.pop(); // «12 ore»
-      while (items.length && loose(items[0]) && !/^(?:da|con)$/.test(fold(items[0])) && !/^\d/.test(items[1] || '')) items.shift();
+      while (items.length && loose(items[0]) && !KEPT_START.test(fold(items.slice(0, 2).join(' '))) && !/^\d/.test(items[1] || '')) items.shift();
     }
     const title = items.join(' ').replace(/[\s,;:]+$/, '').split(GLUE).join(' ').replace(/\s+/g, ' ').trim();
     return utils.capitalize(title);
@@ -1334,6 +1415,31 @@
   }
 
   /**
+   * Il giorno in cui si fa (`daySaid`) e quello entro cui va fatta (`due`), ognuno null se la frase non lo dice (P-021, passo
+   * 21.1). «Entro oggi» è un giorno; «scade oggi» anche una scadenza. Una ripetizione non ha scadenza: «ogni mese pagare entro il
+   * 5» è il 5. «Entro le 18 di venerdì» dice il giorno e la scadenza insieme.
+   */
+  function dayAndDeadline(scan, now, { span, clock, repeatSaid }) {
+    const today = utils.todayISO(now);
+    const feast = repeatSaid && repeatSaid.feast ? { date: holiday(repeatSaid.feast, null, today), vague: false, part: null } : null;
+    const last = repeatSaid ? null : findDeadline(scan, now);
+    if (!last || last.alone || last.date < today || (last.date === today && !last.said)) {
+      const daySaid = span || last || findDay(scan, now) || feast;
+      const byClock = Boolean(clock && clock.by && !repeatSaid && !span && daySaid && daySaid.date > today);
+      return { due: byClock ? daySaid : null, daySaid };
+    }
+    const other = span || findDay(scan, now);
+    if (!other) return { due: last, daySaid: null };
+    // «Preparare la riunione di lunedì entro venerdì»: lunedì è della riunione
+    const ofThing = !span && !other.part && /^(?:di|del|della) |^d(?:ell)?'/.test(other.lead);
+    if (!ofThing && other.date <= last.date) return { due: last, daySaid: other };
+    // «Lunedì studiare, e finire entro venerdì»: il venerdì dopo
+    if (!ofThing && last.weekday && other.start < last.start) return { due: { ...last, date: nextWeekday(last.weekday, other.date) }, daySaid: other };
+    other.piece.kept = true;
+    return { due: last, daySaid: null };
+  }
+
+  /**
    * Come parseTaskText(), più `dateSaid` e `timeSaid`: true se la frase dice il giorno o l'ora, false se li hanno scelti le
    * regole. Succede con solo l'ora («alle 3 dentista»: oggi, o domani se le 15 sono passate) e con le espressioni larghe
    * («domani mattina» → 09:00, «la settimana prossima» → lunedì). Servono all'assistente (js/assistant.js).
@@ -1357,18 +1463,20 @@
     const moment = range ? null : findMoment(scan, now);
     const clock = range || (moment ? null : findClock(scan, Boolean(alertSaid)));
     let duration = range ? null : findDuration(scan);
-    const daySaid = span || findDay(scan, now) ||
-      (repeatSaid && repeatSaid.feast ? { date: holiday(repeatSaid.feast, null, today), vague: false, part: null } : null);
+    const { due, daySaid } = dayAndDeadline(scan, now, { span, clock, repeatSaid });
     const energy = findEnergy(scan);
-    const part = (clock && clock.part) || (daySaid && daySaid.part) || (repeatSaid && repeatSaid.part) || findPart(scan);
+    const part = (clock && clock.part) || (daySaid && daySaid.part) || (due && due.part) || (repeatSaid && repeatSaid.part) || findPart(scan);
     const dayBefore = Boolean(alertSaid && alertSaid.whens && alertSaid.whens.some(when => when.day));
+    // Con un'ora o un avviso serve un giorno: se la frase dice solo entro quando, è l'ultimo
+    const lastDay = due && (clock || part || (alertSaid && alertSaid.whens && alertSaid.whens.length)) ? due : null;
     const later = chosen && chosen > today && (clock || part || repeatSaid || dayBefore) ? { date: chosen, vague: true, part: null } : null;
-    const day = daySaid || later;
+    const day = daySaid || lastDay || later;
 
-    const said = { dated: Boolean(day || clock || moment || repeatSaid || part), ...listFlags(scan, listSaid) };
+    const said = { dated: Boolean(day || due || clock || moment || repeatSaid || part), ...listFlags(scan, listSaid) };
     const titleNow = () => cleanTitle(scan.rest(), scan.touched(), said);
     const lean = clock && !part ? leanOf(titleNow()) : null;
     const when = moment ? { date: moment.date, minutes: minutesIn(moment.time), length: null, shift: 0 } : settle({ clock, part, day, repeat: repeatSaid, lean }, now);
+    if (day && day === lastDay && when.date > due.date) Object.assign(when, { date: null, minutes: null, shift: 0 }); // «entro venerdì a mezzanotte»
     const alert = alertSaid && settleAlert(alertSaid, when, Boolean(clock || moment), today);
     if (alert) when.minutes = alert.minutes;
     else if (alertSaid) alertSaid.piece.kept = true; // Aura non sa farlo: resta nel titolo
@@ -1392,16 +1500,17 @@
     return {
       title, duration, energy, date,
       time: when.minutes === null ? null : clockOf(when.minutes),
-      dateSaid: Boolean(moment || (day && !day.vague)), timeSaid: Boolean(moment || clock), repeat,
+      dateSaid: Boolean(moment || (day && !day.vague)), timeSaid: Boolean(moment || clock), repeat, deadline: due ? due.date : null,
       alert: alert ? { lead: alert.lead, alerts: alert.alerts } : null, list: listSaid ? listSaid.id : null
     };
   }
 
   /**
    * Capisce una frase come "domani alle 10 dentista 30 min".
-   * Restituisce { title, duration, energy, date, time, repeat, alert, list }: un campo non riconosciuto vale null (il titolo
-   * vale '' se non resta niente). `alert` è { lead, alerts }: i minuti prima e quante volte, null quello che la frase non dice;
-   * `list` l'id di una delle `lists`. `options` come in parseDetails().
+   * Restituisce { title, duration, energy, date, time, repeat, deadline, alert, list }: un campo non riconosciuto vale null (il
+   * titolo vale '' se non resta niente). `deadline` è il giorno entro cui va fatta, e senza un'ora non dice anche `date`;
+   * `alert` è { lead, alerts }: i minuti prima e quante volte, null quello che la frase non dice; `list` l'id di una delle
+   * `lists`. `options` come in parseDetails().
    */
   function parseTaskText(text, now, options) {
     const { dateSaid, timeSaid, ...fields } = parseDetails(text, now, options);

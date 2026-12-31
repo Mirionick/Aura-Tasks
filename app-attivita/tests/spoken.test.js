@@ -358,7 +358,9 @@
       pranzo pasta e insalata | palestra e spesa | chiamare il macellaio | prendere i bambini a scuola | ho preso il giornale | ho preso tutto tranne il latte |
       latte e pane domani | comprare il latte alle 18 | ogni lunedì comprare il latte | comprare il latte, avvisami un'ora prima | e anche le mutande | anche la torcia |
       prendi il pane quando torni | latte per 2 | la spesa per domani: latte e pane | spesa di domani latte e pane | domani al supermercato prendere il latte |
-      passare al supermercato`;
+      passare al supermercato | latte entro venerdì | latte nella spesa entro venerdì | aggiungi il latte alla spesa entro domani | comprare il pane entro sabato |
+      latte, pane e uova entro venerdì | serve il pane entro domani | comprare il burro al massimo venerdì | lo yogurt scade oggi | il latte scade domani |
+      metti il costume in valigia entro venerdì`;
     assertEqual(rows(others).map(text => [text, say(read(text))]).filter(([, got]) => got !== '–'), []);
   });
 
@@ -563,6 +565,7 @@
       è finito il caffè => Caffè nella lista «Spesa»
       latte => latte
       dentista domani alle 10 => dentista domani alle 10
+      latte, pane e uova entro venerdì => latte, pane e uova entro venerdì
       latte nella lista Casa => latte nella lista Casa
       calzini in valigia => calzini nella lista «Valigia»`, text => SP.explicit(text, LISTS, NOW));
     assertEqual(SP.explicit('latte', LISTS, NOW, { alone: true }), 'Latte nella lista «Spesa»', 'una frase finita, di Siri o della chat');
@@ -776,8 +779,8 @@
   test('A parole: come le capisce «Nuova attività», e come si impara a dirle', () => {
     const said = (title, more) => ({ title, date: null, note: '', ...more });
     assertEqual(SP.listText(said('Latte, pane e uova'), SPESA), '3 cose nella lista «Spesa»: Latte, Pane e Uova');
-    assertEqual([SP.listText(said('Latte'), SPESA), SP.listText(said('Latte e pane', { date: '2026-12-18' }), SPESA), SP.listText(said('Latte e pane', { note: 'Bio' }), SPESA), SP.listText(said('Latte e pane'), CASA)],
-      ['lista «Spesa»', 'lista «Spesa»', 'lista «Spesa»', 'lista «Casa»'], 'una cosa sola, o un\'attività');
+    assertEqual([SP.listText(said('Latte'), SPESA), ...[{ date: '2026-12-18' }, { deadline: '2026-12-18' }, { note: 'Bio' }].map(more => SP.listText(said('Latte e pane', more), SPESA)),
+      SP.listText(said('Latte e pane'), CASA)], ['lista «Spesa»', 'lista «Spesa»', 'lista «Spesa»', 'lista «Spesa»', 'lista «Casa»'], 'una cosa sola, o un\'attività');
     assertEqual(SP.hintText('Latte e pane', SPESA), { text: 'Senza un giorno diventano 2 cose da spuntare di «Spesa»:', names: 'Latte e Pane' });
     assertEqual([SP.hintText('Latte', SPESA), SP.hintText('Latte e pane', SPESA, { note: true })].map(({ text, names: found }) => [text, found]),
       [['Senza un giorno va tra le cose da spuntare di «Spesa».', ''], ['Senza un giorno va tra le cose da spuntare di «Spesa».', '']]);

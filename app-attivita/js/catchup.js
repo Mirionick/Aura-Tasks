@@ -7,7 +7,7 @@
 (function (Aura) {
   'use strict';
 
-  const { utils, repeat: RP, steps: ST, vacation: V, tasks: T, lists: LS, avatar: AV, agenda: A, organize: O } = Aura;
+  const { utils, repeat: RP, steps: ST, deadline: DL, vacation: V, tasks: T, lists: LS, avatar: AV, agenda: A, organize: O } = Aura;
 
   const CATCHUP = {
     min: 2,             // «Sistemale» accanto a «In ritardo»: con una sola attività basta il gesto sulla card
@@ -148,30 +148,36 @@
     return days < 365 ? Math.floor(days / 30) + '\u00a0mesi fa' : 'più di un anno fa';
   }
 
-  /** Sotto il titolo: "Era per ieri alle 15:00", "Era per lun 14 · 3 giorni fa". */
+  /** La scadenza, quando non è il giorno che è già passato: "entro venerdì", "scade oggi"; '' se è quello, o se non c'è. */
+  const dueText = (task, today) => (DL.of(task) && DL.of(task) !== task.date ? DL.dayText(DL.of(task), today) : '');
+
+  /** Sotto il titolo: "Era per ieri alle 15:00", "Era per lun 14 · 3 giorni fa · entro venerdì", "Scadeva ieri". */
   function whenText(task, today) {
-    const ago = agoText(utils.daysBetween(task.date, today));
-    return O.lateText(task, today) + (task.time ? ' alle ' + task.time : '') + (ago ? ' · ' + ago : '');
+    const parts = [O.lateText(task, today) + (task.time ? ' alle ' + task.time : ''), agoText(utils.daysBetween(task.date, today)), dueText(task, today)];
+    return parts.filter(Boolean).join(' · ');
   }
 
   /** Sotto «Salta questa volta»: "torna oggi", "torna lunedì", "torna lunedì 4 gennaio". */
   const skipText = (task, today) => 'torna ' + RP.returnLabel(V.afterRest(task, RP.afterSkip(task.repeat, task.date, today)), today);
 
-  /** Che cosa è successo all'attività di prima: "per oggi, senza ora", "per sab 19", "saltata, torna lunedì", "già fatta, +20 punti". */
+  /** Che cosa è successo all'attività di prima: "per oggi, senza ora", "per sab 19 · scade venerdì", "saltata, torna lunedì", "già fatta, +20 punti". */
   function answerText(step, today) {
     if (step.kind === 'done') return 'già fatta, +' + step.points + ' punti';
     if (step.kind === 'remove') return 'eliminata';
     if (step.kind === 'skip') return 'saltata, torna ' + RP.returnLabel(step.date, today);
     if (step.kind === 'all') return step.changes.length + ' per oggi';
-    if (step.date === null) return 'senza data';
-    return 'per ' + A.dayShort(step.date, today) + (step.timeless ? ', senza ora' : '');
+    const due = DL.moveNote(step.changes[0].before, step.date, today);
+    if (step.date === null) return 'senza data' + due;
+    return 'per ' + A.dayShort(step.date, today) + (step.timeless ? ', senza ora' : '') + due;
   }
 
   /** Quello che dice il lettore di schermo di un'attività: "2 di 7: Comprare il latte. Era per lunedì 14 dicembre, 3 giorni fa, 30 min". */
   function sayText(task, { position, total, today, list = null }) {
     const days = utils.daysBetween(task.date, today);
-    const parts = ['Era per ' + (days === 1 ? 'ieri' : A.dayWords(task.date, today)) + (task.time ? ' alle ' + task.time : '')];
+    const was = DL.of(task) === task.date ? 'Scadeva ' : 'Era per ';
+    const parts = [was + (days === 1 ? 'ieri' : A.dayWords(task.date, today)) + (task.time ? ' alle ' + task.time : '')];
     if (days > 1) parts.push(agoText(days));
+    if (dueText(task, today)) parts.push(dueText(task, today));
     parts.push(utils.formatDuration(task.duration));
     if (list) parts.push('lista ' + list.name);
     if (task.repeat) parts.push('si ripete');

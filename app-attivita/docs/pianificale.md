@@ -9,18 +9,18 @@ Regole pure in `js/planner.js` (`Aura.planner`), con i test in `tests/planner.te
 - **Da «Le tue settimane»** ([settimane.md](settimane.md)): guardando la settimana scorsa o questa, con almeno due attività senza data, in fondo c'è «Pianifica 4 attività senza data». Si guarda com'è andata, poi si prepara quella che viene. Da qui si vedono tutte, anche con una lista scelta, perché quel foglio conta tutte le liste.
 
 ## Una alla volta
-Come in «Rimettiamoci in pari»: in alto «2 di 7» con la barra, e una riga che dice che cosa è successo a quella di prima («Per sab 19 · Riordinare le foto»). Nella card il titolo, la prima riga della nota, da quanto è lì («Aggiunta 3 settimane fa»), quanto dura e la sua lista. Vengono nell'ordine di «Da pianificare», dalla prima aggiunta.
+Come in «Rimettiamoci in pari»: in alto «2 di 7» con la barra, e una riga che dice che cosa è successo a quella di prima («Per sab 19 · Riordinare le foto»). Nella card il titolo, la prima riga della nota, da quanto è lì («Aggiunta 3 settimane fa») o, se ha una scadenza, quella («Scade venerdì»), quanto dura e la sua lista. Vengono prima quelle con una scadenza, dalla più vicina ([scadenze.md](scadenze.md)), poi le altre nell'ordine di «Da pianificare», dalla prima aggiunta.
 
 | Risposta | Che cosa fa |
 |---|---|
-| I prossimi sette giorni, da «Oggi» | l'attività va in quel giorno; sotto c'è il tempo già preso («2 h 30 min», «libero») e una barra, piena a otto ore |
+| I prossimi sette giorni, da «Oggi» | l'attività va in quel giorno; sotto c'è il tempo già preso («2 h 30 min», «libero») e una barra, piena a otto ore. I giorni dopo la sua scadenza dicono «scaduta»: si possono scegliere lo stesso |
 | «Altro giorno» | al posto delle risposte compare il calendario dell'Agenda, da oggi in poi |
 | «Senza data» | resta com'è, e in questo giro non si chiede più |
 | «Già fatta» | si completa come con la spunta: stessi punti, stessa festa |
 | «Elimina» | si elimina |
 
 - **Quanto è pieno un giorno** è la somma delle durate di quello che c'è da fare, comprese le attività che si ripetono e tornano lì. Conta tutto, anche con una lista scelta: il tempo è uno solo. Mettendo un'attività in un giorno, la sua barra cresce subito.
-- **«Scegli tu (5)»** le mette tutte, una dopo l'altra, ognuna nel più libero dei sette giorni; a parità, nel primo. Di oggi conta come preso anche il tempo già passato, dalle 9; dalle 18 in poi oggi non si propone più.
+- **«Scegli tu (5)»** le mette tutte, una dopo l'altra, ognuna nel più libero dei sette giorni, mai dopo la sua scadenza; a parità, nel primo. Di oggi conta come preso anche il tempo già passato, dalle 9; dalle 18 in poi oggi non si propone più.
 - **Cambia solo il giorno.** Un'ora si mette dopo, dal foglio dell'attività o con «Organizza» ([organizza-giornata.md](organizza-giornata.md)).
 - **«Indietro»** rimette com'era quella di prima, o tutte insieme dopo «Scegli tu». Dopo «Senza data» la richiede.
 - **Ogni risposta si salva subito**, e si può chiudere quando si vuole. L'avviso conta quelle che hanno avuto un giorno, o sono fatte o eliminate («Sistemate 3 attività · ne restano 4 senza data»), con «Annulla» che le rimette com'erano. Lasciarle senza data non cambia niente, e non si conta.

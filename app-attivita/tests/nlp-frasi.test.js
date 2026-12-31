@@ -1,7 +1,7 @@
 /*
  * Test di js/nlp.js, le frasi come si dicono (P-011, passi da 11.1 a 11.3, P-013, passo 13.3 per le liste, e P-015, passo 15.4
  * per chi non vuole avvisi; specifica in docs/linguaggio-naturale.md): ogni riga è una frase con quello che Aura ne capisce. "Adesso" è fisso: giovedì 29/10/2026 alle
- * 9:00 (ora locale). Le frasi nuove si aggiungono qui.
+ * 9:00 (ora locale). Le frasi nuove si aggiungono qui; quelle con una scadenza (P-021, passo 21.1), in tests/nlp-scadenze.test.js.
  */
 (function () {
   'use strict';
@@ -23,16 +23,16 @@
   const alertText = ({ lead, alerts }) => lead === tasks.NO_ALERT ? 'nessuno' :
     [lead === null ? '' : reminders.leadLabel(lead), alerts ? alerts + ' avvisi' : ''].filter(Boolean).join(', ');
 
-  /** Che cosa si capisce di una frase: [titolo, giorno e ora], più i minuti, la ripetizione, l'avviso e la lista se ci sono. */
+  /** Che cosa si capisce di una frase: [titolo, giorno e ora], più la scadenza, i minuti, la ripetizione, l'avviso e la lista se ci sono. */
   function read(text, now = NOW, lists = LISTS) {
     const said = nlp.parseTaskText(text, now, { lists });
     return [said.title, [said.date && dayText(said.date), said.time].filter(Boolean).join(' ')]
-      .concat(said.duration || [], said.repeat ? repeat.label(said.repeat) : [], said.alert ? alertText(said.alert) : [], said.list ? 'lista ' + said.list : []);
+      .concat(said.deadline ? 'entro ' + dayText(said.deadline) : [], said.duration || [], said.repeat ? repeat.label(said.repeat) : [], said.alert ? alertText(said.alert) : [], said.list ? 'lista ' + said.list : []);
   }
 
   const phrases = []; // tutte le frasi delle tabelle, per le prove in fondo
 
-  /** Una riga: [frase, titolo, giorno e ora, minuti, ripetizione, avviso, lista]; gli ultimi quattro solo se ci sono. */
+  /** Una riga: [frase, titolo, giorno e ora, scadenza, minuti, ripetizione, avviso, lista]; gli ultimi cinque solo se ci sono. */
   function table(name, rows) {
     rows.forEach(([text]) => phrases.push(text));
     test('Frasi: ' + name, () => rows.forEach(([text, ...expected]) => assertEqual(read(text), expected, '«' + text + '»')));
@@ -235,7 +235,7 @@
     ['il primo pagare l\'affitto', 'Pagare l\'affitto', '01/11'],
     ['il 15 del mese prossimo visita', 'Visita', '15/11'],
     ['esame il quindici', 'Esame', '15/11'],
-    ['entro fine mese affitto', 'Affitto', '31/10'],
+    ['entro fine mese affitto', 'Affitto', '', 'entro 31/10'],
     ['a metà mese tagliando', 'Tagliando', '15/11'],
     ['a inizio dicembre regali', 'Regali', '01/12'],
     ['a fine anno bilancio', 'Bilancio', '31/12'],
@@ -243,8 +243,8 @@
     ['a metà ottobre bilancio', 'Bilancio', '15/10/2027'],
     ['il prossimo weekend mare', 'Mare', '07/11'],
     ['nel fine settimana mare', 'Mare', '31/10'],
-    ['entro il weekend spesa', 'Spesa', '01/11'],
-    ['entro la settimana prossima chiamare Anna', 'Chiamare Anna', '08/11'],
+    ['entro il weekend spesa', 'Spesa', '', 'entro 01/11'],
+    ['entro la settimana prossima chiamare Anna', 'Chiamare Anna', '', 'entro 08/11'],
     ['la settimana prossima venerdì riunione', 'Riunione', '06/11'],
     ['venerdì prossimo riunione', 'Riunione', '06/11'],
     ['giovedì prossimo riunione', 'Riunione', '05/11'],
@@ -255,22 +255,22 @@
     ['l\'anno prossimo passaporto', 'Passaporto', '01/01/2027'],
     ['tra un mese visita', 'Visita', '29/11'],
     ['tra un anno visita', 'Visita', '29/10/2027'],
-    ['entro 3 giorni pagare', 'Pagare', '01/11'],
+    ['entro 3 giorni pagare', 'Pagare', '', 'entro 01/11'],
     ['tra 10 giorni visita', 'Visita', '08/11'],
     ['fare il tagliando a gennaio', 'Fare il tagliando', '01/01/2027'],
-    ['revisione auto entro marzo', 'Revisione auto', '31/03/2027'],
+    ['revisione auto entro marzo', 'Revisione auto', '', 'entro 31/03/2027'],
     ['a Pasquetta gita', 'Gita', '29/03/2027'],
     ['il lunedì di Pasqua gita', 'Gita', '29/03/2027'],
     ['all\'Epifania calza', 'Calza', '06/01/2027'],
     ['il giorno di Natale messa', 'Messa', '25/12'],
     ['la notte di Capodanno festa', 'Festa', '31/12 23:00'],
-    ['entro Natale regali', 'Regali', '25/12'],
+    ['entro Natale regali', 'Regali', '', 'entro 25/12'],
     ['prima di venerdì consegnare', 'Consegnare', '29/10'],
-    ['consegnare prima del 15', 'Consegnare', '14/11'],
+    ['consegnare prima del 15', 'Consegnare', '', 'entro 14/11'],
     ['dopo il 15 chiamare', 'Chiamare', '16/11'],
     ['dopo il weekend chiamare', 'Chiamare', '02/11'],
     ['da lunedì dieta', 'Dieta', '02/11'],
-    ['entro domani chiamare la banca', 'Chiamare la banca', '30/10'],
+    ['entro domani chiamare la banca', 'Chiamare la banca', '', 'entro 30/10'],
     ['in giornata chiamare la banca', 'Chiamare la banca', '29/10'],
     ['la riunione di lunedì', 'Riunione', '02/11'],
   ]);
@@ -510,7 +510,7 @@ table('gli avvisi, gli esempi di P-011 per il passo 11.3', [
     ['compleanno di Luca il 3 gennaio, ricordamelo la sera prima', 'Compleanno di Luca', '03/01/2027 09:00', '13 ore prima'],
     ['compleanno di Luca il 3 gennaio, ricordamelo il giorno prima alle 8', 'Compleanno di Luca', '03/01/2027 08:00', 'un giorno prima'],
     ['ogni anno il 12 marzo compleanno di Sara, ricordamelo il giorno prima', 'Compleanno di Sara', '12/03/2027 09:00', 'Ogni anno, il 12 marzo', 'un giorno prima'],
-    ['bolletta entro venerdì, avvisami il giorno prima', 'Bolletta', '30/10 09:00', 'un giorno prima'],
+    ['bolletta entro venerdì, avvisami il giorno prima', 'Bolletta', '30/10 09:00', 'entro 30/10', 'un giorno prima'],
   ]);
 
   table('gli avvisi, a un\'ora o in un giorno detti', [
@@ -566,7 +566,7 @@ table('gli avvisi, gli esempi di P-011 per il passo 11.3', [
     ['dire a Marco di avvisarmi domani', 'Dire a Marco di avvisarmi', '30/10'],
     ['se domani piove avvisami', 'Se piove avvisami', '30/10'],
     ['avvisami quando arriva Luca domani', 'Avvisami quando arriva Luca', '30/10'],
-    ['avviso di pagamento entro venerdì', 'Avviso di pagamento', '30/10'],
+    ['avviso di pagamento entro venerdì', 'Avviso di pagamento', '', 'entro 30/10'],
   ]);
 
   table('le durate, con le loro preposizioni', [
@@ -596,7 +596,7 @@ table('gli avvisi, gli esempi di P-011 per il passo 11.3', [
     ['non dimenticare di comprare il latte', 'Comprare il latte', ''],
     ['devo comprare il pane', 'Comprare il pane', ''],
     ['devo ricordarmi di comprare il pane', 'Comprare il pane', ''],
-    ['bisogna pagare la rata entro venerdì', 'Pagare la rata', '30/10'],
+    ['bisogna pagare la rata entro venerdì', 'Pagare la rata', '', 'entro 30/10'],
     ['domani ho il dentista', 'Dentista', '30/10'],
     ['domani c\'è l\'esame', 'Esame', '30/10'],
     ['venerdì ho appuntamento dal medico alle 9', 'Appuntamento dal medico', '30/10 09:00'],
@@ -1017,11 +1017,13 @@ table('gli avvisi, gli esempi di P-011 per il passo 11.3', [
         day + '/' + month + '/' + year, day + '.' + month + '.' + year, iso, weekday + ' ' + day + '/' + month,
         (day === 8 || day === 11 ? 'l\'' : 'il ') + (day === 1 ? 'primo' : inWords(day)) + ' ' + name + ' ' + year];
       if (i < 31) forms.push(weekday + ' ' + day, 'il ' + day);
-      if (i > 0 && i < 8) forms.push(weekday, 'entro ' + weekday);
+      if (i > 0 && i < 8) forms.push(weekday);
       if (i > 0 && i < 60) forms.push('tra ' + i + ' giorni');
       forms.forEach(form => {
         assertEqual(read(form + ' visita'), ['Visita', dayText(iso)], form + ' visita');
         assertEqual(read('visita ' + form), ['Visita', dayText(iso)], 'visita ' + form);
+        // Le stesse forme dicono anche entro quando: da domani in poi, è la scadenza
+        if (i > 0 && !/^(?:per|tra) /.test(form)) assertEqual(read('visita entro ' + form), ['Visita', '', 'entro ' + dayText(iso)], 'visita entro ' + form);
       });
     }
   });

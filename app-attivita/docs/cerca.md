@@ -22,7 +22,7 @@ Regole pure in `js/search.js` (`Aura.search`), con i test in `tests/search.test.
 
 ## I risultati
 - **Quattro gruppi**, quando hanno qualcosa, ognuno con il suo numero:
-  - **«Da fare»**: prima quelle con tutte le parole nel titolo, poi le altre; in ognuna delle due parti in ordine di giorno e ora, quelle senza giorno in fondo;
+  - **«Da fare»**: prima quelle con tutte le parole nel titolo, poi le altre; in ognuna delle due parti in ordine di giorno e ora, poi quelle con una scadenza, e in fondo le altre senza giorno;
   - **«Da spuntare»**: le cose delle liste da spuntare, con il nome della lista («In «Spesa»», «In «Spesa» · già spuntata»); prima quelle da prendere, e prima ancora quelle con le parole nel nome;
   - **«Completate»**: dalla più recente;
   - **«Eliminate di recente»** (P-019, passo 19.3; [eliminate.md](eliminate.md)): quelle degli ultimi trenta giorni, con quando sono state eliminate. Un tocco apre il loro foglio sulla riga giusta, da cui si ripristinano.
@@ -30,7 +30,7 @@ Regole pure in `js/search.js` (`Aura.search`), con i test in `tests/search.test.
 - **Una completata, una riga sola** (passo 12.2 di [P-012](../../docs/proposte/P-012.md)): «Pastiglia», fatta ogni giorno per un anno, occupava trecento righe e nascondeva tutto il resto. Adesso la riga dice l'ultima volta e accanto ha «12 volte», che apre lì sotto le altre, dalla più recente, 20 alla volta con «Mostra altre volte»; un altro tocco le chiude. Un tocco sulla riga o su una delle altre volte va a quella card.
   - È la stessa attività se il titolo è lo stesso, senza guardare maiuscole e accenti: vale per una ripetizione e per chi riscrive «Spesa» ogni settimana. Se una parola cercata non è nel titolo ma nella nota o in un passo, devono essere uguali anche quelli, perché la riga ne mostra il pezzo: «Riunione» con due note diverse resta su due righe.
   - Il numero del gruppo conta le righe, non le volte. Le altre volte si richiudono quando si cambia la ricerca.
-- **Ogni riga**: il titolo, con le parti trovate in evidenza, e quando è («Oggi · 10:00», «lun 21 dic», «Senza data», «Completata ieri»; in rosso se il giorno o l'ora sono passati). Se una parola non è nel titolo, sotto c'è dove sta: il pezzo della nota intorno alla parola o il passo, con la sua icona, o la lista, con il suo puntino, al massimo tre. Della nota si vedono circa 30 caratteri prima e 60 dopo, tagliati tra due parole.
+- **Ogni riga**: il titolo, con le parti trovate in evidenza, e quando è («Oggi · 10:00», «lun 21 dic», «Entro venerdì», «Senza data», «Completata ieri»; in rosso se il giorno o l'ora sono passati). Se una parola non è nel titolo, sotto c'è dove sta: il pezzo della nota intorno alla parola o il passo, con la sua icona, o la lista, con il suo puntino, al massimo tre. Della nota si vedono circa 30 caratteri prima e 60 dopo, tagliati tra due parole.
 - **Senza risultati**: «Nessuna attività con «…»» e un consiglio (meno lettere; con più parole, una sola).
 - **«Nella guida»** (P-017, passo 17.2), sempre in fondo: fino a tre voci di «Che cosa sa fare Aura», quando rispondono di sicuro a quello che si è scritto. Il titolo e la risposta si leggono già qui; un tocco apre la guida su quella voce, sopra «Cerca», e chiudendola si torna ai risultati.
   - Basta il nome di una funzione, «tema» o «backup»: se nessuna attività ha quella parola lo si legge ancora, ma al posto del consiglio c'è la guida.

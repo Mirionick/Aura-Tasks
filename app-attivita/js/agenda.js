@@ -10,7 +10,7 @@
 (function (Aura) {
   'use strict';
 
-  const { utils, tasks: T, lists: L, repeat: R, vacation: V } = Aura;
+  const { utils, tasks: T, lists: L, repeat: R, deadline: DL, vacation: V } = Aura;
 
   /**
    * Scelte e soglie dell'Agenda. `views`: viste del calendario, salvate in prefs.agendaView (la prima è quella di partenza);
@@ -138,7 +138,8 @@
   /**
    * Il calendario da disegnare. `view`: { mode: 'month' | 'week', month: 'YYYY-MM', selected: giorno scelto }.
    * Restituisce { month, rows }: `month` è il mese del titolo; `rows` sono le settimane, ognuna di sette caselle:
-   * null (un giorno di un altro mese, vuoto) oppure { date, day, isToday, isSelected, isPast, count, dots, returns, rest }.
+   * null (un giorno di un altro mese, vuoto) oppure { date, day, isToday, isSelected, isPast, count, dots, due, returns, rest }.
+   * `due`: quante attività scadono quel giorno, e si fanno in un altro o non ne hanno uno (Aura.deadline.byDay).
    * `returns`: quante attività che si ripetono tornano quel giorno (da returnsByDay(), che si può passare già fatto).
    * `rest`: null, oppure { first, last } in un giorno di vacanza (dal Set `resting`, V.restDays()), che nella sua riga può
    * essere il primo o l'ultimo di una striscia.
@@ -146,6 +147,7 @@
    */
   function calendar(tasks, view, today, returns = returnsByDay(tasks, today), resting = new Set()) {
     const byDay = openByDay(tasks);
+    const due = DL.byDay(tasks);
     const week = view.mode === 'week';
     const cell = (date, index, row) => {
       if (!date) return null;
@@ -159,6 +161,7 @@
         isPast,
         count: list.length,
         dots: dots(list, isPast),
+        due: (due[date] || []).length,
         returns: (returns[date] || []).length,
         rest: resting.has(date) ? { first: !resting.has(row[index - 1]), last: !resting.has(row[index + 1]) } : null
       };
@@ -203,6 +206,9 @@
     const timed = list.filter(task => task.time).sort(T.compareByTime);
     return { untimed, timed, openCount: open.length, openMinutes: T.totalMinutes(open), doneCount: list.length - open.length };
   }
+
+  /** Le attività che scadono il giorno `day` e che si fanno in un altro, o non ne hanno ancora uno (P-021, passo 21.1). */
+  const dueOn = (tasks, day) => (DL.byDay(tasks)[day] || []).sort(T.compareByPlace);
 
   /** 'HH:MM' → minuti dalla mezzanotte. */
   function toMinutes(time) {
@@ -315,15 +321,15 @@
 
   /**
    * Le sette colonne della settimana di `day`, da lunedì: la vista «Settimana» sul computer. Per ogni giorno
-   * { date, isToday, isPast, info, tasks, returns }: `info` è dayTasks() (i numeri del giorno); `tasks` le sue attività
+   * { date, isToday, isPast, info, tasks, due, returns }: `info` è dayTasks() (i numeri del giorno); `tasks` le sue attività
    * nell'ordine del giorno scelto, prima quelle di «In giornata» e poi quelle di «Con orario», in ordine d'ora (in un giorno
-   * passato anche le completate); `returns` le attività che si ripetono e tornano quel giorno (da returnsByDay(), che si
-   * può passare già fatto).
+   * passato anche le completate); `due` quelle che scadono (dueOn()); `returns` le attività che si ripetono e tornano quel giorno
+   * (da returnsByDay(), che si può passare già fatto).
    */
   function weekColumns(tasks, day, today, returns = returnsByDay(tasks, today)) {
     return weekOf(day).map(date => {
       const info = dayTasks(tasks, date, today);
-      return { date, isToday: date === today, isPast: date < today, info, tasks: info.untimed.concat(info.timed), returns: returns[date] || [] };
+      return { date, isToday: date === today, isPast: date < today, info, tasks: info.untimed.concat(info.timed), due: dueOn(tasks, date), returns: returns[date] || [] };
     });
   }
 
@@ -387,14 +393,15 @@
   /**
    * Sposta un'attività trascinata su `date` (null: «Da pianificare»). Cambia solo il giorno, come «Metti a…»: ora, durata,
    * energia, promemoria e regola restano; di un'attività che si ripete si sposta solo quella volta, come cambiandone il
-   * giorno nel foglio di modifica. Senza giorno se ne va anche l'ora, che da sola non c'è (anche nel foglio di modifica).
+   * giorno nel foglio di modifica. Senza giorno se ne va anche l'ora, che da sola non c'è (anche nel foglio di modifica), e una
+   * scadenza di oggi o già passata, che la rimetterebbe subito lì (Aura.deadline.keptAt).
    * Restituisce { tasks, previous, changed, refusal }: con un motivo di dropRefusal() `tasks` è lo stesso elenco ricevuto.
    */
   function moveTask(tasks, id, date, today) {
     const task = tasks.find(item => item.id === id) || null;
     const refusal = dropRefusal(task, date, today);
     if (refusal) return { tasks, previous: task, changed: false, refusal };
-    return { ...T.updateTask(tasks, id, { ...T.editableFields(task), date }), refusal: null };
+    return { ...T.updateTask(tasks, id, { ...T.editableFields(task), date, deadline: DL.keptAt(task, date, today) }), refusal: null };
   }
 
   /* ---------- Frasi ---------- */
@@ -455,8 +462,9 @@
 
   /**
    * Quello che il lettore di schermo dice di un giorno del calendario: "Giovedì 19 novembre, oggi, 3 attività", e
-   * "…, libero, torna un'attività che si ripete" nei giorni in cui ne torna qualcuna. Con una lista scelta (`list`) un giorno
-   * senza le sue attività non si dice libero. Un giorno di vacanza lo dice prima del resto.
+   * "…, libero, torna un'attività che si ripete" nei giorni in cui ne torna qualcuna, o "…, scade un'attività" in quelli in cui
+   * ne scade una. Con una lista scelta (`list`) un giorno senza le sue attività non si dice libero. Un giorno di vacanza lo dice
+   * prima del resto.
    */
   function cellLabel(cell, today, list = null) {
     const parts = [utils.capitalize(dayLong(cell.date, today))];
@@ -464,6 +472,7 @@
     if (cell.rest) parts.push('in vacanza');
     if (cell.count) parts.push(cell.count + ' attività' + (cell.isPast ? ' in ritardo' : ''));
     else parts.push(cell.isPast || list ? 'nessuna attività' : 'libero');
+    if (cell.due) parts.push(DL.cellText(cell.due, cell.isPast));
     if (cell.returns) parts.push(cell.returns === 1 ? 'torna un\'attività che si ripete' : 'tornano ' + cell.returns + ' attività che si ripetono');
     return parts.join(', ');
   }
@@ -584,10 +593,11 @@
   }
 
   /**
-   * La card di un'attività nella settimana (e in «Da pianificare» con la settimana): { time, late, overdue, meta, repeat,
+   * La card di un'attività nella settimana (e in «Da pianificare» con la settimana): { time, late, overdue, meta, due, repeat,
    * label }. `late`: da fare in un giorno passato (`overdue`, la card è rossa), oppure di oggi con l'ora già passata (l'ora
    * diventa rossa). `meta`: "1 h 30 min ·
-   * Alta", con "in ritardo" in un giorno passato; di una completata solo la durata. `repeat`: il simbolo ↻. `label`: quello
+   * Alta", con "in ritardo" in un giorno passato; di una completata solo la durata. `due`: la scadenza (Aura.deadline.chip), o
+   * null. `repeat`: il simbolo ↻. `label`: quello
    * che dice il lettore di schermo, che apre la modifica: "Modifica: Palestra, alle 18:00, 1 h, energia alta, si ripete
    * ogni lunedì e giovedì", e in fondo la lista (P-013) se ne ha una: `list` è il suo nome.
    */
@@ -607,10 +617,12 @@
       const rule = R.spokenLabel(task.repeat);
       spoken.push(rule.charAt(0).toLowerCase() + rule.slice(1));
     }
+    const due = DL.chip(task, today);
+    if (due) spoken.push(due.text);
     if (overdue) spoken.push('in ritardo');
     if (task.done) spoken.push('completata');
     if (list) spoken.push('lista ' + list);
-    return { time: task.time || '', late: overdue || passed, overdue, meta: joinTight(meta), repeat, label: spoken.join(', ') };
+    return { time: task.time || '', late: overdue || passed, overdue, meta: joinTight(meta), due, repeat, label: spoken.join(', ') };
   }
 
   /**
@@ -635,6 +647,7 @@
     monthWeeks,
     openByDay,
     returnsByDay,
+    dueOn,
     dots,
     calendar,
     navigate,

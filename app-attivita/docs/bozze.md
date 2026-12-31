@@ -5,7 +5,7 @@ Passo 15.1 di [P-015](../../docs/proposte/P-015.md). Un tocco fuori da «Nuova a
 Regole pure in `js/draft.js` (`Aura.draft`), con i test in `tests/draft.test.js`; quello che si vede in `js/ui-draft.js` (`Aura.draftUI`), con i test in `tests/ui-draft.test.js`.
 
 ## Chiudere senza salvare
-- **Un avviso con «Riprendi»**, per sette secondi: «Attività non aggiunta». Un tocco, e il foglio è com'era: la frase, che continua a valere mentre la si cambia, il titolo, la nota, i passi, il giorno, l'ora, la ripetizione, gli avvisi e la lista. Quello che si era scelto a mano resta scelto a mano.
+- **Un avviso con «Riprendi»**, per sette secondi: «Attività non aggiunta». Un tocco, e il foglio è com'era: la frase, che continua a valere mentre la si cambia, il titolo, la nota, i passi, il giorno, l'ora, la scadenza, la ripetizione, gli avvisi e la lista. Quello che si era scelto a mano resta scelto a mano.
 - **In «Modifica attività»**: «Modifiche non salvate». Si riprende solo quello che era cambiato; il resto è com'è adesso, anche se intanto è arrivato altro da un altro dispositivo.
 - **In «Più attività»**: «Elenco non aggiunto», e «Riprendi» riapre l'elenco ([piu-attivita.md](piu-attivita.md)).
 - Vale anche per una frase di Siri, un testo condiviso da un'altra app e «Fai di nuovo».

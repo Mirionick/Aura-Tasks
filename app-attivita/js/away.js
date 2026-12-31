@@ -92,8 +92,9 @@
 
   /** Il mese detto per nome: { from, to }. In agosto «ad agosto» è questo; con `next` è il prossimo. */
   function monthOf(name, today, next) {
-    const first = N.dayIn('a ' + name, at(today)).from;
-    const from = !next && !/\d/.test(name) && first.slice(5, 7) === today.slice(5, 7) ? today.slice(0, 8) + '01' : first;
+    const first = N.dayIn('a ' + name, at(today)).from.slice(0, 8) + '01';
+    const own = today.slice(0, 8) + '01';
+    const from = /\d/.test(name) || first.slice(5) !== own.slice(5) ? first : next ? N.addMonths(own, 12) : own;
     return { from, to: utils.addDays(N.addMonths(from, 1), -1) };
   }
 
@@ -143,9 +144,9 @@
     const cut = (index, tail, home) => {
       const day = N.dayIn(tail, at(today));
       if (!day || day.start !== 0) return false;
-      // «Torno domenica sera»: domenica si è ancora via. «Fino ad agosto»: fino a quando comincia
+      // «Torno domenica sera»: domenica si è ancora via. «Fino ad agosto»: fino a quando comincia, o alla fine se è già agosto
       const evening = /^[^a-z]*[a-z' ]*?(?:sera|notte|tardi|pomeriggio)(?= )/.test(tail.slice(0, tail.length - day.rest.trim().length));
-      end = { tail, home, back: home && !evening ? 1 : 0, wide: day.to > utils.addDays(day.from, 20) };
+      end = { tail, home, back: home && !evening ? 1 : 0, wide: day.from > today && day.to > utils.addDays(day.from, 20) };
       rest = trim(rest.slice(0, index) + ' ' + day.rest.replace(/ compres[oaie]| inclus[oaie]/, ' '));
       return true;
     };

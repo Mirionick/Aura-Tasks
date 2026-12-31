@@ -532,6 +532,11 @@ dialog .toast { left: 50%; max-width: calc(100vw - 32px); }
 .wk-card.is-late .wk-card__time { color: var(--danger); }
 .wk-card.is-overdue { border-color: var(--danger); }
 .wk-card.is-overdue .wk-card__meta { color: var(--danger); }
+/* La scadenza (P-021, passo 21.1), con gli stessi colori delle altre card */
+.wk-card__due { display: flex; align-items: center; gap: 4px; color: var(--text-2); font-size: calc(12.5 * var(--px)); font-weight: 600; line-height: 1.3; overflow-wrap: anywhere; }
+.wk-card__due.meta--soon { color: var(--medium); }
+.wk-card__due.meta--late { color: var(--danger); }
+.wk-card__due .icon { flex: none; align-self: flex-start; width: 13px; height: 13px; margin-top: calc(.65em - 6.5px); }
 .wk-card__list { color: var(--text-2); font-size: calc(12.5 * var(--px)); font-weight: 600; line-height: 1.3; overflow-wrap: anywhere; }
 .wk-card.is-done { background: none; }
 .wk-card.is-done .wk-card__time { color: var(--text-3); }
