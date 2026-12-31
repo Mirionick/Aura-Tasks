@@ -80,6 +80,8 @@
     completate: ['dove trovo le attività completate?', 'dove sono finite le attività completate?', 'non trovo le completate',
       'dove trovo la cronologia?'],
     annulla: ['come annullo?', 'come torno indietro?', 'come annullo una cosa fatta per sbaglio?'],
+    eliminate: ['ho eliminato un\'attività per sbaglio', 'come recupero un\'attività eliminata?', 'dove trovo le attività eliminate?', 'c\'è un cestino?',
+      'come ripristino un\'attività cancellata?', 'posso recuperare quello che ho cancellato?'],
     riprendere: ['come recupero la bozza?', 'come riprendo quello che stavo scrivendo?'],
     backup: ['come faccio il backup?', 'come esporto i dati?', 'come faccio a non perdere i dati se cambio telefono?'],
     privacy: ['dove sono i miei dati?', 'dove finiscono i miei dati?', 'che fine fanno i miei dati'],

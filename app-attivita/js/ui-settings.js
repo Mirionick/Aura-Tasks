@@ -13,7 +13,7 @@
   const byId = id => document.getElementById(id);
   const els = {};
   // «computer» (Aura sul computer, P-007 passo 7.1) c'è solo con la finestra larga: la nasconde css/style.css, la mostra css/pc.css
-  const ROWS = ['lists', 'vacation', 'assistant', 'log', 'reminders', 'siri', 'claude', 'account', 'backup', 'privacy', 'guide', 'computer'];
+  const ROWS = ['lists', 'vacation', 'bin', 'assistant', 'log', 'reminders', 'siri', 'claude', 'account', 'backup', 'privacy', 'guide', 'computer'];
   // Senza il server queste funzioni non partono: il foglio lo dice in cima, come «Promemoria e Siri».
   const NOTICES = {
     file: 'Promemoria, Siri, Claude, assistente e accesso funzionano nell\'app pubblicata (https), non aprendo il file dal computer.',
@@ -35,6 +35,7 @@
       if (row.tone) state.dataset.tone = row.tone;
       else delete state.dataset.tone;
       els[name].disabled = row.disabled === true;
+      if ('hidden' in row) els[name].parentElement.hidden = row.hidden;
     });
     els.themeState.textContent = rows.theme.state;
     els.themeIcon.setAttribute('href', '#i-theme-' + info.theme);
@@ -141,6 +142,7 @@
     els.button.addEventListener('click', () => open());
     els.lists.addEventListener('click', () => ctx.openLists()); // «Le tue liste» (js/ui-lists.js)
     els.vacation.addEventListener('click', () => ctx.openVacation()); // «In vacanza» (js/ui-vacation.js)
+    els.bin.addEventListener('click', () => ctx.openBin()); // «Eliminate di recente» (js/ui-bin.js)
     els.assistant.addEventListener('click', () => ctx.openAssistant());
     els.log.addEventListener('click', () => ctx.openAssistant('log'));
     els.reminders.addEventListener('click', () => ctx.openRemote());

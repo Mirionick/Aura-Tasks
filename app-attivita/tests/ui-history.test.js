@@ -146,10 +146,10 @@
   historyTest('«Svuota» chiede prima, e «Annulla» torna indietro', done([['17', 20], ['16', 15], ['15', 3]]), page => {
     page.open().clear.click();
     assertEqual([page.cleared, page.confirm.hidden, page.tools.hidden, document.activeElement.id], [0, false, true, 'history-confirm-text']);
-    assertEqual(page.text.textContent, 'Eliminare 38 attività completate? Spariscono da qui, dall\'Agenda e da «Cerca». Punti, serie e abitudini restano.', 'tutte, non solo quelle mostrate');
+    assertEqual(page.text.textContent, 'Eliminare 38 attività completate? Spariscono da qui e dall\'Agenda. Per trenta giorni le riprendi da «Eliminate di recente», nelle Impostazioni. Punti, serie e abitudini restano.', 'tutte, non solo quelle mostrate');
     page.synced = true;
     page.render(done([['17', 1]]));
-    assertEqual(page.text.textContent, 'Eliminare l\'attività completata? Sparisce da qui, dall\'Agenda e da «Cerca», anche sugli altri dispositivi. Punti, serie e abitudini restano.', 'il numero segue i dati');
+    assertEqual(page.text.textContent, 'Eliminare l\'attività completata? Sparisce da qui e dall\'Agenda, anche sugli altri dispositivi. Per trenta giorni la riprendi da «Eliminate di recente», nelle Impostazioni. Punti, serie e abitudini restano.', 'il numero segue i dati');
     page.cancel.click();
     assertEqual([page.cleared, page.confirm.hidden, page.tools.hidden, document.activeElement.id], [0, true, false, 'clear-completed']);
     page.clear.click();

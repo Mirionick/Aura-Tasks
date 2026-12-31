@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="it" data-version="aura-tasks-v90">
+<html lang="it" data-version="aura-tasks-v91">
 <head>
   <meta charset="utf-8">
   <!-- Content-Security-Policy: solo i file di questa app e il server di Aura; niente script né stili inline.
@@ -57,6 +57,7 @@
   <script src="js/planner.js" defer></script>
   <script src="js/send.js" defer></script>
   <script src="js/search.js" defer></script>
+  <script src="js/bin.js" defer></script>
   <script src="js/guide.js" defer></script>
   <script src="js/ask.js" defer></script>
   <script src="js/news.js" defer></script>
@@ -103,6 +104,7 @@
   <script src="js/ui-year.js" defer></script>
   <script src="js/ui-picture.js" defer></script>
   <script src="js/ui-vacation.js" defer></script>
+  <script src="js/ui-bin.js" defer></script>
   <script src="js/ui-history.js" defer></script>
   <script src="js/ui-rewards.js" defer></script>
   <script src="js/ui-challenges.js" defer></script>
@@ -1863,6 +1865,17 @@
               <svg class="icon setting__go" aria-hidden="true" focusable="false"><use href="#i-arrow-right"></use></svg>
             </button>
           </li>
+          <li hidden>
+            <!-- «Eliminate di recente» (P-019, passo 19.3; js/ui-bin.js): c'è solo se ce n'è almeno una -->
+            <button class="setting" id="setting-bin" type="button" aria-haspopup="dialog">
+              <svg class="icon setting__icon" aria-hidden="true" focusable="false"><use href="#i-trash"></use></svg>
+              <span class="setting__text">
+                <span class="setting__name">Eliminate di recente</span>
+                <span class="setting__state" id="setting-bin-state"></span>
+              </span>
+              <svg class="icon setting__go" aria-hidden="true" focusable="false"><use href="#i-arrow-right"></use></svg>
+            </button>
+          </li>
         </ul>
 
         <ul class="settings" aria-label="Assistente, promemoria, Siri e Claude" role="list">
@@ -2477,6 +2490,38 @@
     </div>
   </dialog>
 
+  <!-- «Eliminate di recente» (P-019, passo 19.3; js/ui-bin.js, specifica in docs/eliminate.md): le attività eliminate negli ultimi
+       trenta giorni, ognuna con «Ripristina». Si apre dalle Impostazioni, che hanno la riga solo se ce n'è almeno una, e da «Cerca». -->
+  <dialog class="sheet sheet--small bin-sheet" id="bin-sheet" aria-labelledby="bin-title">
+    <div class="sheet__panel">
+      <header class="sheet__header">
+        <h2 class="sheet__title" id="bin-title" tabindex="-1">Eliminate di recente</h2>
+        <button class="icon-btn" type="button" data-close aria-label="Chiudi">
+          <svg class="icon" aria-hidden="true" focusable="false"><use href="#i-close"></use></svg>
+        </button>
+      </header>
+      <div class="sheet__body" id="bin-body">
+        <p class="sheet-intro" id="bin-intro">Restano qui per trenta giorni, solo su questo dispositivo.</p>
+        <div class="bin-done" id="bin-done" hidden>
+          <p class="bin-done__text" id="bin-done-text" role="status"></p>
+          <button class="btn btn--ghost btn--small" id="bin-show" type="button" hidden>Mostrala</button>
+        </div>
+        <ul class="settings bin-list" id="bin-list" aria-label="Eliminate di recente" role="list"></ul>
+        <p class="bin-empty" id="bin-empty" hidden>Qui non c'è niente. Quando elimini un'attività resta qui per trenta giorni, e puoi riprenderla.</p>
+      </div>
+      <footer class="sheet__footer" id="bin-footer">
+        <button class="btn btn--ghost btn--danger btn--block" id="bin-clear" type="button">Svuota</button>
+        <div class="bin-confirm" id="bin-confirm" hidden>
+          <p class="panel__text" id="bin-confirm-text" tabindex="-1"><b>Eliminarle per sempre?</b> Dopo non si possono più riprendere.</p>
+          <div class="panel__actions">
+            <button class="btn btn--danger" id="bin-confirm-ok" type="button">Elimina per sempre</button>
+            <button class="btn btn--ghost" id="bin-confirm-cancel" type="button">Annulla</button>
+          </div>
+        </div>
+      </footer>
+    </div>
+  </dialog>
+
   <!-- «Rimettiamoci in pari» (P-014, passo 14.2; js/ui-catchup.js, specifica in docs/in-pari.md): le attività in ritardo, una
        alla volta. Si apre da «Sistemale», accanto a «In ritardo», e dalla striscia di Focus. Le risposte, il calendario di
        «Altro giorno» e la fine stanno nello stesso foglio e si danno il cambio. I giorni li scrive js/catchup.js.
@@ -2648,6 +2693,12 @@
           <h3 class="section__title search__title" id="search-done-title">Completate <span class="badge" id="search-done-count">0</span></h3>
           <ul class="search__list" id="search-done-list" role="list"></ul>
           <button class="btn btn--soft btn--block search__more" id="search-done-more" type="button" hidden>Mostra altre<span class="sr-only"> completate</span></button>
+        </section>
+        <!-- Quelle in «Eliminate di recente» (P-019, passo 19.3): un tocco apre il foglio, da cui si ripristinano -->
+        <section class="search__group" id="search-bin" aria-labelledby="search-bin-title" hidden>
+          <h3 class="section__title search__title" id="search-bin-title">Eliminate di recente <span class="badge" id="search-bin-count">0</span></h3>
+          <ul class="search__list" id="search-bin-list" role="list"></ul>
+          <button class="btn btn--soft btn--block search__more" id="search-bin-more" type="button" hidden>Mostra altre<span class="sr-only"> eliminate</span></button>
         </section>
         <!-- Se quello che si scrive parla dell'app, le voci della guida che rispondono (P-017, passo 17.2) -->
         <section class="search__group" id="search-guide" aria-labelledby="search-guide-title" hidden>
@@ -3609,6 +3660,17 @@
           <span class="vacation-row__rule"></span>
         </span>
       </label>
+    </li>
+  </template>
+
+  <!-- Una riga di «Eliminate di recente» (js/ui-bin.js): un'attività, oppure tutte quelle di uno «Svuota» -->
+  <template id="bin-row-template">
+    <li class="bin-row">
+      <div class="bin-row__text">
+        <p class="bin-row__title"></p>
+        <p class="bin-row__detail"></p>
+      </div>
+      <button class="btn btn--soft btn--small" type="button" data-restore="">Ripristina</button>
     </li>
   </template>
 

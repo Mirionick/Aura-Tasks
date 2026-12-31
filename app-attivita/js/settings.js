@@ -6,7 +6,7 @@
 (function (Aura) {
   'use strict';
 
-  const { reminders: RM, computer: CO, news: NW } = Aura;
+  const { reminders: RM, computer: CO, news: NW, bin: B } = Aura;
 
   // I tre temi: nome e, in poche parole, che cosa fa.
   const THEMES = {
@@ -48,13 +48,13 @@
    * - assistant: { enabled, autoAdd, autoEdit }; logCount: righe dell'elenco dell'assistente;
    * - reminders: { enabled, lead, end }; push: null se le notifiche si possono attivare, altrimenti il motivo;
    * - connected: il dispositivo ha un codice sul server; dataLabel: «12 attività · 340 punti»;
-   * - listsLabel: «Casa, Lavoro e altre 2» (Aura.lists.summary); vacation: { text, on } (Aura.vacation.stateOf);
+   * - listsLabel: «Casa, Lavoro e altre 2» (Aura.lists.summary); vacation: { text, on } (Aura.vacation.stateOf); bin: quante sono le eliminate di recente;
    * - claude: { links, checking } — quanti collegamenti di Claude ci sono (null finché non si sa) e se lo si sta
    *   chiedendo al server adesso. Lo stato sta solo in memoria (js/ui-claude.js);
    * - account: { signedIn } — c'è l'accesso con Google su questo dispositivo (js/ui-account.js);
    * - computer: { standalone, installed, canPrompt } — Aura installata dal browser, per la riga «Aura sul computer»,
    *   che c'è solo con la finestra larga (P-007, passo 7.1; vedi Aura.computer.install).
-   * Restituisce, per ogni riga, `state` (il testo) e dove serve `tone` ('on' = in uso) e `disabled`.
+   * Restituisce, per ogni riga, `state` (il testo) e dove serve `tone` ('on' = in uso), `disabled` e `hidden`.
    */
   function describe(info) {
     const available = info.availability === 'ok';
@@ -106,6 +106,7 @@
       theme: { state: theme.label + ': ' + theme.hint },
       lists: { state: info.listsLabel },
       vacation: { state: info.vacation.text, tone: info.vacation.on ? 'on' : 'off' },
+      bin: { state: B.countText(info.bin), hidden: !info.bin }, // «Eliminate di recente»: la riga c'è solo se ce n'è almeno una
       backup: { state: info.dataLabel },
       // `line` è la frase intera in cima al foglio «Privacy»; verde ('on') solo quando al server non arriva niente,
       // nemmeno l'account dell'accesso con Google.

@@ -312,7 +312,12 @@
         {
           id: 'annulla', title: 'Tornare indietro',
           text: 'Completare, rimandare, eliminare, cambiare: l\'avviso in basso ha sempre «Annulla».',
-          words: 'annullare annullo errore sbaglio ripristinare recuperare eliminata cancellata'
+          words: 'annullare annullo errore sbaglio'
+        },
+        {
+          id: 'eliminate', title: 'Riprendere un\'attività eliminata',
+          text: 'Resta trenta giorni in «Eliminate di recente», nelle Impostazioni: «Ripristina» la rimette com\'era. La trova anche «Cerca».',
+          go: 'bin', words: 'ripristinare recuperare eliminata cancellata cancellato cestino sbaglio persa sparita ritrovare tornare svuotare'
         },
         {
           id: 'riprendere', title: 'Riprendere quello che scrivevi',

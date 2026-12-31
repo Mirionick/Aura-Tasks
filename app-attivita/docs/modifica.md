@@ -7,7 +7,7 @@
   - la nota sotto il titolo, se c'è, altrimenti il pulsante «Nota» ([note.md](note.md)), e il gruppo «Passi» ([passi.md](passi.md)); in un'attività completata la nota si legge e non si cambia, e i passi non ci sono;
   - per un'attività completata, la riga "Completata · i suoi 24 punti non cambiano";
   - per un'attività da fare, il pulsante **"Inizia focus"** sopra "Salva modifiche": salva le modifiche fatte, se sono valide, e apre il focus a tutto schermo con la durata appena scritta (vedi [tre-modalita.md](tre-modalita.md));
-  - **"Elimina"**, accanto a "Inizia focus" (da solo in un'attività completata): il foglio si chiude, la card se ne va e l'avviso ha "Annulla" (P-012, passo 12.3).
+  - **"Elimina"**, accanto a "Inizia focus" (da solo in un'attività completata): il foglio si chiude, la card se ne va e l'avviso ha "Annulla" (P-012, passo 12.3). Resta trenta giorni in «Eliminate di recente» ([eliminate.md](eliminate.md)).
 - La spunta funziona come prima. Si modificano anche le attività completate.
 - Dopo il salvataggio:
   - la card si aggiorna, cambia sezione se è cambiato il giorno, si illumina (`.task--edited`: solo il bagliore) e torna in vista;

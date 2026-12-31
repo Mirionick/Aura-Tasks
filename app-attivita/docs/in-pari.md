@@ -17,7 +17,7 @@ In alto «2 di 8» con la barra, e una riga che all'inizio dice «Puoi fermarti 
 | «Altro giorno» | al posto delle risposte compare il calendario dell'Agenda, da oggi in poi |
 | «Senza data» | resta da fare, senza un giorno (in una lista da spuntare diventa una cosa: [da-spuntare.md](da-spuntare.md)); per una che si ripete c'è invece **«Salta questa volta»**, con il giorno in cui torna |
 | «Già fatta» | si completa come con la spunta: stessi punti, stessa festa |
-| «Elimina» | si elimina |
+| «Elimina» | si elimina, e resta trenta giorni in «Eliminate di recente» ([eliminate.md](eliminate.md)) |
 
 - **I due giorni più utili** sono i primi due, da dopodomani, tra lunedì, mercoledì e sabato: l'inizio della settimana, la sua metà e il giorno in cui di solito c'è più tempo. Di giovedì sono «Sab 19» e «Lun 21». Di venerdì, quando il sabato è già «Domani», la domenica e il lunedì.
 - **Cambia solo il giorno**, come rimandando: durata, energia, lista, passi e nota restano, e di una ripetizione si sposta solo quella volta. C'è un'eccezione: mettendo a oggi un'attività con un'ora già passata, l'ora se ne va («Per oggi, senza ora»). Era l'ora di un altro giorno, e l'attività sembrerebbe di nuovo in ritardo. A una che si ripete l'ora resta, perché vale anche per le prossime volte.

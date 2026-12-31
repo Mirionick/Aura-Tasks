@@ -20,6 +20,7 @@
       connected: false,
       listsLabel: 'Casa e Lavoro',
       vacation: { text: 'La serie ti aspetta e le ripetizioni si fermano', on: false },
+      bin: 0,
       dataLabel: '12 attività · 340 punti'
     }, fields);
   }
@@ -27,6 +28,11 @@
   test('impostazioni: la riga «In vacanza» dice fino a quando, anche senza il server', () => {
     assertEqual(S.describe(info()).vacation, { state: 'La serie ti aspetta e le ripetizioni si fermano', tone: 'off' });
     assertEqual(S.describe(info({ availability: 'file', vacation: { text: 'Fino a mer 6 gen', on: true } })).vacation, { state: 'Fino a mer 6 gen', tone: 'on' });
+  });
+
+  test('impostazioni: la riga «Eliminate di recente» c\'è solo se ce n\'è almeno una', () => {
+    assertEqual(S.describe(info()).bin.hidden, true);
+    assertEqual([S.describe(info({ bin: 1 })).bin, S.describe(info({ availability: 'file', bin: 24 })).bin], [{ state: '1 attività', hidden: false }, { state: '24 attività', hidden: false }]);
   });
 
   test('impostazioni: la riga della guida dice quante novità sono ancora da vedere', () => {

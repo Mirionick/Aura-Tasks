@@ -208,6 +208,42 @@ test('cancellazione contro modifica: vince la cancellazione, in tutti e due gli 
   }
 });
 
+test('ripristinata da «Eliminate di recente»: torna su tutti i dispositivi, anche dopo che la cancellazione è arrivata', async () => {
+  const srv = server();
+  const acc = srv.account('uno');
+  const one = device(acc);
+  const two = device(acc);
+  add(one, 'Resta');
+  const a = add(one, 'Da riprendere', { date: '2026-12-12', time: '15:00' });
+  await one.sync();
+  await two.sync();
+  const before = content(one.state);
+  const drop = (dev, id) => {
+    const { tasks, removed, index } = T.removeTask(dev.state.tasks, id);
+    dev.apply({ tasks });
+    return [{ task: removed, index }]; // quello che finisce tra le eliminate (js/bin.js)
+  };
+  const restore = (dev, removed) => dev.apply({ tasks: T.restoreMany(dev.state.tasks, removed) });
+
+  const mine = drop(one, a);
+  await one.sync();
+  await two.sync();
+  assert.deepEqual([titles(one), titles(two)], [['Resta'], ['Resta']], 'eliminata dappertutto');
+  restore(one, mine);
+  await one.sync();
+  await two.sync();
+  assert.deepEqual([content(one.state), content(two.state)], [before, before], 'com\'era, dappertutto');
+
+  // Eliminata su tutti e due e ripresa su tutti e due, senza internet: ce n'è una sola
+  const here = drop(one, a);
+  const there = drop(two, a);
+  for (const dev of [one, two, one]) await dev.sync();
+  restore(one, here);
+  restore(two, there);
+  for (const dev of [one, two, one]) await dev.sync();
+  assert.deepEqual([content(one.state), content(two.state)], [before, before], 'ripresa due volte, una sola');
+});
+
 test('completare, annullare e ricompletare su dispositivi diversi: i punti tornano giusti', async () => {
   const srv = server();
   const acc = srv.account('uno');

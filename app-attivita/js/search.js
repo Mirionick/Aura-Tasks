@@ -317,12 +317,13 @@
   }
 
   /** Quanti risultati, uno per riga, per il lettore dello schermo: «3 da fare, 2 da spuntare, 1 completata»; «Nessun risultato». */
-  function countText(open, done, things = 0, guide = 0) {
-    if (!open && !done && !things && !guide) return 'Nessun risultato';
+  function countText(open, done, things = 0, guide = 0, deleted = 0) {
+    if (!open && !done && !things && !guide && !deleted) return 'Nessun risultato';
     const list = [];
     if (open) list.push(open + ' da fare');
     if (things) list.push(things + ' da spuntare');
     if (done) list.push(done + (done === 1 ? ' completata' : ' completate'));
+    if (deleted) list.push(deleted + (deleted === 1 ? ' eliminata' : ' eliminate') + ' di recente');
     if (guide) list.push(guide + ' nella guida');
     return list.join(', ');
   }
