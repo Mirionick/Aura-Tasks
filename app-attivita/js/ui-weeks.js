@@ -255,5 +255,5 @@
     return { open, render };
   }
 
-  Aura.weeksUI = { init };
+  Aura.weeksUI = { init, chartOf, listOf }; // i due disegni servono anche a «Il tuo anno» (js/ui-year.js)
 })(window.Aura = window.Aura || {});

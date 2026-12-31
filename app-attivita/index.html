@@ -61,6 +61,7 @@
   <script src="js/motivation.js" defer></script>
   <script src="js/habits.js" defer></script>
   <script src="js/weeks.js" defer></script>
+  <script src="js/year.js" defer></script>
   <script src="js/history.js" defer></script>
   <script src="js/rewards.js" defer></script>
   <script src="js/shop.js" defer></script>
@@ -96,6 +97,7 @@
   <script src="js/ui-motivation.js" defer></script>
   <script src="js/ui-habits.js" defer></script>
   <script src="js/ui-weeks.js" defer></script>
+  <script src="js/ui-year.js" defer></script>
   <script src="js/ui-history.js" defer></script>
   <script src="js/ui-rewards.js" defer></script>
   <script src="js/ui-challenges.js" defer></script>
@@ -758,6 +760,14 @@
         <dl class="nums__grid" id="nums-grid"></dl>
         <!-- Al posto dei riquadri che direbbero solo zeri, quando arrivano (js/motivation.js, numbersNote) -->
         <p class="nums__hint" id="nums-hint" hidden></p>
+        <!-- Apre «Il tuo anno» (P-018, passo 18.1); nascosta finché un anno non ha dieci attività completate -->
+        <button class="year-open" id="year-open" type="button" aria-haspopup="dialog" hidden>
+          <svg class="year-open__star" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+            <path d="M12 1.5Q12 12 22.5 12Q12 12 12 22.5Q12 12 1.5 12Q12 12 12 1.5z"/>
+          </svg>
+          <span class="year-open__text"><span class="year-open__title" id="year-open-title"></span> <span class="year-open__info" id="year-open-info"></span></span>
+          <svg class="icon year-open__chevron" aria-hidden="true" focusable="false"><use href="#i-chevron"></use></svg>
+        </button>
       </section>
 
       <!-- Tutte le completate, dalla più recente: chiusa, con il numero, come «Completate oggi» in Focus. Dentro, le
@@ -1563,6 +1573,75 @@
       <footer class="sheet__footer" id="weeks-footer" hidden>
         <button class="btn btn--soft btn--block" id="weeks-plan" type="button"></button>
       </footer>
+    </div>
+  </dialog>
+
+  <!-- «Il tuo anno» (P-018, passo 18.1; docs/anno.md): che cosa c'è stato in un anno. In alto il cielo, con una stella per
+       ogni attività completata e una più grande per ogni mese; sotto, solo le parti che hanno qualcosa da dire. Si apre dalla
+       riga in fondo a «I tuoi numeri» e dalla striscia di Focus, quando l'anno finisce. Le scrive js/ui-year.js, con la
+       logica di js/year.js; riquadri, grafico e barre hanno gli stili di «Le tue settimane». -->
+  <dialog class="sheet sheet--small year-sheet" id="year-sheet" aria-labelledby="year-sheet-title">
+    <div class="sheet__panel">
+      <header class="sheet__header">
+        <h2 class="sheet__title" id="year-sheet-title" tabindex="-1">Il tuo anno</h2>
+        <div class="sheet__tools">
+          <!-- Solo con più di un anno da raccontare -->
+          <div class="year-nav" id="year-nav" role="group" aria-label="Cambia anno" hidden>
+            <button class="icon-btn" id="year-prev" type="button" aria-label="Anno prima">
+              <svg class="icon cal__back" aria-hidden="true" focusable="false"><use href="#i-arrow-right"></use></svg>
+            </button>
+            <button class="icon-btn" id="year-next" type="button" aria-label="Anno dopo">
+              <svg class="icon" aria-hidden="true" focusable="false"><use href="#i-arrow-right"></use></svg>
+            </button>
+          </div>
+          <button class="icon-btn" type="button" data-close aria-label="Chiudi">
+            <svg class="icon" aria-hidden="true" focusable="false"><use href="#i-close"></use></svg>
+          </button>
+        </div>
+      </header>
+      <!-- Con una freccia, il lettore di schermo dice l'anno a cui si arriva e i suoi numeri -->
+      <p class="sr-only" id="year-live" aria-live="polite"></p>
+      <!-- Dentro non c'è niente da toccare: scorre anche con le frecce della tastiera -->
+      <div class="sheet__body" id="year-body" tabindex="0" role="region" aria-labelledby="year-sheet-title">
+        <div class="year" id="year">
+          <div class="year-hero">
+            <p class="year-hero__count"><strong id="year-done"></strong> <span id="year-done-label"></span></p>
+            <p class="year-hero__days" id="year-days"></p>
+            <div class="year-hero__sky" id="year-sky" role="img" aria-label="Il cielo del tuo anno">
+              <svg class="year-hero__svg" viewBox="0 0 336 190" aria-hidden="true" focusable="false">
+                <defs>
+                  <radialGradient id="year-halo">
+                    <stop class="sky__halo-in" offset="0"/>
+                    <stop class="sky__halo-out" offset="1"/>
+                  </radialGradient>
+                </defs>
+                <g id="year-sky-layer"></g>
+              </svg>
+            </div>
+            <p class="year-hero__months" id="year-months" aria-hidden="true"></p>
+            <p class="year-hero__note" id="year-note"></p>
+          </div>
+          <ul class="week-tiles year-tiles" id="year-tiles" role="list"></ul>
+          <section class="week-part" id="year-moments" aria-labelledby="year-moments-title">
+            <h3 class="week-part__title" id="year-moments-title">I momenti più pieni</h3>
+            <ul class="year-rows" id="year-moments-list" role="list"></ul>
+          </section>
+          <div id="year-when"></div>
+          <section class="week-part" id="year-habits" aria-labelledby="year-habits-title">
+            <h3 class="week-part__title" id="year-habits-title">Le abitudini più tenute</h3>
+            <ul class="year-rows" id="year-habits-list" role="list"></ul>
+          </section>
+          <section class="week-part" id="year-lists" aria-labelledby="year-lists-title">
+            <h3 class="week-part__title" id="year-lists-title">Per lista</h3>
+            <ul class="week-lists" id="year-lists-list" role="list"></ul>
+          </section>
+          <section class="year-end" id="year-end" aria-labelledby="year-end-title" hidden>
+            <span class="avatar avatar--tour" id="year-face" aria-hidden="true"></span>
+            <h3 class="year-end__title" id="year-end-title"></h3>
+            <p class="year-end__text" id="year-end-text"></p>
+          </section>
+        </div>
+      </div>
     </div>
   </dialog>
 

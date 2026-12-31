@@ -187,22 +187,22 @@
 
   /**
    * Quante attività completate per ogni lista, dalla più usata, e in fondo quelle senza: [{ id, name, color, count, share }],
-   * con `share` da 0 a 1. La lista sta nel completamento (Aura.points.keepLists), quindi vale anche dopo «Svuota»; quelle di
-   * una lista eliminata sono senza lista, come ovunque. Senza nessuna attività in una lista, un elenco vuoto.
+   * con `share` da 0 a 1. Il periodo va da `start` a `end` (senza, una settimana) e `done` è quante sono in tutto: vale
+   * anche per un anno (js/year.js). La lista sta nel completamento (Aura.points.keepLists), quindi vale anche dopo «Svuota»;
+   * quelle di una lista eliminata sono senza lista, come ovunque. Senza nessuna attività in una lista, un elenco vuoto.
    */
-  function listRows(stats, lists, week) {
-    const until = utils.addDays(week.start, 6);
+  function listRows(stats, lists, { start, end = utils.addDays(start, 6), done }) {
     const events = P.doneOf(stats);
     const counts = new Map(lists.map(list => [list.id, 0]));
     Object.keys(events).forEach(id => {
       const { day, list } = events[id];
-      if (day >= week.start && day <= until && counts.has(list)) counts.set(list, counts.get(list) + 1);
+      if (day >= start && day <= end && counts.has(list)) counts.set(list, counts.get(list) + 1);
     });
     const rows = lists.filter(list => counts.get(list.id) > 0)
       .map(list => ({ id: list.id, name: list.name, color: LS.colorOf(list), count: counts.get(list.id) }))
       .sort((a, b) => b.count - a.count);
     if (!rows.length) return [];
-    const rest = week.done - rows.reduce((sum, row) => sum + row.count, 0);
+    const rest = done - rows.reduce((sum, row) => sum + row.count, 0);
     if (rest > 0) rows.push({ id: null, name: 'Senza lista', color: null, count: rest });
     const top = Math.max(...rows.map(row => row.count));
     return rows.map(row => ({ ...row, share: row.count / top }));

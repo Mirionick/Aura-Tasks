@@ -6,7 +6,7 @@
  * sfumature e ombre. In Aura uno sfondo dice che cosa è scelto, dove finisce un pulsante, a che punto è una barra. Qui:
  * - che cosa è scelto lo dice il colore della selezione del sistema (Highlight), che riempie anche le barre;
  * - dove finisce un pulsante, un foglio o un avviso lo dice un bordo;
- * - le figure (i temi, i premi del negozio, il cielo della settimana, il volto di Aura) e i colori delle liste restano;
+ * - le figure (i temi, i premi del negozio, il cielo della settimana e dell'anno, il volto di Aura) e i colori delle liste restano;
  * - il fuoco della tastiera ha sempre un contorno.
  * I colori hanno i nomi di sistema: Canvas, CanvasText, ButtonText, GrayText, Highlight, HighlightText. Il browser li
  * rispetta; con forced-color-adjust: none non aggiunge un fondo dietro il testo.
@@ -33,6 +33,7 @@
 .prize__redeem,
 .shop-repair__btn,
 .weeks-nav__btn,
+.year-open,
 .assist-form__send,
 .tick-add__face,
 .toast__action,
@@ -58,6 +59,9 @@
 /* Le icone prendono il colore del testo che hanno intorno: il browser agli SVG lascia quello dell'app, che sullo sfondo
    scelto può non vedersi */
 .icon { color: inherit !important; }
+
+/* La stella di «Il tuo anno» è color crema: sullo sfondo chiaro del sistema non si vedrebbe */
+.year-open__star { fill: currentColor; }
 
 /* La × che svuota «Cerca» è un disco pieno: qui i suoi due colori si scambiano */
 .search__clear .icon { forced-color-adjust: none; background: ButtonText; color: ButtonFace !important; }
@@ -139,6 +143,7 @@
 .avatar,
 .lvl__badge,
 .sky__frame,
+.year-hero,
 .theme-preview,
 .shop-item__preview,
 .shop-open__swatches,

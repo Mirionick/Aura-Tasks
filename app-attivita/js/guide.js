@@ -266,7 +266,12 @@
         {
           id: 'settimane', title: 'Riguardare la settimana',
           text: '«Le tue settimane» racconta com\'è andata, giorno per giorno, e torna indietro quanto vuoi.',
-          go: 'weeks', when: 'Compare dalla seconda settimana.', words: 'riassunto statistiche passato andamento scorsa grafico progressi'
+          go: 'weeks', when: 'Compare dalla seconda settimana.', words: 'riassunto statistiche passato andamento andata scorsa grafico progressi'
+        },
+        {
+          id: 'anno', title: 'Riguardare il tuo anno',
+          text: 'Una stella per ogni attività completata, i momenti più pieni, la serie più lunga e quando completi di più.',
+          go: 'year', when: 'Compare dopo le prime dieci completate dell\'anno.', words: 'riepilogo rivedere rivedo statistiche bilancio annuale andato scorso passato mesi 2026 2027'
         },
         {
           id: 'negozio', title: 'Spendere i punti',

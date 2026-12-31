@@ -1,9 +1,9 @@
 /*
  * Aura Tasks — il volto di Aura: la parte che tocca la pagina (specifica in docs/aura-volto.md).
  * Il volto accanto alla striscia di Focus («Cosa devo ricordarti?»), la presentazione e il tour «Ti mostro Aura» con il
- * consenso, la domanda della sera, la settimana scorsa proposta a inizio settimana, le attività in ritardo da sistemare, e gli
- * stati del volto (saluta, pensa, ascolta, parla) dove c'è: la riga di Focus, il foglio «Aura» accanto alla frase, il tour e
- * la fine di «Rimettiamoci in pari».
+ * consenso, la domanda della sera, l'anno che finisce, la settimana scorsa proposta a inizio settimana, le attività in ritardo
+ * da sistemare, e gli stati del volto (saluta, pensa, ascolta, parla) dove c'è: la riga di Focus, il foglio «Aura» accanto alla
+ * frase, il tour e la fine di «Rimettiamoci in pari». In fondo a «Il tuo anno» il volto è fermo.
  * La logica sta in js/avatar.js. La striscia e il foglio «Aura» restano di js/ui-assistant.js: questo modulo gli dice
  * che cosa scrivere nella striscia (stripOverride) e riceve da lui i momenti in cui Aura pensa, ascolta e parla (face).
  * Le preferenze (campo avatar) si leggono e si scrivono con ctx.getPrefs e ctx.setPrefs. Al server non va niente.
@@ -11,7 +11,7 @@
 (function (Aura) {
   'use strict';
 
-  const { utils, avatar: AV, suggest: SG, weeks: W, catchUp: C, remote: R, motion: M } = Aura;
+  const { utils, avatar: AV, suggest: SG, weeks: W, year: Y, catchUp: C, remote: R, motion: M } = Aura;
 
   const byId = id => document.getElementById(id);
   const els = {};
@@ -33,7 +33,7 @@
   const assistant = () => ctx.assistant();
   const active = () => assistant().isActive();
 
-  let current = null; // che cosa dice la striscia in questa apertura: 'intro', 'evening', 'week', 'late' o null
+  let current = null; // che cosa dice la striscia in questa apertura: 'intro', 'evening', 'year', 'week', 'late' o null
   let pending = null; // il momento di questa apertura che non si è ancora visto: come `current`, oppure 'greet'
   let quiet = false;  // in questa apertura Aura si è presentata: la sera aspetta la prossima
   let since = null;   // il giorno in cui è cominciata la frase di `current` ('AAAA-MM-GG')
@@ -89,14 +89,14 @@
     else play(where, state, text);
   }
 
-  /** Copia il disegno del volto della riga (alone e viso, senza id) in un altro posto: tour, foglio «Aura» e «Sei in pari». */
+  /** Copia il disegno del volto della riga (alone e viso, senza id) in un altro posto: tour, foglio «Aura», «Sei in pari», «Il tuo anno». */
   function fillFace(target) {
     target.replaceChildren(...Array.from(els.face.children, child => child.cloneNode(true)));
   }
 
-  /* ---------- Aperture: presentazione, sera, settimana scorsa, attività in ritardo, saluto ---------- */
+  /* ---------- Aperture: presentazione, sera, anno che finisce, settimana scorsa, attività in ritardo, saluto ---------- */
 
-  /** C'è un'attività al suo momento? Viene prima delle proposte: la settimana scorsa e le attività in ritardo. */
+  /** C'è un'attività al suo momento? Viene prima delle proposte: l'anno, la settimana scorsa e le attività in ritardo. */
   const busy = now => SG.hasOnTime(ctx.getState().tasks, utils.todayISO(now), now);
 
   /** Quante attività sono in ritardo: tutte, anche con una lista scelta. */
@@ -109,7 +109,14 @@
     const avatar = avatarPrefs();
     const { tasks, stats } = ctx.getState();
     const free = !busy(now);
-    pending = AV.moment({ avatar, active: active(), now, week: free && W.isDue(stats, avatar.weekOn, today), late: free && C.isDue(tasks, avatar.lateOn, now) });
+    pending = AV.moment({
+      avatar,
+      active: active(),
+      now,
+      year: free && Y.isDue(stats, avatar.yearOn, today),
+      week: free && W.isDue(stats, avatar.weekOn, today),
+      late: free && C.isDue(tasks, avatar.lateOn, now)
+    });
     current = pending === 'greet' ? null : pending;
     quiet = pending === 'intro';
     since = today;
@@ -118,7 +125,7 @@
 
   /**
    * Dopo mezzanotte, con l'app rimasta aperta, la domanda della sera di ieri non vale più (né quella non ancora vista), e
-   * nemmeno le due proposte, che lasciano il posto già dopo qualche minuto, o a un'attività al suo momento; quella delle
+   * nemmeno le tre proposte, che lasciano il posto già dopo qualche minuto, o a un'attività al suo momento; quella delle
    * attività in ritardo anche quando non sono più abbastanza. Se non si è ancora vista, torna all'apertura dopo.
    */
   function expire(now) {
@@ -153,13 +160,14 @@
   }
 
   /**
-   * Che cosa dice la striscia invece di «Cosa faccio adesso?»: la presentazione, la settimana scorsa, le attività in ritardo
-   * (quante sono adesso), oppure la sera (se l'assistente e la sera sono accesi).
+   * Che cosa dice la striscia invece di «Cosa faccio adesso?»: la presentazione, l'anno che finisce, la settimana scorsa, le
+   * attività in ritardo (quante sono adesso), oppure la sera (se l'assistente e la sera sono accesi).
    */
   function stripOverride() {
     const now = Date.now();
     expire(now);
     if (current === 'intro' || current === 'week') return { kind: current, ...AV.STRIP[current] };
+    if (current === 'year') return { kind: 'year', ...Y.stripText(utils.todayISO(now)) };
     if (current === 'late') return { kind: 'late', ...C.stripText(lateCount(now)) };
     if (current === 'evening' && active() && avatarPrefs().evening) return { kind: 'evening', ...AV.STRIP.evening };
     return null;
@@ -173,6 +181,7 @@
     }
     current = null;
     if (kind === 'intro') openTour();
+    else if (kind === 'year') ctx.openYear();
     else if (kind === 'week') ctx.openWeeks();
     else if (kind === 'late') ctx.openCatchUp();
     else openEvening();
@@ -325,7 +334,7 @@
       'tourFace:tour-face', 'skip:tour-skip', 'count:tour-count', 'nav:tour-nav', 'back:tour-back', 'next:tour-next',
       'consentText:tour-consent-text', 'autoAdd:tour-auto-add', 'autoEdit:tour-auto-edit',
       'consentOn:tour-consent-on', 'consentLater:tour-consent-later', 'sayLine:assist-line',
-      'accountIn:tour-account-in', 'accountOut:tour-account-out', 'endFace:catchup-face', 'end:catchup-end'
+      'accountIn:tour-account-in', 'accountOut:tour-account-out', 'endFace:catchup-face', 'end:catchup-end', 'yearFace:year-face'
     ].forEach(pair => {
       const [key, id] = pair.split(':');
       els[key] = byId(id);
@@ -338,6 +347,7 @@
     fillFace(els.sayFace);
     fillFace(els.tourFace);
     fillFace(els.endFace);
+    fillFace(els.yearFace);
     faces.strip = { el: els.face, state: null, timer: 0, visible: stripVisible };
     faces.sheet = { el: els.sayFace, state: null, timer: 0, visible: () => assistant().sheetOpen() && !els.sayLine.hidden };
     faces.tour = { el: els.tourFace, state: null, timer: 0, visible: () => els.tour.open };

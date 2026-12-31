@@ -16,7 +16,7 @@ Otto, chiusi: un tocco ne apre uno, e se ne possono tenere aperti più di uno. S
 | Pianificare | il calendario, «Organizza», «Pianificale», gli avvisi, il buongiorno, «Invia» |
 | Liste e spesa | le liste, la spesa, «Le solite», «Rimettile tutte» |
 | Parlare con Aura | la chat, chiedere come si fa una cosa, la voce, i permessi, «Dividi in passi», Siri, i link condivisi, Claude |
-| Restare in moto | punti e serie, le sfide, l'obiettivo, le abitudini, le settimane, il negozio, i premi |
+| Restare in moto | punti e serie, le sfide, l'obiettivo, le abitudini, le settimane, l'anno, il negozio, i premi |
 | Trovare e non perdere niente | «Cerca», la cronologia, «Annulla», le bozze, il backup, la privacy |
 | Telefono e computer | installarla, il computer, l'account, l'ultima versione, il tema, trascinare, le scorciatoie |
 
@@ -64,7 +64,7 @@ Una versione nuova dice che cosa ha portato, **una volta sola**:
 - **«Novità», in cima alla guida**: le voci arrivate da poco, ognuna con il suo argomento e il suo «Prova» o «Mostrami». Finché non si apre dice quante sono («4 da vedere»), e le voci nuove hanno scritto «Nuova». Poi resta lì, chiusa, con le ultime otto: chi ha lasciato passare l'avviso le ritrova.
 - **Nelle Impostazioni** la riga della guida dice «Novità: 4 da vedere», finché non si guardano. In fondo al foglio c'è il numero della versione, «Aura, versione 84»: serve quando qualcosa non va, o per sapere se è l'ultima.
 - **Chiedendolo**: a «che cosa c'è di nuovo?», «che versione ho?» o «l'app si aggiorna da sola?» risponde la voce «Avere l'ultima versione», e «Mostrami» porta a «Novità».
-- **Chi comincia oggi non vede niente**: è già tutto nuovo. Chi usava già Aura parte dalla versione 77, l'ultima prima della lista della spesa: le quattro cose arrivate dopo.
+- **Chi comincia oggi non vede niente**: è già tutto nuovo. Chi usava già Aura parte dalla versione 77, l'ultima prima della lista della spesa: vede quello che è arrivato dopo.
 - **Una versione che non porta niente da raccontare** (una correzione, una rifinitura) non dice niente.
 - **Ogni dispositivo tiene il suo conto**: l'avviso arriva una volta sul telefono e una sul computer, con le novità che valgono lì.
 
