@@ -56,8 +56,8 @@ Niente di nuovo nelle attività. In `aura-tasks:prefs`, campo `avatar`, c'è `la
 ## Codice
 - `js/catchup.js`: quali attività (`overdue`), se proporlo (`isDue`), i giorni (`usefulDays`, `dayChoices`), le risposte (`move`, `skip`, `remove`, `moveAll`), che restituiscono `{ tasks, step }`, e `revert`, che da uno `step` rimette tutto com'era. Poi le frasi. Niente DOM.
 - `js/ui-catchup.js`: `button(count)` per «Sistemale», `open(lista)`, `plan(lista)` per l'altro lavoro ([pianificale.md](pianificale.md)) e `refresh()`, che `app.js` chiama a ogni disegno: se l'attività che si vede è cambiata altrove (un altro dispositivo, un'altra scheda, la mezzanotte), si va avanti da soli.
+- `js/ui-days.js` (dal passo 20.2 di P-020): le caselle dei giorni e il calendario di «Altro giorno», usciti da qui perché servono anche a «Sposta» di «Scegli più attività» ([scegliere.md](scegliere.md)). Prende da `js/ui-agenda.js` i giorni del calendario (`Aura.agendaUI.dayButton` e `blankCell`).
 - `js/app.js`: `addCatchUpButton()`; `completeLate()` per «Già fatta»; `uncomplete()` e `praise()`, usciti da `celebrate()` perché servono anche qui; `commitUnder()`, che ripete nel foglio l'avviso di un salvataggio non riuscito.
-- `js/ui-agenda.js` dà al foglio i giorni del calendario (`Aura.agendaUI.dayButton` e `blankCell`).
 
 ## Risultati
 Prove del 26 dicembre 2026 in Chromium 158 con Playwright 1.63, con l'orologio finto (giovedì 17 dicembre 2026) e i dati di chi torna dopo quattro giorni, con otto attività in ritardo. WebKit qui non c'è: Safari va provato sull'iPhone.

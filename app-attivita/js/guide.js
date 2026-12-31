@@ -99,6 +99,12 @@
           words: 'modificare correggere ora giorno durata titolo cancellare eliminare togliere saltare sbagliata ripetizione orario'
         },
         {
+          id: 'insieme', title: 'Scegliere più attività insieme',
+          text: '«Scegli più attività», in fondo all\'elenco: ne prendi quante vuoi, e in una volta le completi, le sposti, le elimini o cambi lista.',
+          go: 'pick', when: 'Compare con almeno due attività da fare.',
+          words: 'selezionare scelgo gruppo multipla spostare completare eliminare cancellare mettere lista'
+        },
+        {
           id: 'pari', title: 'Rimettersi in pari',
           text: '«Sistemale», accanto a «In ritardo», te le mostra una alla volta: per ognuna basta un tocco.',
           mouse: { text: '«Sistemale», accanto a «In ritardo», te le mostra una alla volta: per ognuna basta un clic.' },
@@ -163,7 +169,7 @@
           id: 'dividere', title: 'Una lista per casa, una per il lavoro',
           text: 'Ogni lista ha il suo colore. In Focus e nell\'Agenda ne guardi una alla volta, o tutte.',
           go: 'lists', words: 'liste dividere aggiungo vedere creo creare nuova nome categorie colori progetti etichette cartelle filtrare separare '
-            + 'rinominare eliminare cancellare spostare sola'
+            + 'rinominare eliminare cancellare spostare mettere sola'
         },
         {
           id: 'spesa', title: 'Fare la spesa',
@@ -427,6 +433,19 @@
   }
 
   const wordsIn = text => S.fold(text).split(/[^\p{L}\p{N}]+/u).filter(Boolean);
+
+  /**
+   * Quello che si è detto davvero, senza le parole piccole: { said, many }. `many`: «più attività», «tante attività» con
+   * qualcosa da farci. Sono parole qualsiasi, ma in fila dicono che non è una sola, e qui diventano «insieme».
+   */
+  function told(all) {
+    const said = all.filter(word => !SMALL.has(word));
+    const isMany = (word, i) => ['piu', 'tante', 'molte', 'diverse'].includes(word) && all[i + 1] === 'attivita';
+    const rest = all.filter((word, i) => !SMALL.has(word) && !isMany(word, i));
+    const many = rest.some(word => !TIME.has(word)) && all.some(isMany); // «tante attività in un giorno» è un'altra cosa
+    return { many, said: many ? rest.filter(word => word !== 'insieme').concat('insieme') : said };
+  }
+
   const sum = numbers => numbers.reduce((total, number) => total + number, 0);
   const plain = found => found.map(({ topic, entry }) => ({ topic, entry }));
 
@@ -475,7 +494,7 @@
    */
   function find(query, topics) {
     const all = wordsIn(query);
-    const said = all.filter(word => !SMALL.has(word));
+    const { said } = told(all);
     const words = (said.length ? said : all).map(prepare);
     if (!words.length) return [];
     const found = topics.flatMap(topic => topic.entries.map(entry => {
@@ -511,12 +530,14 @@
   function match(query, topics) {
     const all = wordsIn(query);
     const ofApp = all.some(word => OF_APP.has(word));
-    const said = all.filter(word => !SMALL.has(word)).map(word => {
+    const { many, said: words } = told(all);
+    const said = words.map(word => {
       const own = prepare(word);
       const time = TIME.has(word);
       const general = GENERAL.has(word) || own.roots.some(root => GENERAL.has(root));
       const everyday = time || (!ofApp && own.roots.some(root => EVERYDAY.has(root)));
-      return Object.assign(own, { time, general, everyday, optional: general || (ofApp && time) });
+      // «Come finisco più attività?» non è «più attività insieme»: con tante serve anche il verbo
+      return Object.assign(own, { time, general, everyday, optional: (general && !many) || (ofApp && time) });
     });
     if (!said.length) return [];
     const need = said.filter(own => !own.optional);

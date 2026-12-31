@@ -12,7 +12,7 @@ Otto, chiusi: un tocco ne apre uno, e se ne possono tenere aperti più di uno. S
 | Argomento | Le voci, in breve |
 |---|---|
 | Scrivere le attività | le frasi, le ripetizioni, l'avviso, «Più di una», la nota, i passi, riscriverne una già fatta |
-| Fare e rimandare | «Cosa faccio adesso?», completare, rimandare, modificare, «Sistemale», il focus, la musica |
+| Fare e rimandare | «Cosa faccio adesso?», completare, rimandare, modificare, più attività insieme, «Sistemale», il focus, la musica |
 | Pianificare | il calendario, «Organizza», «Pianificale», gli avvisi, il buongiorno, «Invia» |
 | Liste e spesa | le liste, la spesa, «Le solite», «Rimettile tutte» |
 | Parlare con Aura | la chat, chiedere come si fa una cosa, la voce, i permessi, «Dividi in passi», Siri, i link condivisi, Claude |

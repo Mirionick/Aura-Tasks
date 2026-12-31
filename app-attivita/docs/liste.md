@@ -18,6 +18,7 @@ Una lista può essere anche **da spuntare**, come la spesa o la valigia: solo no
 - **Chi non ha liste** trova «Casa», «Lavoro», «Studio» e «Spesa» già pronte: un tocco ne sceglie una. **La lista nasce salvando l'attività**, non al tocco: chi le prova tutte non si ritrova quattro liste vuote. «Spesa» nasce da spuntare.
 - **«Nuova lista»** apre il suo foglio sopra a questo: creata, è già scelta.
 - **«Annulla»** dopo una modifica rimette la lista di prima, e toglie quella nata con la modifica se nessun'altra attività la usa.
+- **Più attività in una volta**: «Scegli più attività», in fondo a Focus e al giorno dell'Agenda, e poi «Lista» (dal passo 20.2 di P-020; [scegliere.md](scegliere.md)).
 - Un'attività completata tiene la sua lista, che si legge sulla card, ma non ha la riga, come per «Si ripete» e «Passi».
 - **Una ripetizione** resta nella sua lista a ogni volta, anche quando si salta.
 

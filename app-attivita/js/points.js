@@ -458,6 +458,56 @@
   }
 
   /**
+   * Completa più attività insieme (P-020, passo 20.2): come setDone() su ognuna, nell'ordine di `ids`, ma i numeri si ricavano
+   * una volta sola. Quelle già completate, o che non ci sono più, si saltano. Restituisce { tasks, stats, points, streak,
+   * reached, done }: `done` è [{ id, next }], per uncomplete().
+   */
+  function completeAll(state, ids, now) {
+    const today = utils.todayISO(now);
+    const events = { ...doneOf(state.stats) };
+    const done = [];
+    let { tasks } = state;
+    let points = 0;
+    ids.forEach(id => {
+      const task = tasks.find(t => t.id === id);
+      if (!task || task.done) return;
+      const given = pointsFor(task);
+      const result = T.toggleDone(tasks, id, true, now, given, events);
+      put(events, id, eventOf(task, today, given, now));
+      tasks = result.tasks;
+      points += given;
+      done.push({ id, next: result.next });
+    });
+    const changed = done.length ? derive({ ...state.stats, done: events }) : state.stats;
+    const streak = streakOf(changed, today);
+    const reached = done.length ? POINTS.milestones.filter(m => streak >= m && !changed.milestones.includes(m)) : [];
+    const stats = reached.length ? { ...changed, milestones: changed.milestones.concat(reached) } : changed;
+    return { tasks, stats, points, streak, reached, done };
+  }
+
+  /**
+   * «Annulla» di uno o più completamenti: `done` è [{ id, next }], nell'ordine in cui sono stati fatti; si torna indietro
+   * dall'ultimo. Per ognuno prima esce la prossima volta (`next`), se è ancora quella creata completandola (da fare, né modificata
+   * né saltata): così l'attività torna da fare con la sua regola. Se nel frattempo è cambiata resta, con le modifiche, e l'attività
+   * torna da fare senza ripetersi (Aura.tasks.toggleDone): la serie ha sempre una sola volta da fare. Restituisce { tasks, stats }.
+   */
+  function uncomplete(state, done, now) {
+    const events = { ...doneOf(state.stats) };
+    let count = 0;
+    const tasks = done.slice().reverse().reduce((list, { id, next }) => {
+      const task = list.find(t => t.id === id);
+      if (!task || !task.done) return list;
+      count += 1;
+      const again = next && list.find(t => t.id === next.id && !t.done && T.sameFields(t, next));
+      const before = again ? T.removeTask(list, again.id).tasks : list;
+      const result = T.toggleDone(before, id, false, now, null, events).tasks;
+      delete events[id];
+      return result;
+    }, state.tasks);
+    return { tasks, stats: count ? derive({ ...state.stats, done: events }) : state.stats };
+  }
+
+  /**
    * Registro ricostruito dalle attività completate (migrazione alla v2, o registro illeggibile): un evento `done` per
    * ognuna, poi i numeri ricavati (derive). I traguardi già superati si segnano come raggiunti, senza festa. Da
    * `previous`, il registro di prima (facoltativo), conserva i riscatti dei premi (`spent`, P-003, passo 3.4), gli acquisti
@@ -512,6 +562,8 @@
     withVacations,
     nextMilestone,
     setDone,
+    completeAll,
+    uncomplete,
     rebuildStats
   };
 })(window.Aura = window.Aura || {});

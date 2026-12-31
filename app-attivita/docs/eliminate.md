@@ -5,7 +5,7 @@ Passo 19.3 di [P-019](../../docs/proposte/P-019.md). Un'attività eliminata si p
 Le regole pure sono in `js/bin.js` (`Aura.bin`), il foglio in `js/ui-bin.js` (`Aura.binUI`).
 
 ## Che cosa ci va
-- Un'attività eliminata con «Elimina» dal suo foglio, scorrendo la card o chiedendolo ad Aura, e con «Elimina» in «Rimettiamoci in pari» ([in-pari.md](in-pari.md)).
+- Un'attività eliminata con «Elimina» dal suo foglio, scorrendo la card o chiedendolo ad Aura, con «Elimina» in «Rimettiamoci in pari» ([in-pari.md](in-pari.md)), e tutte quelle scelte insieme con «Elimina» di «Scegli più attività» ([scegliere.md](scegliere.md)).
 - Le completate tolte con «Svuota», in fondo a Motivazione ([completate.md](completate.md)): stanno in una riga sola, «24 attività completate».
 - **Non** ci vanno le attività appena aggiunte e tolte con «Annulla», le cose delle liste da spuntare (tornano da sole tra «Le solite»), e quelle eliminate da un altro dispositivo: quelle le ha lui.
 - Se un'attività c'è di nuovo, perché si è toccato «Annulla» o perché arriva da un altro dispositivo, da qui se ne va.

@@ -5,19 +5,17 @@
  * - «Un giorno per ognuna» (P-015, passo 15.2; docs/pianificale.md), con quelle senza data. Si apre da «Pianificale», accanto
  *   a «Da pianificare» (js/ui-agenda.js), e da «Le tue settimane» (js/ui-weeks.js).
  * Ogni risposta si salva subito: chiudendo il foglio a metà, quelle già date restano. La logica sta in js/catchup.js e in
- * js/planner.js, e il calendario di «Altro giorno» è quello dell'Agenda; con init(), app.js passa lo stato, il salvataggio,
- * «Già fatta» (che dà i punti, come la spunta) e i fogli.
+ * js/planner.js, i pulsanti dei giorni e il calendario di «Altro giorno» in js/ui-days.js; con init(), app.js passa lo stato, il
+ * salvataggio, «Già fatta» (che dà i punti, come la spunta) e i fogli.
  */
 (function (Aura) {
   'use strict';
 
-  const { utils, repeat: RP, lists: LS, note: NT, vacation: V, agenda: A, organize: O, catchUp: C, planner: PL, agendaUI: AgendaUI, motion: M } = Aura;
+  const { utils, repeat: RP, lists: LS, note: NT, agenda: A, organize: O, catchUp: C, planner: PL, daysUI: DU, motion: M } = Aura;
 
   const byId = id => document.getElementById(id);
   const SLIDE = 24;  // px da cui entra l'attività che segue
   const PAUSE = 350; // ms: il secondo tocco di un doppio tocco non risponde all'attività dopo
-  const SWIPE = { min: 40, ratio: 1.3, clickMs: 400 }; // di lato si cambia mese, come nel calendario dell'Agenda
-  const KEY_STEPS = { ArrowLeft: -1, ArrowRight: 1, ArrowUp: -7, ArrowDown: 7 }; // e così le frecce tra i giorni
   const TEXTS = {
     stop: 'Puoi fermarti quando vuoi.',
     when: 'Quando la fai?',
@@ -67,18 +65,15 @@
   let answers = [];   // le risposte date, in ordine: [{ step, title }]
   let shownId = null; // l'attività che si vede; null alla fine
   let ended = false;  // finite: resta così finché non si torna indietro
-  let month = null;   // il mese del calendario di «Altro giorno», 'AAAA-MM'; null quando non si vede
+  let cal = null;     // il calendario di «Altro giorno» (Aura.daysUI.calendar)
   let saving = false; // un salvataggio partito da qui: app.js ridisegna tutto, ma il foglio va avanti da solo
   let readyAt = 0;    // da quando vale il prossimo tocco (ms)
-  let swipe = null;   // dove si è appoggiato il dito sul calendario: { x, y }
-  let swipedAt = 0;   // quando è finito l'ultimo scorrimento: il clic che lo segue non sceglie un giorno
 
   // Adesso, in millisecondi: l'orologio di ctx.now() se c'è (i test), altrimenti quello vero
   const clock = () => (ctx.now ? ctx.now() : Date.now());
   const today = () => utils.todayISO(clock());
   const list = () => LS.find(ctx.getState().lists, only);
   const steps = () => answers.map(answer => answer.step);
-  const isDisabled = button => button.getAttribute('aria-disabled') === 'true';
   const make = (tag, className, text = '') => {
     const node = document.createElement(tag);
     node.className = className;
@@ -116,7 +111,7 @@
   function draw() {
     const left = ended ? [] : waiting();
     const [task = null] = left;
-    if (!task || task.id !== shownId) month = null; // il calendario era per un'altra attività
+    if (!task || task.id !== shownId) cal.close(); // il calendario era per un'altra attività
     ended = !task;
     shownId = task && task.id;
     els.sheet.dataset.job = job.key;
@@ -155,37 +150,16 @@
     els.listName.textContent = mine ? mine.name : '';
     if (mine) els.list.dataset.color = mine.color;
 
-    els.question.textContent = month ? TEXTS.day : TEXTS.when;
-    els.answers.hidden = Boolean(month);
-    els.cal.hidden = !month;
-    if (month) {
-      drawCalendar(tasks, day);
+    els.question.textContent = cal.isOpen() ? TEXTS.day : TEXTS.when;
+    els.answers.hidden = cal.isOpen();
+    els.cal.hidden = !cal.isOpen();
+    if (cal.isOpen()) {
+      cal.draw();
       return;
     }
     const choices = job.rules.dayChoices(tasks, day);
-    els.days.forEach((btn, i) => {
-      const choice = choices[i];
-      btn.hidden = !choice;
-      if (!choice) return;
-      btn.dataset.date = choice.date;
-      btn.setAttribute('aria-label', utils.capitalize(A.dayWords(choice.date, day)) + ', ' + job.dayLabel(choice)); // "Sabato 19 dicembre, libero"
-      write(btn, choice.label, choice.text);
-      if (choice.share !== undefined) fillBar(btn.querySelector('.day-load'), choice.share);
-    });
-    write(els.none, ...job.none.texts(task, day));
-  }
-
-  /** Quanto è pieno un giorno (`share`, da 0 a 1), nella sua barra: di un giorno libero si vede solo il fondo. */
-  function fillBar(bar, share) {
-    const fill = bar.firstElementChild;
-    fill.hidden = !share;
-    fill.style.setProperty('--share', share.toFixed(3));
-  }
-
-  /** Le due righe di un pulsante: che cosa fa e, sotto, un dettaglio. */
-  function write(btn, label, note) {
-    btn.querySelector('.catchup-answer__label').textContent = label;
-    btn.querySelector('.catchup-answer__note').textContent = note;
+    els.days.forEach((btn, i) => DU.fillDay(btn, choices[i], day, choices[i] && job.dayLabel(choices[i])));
+    DU.write(els.none, ...job.none.texts(task, day));
   }
 
   /** A che punto si è, con le risposte date e le attività che aspettano: { position, total }. */
@@ -193,30 +167,6 @@
     const given = C.answered(steps());
     return { position: given + 1, total: given + left };
   }
-
-  /** Un mese da oggi in poi: gli stessi giorni dell'Agenda, con i puntini di quello che c'è già; quelli passati non si scelgono. */
-  function drawCalendar(tasks, day) {
-    const title = A.monthTitle(month);
-    if (els.month.textContent !== title) els.month.textContent = title; // annunciato (aria-live) solo quando cambia
-    els.prev.setAttribute('aria-disabled', String(month <= A.monthOf(day)));
-    const focused = els.grid.contains(document.activeElement) ? document.activeElement.dataset.date : null;
-    const resting = V.restDays(V.listOf(ctx.getState().stats));
-    const cells = A.calendar(tasks, { mode: 'month', month, selected: null }, day, undefined, resting).rows.flat();
-    els.grid.replaceChildren(...cells.map(cell => {
-      if (!cell) return AgendaUI.blankCell();
-      const node = AgendaUI.dayButton(cell, day);
-      node.removeAttribute('aria-pressed'); // qui un tocco sceglie il giorno e basta
-      if (cell.isPast) node.setAttribute('aria-disabled', 'true');
-      return node;
-    }));
-    // Con Tab si raggiunge un giorno solo, con le frecce gli altri; se il giorno con il fuoco è stato ridisegnato, resta lì
-    const open = daysOf().filter(node => !isDisabled(node));
-    const again = open.find(node => node.dataset.date === focused);
-    if (open.length) (again || open[0]).tabIndex = 0;
-    if (again) again.focus({ preventScroll: true });
-  }
-
-  const daysOf = () => Array.from(els.grid.querySelectorAll('.cal__day'));
 
   /**
    * Alla fine, come sono andate. Rimettendosi in pari, anche quanto c'è da fare oggi e, se c'è qualcosa da mettere in fila,
@@ -245,7 +195,7 @@
     if (share !== undefined) {
       const bar = make('span', 'day-load');
       bar.appendChild(make('span', 'day-load__fill'));
-      fillBar(bar, share);
+      DU.fillBar(bar, share);
       seen.append(bar, make('span', 'plan-day__load', text));
     }
     added.forEach(title => seen.appendChild(make('span', 'plan-day__task', title)));
@@ -263,8 +213,8 @@
     const day = today();
     els.organize.hidden = !ended || job !== JOBS.late || !O.candidates(ctx.getState().tasks, day, day, ctx.focusTaskId()).length;
     els.back.hidden = ended && !answers.length; // finite tutte da un'altra parte: qui non c'è niente da annullare
-    els.back.setAttribute('aria-disabled', String(!answers.length && !month)); // resta toccabile: il fuoco non si perde
-    els.all.hidden = ended || Boolean(month) || left < C.CATCHUP.min;
+    els.back.setAttribute('aria-disabled', String(!answers.length && !cal.isOpen())); // resta toccabile: il fuoco non si perde
+    els.all.hidden = ended || cal.isOpen() || left < C.CATCHUP.min;
     els.all.textContent = job.all.text(left);
     if (job.all.label) els.all.setAttribute('aria-label', job.all.label(left));
     else els.all.removeAttribute('aria-label');
@@ -332,15 +282,15 @@
   /** Dopo una risposta: l'attività che segue entra da destra, oppure è finita. */
   function went(step, title) {
     answers.push({ step, title });
-    const fromCalendar = Boolean(month);
-    month = null;
+    const fromCalendar = cal.isOpen();
+    cal.close();
     move(1, wordsOf(answers[answers.length - 1]), step.kind === 'all'); // alla fine il conto c'è già
     if (!ended && fromCalendar) els.other.focus({ preventScroll: true }); // il giorno toccato non c'è più
   }
 
   /** «Indietro»: dal calendario torna alle risposte; altrimenti annulla l'ultima, e la sua attività torna a chiedere quando. */
   function onBack() {
-    if (month) {
+    if (cal.isOpen()) {
       closeCalendar();
       return;
     }
@@ -415,64 +365,20 @@
 
   function openCalendar() {
     if (!current()) return;
-    month = A.monthOf(today());
+    cal.open();
     readyAt = clock() + PAUSE;
     draw();
-    const first = els.grid.querySelector('.cal__day[tabindex="0"]');
-    if (first) first.focus({ preventScroll: true });
+    cal.focusDay({ preventScroll: true });
     els.body.scrollTop = els.question.offsetTop; // su uno schermo basso il calendario starebbe più giù: si scorre quanto serve
     M.slideIn(els.cal, SLIDE);
   }
 
   function closeCalendar() {
-    month = null;
+    cal.close();
     readyAt = clock() + PAUSE;
     draw();
     els.other.focus();
     M.slideIn(els.answers, -SLIDE);
-  }
-
-  /** Il mese prima (-1) o dopo (1); prima di questo non si va. */
-  function goMonth(side) {
-    const day = today();
-    const target = A.navigate({ mode: 'month', month }, side, day).month;
-    if (target < A.monthOf(day)) return;
-    month = target;
-    drawCalendar(ctx.getState().tasks, day);
-    M.slideIn(els.grid, side * SLIDE);
-  }
-
-  function onDay(event) {
-    const node = event.target.closest('.cal__day');
-    if (!node || isDisabled(node) || Date.now() - swipedAt < SWIPE.clickMs) return;
-    give((tasks, id, now) => C.move(tasks, id, node.dataset.date, now));
-  }
-
-  /** Le frecce della tastiera nel calendario: il giorno accanto o la settimana accanto, da oggi in poi, anche nel mese dopo. */
-  function onDayKey(event) {
-    const step = KEY_STEPS[event.key];
-    const from = event.target.closest('.cal__day');
-    if (!step || !from || event.altKey || event.ctrlKey || event.metaKey) return;
-    event.preventDefault();
-    const date = utils.addDays(from.dataset.date, step);
-    if (date < today()) return;
-    if (A.monthOf(date) !== month) goMonth(Math.sign(step));
-    daysOf().forEach(node => { node.tabIndex = node.dataset.date === date ? 0 : -1; });
-    els.grid.querySelector('.cal__day[tabindex="0"]').focus();
-  }
-
-  function onPointerDown(event) {
-    swipe = event.isPrimary && event.pointerType !== 'mouse' ? { x: event.clientX, y: event.clientY } : null;
-  }
-
-  function onPointerUp(event) {
-    if (!swipe) return;
-    const dx = event.clientX - swipe.x;
-    const dy = event.clientY - swipe.y;
-    swipe = null;
-    if (Math.abs(dx) < SWIPE.min || Math.abs(dx) < Math.abs(dy) * SWIPE.ratio) return;
-    swipedAt = Date.now();
-    goMonth(dx < 0 ? 1 : -1);
   }
 
   /* ---------- Il foglio ---------- */
@@ -485,7 +391,7 @@
     queue = [];
     answers = [];
     ended = false;
-    month = null;
+    cal.close();
     shownId = null;
     if (!waiting().length) return;
     readyAt = clock() + PAUSE;
@@ -576,20 +482,14 @@
     els.days = Array.from(els.answers.querySelectorAll('[data-answer="day"]'));
     els.sheet.addEventListener('click', onEarly, true); // per primo, anche prima della chiusura con un tocco fuori
     // Esc e il gesto «indietro» di Android: dal calendario tornano alle risposte, altrimenti chiudono
-    ctx.setupSheet(els.sheet, { onCancel: () => (month ? closeCalendar() : ctx.closeSheet(els.sheet)) });
+    ctx.setupSheet(els.sheet, { onCancel: () => (cal.isOpen() ? closeCalendar() : ctx.closeSheet(els.sheet)) });
     els.sheet.addEventListener('close', onClosed);
     els.sheet.addEventListener('keydown', onKey);
     els.answers.addEventListener('click', onAnswer);
     els.back.addEventListener('click', onBack);
     els.all.addEventListener('click', onAll);
     els.organize.addEventListener('click', onOrganize);
-    els.prev.addEventListener('click', () => goMonth(-1));
-    els.next.addEventListener('click', () => goMonth(1));
-    els.grid.addEventListener('click', onDay);
-    els.grid.addEventListener('keydown', onDayKey);
-    els.grid.addEventListener('pointerdown', onPointerDown);
-    els.grid.addEventListener('pointerup', onPointerUp);
-    els.grid.addEventListener('pointercancel', () => { swipe = null; });
+    cal = DU.calendar(els, { getState: ctx.getState, today, pick: date => give((tasks, id, now) => C.move(tasks, id, date, now)) });
     return { open: chosen => open(JOBS.late, chosen), plan: chosen => open(JOBS.plan, chosen), refresh, button };
   }
 

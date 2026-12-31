@@ -133,11 +133,12 @@
   });
 
   test('computer: l\'elenco del foglio ha ogni scorciatoia, e ogni scorciatoia dell\'elenco funziona', () => {
-    assertEqual(C.SHORTCUTS.map(group => group.title), ['Ovunque', 'In Agenda', 'Avvisi e fogli']);
+    assertEqual(C.SHORTCUTS.map(group => group.title), ['Ovunque', 'In Agenda', 'Scegliere più attività', 'Avvisi e fogli']);
     const ARROW = { '←': 'ArrowLeft', '→': 'ArrowRight' };
     const actions = [];
     C.SHORTCUTS.forEach(group => group.rows.forEach(row => row.keys.forEach(combo => {
       if (combo[0] === 'Esc' || combo[1] === 'Invio') return; // Esc chiude i fogli da sé; Ctrl+Invio lo sente «Più attività» (js/ui-many.js)
+      if (group.title === 'Scegliere più attività') return; // sono clic e tasti di js/ui-pick.js: tests/ui-pick.test.js
       const press = combo[0] === 'mod' ? key(combo[1].toLowerCase(), { ctrlKey: true }) : key(ARROW[combo[0]] || combo[0]);
       const action = run(press, { tab: group.title === 'In Agenda' ? 'agenda' : 'focus', undo: true });
       assert(action !== null, combo.join('+') + ' non fa niente');

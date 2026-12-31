@@ -85,6 +85,8 @@
 .segment input:checked + .segment__body,
 .emoji-pick input:checked + .emoji-pick__face,
 .check__input:checked + .check__box,
+.task.is-picked .check__box,
+.pick-mark,
 .organize-item__input:checked + .organize-item__box,
 .switch-row__input:checked + .switch {
   forced-color-adjust: none;
@@ -112,6 +114,7 @@
 
 /* Le spunte */
 .check__box .icon,
+.pick-mark .icon,
 .organize-item__box .icon { stroke: HighlightText; }
 .theme-option__check,
 .choice-option__check { forced-color-adjust: none; background: HighlightText; box-shadow: none; stroke: Highlight; }

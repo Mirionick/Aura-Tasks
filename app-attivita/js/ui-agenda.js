@@ -94,6 +94,7 @@
     renderSide(tasks, now, today, allReturns);
     landedId = null;
     if (dragCtl) dragCtl.refresh();
+    ctx.drawn();
   }
 
   /** In fondo al giorno, o alla settimana: quante delle sue attività non sono nella lista scelta. */
@@ -804,8 +805,10 @@
     const { timed } = A.dayTasks(tasks, today, today);
     if (day) {
       const rows = timed.some(task => L.isShown(task, list)) ? A.schedule(timed, today, now, list) : [];
-      if (scheduleKey(rows) !== shownSchedule) renderDay(tasks, now, today, A.returnsByDay(L.only(tasks, list), today), list);
-      else moveLine(els.dayBody, rows);
+      if (scheduleKey(rows) !== shownSchedule) {
+        renderDay(tasks, now, today, A.returnsByDay(L.only(tasks, list), today), list);
+        ctx.drawn();
+      } else moveLine(els.dayBody, rows);
     }
     if (side) {
       const rows = timed.length ? A.schedule(timed, today, now) : []; // «La tua giornata» ha sempre tutte le liste
@@ -1172,7 +1175,7 @@
     // Trascinare con il mouse, sul computer: una card su un altro giorno, su «Da pianificare» o su una lista
     dragCtl = D.init({
       root: els.main,
-      enabled: () => ctx.wideLayout(),
+      enabled: () => ctx.wideLayout() && ctx.canDrag(),
       source: dragSource,
       zone: dropZone,
       check: checkDrop,

@@ -44,6 +44,8 @@
       'mi spieghi come rimandare le cose?', 'come si fa a spostare roba a domani'],
     modificare: ['come faccio a cancellare un\'attività?', 'come elimino un\'attività?', 'come cambio l\'ora di un\'attività?',
       'come faccio a cambiare il giorno?', 'come metto una durata?', 'come salto una ripetizione?'],
+    insieme: ['come seleziono più attività?', 'come scelgo tante attività?', 'come si fa la selezione multipla?', 'come sposto più attività a domani?',
+      'posso eliminare più attività insieme?', 'come completo tutte le attività in una volta?', 'come metto più attività in una lista?'],
     pari: ['come recupero le attività in ritardo?', 'come sistemo gli arretrati?', 'come mi rimetto in pari?'],
     focus: ['come faccio partire il focus?', 'come avvio un timer?', 'a cosa serve il focus?', 'come metto in pausa?', 'come si usa il pomodoro'],
     suoni: ['come metto la musica?', 'come tolgo i suoni?', 'si può usare spotify?', 'come metto le onde del mare'],

@@ -222,6 +222,61 @@ body { padding-left: var(--side-w); }
 .toast { left: calc(var(--side-w) + (100% - var(--side-w)) / 2); bottom: 28px; max-width: calc(100vw - var(--side-w) - 32px); }
 dialog .toast { left: 50%; max-width: calc(100vw - 32px); }
 
+/* ---------- Più attività insieme (js/ui-pick.js; P-020, passo 20.2) ---------- */
+
+/* Una barra su una riga, in basso al centro del contenuto: la barra laterale resta com'è */
+.pick-bar {
+  right: 0;
+  bottom: 22px;
+  left: var(--side-w);
+  padding: 0 40px;
+  border: 0;
+  background: none;
+  box-shadow: none;
+  pointer-events: none;
+}
+.pick-bar__inner {
+  display: flex;
+  gap: 4px;
+  width: max-content;
+  max-width: 100%;
+  padding: 6px 8px;
+  border: 1px solid var(--border);
+  border-radius: 20px;
+  background: var(--surface-raised);
+  box-shadow: var(--shadow-toast);
+  pointer-events: auto;
+}
+.pick-bar__count { min-width: 9.5em; padding: 0 12px 0 2px; text-align: left; }
+.pick-bar__tools { display: flex; gap: 2px; }
+.pick-tool { flex-direction: row; gap: 7px; min-height: 44px; padding: 0 14px; font-size: calc(15 * var(--px-ui)); }
+.pick-tool .icon { width: 19px; height: 19px; }
+.is-picking > .toast { bottom: 100px; }
+.is-picking .content { padding-bottom: 132px; }
+/* La colonna del calendario finisce sopra la barra: così di «Da pianificare» si raggiunge anche l'ultima */
+.is-picking #tab-agenda > .agenda-left { max-height: calc(100vh - 122px); }
+.is-picking .content :is(a[href], button, input, select, textarea, summary, [tabindex="0"]) { scroll-margin-bottom: 104px; }
+/* Con la settimana si comincia dalla riga in alto; con il mese dal fondo del giorno, come sul telefono */
+.agenda-bar__pick { flex: none; margin-left: auto; }
+.agenda-bar__pick + .seg { margin-left: 0; }
+.is-picking .agenda-bar__hint,
+.is-picking .wk-hint { visibility: hidden; }
+/* Sulla card della settimana, scelta, la spunta sta sull'angolo: le parole restano dove sono */
+.pick-mark {
+  position: absolute;
+  top: -9px;
+  right: -9px;
+  display: none;
+  place-items: center;
+  width: 20px;
+  height: 20px;
+  border-radius: 7px;
+  background: var(--accent);
+  color: var(--on-accent);
+}
+.pick-mark .icon { width: 13px; height: 13px; stroke-width: 3; }
+.is-picked .pick-mark { display: grid; }
+
 /* ---------- «Più attività»: il testo a sinistra, com'è stato capito a destra ---------- */
 
 /* Le due colonne scorrono da sole, e il campo prende tutta l'altezza: si scrive come in una pagina */
@@ -319,7 +374,7 @@ dialog .toast { left: 50%; max-width: calc(100vw - 32px); }
   #tab-agenda > .agenda-left { display: flex; flex-direction: column; overflow: visible; }
   .agenda-left > .cal { flex: none; }
   .agenda-left > #agenda-unplanned { display: flex; flex: 0 1 auto; flex-direction: column; min-height: 0; }
-  .agenda-left #agenda-unplanned-list { min-height: 0; margin: 0 -8px; padding: 2px 8px 12px; overflow-y: auto; }
+  .agenda-left #agenda-unplanned-list { min-height: 0; margin: -4px -8px 0; padding: 6px 8px 12px; overflow-y: auto; scroll-padding: 6px 0 12px; } /* sopra e sotto c'è il posto per il bordo del fuoco */
 }
 .unplanned-empty__tip { display: none; }
 @media (any-pointer: fine) {
@@ -389,6 +444,7 @@ dialog .toast { left: 50%; max-width: calc(100vw - 32px); }
 /* ---------- Agenda con la settimana: sette colonne su tutta la larghezza, «Da pianificare» sotto ---------- */
 
 #tab-agenda.is-week { display: block; }
+#tab-agenda.is-week > .agenda-left { display: none; } /* vuota, ma copriva il fondo delle colonne: «Aggiungi» rispondeva solo in parte */
 .wk {
   display: grid;
   grid-template-columns: repeat(7, minmax(0, 1fr));
@@ -409,13 +465,13 @@ dialog .toast { left: 50%; max-width: calc(100vw - 32px); }
 }
 .wk-col.is-past { background: var(--field-bg); box-shadow: none; }
 .wk-col.is-today { border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent), var(--shadow-card); }
-.wk-col__head { padding: 0 3px; font-size: calc(14.5 * var(--px)); line-height: 1.3; }
+.wk-col__head { margin: 0; padding: 0 3px; font-size: calc(14.5 * var(--px)); line-height: 1.3; }
 .wk-col__day { display: flex; align-items: center; gap: 6px; }
 .wk-col__name { color: var(--text-2); font-weight: 700; }
 .wk-col__num { font-weight: 800; font-variant-numeric: tabular-nums; }
 .wk-col.is-today .wk-col__num { padding: 0 8px; border-radius: 999px; background: var(--accent); color: var(--on-accent); }
 .wk-col__info { margin: 0; padding: 0 3px; color: var(--text-3); font-size: calc(12.5 * var(--px)); line-height: 1.35; overflow-wrap: anywhere; text-wrap: balance; }
-.wk-list { display: grid; gap: 8px; margin: 0; padding: 0; list-style: none; }
+.wk-list { container-type: inline-size; display: grid; grid-template-columns: minmax(0, 1fr); gap: 8px; margin: 0; padding: 0; list-style: none; } /* mai più larga della colonna */
 .wk-col__foot { margin-top: auto; }
 .wk-add {
   display: flex;
@@ -429,7 +485,7 @@ dialog .toast { left: 50%; max-width: calc(100vw - 32px); }
   border-radius: var(--radius-sm);
   background: none;
   color: var(--text-2);
-  font-size: calc(13 * var(--px));
+  font-size: calc(13 * var(--px-ui));
   font-weight: 700;
 }
 /* Con il dito (un iPad da 12,9" in orizzontale ha questa disposizione) «Mese», «Settimana» e «Aggiungi» sono alti 44 px */
@@ -446,6 +502,7 @@ dialog .toast { left: 50%; max-width: calc(100vw - 32px); }
 .wk-card {
   position: relative;
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: 2px;
   width: 100%;
   padding: 7px 8px 8px;
@@ -469,6 +526,7 @@ dialog .toast { left: 50%; max-width: calc(100vw - 32px); }
   font-size: calc(12.5 * var(--px));
   font-weight: 600;
   line-height: 1.3;
+  overflow-wrap: anywhere; /* con le lettere spaziate «1 h 30 min ·», che sta tutto insieme, può non starci */
 }
 .wk-card__meta .icon { width: 13px; height: 13px; color: var(--accent-text); }
 .wk-card.is-late .wk-card__time { color: var(--danger); }
@@ -481,6 +539,11 @@ dialog .toast { left: 50%; max-width: calc(100vw - 32px); }
 /* «Torna: …»: un'anteprima, tratteggiata come nel giorno scelto */
 .wk-card--return { border: 1.5px dashed var(--border-strong); background: none; }
 .wk-card--return .wk-card__title { font-size: calc(13.5 * var(--px)); }
+/* Con il testo molto grande in una card stanno poche lettere: vanno a capo con il trattino anche le parole più corte */
+@container (max-width: 5rem) {
+  .wk-card__title,
+  .wk-card__list { -webkit-hyphens: auto; hyphens: auto; hyphenate-limit-chars: 5 2 2; }
+}
 /* Il bagliore della card appena lasciata in un altro giorno: un livello che sfuma, come per le card modificate */
 .wk-card::after {
   content: "";
