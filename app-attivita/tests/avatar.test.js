@@ -15,18 +15,18 @@
   const fresh = fields => Object.assign(AV.sanitize(null), fields);
 
   test('volto: le preferenze ripulite, con i valori di partenza (sera accesa) e niente di estraneo', () => {
-    assertEqual(AV.sanitize(null), { introAt: null, greetOn: null, eveningOn: null, yearOn: null, weekOn: null, lateOn: null, evening: true });
-    assertEqual(AV.sanitize([]), { introAt: null, greetOn: null, eveningOn: null, yearOn: null, weekOn: null, lateOn: null, evening: true });
+    assertEqual(AV.sanitize(null), { introAt: null, greetOn: null, eveningOn: null, awayOn: null, yearOn: null, weekOn: null, lateOn: null, evening: true });
+    assertEqual(AV.sanitize([]), { introAt: null, greetOn: null, eveningOn: null, awayOn: null, yearOn: null, weekOn: null, lateOn: null, evening: true });
     assertEqual(AV.sanitize({ introAt: -5, greetOn: '2026-02-30', eveningOn: 'ieri', yearOn: 2026, weekOn: 7, lateOn: 'domani', evening: 'no', extra: 1 }),
-      { introAt: null, greetOn: null, eveningOn: null, yearOn: null, weekOn: null, lateOn: null, evening: true });
-    const saved = { introAt: 1700000000000, greetOn: '2026-12-07', eveningOn: '2026-12-06', yearOn: '2025-12-28', weekOn: '2026-12-07', lateOn: '2026-12-05', evening: false };
+      { introAt: null, greetOn: null, eveningOn: null, awayOn: null, yearOn: null, weekOn: null, lateOn: null, evening: true });
+    const saved = { introAt: 1700000000000, greetOn: '2026-12-07', eveningOn: '2026-12-06', awayOn: '2026-10-03', yearOn: '2025-12-28', weekOn: '2026-12-07', lateOn: '2026-12-05', evening: false };
     assertEqual(AV.sanitize(saved), saved);
   });
 
   test('volto: nelle preferenze di aura-tasks:prefs, anche da un file vecchio senza il campo', () => {
     assertEqual(storage.sanitizePrefs(null).avatar, AV.sanitize(null));
     assertEqual(storage.sanitizePrefs({ avatar: { introAt: 5, evening: false } }).avatar,
-      { introAt: 5, greetOn: null, eveningOn: null, yearOn: null, weekOn: null, lateOn: null, evening: false });
+      { introAt: 5, greetOn: null, eveningOn: null, awayOn: null, yearOn: null, weekOn: null, lateOn: null, evening: false });
     assertEqual(storage.sanitizePrefs({ avatar: 'rotto' }).avatar.evening, true);
   });
 
@@ -78,6 +78,18 @@
     assertEqual(AV.markShown(avatar, 'year', at('2026-12-29', 8)), { ...avatar, greetOn: '2026-12-29', yearOn: '2026-12-29' });
   });
 
+  test('volto: «Eri in vacanza?» viene dopo la sera e prima delle altre proposte', () => {
+    const avatar = fresh({ introAt: 1, greetOn: '2026-12-28' });
+    const day = (hour, fields = {}) => ({ active: true, now: at('2026-12-29', hour), away: true, year: true, week: true, late: true, ...fields });
+    assertEqual(AV.moment({ avatar, ...day(8) }), 'away');
+    assertEqual(AV.moment({ avatar, ...day(8, { active: false }) }), 'away', 'anche senza l\'assistente');
+    assertEqual(AV.moment({ avatar, ...day(8, { away: false }) }), 'year', 'nessun giorno vuoto, come sempre');
+    assertEqual([AV.moment({ avatar: fresh(), ...day(8) }), AV.moment({ avatar, ...day(19) })], ['intro', 'evening']);
+    assertEqual(AV.markShown(avatar, 'away', at('2026-12-29', 8)), { ...avatar, greetOn: '2026-12-29', awayOn: '2026-12-29' });
+    const stale = (hour, minute, fields = {}) => AV.overrideStale({ kind: 'away', since: '2026-12-29', seenAt: at('2026-12-29', 8), now: at('2026-12-29', hour, minute), ...fields });
+    assertEqual([stale(8, 9), stale(8, 10), stale(8, 1, { busy: true }), stale(8, 1, { gone: true })], [false, true, true, true], 'se ne va come le altre, e quando i giorni sono segnati');
+  });
+
   test('volto: di rimettersi in pari lo propone dopo la sera e la settimana scorsa, prima del saluto', () => {
     const avatar = fresh({ introAt: 1, greetOn: '2026-12-13' });
     const monday = (hour, fields = {}) => ({ active: true, now: at('2026-12-14', hour), late: true, ...fields });
@@ -92,10 +104,10 @@
 
   test('volto: ciò che si salva quando il momento si vede', () => {
     const now = at('2026-12-07', 19, 5);
-    assertEqual(AV.markShown(fresh(), 'intro', now), { introAt: now, greetOn: '2026-12-07', eveningOn: null, yearOn: null, weekOn: null, lateOn: null, evening: true });
+    assertEqual(AV.markShown(fresh(), 'intro', now), { introAt: now, greetOn: '2026-12-07', eveningOn: null, awayOn: null, yearOn: null, weekOn: null, lateOn: null, evening: true });
     const seen = fresh({ introAt: 7, greetOn: '2026-12-06' });
-    assertEqual(AV.markShown(seen, 'evening', now), { introAt: 7, greetOn: '2026-12-07', eveningOn: '2026-12-07', yearOn: null, weekOn: null, lateOn: null, evening: true });
-    assertEqual(AV.markShown(seen, 'greet', now), { introAt: 7, greetOn: '2026-12-07', eveningOn: null, yearOn: null, weekOn: null, lateOn: null, evening: true });
+    assertEqual(AV.markShown(seen, 'evening', now), { introAt: 7, greetOn: '2026-12-07', eveningOn: '2026-12-07', awayOn: null, yearOn: null, weekOn: null, lateOn: null, evening: true });
+    assertEqual(AV.markShown(seen, 'greet', now), { introAt: 7, greetOn: '2026-12-07', eveningOn: null, awayOn: null, yearOn: null, weekOn: null, lateOn: null, evening: true });
     assertEqual(AV.markShown(seen, 'intro', now).introAt, 7, 'la prima presentazione non si riscrive');
   });
 

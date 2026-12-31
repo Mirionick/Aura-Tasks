@@ -63,22 +63,27 @@ Foglio «Ti mostro Aura», con il volto grande in alto. «Salta» sta sempre in 
 - La risposta non va al server e non si salva: resta solo il giorno della domanda.
 - **Si spegne** dalle Impostazioni: «Assistente e permessi» apre il foglio «Assistente», con l'interruttore «La sera, chiedimi com'è andata» (acceso all'inizio).
 
+## «Eri in vacanza?»
+Dal passo 18.4 di [P-018](../../docs/proposte/P-018.md). A chi torna dopo almeno tre giorni vuoti, che hanno fermato una serie di almeno tre, la striscia dice «Bello rivederti!» e «Eri in vacanza?»; un tocco apre il foglio [«In vacanza»](vacanza.md) con quei giorni già scelti, e la serie si ritrova.
+- **Una volta sola per gli stessi giorni**, e solo nei primi tre giorni dopo il ritorno. Per uno o due giorni vuoti c'è «Ripara la serie» ([punti-e-serie.md](punti-e-serie.md)). Vale anche senza l'assistente.
+- **Vengono prima** la presentazione, la domanda della sera e un'attività al suo momento. Se ne va da sola come la settimana scorsa, qui sotto, e appena quei giorni sono segnati.
+
 ## L'anno che finisce
 Dal passo 18.1 di [P-018](../../docs/proposte/P-018.md). Dal 27 dicembre al 15 gennaio la striscia dice «Il tuo 2026» e «Rivediamolo»; un tocco apre [«Il tuo anno»](anno.md).
 - **Una volta sola**, e solo a chi ha abbastanza da rivedere: almeno 30 attività completate in 14 giorni diversi. Vale anche senza l'assistente.
-- **Vengono prima** la presentazione, la domanda della sera e un'attività al suo momento. Se ne va da sola come la settimana scorsa, qui sotto.
+- **Vengono prima** la presentazione, la domanda della sera, «Eri in vacanza?» e un'attività al suo momento. Se ne va da sola come la settimana scorsa, qui sotto.
 
 ## La settimana scorsa
 Dal passo 13.5 di [P-013](../../docs/proposte/P-013.md). Alla prima apertura della settimana la striscia dice «La settimana scorsa» e «Vuoi rivederla?»; un tocco apre [«Le tue settimane»](settimane.md).
 - **Una volta sola per settimana**, di qualunque giorno sia la prima apertura, e solo se nella settimana scorsa c'è qualcosa. Vale anche senza l'assistente.
-- **Vengono prima** la presentazione, la domanda della sera, l'anno che finisce e un'attività al suo momento: allora la proposta aspetta l'apertura dopo. Se l'attività arriva dopo, la striscia passa a lei.
+- **Vengono prima** la presentazione, la domanda della sera, «Eri in vacanza?», l'anno che finisce e un'attività al suo momento: allora la proposta aspetta l'apertura dopo. Se l'attività arriva dopo, la striscia passa a lei.
 - **Se ne va da sola** dopo 10 minuti (`AVATAR.offerMinutes`), a mezzanotte, o toccandola. Conta come vista appena si vede: se la riga non si vede mai, torna all'apertura dopo.
 
 ## Le attività in ritardo
 Dal passo 14.2 di [P-014](../../docs/proposte/P-014.md). Quando in ritardo ci sono almeno tre attività, la striscia dice «8 attività aspettano» e «Le sistemiamo?»; un tocco apre [«Rimettiamoci in pari»](in-pari.md).
 - **Al massimo una volta al giorno**, e mai dalle 18 in poi: la sera Aura non parla di quello che è rimasto. Vale anche senza l'assistente.
 - **In vacanza mai** (P-018, passo 18.3; [vacanza.md](vacanza.md)): di quelle in ritardo si riparla al ritorno.
-- **Vengono prima** la presentazione, un'attività al suo momento, l'anno che finisce e la settimana scorsa: allora la proposta aspetta l'apertura dopo.
+- **Vengono prima** la presentazione, un'attività al suo momento, «Eri in vacanza?», l'anno che finisce e la settimana scorsa: allora la proposta aspetta l'apertura dopo.
 - **Se ne va da sola** dopo 10 minuti, come la settimana scorsa, a mezzanotte, toccandola, o quando in ritardo ne restano meno di tre. «Sistemale», accanto a «In ritardo», resta.
 
 ## Dati
@@ -86,6 +91,7 @@ Dal passo 14.2 di [P-014](../../docs/proposte/P-014.md). Quando in ritardo ci so
   - `introAt`: quando Aura si è presentata (ms, oppure `null`);
   - `greetOn`: il giorno dell'ultimo saluto (`AAAA-MM-GG`);
   - `eveningOn`: il giorno dell'ultima domanda della sera;
+  - `awayOn`: il giorno in cui ha chiesto «Eri in vacanza?» l'ultima volta;
   - `yearOn`: il giorno in cui ha proposto un anno l'ultima volta;
   - `weekOn`: il giorno in cui ha proposto la settimana scorsa l'ultima volta;
   - `lateOn`: il giorno in cui ha proposto le attività in ritardo l'ultima volta;

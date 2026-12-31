@@ -150,6 +150,35 @@
   /** Il suo record. */
   const recordOf = stats => longestStreak(stats.days, repairedDays(stats), restingDays(stats));
 
+  // «Eri in vacanza?»: da tre giorni vuoti in su (per uno o due c'è «Ripara la serie»), finiti da poco, dopo una serie vera
+  const GAP = { days: 3, back: 3, streak: 3 };
+
+  /**
+   * I giorni vuoti di fila che hanno fermato la serie da poco: { from, to, streak }, con `streak` la serie che si ritrova se
+   * erano di vacanza (P-018, passo 18.4). null se non ce ne sono. Oggi, ancora senza niente, non è un giorno vuoto. Con
+   * `least` 1 bastano un giorno e una serie di un giorno: chi dice «sono tornato» lo sa da sé.
+   */
+  function gapOf(stats, today, least = GAP.days) {
+    const repaired = repairedDays(stats);
+    const resting = restingDays(stats);
+    const counts = day => isActive(stats.days, day, repaired) || resting.has(day);
+    let day = counts(today) ? today : utils.addDays(today, -1);
+    for (let after = 0; counts(day); after += 1) {
+      if (after === GAP.back) return null;
+      day = utils.addDays(day, -1);
+    }
+    const to = day;
+    const first = V.firstDay(today);
+    const empty = new Set(resting);
+    for (; !counts(day); day = utils.addDays(day, -1)) {
+      if (day < first) return null;
+      empty.add(day);
+    }
+    const from = utils.addDays(day, 1);
+    if (utils.daysBetween(from, to) + 1 < least || currentStreak(stats.days, day, repaired, resting) < Math.min(least, GAP.streak)) return null;
+    return { from, to, streak: currentStreak(stats.days, today, repaired, empty) };
+  }
+
   /** Il registro con queste vacanze: il record le attraversa. Senza nessuna il campo non c'è, come per chi non le usa. */
   function withVacations(stats, vacations) {
     const next = { ...stats, vacations };
@@ -478,6 +507,7 @@
     joined,
     longestStreak,
     streakOf,
+    gapOf,
     recordOf,
     withVacations,
     nextMilestone,

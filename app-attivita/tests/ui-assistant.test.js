@@ -65,7 +65,7 @@
         store: localStorage.getItem(Aura.storage.ASSISTANT_KEY)
       };
       localStorage.removeItem(Aura.storage.ASSISTANT_KEY); // niente memoria breve dei test di prima
-      const app = { organized: [], closed: [], chats: [], payloads: [], answer: null, heard: null, opened: [], syncs: 0, tasks: [], items: [], lists: [], list: null, shown: [], commits: 0, toasts: [], spoken: [], guide: [], places: ['rimandare'], reminders: { enabled: true, lead: 10 } };
+      const app = { organized: [], away: [], closed: [], chats: [], payloads: [], answer: null, heard: null, opened: [], syncs: 0, tasks: [], items: [], lists: [], list: null, shown: [], commits: 0, toasts: [], spoken: [], guide: [], places: ['rimandare'], reminders: { enabled: true, lead: 10 } };
       Aura.remote.availability = () => 'ok';
       Aura.remote.api.chat = async (code, payload) => {
         // La proposta all'apertura parte da sola 300 ms dopo init(): in un test più lungo non si conta tra le richieste
@@ -134,6 +134,7 @@
           withDevice: fn => fn('codice-finto'),
           disconnect() {},
           openOrganize: date => app.organized.push(date),
+          vacation: () => ({ understands: (text, at) => Aura.away.read(text, at) !== null, hear: (text, at, from) => app.away.push(from) }),
           tryExample: say => app.guide.push('prova ' + say),
           guide: () => ({
             read: text => Aura.ask.read(text, Aura.guide.topicsFor({ server: true })),
@@ -172,6 +173,21 @@
     await send(el, 'metti in fila le cose di oggi');
     assertEqual(app.organized, [utils.addDays(today(), 1), today()]);
     assertEqual(app.chats, []);
+  });
+
+  assistantTest('«sono in vacanza fino al 6 gennaio» apre il foglio «In vacanza», anche prima del consenso, e niente va al server', async ({ app, prefs, el }) => {
+    const phrase = 'sono in vacanza fino al 6 gennaio';
+    await send(el, phrase);
+    assertEqual([app.away.map(({ text }) => text), app.closed, el('assist-input').value, app.chats], [[phrase], ['suggest-sheet'], '', []]);
+    app.away[0].add();
+    assertEqual(app.opened, [phrase], '«Aggiungila alle attività»');
+    prefs.assistant.enabled = false;
+    el('assist-consent').hidden = false; // compare toccando il campo
+    await send(el, 'sono tornato');
+    assertEqual([app.away.length, el('assist-consent').hidden, app.chats], [2, true, []]);
+    prefs.assistant.enabled = true;
+    await send(el, 'devo prenotare le vacanze');
+    assertEqual([app.away.length, app.chats], [2, ['chat']], 'questa è un\'attività');
   });
 
   assistantTest('le altre frasi vanno al modello, anche quando cominciano come un comando', async ({ app, el }) => {

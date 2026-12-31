@@ -594,6 +594,7 @@
   /**
    * Il giorno detto: { date, vague, part }. `vague`: la frase lo dice largo («nel weekend», «prima di venerdì»), e il
    * giorno l'hanno scelto le regole. `part` è la parte del giorno attaccata: «domani sera», «la mattina del 23».
+   * Per dayIn() anche `last`, l'ultimo se è largo, `lead`, le parole davanti («dal »), e `start`, dove comincia.
    */
   function findDay(scan, now) {
     const today = utils.todayISO(now);
@@ -607,7 +608,10 @@
       let date = /(?:^| )entro /.test(lead) ? to : from;
       if (before) date = from > today ? utils.addDays(from, -1) : today;
       if (after) date = utils.addDays(to, 1);
-      return { date, vague: before || after || Array.isArray(days), part: partOf(part || own) };
+      return {
+        date, vague: before || after || Array.isArray(days), part: partOf(part || own),
+        last: before || after ? date : to, lead, start: piece.start
+      };
     };
     for (const [pattern, ahead] of NAMED_DAYS) {
       const piece = scan.find(LEAD + pattern);
@@ -638,6 +642,17 @@
       if (piece) return finish(piece, days);
     }
     return null;
+  }
+
+  /**
+   * Il giorno in un pezzo di frase, per chi ne legge più di uno (js/away.js: «dal 2 al 9 gennaio»): { from, to, lead, start,
+   * rest }, con `to` diverso da `from` se è largo («nel weekend»), `lead` e `start` come in findDay() e `rest` il pezzo senza
+   * il giorno. null se non c'è.
+   */
+  function dayIn(text, now) {
+    const scan = scanner(sourceOf(text));
+    const day = findDay(scan, now);
+    return day && { from: day.date, to: day.last, lead: day.lead, start: day.start, rest: scan.rest() };
   }
 
   /** Una parte del giorno detta per conto suo: «nel pomeriggio chiamare Marco», «passeggiata la mattina presto». */
@@ -1516,5 +1531,5 @@
     return ORGANIZE_PHRASE.test(scan.rest().replace(/\s+/g, ' ').trim()) ? { date: day ? day.date : utils.todayISO(now) } : null;
   }
 
-  Aura.nlp = { fold, isVerb, parseTaskText, parseDetails, alertFor, alertIntent, takeList, listIntent, organizeIntent };
+  Aura.nlp = { COUNT, fold, toNumber, addMonths, isVerb, dayIn, parseTaskText, parseDetails, alertFor, alertIntent, takeList, listIntent, organizeIntent };
 })(window.Aura = window.Aura || {});

@@ -250,7 +250,7 @@
         },
         {
           id: 'vacanza', title: 'Andare in vacanza',
-          text: 'Scegli da quando a quando: la serie ti aspetta, e le attività che si ripetono si fermano fino al ritorno.',
+          text: 'La serie ti aspetta e le attività che si ripetono si fermano fino al ritorno. Basta dire «sono in vacanza fino a domenica».',
           go: 'vacation', words: 'ferie vacanze vado modalità attivare mettere segnare tolgo pausa sospendere fermare serie ripetizioni succede viaggio malattia'
         },
         {

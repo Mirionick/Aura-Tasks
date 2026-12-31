@@ -17,6 +17,7 @@
 
   const { utils, repeat: RP, steps: ST } = Aura;
 
+  const WEEK = 7; // quanto dura una vacanza, se non si dice
   const LIMITS = {
     days: 366, // quanto dura al massimo
     back: 31,  // da quanti giorni può essere già cominciata, quando la si segna
@@ -63,8 +64,13 @@
     return days;
   }
 
-  /** La vacanza di adesso o la prossima: quella che si vede e si cambia. null se non ce n'è. */
-  const openOne = (vacations, today) => vacations.find(({ to }) => to >= today) || null;
+  /** Quelle non ancora finite: quella di adesso e le prossime, in ordine. */
+  const openOnes = (vacations, today) => vacations.filter(({ to }) => to >= today);
+
+  /** La vacanza di adesso o la prossima: quella che si vede. null se non ce n'è. */
+  const openOne = (vacations, today) => openOnes(vacations, today)[0] || null;
+
+  const overlap = (a, b) => a.from <= b.to && b.from <= a.to;
 
   /** La vacanza di oggi, o null. */
   function current(vacations, today) {
@@ -83,9 +89,9 @@
   /**
    * Che cosa non va nei giorni scelti: { from, to }, un messaggio per campo; vuoto se vanno bene. Può essere già cominciata,
    * e anche già finita: chi torna e trova la serie ferma può dirlo allora. `old` è la vacanza che si sta cambiando: il suo
-   * primo giorno va bene anche se è di due mesi fa.
+   * primo giorno va bene anche se è di due mesi fa. `others` sono le altre non finite: due negli stessi giorni si confondono.
    */
-  function errorsOf({ from, to }, today, old = null) {
+  function errorsOf({ from, to }, today, old = null, others = []) {
     const errors = {};
     if (!utils.isISODate(from)) errors.from = 'Scegli il primo giorno.';
     else if (from < firstDay(today, old)) errors.from = 'Al massimo da un mese fa.';
@@ -93,6 +99,9 @@
     if (!utils.isISODate(to)) errors.to = 'Scegli l\'ultimo giorno.';
     else if (utils.isISODate(from) && to < from) errors.to = 'Viene prima del primo giorno.';
     else if (!errors.from && lengthOf({ from, to }) > LIMITS.days) errors.to = 'Al massimo un anno.';
+    else if (!errors.from && !(old && old.from === from && old.to === to) && others.some(one => overlap(one, { from, to }))) {
+      errors.to = 'In quei giorni c\'è già un\'altra vacanza.';
+    }
     return errors;
   }
 
@@ -112,6 +121,44 @@
 
   /** L'elenco con la vacanza `id` com'era (`old`), o senza se non c'era: «Annulla». */
   const put = (vacations, id, old) => vacations.filter(one => one.id !== id).concat(old || []).sort(inOrder);
+
+  /**
+   * Che cosa fare di una frase della vacanza (`said`, da Aura.away.read), con quelle che ci sono già. `gap` sono i giorni vuoti
+   * appena passati, { from, to } o null (Aura.points.gapOf): quelli di «sono tornato» detto da chi non l'aveva segnata.
+   * - { end }: questa vacanza finisce, o si toglie se non è ancora cominciata;
+   * - { old, from, to }: si apre il foglio con questi giorni; `old` è la vacanza che cambia, null se è nuova;
+   * - null: la frase non trova la sua vacanza, e va dove andava prima.
+   */
+  function follow(vacations, { kind, from, to }, today, gap = null) {
+    const open = openOnes(vacations, today);
+    const now = current(vacations, today);
+    const week = day => utils.addDays(day, WEEK - 1);
+    if (kind === 'back') return now ? { end: now } : gap && { old: null, from: gap.from, to: gap.to };
+    if (kind === 'off') {
+      const said = { from: from || today, to: to || from };
+      const found = said.to ? open.find(one => overlap(one, said)) : open[0];
+      return found ? { end: found } : null;
+    }
+    if (kind === 'until') {
+      if (now && to < today) return { end: now }; // «torno oggi»
+      return open.length && to >= open[0].from ? { old: open[0], from: open[0].from, to } : null;
+    }
+    if (kind === 'been') {
+      const last = to || (gap ? gap.to : utils.addDays(today, -1));
+      const first = from || (gap && gap.from <= last ? gap.from : utils.addDays(last, 1 - WEEK));
+      return { old: null, from: first, to: last };
+    }
+    if (!from && !to) return open.length ? { old: open[0], from: open[0].from, to: open[0].to } : { old: null, from: today, to: week(today) };
+    const range = { from: from || (now ? now.from : today), to: to || week(from) };
+    const old = open.find(one => overlap(one, range)) || null;
+    if (!old) return { old, ...range };
+    // È già segnata: quello che non si è detto resta com'è, e una già cominciata resta cominciata
+    return {
+      old,
+      from: !from || old.from <= today ? (old.from < range.from ? old.from : range.from) : range.from,
+      to: to || (old.to > range.to ? old.to : range.to)
+    };
+  }
 
   /* ---------- Le attività che si ripetono ---------- */
 
@@ -283,10 +330,10 @@
 
   const daysText = count => (count === 1 ? '1 giorno' : count + ' giorni');
 
-  /** Nel foglio, sotto i due giorni: "10 giorni. Torni giovedì 7 gennaio." */
-  function rangeText(range, today) {
+  /** Nel foglio, sotto i due giorni: "10 giorni. Torni giovedì 7 gennaio." `streak`: la serie che i giorni già passati riportano. */
+  function rangeText(range, today, streak = 0) {
     const back = returnDay(range);
-    if (range.to < today) return daysText(lengthOf(range)) + ', già passati: la serie li salta.';
+    if (range.to < today) return daysText(lengthOf(range)) + ', già passati: ' + (streak ? 'ritrovi la serie di ' + daysText(streak) + '.' : 'la serie li salta.');
     return daysText(lengthOf(range)) + '. Torni ' + dayName(back, today, true) + '.';
   }
 
@@ -299,13 +346,27 @@
   /** La riga in cima a Focus, per tutta la vacanza. */
   const barText = ({ to }, today) => (to === today ? 'Ultimo giorno: domani si riparte' : 'Fino a ' + dayName(to, today, true));
 
-  /** La riga di «Impostazioni» e quella di Motivazione: { text, on }. `on` quando ce n'è una, adesso o più avanti. */
-  function stateOf(vacations, today) {
-    const open = openOne(vacations, today);
-    if (!open) return { text: 'La serie ti aspetta e le ripetizioni si fermano', on: false };
-    if (open.from <= today) return { text: 'Fino a ' + dayName(open.to, today), on: true };
-    return { text: open.from === open.to ? utils.capitalize(dayName(open.from, today)) : 'Da ' + dayName(open.from, today) + ' a ' + dayName(open.to, today), on: true };
+  /** Quando: "Fino a mer 6 gen" se è già cominciata, "Da lun 10 ago a mar 24 ago", "Domani" se è un giorno solo. */
+  function spanText({ from, to }, today) {
+    if (from <= today && to >= today) return 'Fino a ' + dayName(to, today);
+    return from === to ? utils.capitalize(dayName(from, today)) : 'Da ' + dayName(from, today) + ' a ' + dayName(to, today);
   }
+
+  /**
+   * La riga di «Impostazioni» e quella di Motivazione: { text, on }. `on` quando ce n'è una, adesso o più avanti. Con `gap`,
+   * dei giorni vuoti che hanno appena fermato la serie (Aura.points.gapOf), la riga chiede se era una vacanza.
+   */
+  function stateOf(vacations, today, gap = null) {
+    const open = openOne(vacations, today);
+    if (open) return { text: spanText(open, today), on: true };
+    return { text: gap ? 'Eri via? Ritrovi la serie di ' + daysText(gap.streak) : 'La serie ti aspetta e le ripetizioni si fermano', on: false };
+  }
+
+  /**
+   * Aura chiede «Eri in vacanza?»: una volta sola per gli stessi giorni vuoti (`gap`), e mai durante una vacanza. `shownOn` è il
+   * giorno in cui l'ha chiesto l'ultima volta (prefs.avatar.awayOn), oppure null.
+   */
+  const isDue = (vacations, gap, shownOn, today) => gap !== null && !current(vacations, today) && !(shownOn && shownOn > gap.to);
 
   /** La nota sotto la serie, in Motivazione, mentre aspetta. */
   const streakNote = ({ to }, today) => 'In pausa fino a ' + dayName(to, today);
@@ -318,8 +379,8 @@
   }
 
   Aura.vacation = {
-    LIMITS, sanitizeVacation, sanitize, listOf, lengthOf, restDays, openOne, current, firstDay, returnDay, errorsOf, save, end, put,
+    WEEK, LIMITS, sanitizeVacation, sanitize, listOf, lengthOf, restDays, openOnes, openOne, current, firstDay, returnDay, errorsOf, save, end, put, follow,
     repeats, cleanPause, settle, revert, withPauseOf, rests, isHeld, afterRest, stopsByDefault, fallsIn, rowsOf, fixedCount,
-    dayName, rangeText, fixedText, barText, stateOf, streakNote, savedText
+    dayName, daysText, spanText, rangeText, fixedText, barText, stateOf, isDue, streakNote, savedText
   };
 })(window.Aura = window.Aura || {});

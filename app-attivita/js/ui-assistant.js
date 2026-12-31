@@ -388,7 +388,7 @@
     const text = els.input.value.replace(/\s+/g, ' ').trim();
     if (!text || busy) return;
     if (!isActive()) {
-      if (guideFromText(text, true, 'text')) return;
+      if (guideFromText(text, true, 'text') || awayFromText(text, true)) return;
       pendingText = text;
       showConsent();
       return;
@@ -438,6 +438,26 @@
     }
     ctx.closeSheet(els.sheet);
     ctx.openOrganize(intent.date);
+    return true;
+  }
+
+  /**
+   * Una frase della vacanza («sono in vacanza fino al 6 gennaio», «sono tornato»; P-018, passo 18.4): questo foglio si chiude e
+   * si apre «In vacanza», con i giorni già scelti, oppure la vacanza finisce. La capiscono le regole (Aura.away), anche con
+   * l'assistente spento, e al server non va niente. Se era un'attività, si aggiunge da quel foglio.
+   */
+  function awayFromText(text, typed) {
+    const at = Date.now();
+    const vacation = ctx.vacation();
+    if (!vacation.understands(text, at)) return false;
+    if (typed) {
+      els.input.value = '';
+      setHeard('');
+    }
+    pendingText = null;
+    els.consent.hidden = true; // compare toccando il campo, e resterebbe per la prossima volta
+    ctx.closeSheet(els.sheet);
+    vacation.hear(text, at, { text, add: () => ctx.openAddSheet(text) });
     return true;
   }
 
@@ -659,7 +679,7 @@
     if (guide && guideFromText(text, typed, origin)) return;
     if (thingsFromText(text, typed, origin) || listFromText(text, typed, origin)) return;
     lastThings = null;
-    if (organizeFromText(text, typed) || alertFromText(text, typed, origin)) return;
+    if (organizeFromText(text, typed) || awayFromText(text, typed) || alertFromText(text, typed, origin)) return;
     if (typed) setHeard('');
     busy = true;
     listening = false;

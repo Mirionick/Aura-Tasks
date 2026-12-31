@@ -15,7 +15,7 @@
 **Serie**
 - È il numero di giorni consecutivi con almeno un completamento, contati all'indietro da oggi. Un giorno riparato nel negozio conta come un giorno con completamenti (vedi «Negozio»).
 - Se oggi non c'è ancora nessun completamento si parte da ieri: la serie resta "viva", ma "da accendere", fino a mezzanotte.
-- **In vacanza la serie aspetta** (P-018, passo 18.3; vedi [vacanza.md](vacanza.md)): un giorno di vacanza senza niente di completato non la rompe e non la allunga, e uno con qualcosa conta come sempre. Accanto si legge «In pausa fino a mer 6 gen», e in quei giorni non c'è niente da riparare.
+- **In vacanza la serie aspetta** (P-018, passo 18.3; vedi [vacanza.md](vacanza.md)): un giorno di vacanza senza niente di completato non la rompe e non la allunga, e uno con qualcosa conta come sempre. Accanto si legge «In pausa fino a mer 6 gen», e in quei giorni non c'è niente da riparare. Chi se ne ricorda al ritorno la segna allora, fino a un mese indietro; dopo almeno tre giorni vuoti glielo chiede Aura, «Eri in vacanza?» (passo 18.4).
 - Il record (`bestStreak`) è la serie più lunga del registro, con le stesse regole.
 
 **Traguardi**
