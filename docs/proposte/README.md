@@ -50,5 +50,6 @@ Lo scheletro di un file:
 - [P-016 v5 — La spesa e le liste da spuntare](P-016.md)
 - [P-017 v4 — «Che cosa sa fare Aura»: la guida, le domande, le novità](P-017.md)
 - [P-018 v5 — Le feste: il tuo anno e la vacanza](P-018.md)
+- [P-019 v1 — Tutto acceso, subito aperto, niente perso](P-019.md)
 
 **P-001 v2**, il protocollo di lavoro tra gli agenti, è stata approvata prima che esistesse questa cartella: la sua approvazione è in [decisioni.md](../decisioni.md) e ciò che stabilisce è in [AGENTS.md](../../AGENTS.md).
