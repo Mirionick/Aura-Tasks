@@ -760,6 +760,7 @@
       header.append(title, info);
 
       const list = document.createElement('ul');
+      list.setAttribute('role', 'list');
       list.className = 'task-list';
       const showDate = DATED_SECTIONS.includes(section.key);
       section.tasks.forEach(task => list.appendChild(buildTask(task, now, { showDate, showList: !only })));
@@ -3833,8 +3834,10 @@
   /**
    * Numeri di oggi (Da fare, Tempo, Fatte oggi): in una riga se etichette e valori ci stanno interi, altrimenti su due
    * righe (.is-stacked), mai con l'etichetta accorciata. Conta la larghezza naturale di etichette e valori, la stessa
-   * nei due modi, quindi la scelta non va avanti e indietro. Gira da un ResizeObserver sulla riga e sui valori: dopo il
-   * layout e prima che la pagina si disegni, senza letture forzate dentro render().
+   * nei due modi, quindi la scelta non va avanti e indietro. Se neanche così ci stanno (schermo stretto, testo molto
+   * grande e spaziato), l'ultimo riquadro va sotto (.is-wrapped) invece di uscire dallo schermo. Gira da un
+   * ResizeObserver sulla riga e sui valori: dopo il layout e prima che la pagina si disegni, senza letture forzate
+   * dentro render().
    */
   function fitStats() {
     const row = els.statsRow;
@@ -3850,9 +3853,12 @@
         + 1; // scrollWidth è arrotondato: un pixel di margine per riquadro
     }
     const stacked = need > row.clientWidth;
-    if (stacked === row.classList.contains('is-stacked')) return;
+    if (!stacked && !row.classList.contains('is-stacked')) return;
+    const before = row.className;
     row.classList.toggle('is-stacked', stacked);
-    measureHero(); // l'intestazione cambia altezza: la fascia della barra di stato va rimisurata
+    row.classList.remove('is-wrapped');
+    row.classList.toggle('is-wrapped', stacked && row.scrollWidth > row.clientWidth);
+    if (row.className !== before) measureHero(); // l'intestazione cambia altezza: la fascia della barra di stato va rimisurata
   }
 
   function watchStats() {

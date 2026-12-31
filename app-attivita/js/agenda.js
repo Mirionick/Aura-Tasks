@@ -461,9 +461,9 @@
     return parts.join(', ');
   }
 
-  /** La riga di una volta che tornerà, nel giorno scelto: "Torna: Palestra · 18:00" (senza ora, "Torna: Palestra"). */
+  /** La riga di una volta che tornerà: "Torna: Palestra · 18:00" (senza ora, "Torna: Palestra"). Il «·» non comincia una riga. */
   function returnText(task) {
-    return 'Torna: ' + task.title + (task.time ? ' · ' + task.time : '');
+    return 'Torna: ' + task.title + (task.time ? '\u00a0· ' + task.time : '');
   }
 
   /** La stessa riga per il lettore di schermo, con la regola e che cosa fa: "Torna: Palestra alle 18:00, ogni giovedì. Apri quella da fare". */

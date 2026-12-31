@@ -358,6 +358,72 @@ class Guide(FakeApp):
         self.assertIn("icon: 'stella'", self.check(icon="stella"))
 
 
+class Lists(FakeApp):
+    """Gli elenchi hanno il ruolo che Safari toglie a quelli senza pallini."""
+
+    def check(self, page: str = '<ul class="a" role="list"></ul>', script: str = "") -> str | None:
+        self.write("index.html", page)
+        self.write("js/ui.js", script)
+        return runner.check_lists()
+
+    def test_accetta_gli_elenchi_con_il_ruolo(self) -> None:
+        self.assertIsNone(self.check())
+        self.assertIsNone(self.check('<!-- <ul> --><ol id="b" role="list"><li></li></ol>'))
+        self.assertIsNone(self.check(script="const list = document.createElement('ul');\nlist.className = 'a';\nlist.setAttribute('role', 'list');"))
+
+    def test_ferma_un_elenco_senza_ruolo(self) -> None:
+        self.assertIn('<ul class="a">', self.check('<ul class="a"></ul>'))
+        self.assertIn("js/ui.js:2: const rows", self.check(script="'use strict';\nconst rows = document.createElement('ol');\nrows.className = 'a';"))
+        self.assertIn("js/ui.js:1: const a", self.check(script="const a = document.createElement('ul');\nb.setAttribute('role', 'list');"))  # il ruolo di un altro
+
+
+class Contrast(FakeApp):
+    """Il foglio dei temi a contrasto elevato vale solo per loro, con i colori di sistema."""
+
+    LINK = '<link rel="stylesheet" href="css/contrast.css" media="(forced-colors: active)">'
+
+    def check(self, css: str, link: str = LINK) -> str | None:
+        self.write("index.html", link)
+        self.write("css/contrast.css", css)
+        return runner.check_contrast()
+
+    def test_accetta_i_colori_di_sistema(self) -> None:
+        self.assertIsNone(self.check(
+            "/* color: #fff */\n.a { border: 1px solid ButtonText; background: Highlight; color: inherit !important; }\n"
+            ".b { box-shadow: 0 0 0 1px CanvasText; outline: none; border: 0; stroke-width: 1; border-radius: 3px; }"))
+
+    def test_ferma_un_colore_di_aura(self) -> None:
+        for value in ("#5b3df5", "var(--accent)", "rgba(0, 0, 0, .5)", "white"):
+            self.assertIn(f"background: {value}", self.check(f".a {{ background: {value}; }}"))
+
+    def test_ferma_un_foglio_che_varrebbe_per_tutti(self) -> None:
+        for link in ("", '<link rel="stylesheet" href="css/contrast.css">', f"<!-- {self.LINK} -->"):
+            self.assertIn("forced-colors", self.check(".a { color: CanvasText; }", link))
+
+
+class MoreContrast(FakeApp):
+    """«Aumenta contrasto» cambia le stesse variabili nei due temi."""
+
+    def check(self, light: str, dark: str) -> str | None:
+        self.write("css/style.css", ":root {\n  --a: #111;\n  --b: #222;\n}\n@media (prefers-contrast: more) {\n"
+                   f"  :root {{\n    {light}\n  }}\n  :root[data-theme=\"dark\"] {{\n    {dark}\n  }}\n  .c {{ display: none; }}\n}}\n")
+        return runner.check_more_contrast()
+
+    def test_accetta_gli_stessi_colori_nei_due_temi(self) -> None:
+        self.assertIsNone(self.check("--a: #000;\n    --b: #000;", "--b: #fff;\n    --a: #fff;"))
+
+    def test_ferma_un_colore_dimenticato_in_un_tema(self) -> None:
+        self.assertIn("--b", self.check("--a: #000;\n    --b: #000;", "--a: #fff;"))
+        self.assertIn("--b", self.check("--a: #000;", "--a: #fff;\n    --b: #fff;"))
+
+    def test_ferma_un_nome_che_non_esiste(self) -> None:
+        self.assertIn("--c", self.check("--a: #000;\n    --c: #000;", "--a: #fff;\n    --c: #fff;"))
+
+    def test_ferma_un_foglio_senza_il_blocco(self) -> None:
+        self.write("css/style.css", ":root {\n  --a: #111;\n}\n/* @media (prefers-contrast: more) {\n} */\n")
+        self.assertIn("prefers-contrast", runner.check_more_contrast())
+
+
 class RealApp(unittest.TestCase):
     """I file veri del repository passano i controlli."""
 
@@ -381,6 +447,15 @@ class RealApp(unittest.TestCase):
 
     def test_la_guida_nomina_solo_quello_che_c_e(self) -> None:
         self.assertIsNone(runner.check_guide())
+
+    def test_gli_elenchi_hanno_il_loro_ruolo(self) -> None:
+        self.assertIsNone(runner.check_lists())
+
+    def test_il_contrasto_elevato_usa_i_colori_di_sistema(self) -> None:
+        self.assertIsNone(runner.check_contrast())
+
+    def test_aumenta_contrasto_cambia_gli_stessi_colori_nei_due_temi(self) -> None:
+        self.assertIsNone(runner.check_more_contrast())
 
 
 if __name__ == "__main__":

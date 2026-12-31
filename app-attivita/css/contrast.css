@@ -1,0 +1,195 @@
+/*
+ * Aura Tasks — i temi a contrasto elevato di Windows (specifica in docs/accessibilita.md).
+ * Questo foglio si carica con media="(forced-colors: active)" (index.html), dopo gli altri: senza un tema a contrasto
+ * elevato non vale niente. Sull'iPhone e sul Mac non serve mai.
+ * Con quei temi i colori li sceglie chi usa il computer: il browser mette i suoi al posto di quelli dell'app, e toglie
+ * sfumature e ombre. In Aura uno sfondo dice che cosa è scelto, dove finisce un pulsante, a che punto è una barra. Qui:
+ * - che cosa è scelto lo dice il colore della selezione del sistema (Highlight), che riempie anche le barre;
+ * - dove finisce un pulsante, un foglio o un avviso lo dice un bordo;
+ * - le figure (i temi, i premi del negozio, il cielo della settimana, il volto di Aura) e i colori delle liste restano;
+ * - il fuoco della tastiera ha sempre un contorno.
+ * I colori hanno i nomi di sistema: Canvas, CanvasText, ButtonText, GrayText, Highlight, HighlightText. Il browser li
+ * rispetta; con forced-color-adjust: none non aggiunge un fondo dietro il testo.
+ */
+
+/* ---------- Dove finiscono le cose ---------- */
+
+/* I fogli e gli avvisi si staccano da quello che c'è dietro */
+.sheet,
+.toast { border: 2px solid CanvasText; }
+
+/* Il focus a tutto schermo ha un fondo pieno: il suo era una sfumatura, e senza si vedeva l'app dietro le scritte */
+.sheet--focus { border: 0; background: Canvas; }
+.focus__aura { display: none; }
+
+/* I pulsanti che di solito si riconoscono dallo sfondo. Quelli principali hanno il bordo doppio, e un fondo pieno: il
+   loro era una sfumatura, e «Nuova attività» sta sopra la lista */
+.btn,
+.catchup-btn,
+.organize-btn,
+.plan-btn,
+.hit-times,
+.prizes__add,
+.prize__redeem,
+.shop-repair__btn,
+.weeks-nav__btn,
+.assist-form__send,
+.tick-add__face,
+.toast__action,
+.focus__exit,
+.habit,
+.mood,
+.seg__btn,
+.task__later-pill { border: 1px solid ButtonText; }
+.btn--primary,
+.fab,
+.focus__toggle { border: 2px solid ButtonText; background: ButtonFace; }
+/* Un bordo trasparente qui si vedrebbe: il «+» del campo della lista ha già il suo cerchio */
+.tick-add__go { border: 0; }
+
+/* I pulsanti di solo testo, che di solito si riconoscono dal colore */
+.block__action,
+.note-open,
+.side-lists__edit { text-decoration: underline; text-underline-offset: 3px; }
+
+/* Quello che dice Aura nella chat */
+.assist-say { border: 1px solid CanvasText; }
+
+/* Le icone prendono il colore del testo che hanno intorno: il browser agli SVG lascia quello dell'app, che sullo sfondo
+   scelto può non vedersi */
+.icon { color: inherit !important; }
+
+/* La × che svuota «Cerca» è un disco pieno: qui i suoi due colori si scambiano */
+.search__clear .icon { forced-color-adjust: none; background: ButtonText; color: ButtonFace !important; }
+
+/* Quello che adesso non si può usare ha il grigio del sistema: basta lui, senza schiarirlo */
+:disabled,
+[aria-disabled="true"] { border-color: GrayText; color: GrayText; opacity: 1 !important; }
+
+/* ---------- Che cosa è scelto ---------- */
+
+.chip[aria-pressed="true"],
+.weekday[aria-pressed="true"],
+.seg__btn[aria-pressed="true"],
+.side-list[aria-pressed="true"],
+.only[aria-pressed="true"] .only__pill,
+.tabbar__tab[aria-current="page"],
+.cal__day.is-selected .cal__num,
+.sound-option.is-checked,
+.segment input:checked + .segment__body,
+.emoji-pick input:checked + .emoji-pick__face,
+.check__input:checked + .check__box,
+.organize-item__input:checked + .organize-item__box,
+.switch-row__input:checked + .switch {
+  forced-color-adjust: none;
+  border-color: Highlight;
+  background: Highlight;
+  box-shadow: none;
+  color: HighlightText;
+}
+.theme-option:has(input:checked),
+.choice-option:has(input:checked) {
+  forced-color-adjust: none;
+  border-color: Highlight;
+  background: Highlight;
+  box-shadow: none;
+  color: HighlightText;
+}
+/* Anche quello che di solito è più tenue: il numero accanto al nome di una lista, la nota sotto una scelta */
+.chip[aria-pressed="true"] *,
+.side-list[aria-pressed="true"] *,
+.only[aria-pressed="true"] .only__pill *,
+.tabbar__tab[aria-current="page"] *,
+.segment input:checked + .segment__body * { color: inherit; }
+/* La scheda aperta è già del colore della selezione: la pillola che le scorre sotto non serve */
+.tabbar__pill { display: none; }
+
+/* Le spunte */
+.check__box .icon,
+.organize-item__box .icon { stroke: HighlightText; }
+.theme-option__check,
+.choice-option__check { forced-color-adjust: none; background: HighlightText; box-shadow: none; stroke: Highlight; }
+
+/* Il colore di una lista ha già la sua spunta, e l'anello è un contorno */
+.swatch input:checked + .swatch__face { box-shadow: none; outline: 3px solid Highlight; outline-offset: 3px; }
+
+/* L'interruttore: un binario con il bordo e un pallino pieno */
+.switch { border: 1px solid ButtonText; }
+.switch::before { top: 2px; left: 2px; background: ButtonText; }
+.switch-row__input:checked + .switch::before { background: HighlightText; }
+.switch-row__input:disabled + .switch { border-color: GrayText; opacity: 1; }
+.switch-row__input:disabled + .switch::before { background: GrayText; }
+
+/* Le parti trovate da «Cerca»: nel tema scuro il loro fondo era mezzo trasparente, e la scritta nera non si leggeva */
+.hit mark { forced-color-adjust: none; background: Mark; color: MarkText; }
+
+/* ---------- Il giorno e le ore ---------- */
+
+/* Oggi ha un cerchio, o la colonna con il bordo doppio; i puntini delle attività hanno il colore del testo */
+.cal__day.is-today:not(.is-selected) .cal__num { border: 2px solid CanvasText; }
+.cal__dot { background: CanvasText; }
+.cal__dot--repeat { border: 1px solid CanvasText; background: Canvas; }
+.wk-col.is-today { outline: 2px solid CanvasText; }
+.wk-col.is-today .wk-col__num { padding: 0; }
+.sched__line,
+.sched__line::before { background: CanvasText; }
+
+/* ---------- Le figure e i colori delle liste ---------- */
+
+.avatar,
+.lvl__badge,
+.sky__frame,
+.theme-preview,
+.shop-item__preview,
+.shop-open__swatches,
+.swatch__face,
+.side-account__dot,
+.side-list__dot,
+.list-dot,
+.tick-card__dot,
+.list-mark::before,
+.week-list__name::before { forced-color-adjust: none; }
+/* Un filo intorno: il colore di una lista può somigliare allo sfondo scelto */
+.swatch__face,
+.side-account__dot,
+.side-list__dot,
+.list-dot,
+.tick-card__dot,
+.list-mark::before,
+.week-list__name::before { box-shadow: 0 0 0 1px CanvasText; }
+
+/* ---------- Quanto manca: le barre, gli anelli, i pallini ---------- */
+
+.lvl__bar,
+.prize__bar,
+.week-list__bar,
+.catchup-progress__track { outline: 1px solid CanvasText; }
+.lvl__fill,
+.stat__progress-fill,
+.prize__fill,
+.week-list__fill,
+.catchup-progress__fill { background: Highlight; }
+/* Negli anelli il giro intero è un filo e la parte che conta è spessa. Il colore è uno solo: quello della selezione in
+   Chrome lascia vedere che cosa c'è sotto, cioè il filo */
+.focus__track,
+.focus__arc,
+.sheet--focus.is-break .focus__arc,
+.challenge__track,
+.challenge__arc,
+.challenge.is-done .challenge__arc,
+.challenge__tick { stroke: CanvasText; }
+.focus__track,
+.challenge__track { stroke-width: 1; }
+.habit__dot,
+.habit__dot.is-open { stroke: CanvasText; }
+.habit__dot.is-done { fill: CanvasText; }
+.assist-rec__dot,
+.status::before { background: CanvasText; }
+
+/* ---------- Il fuoco della tastiera, dove di solito è un'ombra ---------- */
+
+.avatar-btn:focus-visible,
+.assist-form__send:focus-visible,
+.input:focus,
+.stepper__value:focus-within,
+.switch-row__input:focus-visible + .switch { outline: 2px solid Highlight; outline-offset: 2px; }

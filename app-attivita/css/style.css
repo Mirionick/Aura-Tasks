@@ -329,6 +329,89 @@
   --sound-waves: #4fd1c8;
 }
 
+/* «Aumenta contrasto» (iPhone e Mac: Impostazioni, Accessibilità). Chi lo accende vuole leggere tutto e vedere dove
+   finiscono le cose: le scritte arrivano almeno a 7:1, i bordi di card, campi e pulsanti almeno a 3:1, e l'intestazione
+   perde i bagliori. Cambiano solo i colori, mai le misure. Nel tema scuro l'accento diventa chiaro, con la scritta scura
+   sopra. I due temi cambiano le stesse variabili: lo controlla la CI. --hero-top resta com'è, perché la barra del telefono
+   ha lo stesso colore (js/theme.js). I temi a contrasto elevato di Windows hanno css/contrast.css. */
+@media (prefers-contrast: more) {
+  :root {
+    --border: #8782a0;
+    --border-strong: #6b6783;
+    --field-border: #6b6783;
+    --card-border: #8782a0;
+    --text: #0c0a1d;
+    --text-2: #3d3954;
+    --text-3: #4a4661;
+    --accent: #5636dc;
+    --accent-2: #4526c6;
+    --accent-text: #4526c6;
+    --on-accent: #ffffff;
+    --focus-ring: rgba(69, 38, 198, .7);
+    --danger: #9c1129;
+    --low: #055640;
+    --medium: #6b3a00;
+    --high: #8a1348;
+    --measure-focus: #07686f;
+    --hero-bottom: #5230dd;
+    --hero-text-2: #ffffff;
+    --glass-border: rgba(255, 255, 255, .62);
+    --streak-tile-a: #93300a;
+    --streak-tile-b: #970f46;
+    --streak-border: rgba(255, 222, 196, .9);
+    --progress-track: rgba(255, 255, 255, .34);
+    --dial-glass: rgba(12, 5, 44, .7);
+    --sky-text: #ffffff;
+    --switch-off: #6b6783;
+    --toast-border: rgba(255, 255, 255, .5);
+    --mood-lofi-ink: #4526c6;
+    --mood-piano-ink: #17428f;
+    --mood-ambient-ink: #084e55;
+    --mood-jazz-ink: #663800;
+    --mood-nature-ink: #05533a;
+  }
+  :root[data-theme="dark"] {
+    --border: rgba(255, 255, 255, .46);
+    --border-strong: rgba(255, 255, 255, .55);
+    --field-border: rgba(255, 255, 255, .5);
+    --card-border: rgba(255, 255, 255, .46);
+    --text: #ffffff;
+    --text-2: #d2cfe2;
+    --text-3: #c4c0d8;
+    --accent: #b9abff;
+    --accent-2: #a798ff;
+    --accent-text: #cbc1ff;
+    --on-accent: #0c0a1d;
+    --focus-ring: rgba(203, 193, 255, .8);
+    --danger: #ffb3be;
+    --low: #86e8c6;
+    --medium: #ffd88c;
+    --high: #ffabca;
+    --measure-focus: #6fe0e8;
+    --hero-bottom: #2b1f7a;
+    --hero-text-2: #ffffff;
+    --glass-border: rgba(255, 255, 255, .5);
+    --streak-tile-a: #93300a;
+    --streak-tile-b: #970f46;
+    --streak-border: rgba(255, 222, 196, .8);
+    --progress-track: rgba(255, 255, 255, .34);
+    --dial-glass: rgba(6, 3, 22, .74);
+    --sky-text: #ffffff;
+    --switch-off: #75709a;
+    --toast-border: rgba(255, 255, 255, .5);
+    --mood-lofi-ink: #d3cbff;
+    --mood-piano-ink: #c4d7ff;
+    --mood-ambient-ink: #a5ebf1;
+    --mood-jazz-ink: #ffd88c;
+    --mood-nature-ink: #98ecd0;
+  }
+  .hero__tint { display: none; }
+  .focus__aura { opacity: .4; }
+  /* Il colore della serie accesa copre il bordo della pillola: qui resta dentro, e il bordo si vede */
+  .mini--streak.is-lit::after { inset: 0; }
+  .switch-row__input:checked + .switch::before { background: var(--on-accent); }
+}
+
 /* Colori dell'aurora (P-004, passo 4.1), comprati nel negozio. Il colore in uso va come data-aurora sui due elementi che
    lo usano (js/app.js, applyLook): l'aurora del focus a tutto schermo (.focus__aura), uguale nei due temi perché il suo
    fondo è sempre viola, e il bagliore della scheda Focus (.hero__tint--focus, con --hero-glow-* che cambia con il tema).
@@ -754,7 +837,9 @@ button {
 /* Dove in una riga non ci starebbero interi (schermi stretti, numeri lunghi), i tre riquadri vanno su due righe:
    etichetta sopra e valore sotto, come Serie e Punti. Lo decide fitStats() in app.js, che misura; column-gap resta 6px
    perché la misura lo usa in tutti e due i modi. Se neanche così c'è posto (320 px con il testo spaziato), l'etichetta
-   va a capo tra le parole: un riquadro non diventa più stretto della sua parola più lunga o del suo numero. */
+   va a capo tra le parole: un riquadro non diventa più stretto della sua parola più lunga o del suo numero. Con il testo
+   anche molto grande i tre non ci starebbero lo stesso: allora l'ultimo va sotto (.is-wrapped). */
+.stats--inline.is-wrapped { flex-wrap: wrap; }
 .stats--inline.is-stacked .stat { flex-direction: column; align-items: flex-start; justify-content: space-between; row-gap: 1px; min-width: auto; }
 .stats--inline.is-stacked .stat__label { max-width: 100%; white-space: normal; }
 /* «stimato»: nascosto alla vista dove non c'è spazio (resta per il lettore di schermo), visibile sugli schermi larghi */
@@ -3606,6 +3691,7 @@ button {
 .phrase { position: relative; }
 .phrase__icon { position: absolute; top: 50%; left: 14px; color: var(--accent-text); transform: translateY(-50%); pointer-events: none; }
 .input.phrase__input { padding-left: 44px; border-color: var(--accent); background: var(--accent-soft); }
+.phrase__input::placeholder { color: var(--text-2); } /* sul fondo colorato --text-3 si ferma a 4,3:1 */
 
 /* Sul computer, un clic in qualsiasi punto apre il calendario */
 .date-picker__input::-webkit-calendar-picker-indicator {
