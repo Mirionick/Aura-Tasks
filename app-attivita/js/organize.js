@@ -33,7 +33,7 @@
 
   /**
    * Le attività da mettere in fila nel giorno `day`, nell'ordine dell'urgenza: se `day` è oggi, prima quelle in ritardo
-   * senza ora (dal giorno più vecchio), poi quelle del giorno senza ora, nell'ordine di «In giornata» (di creazione).
+   * senza ora (dal giorno più vecchio), poi quelle del giorno senza ora, nell'ordine di «In giornata».
    * Mai le completate, quelle che si ripetono (l'ora data a una volta passerebbe alle volte dopo, P-005), quella del focus
    * in corso (`focusId`) e quelle che hanno già un'ora. Un giorno passato non ne ha.
    */
@@ -41,16 +41,16 @@
     if (!utils.isISODate(day) || day < today) return [];
     const open = tasks.filter(task => !task.done && !task.repeat && !task.time && task.date && task.id !== focusId);
     const late = day === today
-      ? open.filter(task => task.date < today).sort((a, b) => (a.date === b.date ? T.compareByCreation(a, b) : a.date < b.date ? -1 : 1))
+      ? open.filter(task => task.date < today).sort((a, b) => (a.date === b.date ? T.compareByPlace(a, b) : a.date < b.date ? -1 : 1))
       : [];
-    return late.concat(open.filter(task => task.date === day).sort(T.compareByCreation));
+    return late.concat(open.filter(task => task.date === day).sort(T.compareByPlace));
   }
 
   /**
    * Le attività del giorno `day` senza ora che si ripetono: restano senza ora (candidates()), e il foglio lo dice.
    */
   function repeating(tasks, day, focusId = null) {
-    return tasks.filter(task => !task.done && task.repeat && !task.time && task.date === day && task.id !== focusId).sort(T.compareByCreation);
+    return tasks.filter(task => !task.done && task.repeat && !task.time && task.date === day && task.id !== focusId).sort(T.compareByPlace);
   }
 
   /**

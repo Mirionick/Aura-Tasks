@@ -399,7 +399,9 @@
 
   /* ---------- Le novità (passo 17.3) ---------- */
 
-  const NEWS = { news: { from: 79, told: 79, seen: 80 } }; // «Dire la spesa tutta insieme», della 80, si è già vista
+  // Delle otto che la guida fa ritrovare la più vecchia si è già vista: le altre sono nuove
+  const OLDEST = window.Aura.news.NEWS[7][0];
+  const NEWS = { news: { from: OLDEST - 1, told: OLDEST - 1, seen: OLDEST } };
   const inNews = page => Array.from(page.topics()[0].querySelectorAll('.guide-entry'),
     el => ['topic', 'title'].map(part => el.querySelector('.guide-entry__' + part).textContent.replace(/\u00a0/g, ' ')));
   const value = page => {
@@ -414,8 +416,7 @@
     const news = page.ui.news();
     assertEqual(value(page), [news.length - 1 + ' da vedere', true]);
     const lines = inNews(page);
-    assertEqual(lines.slice(-3), [['Nuova · Parlare con Aura', 'Chiedere come si fa una cosa'], ['Nuova · Liste e spesa', 'Ricomprare le solite cose'],
-      ['Liste e spesa', 'Dire la spesa tutta insieme']]);
+    assertEqual(lines, news.map(({ topic, entry }, i) => [(i < news.length - 1 ? 'Nuova · ' : '') + topic.title, entry.title]));
     assertEqual(page.calls, []);
     page.fold(0).click();
     assertEqual([page.isOpen(0), page.calls, value(page)], [true, ['viste'], ['Le ultime cose arrivate', false]]);

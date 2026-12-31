@@ -41,11 +41,13 @@
   });
 
   test('Novità: quelle arrivate da quando si usa Aura; una vista resta, ma non è più da vedere', () => {
-    const news = N.list(at(79, 79, 80), topics);
-    assertEqual(ids(news).slice(-3), ['domande', 'solite', 'spesa-parole']);
-    assertEqual(news.slice(-3).map(({ fresh, version }) => [version, fresh]), [[83, true], [81, true], [80, false]]);
-    assertEqual(news[news.length - 1].topic.title, 'Liste e spesa', 'ognuna sa di che argomento è');
-    assertEqual(N.fresh(news).length, news.length - 1);
+    const [first, second] = N.NEWS;
+    const news = N.list(at(79, 79, second[0]), topics); // viste tutte, tranne l'ultima arrivata
+    assertEqual(ids(news).slice(0, 2), [first[1], second[1]]);
+    assertEqual(news.slice(0, 2).map(({ fresh, version }) => [version, fresh]), [[first[0], true], [second[0], false]]);
+    assert(news.every(({ topic, entry }) => topic.entries.includes(entry)), 'ognuna sa di che argomento è');
+    assertEqual([ids(N.fresh(news)), news.length], [[first[1]], 8], 'delle viste ne restano fino a otto in tutto');
+    assertEqual(ids(N.list(at(79, 79, 80), topics)).slice(-2), ['domande', 'solite'], 'quelle da vedere ci sono tutte');
   });
 
   test('Novità: ne restano otto, ma quelle ancora da vedere ci sono tutte', () => {

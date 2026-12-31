@@ -7,7 +7,8 @@ Regole pure in `js/swipe.js` (`Aura.swipe`), con i test in `tests/swipe.test.js`
 ## Dove
 - Sulle card **da fare** di Focus e di Agenda (anche «Con orario» e «Prossimi giorni»).
 - Non sulle completate (in «Completate» e nella cronologia di Motivazione), non su una card che sta finendo di completarsi, non con un foglio aperto.
-- Solo con il dito e con la penna: con il mouse trascinare serve a selezionare il testo, e niente si muove.
+- Solo con il dito e con la penna: con il mouse la card si trascina, per metterla dove si vuole ([ordine.md](ordine.md)).
+- Tenuta premuta e ferma per 0,4 secondi, la card si solleva: da lì in poi si sposta, e questo gesto non c'entra più (`release()`).
 
 ## Il gesto
 | Che cosa | Misura |

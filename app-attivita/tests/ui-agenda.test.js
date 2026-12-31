@@ -35,6 +35,7 @@
     '#agenda-finta .wk { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 4px; }' +
     '#agenda-finta .cal__grid { display: grid; grid-template-columns: repeat(7, 40px); }' +
     '#agenda-finta .wk-card, #agenda-finta .task { display: block; width: 100%; min-height: 40px; }' +
+    '#agenda-finta .task-list { display: flex; flex-direction: column; gap: 4px; list-style: none; }' +
     '.drag-chip { position: fixed; top: 0; left: 0; z-index: 99999; pointer-events: none; }';
 
   const task = (id, title, fields = {}) => ({
@@ -73,6 +74,7 @@
     const main = document.createElement('main');
     main.id = 'main';
     const focus = document.createElement('section');
+    focus.className = 'tab';
     const sections = document.createElement('div'); // la lista di Focus
     sections.id = 'sections';
     focus.appendChild(sections);
@@ -81,6 +83,7 @@
     side.hidden = true;
     const tab = document.createElement('section');
     tab.id = 'tab-agenda';
+    tab.className = 'tab';
     const left = document.createElement('div');
     left.id = 'agenda-left';
     const cal = document.createElement('div');
@@ -159,7 +162,7 @@
    */
   function start({ visible = false, prefs = {} } = {}) {
     const { box, side } = fixture(visible);
-    const app = { tasks: [], lists: [], list: null, rest: null, wide: true, added: [], edited: [], planned: [], sent: [], toasts: [], commits: 0, drawn: 0, picking: false, saved: true, prefs: { agendaView: 'month', agendaWideView: 'month', ...prefs } };
+    const app = { tasks: [], lists: [], list: null, rest: null, wide: true, added: [], edited: [], planned: [], sent: [], toasts: [], commits: 0, drawn: 0, lifted: 0, picking: false, saved: true, prefs: { agendaView: 'month', agendaWideView: 'month', ...prefs } };
     const ui = UI.init({
       getState: () => ({ tasks: app.tasks, lists: app.lists }),
       stateWith: () => ({ tasks: app.tasks.concat(app.things || []), lists: app.lists }), // anche quelle diventate cose da spuntare (P-016)
@@ -175,6 +178,8 @@
       buildTask,
       drawn: () => { app.drawn += 1; }, // le card sono nuove (più attività insieme, P-020)
       canDrag: () => !app.picking,
+      releaseSwipe: () => { app.lifted += 1; }, // la card presa con il dito non scorre più di lato (P-020, passo 20.3)
+      vibrate: () => {},
       showToast: (message, options = {}) => app.toasts.push({ message, ...options }),
       openAddSheet: (a, b, preset) => app.added.push(preset),
       openEdit: id => app.edited.push(id),
@@ -989,9 +994,123 @@
     assertEqual(app.toasts.length, 1);
   }, { visible: true, prefs: { agendaWideView: 'month' } });
 
-  /* ---------- Una lista alla volta (P-013, passo 13.2) ---------- */
+  /* ---------- L'ordine che si vuole (P-020, passo 20.3) ---------- */
 
   const cards = (el, id) => Array.from(el(id).querySelectorAll('.task'), card => card.dataset.id);
+  const wait = ms => new Promise(resolve => setTimeout(resolve, ms));
+
+  /** Oggi tre attività senza ora, e due senza giorno, nell'ordine in cui sono nate. */
+  function fiveLoose(page) {
+    const today = utils.todayISO();
+    page.app.tasks = [['a', today], ['b', today], ['c', today], ['u', null], ['v', null]].map(([id, date], i) => task(id, 'Attività ' + id, { date, createdAt: 1000 * (i + 1) }));
+    page.ui.render(new Date());
+    return id => page.el('tab-agenda').querySelector('.task[data-id="' + id + '"]');
+  }
+
+  const touch = (type, x = 0, y = 0) => Object.assign(new Event(type, { bubbles: true, cancelable: true }), { targetTouches: type === 'touchmove' ? [{ clientX: x, clientY: y }] : [] });
+
+  /** Con il dito: premuto su `from` per `ms`, poi fino a `to`, e alzato (o interrotto: `end` è 'touchcancel'). Dice quali movimenti fermano la pagina. */
+  async function holdTo(from, to, { ms = 430, during = null, end = 'touchend' } = {}) {
+    const [a, b] = [center(from), center(to)];
+    from.dispatchEvent(new PointerEvent('pointerdown', { ...POINTER, pointerType: 'touch', clientX: a.x, clientY: a.y }));
+    await wait(ms);
+    const stopped = [[a.x, a.y + 8], [b.x, b.y]].map(([x, y]) => {
+      from.dispatchEvent(new PointerEvent('pointermove', { ...POINTER, pointerType: 'touch', clientX: x, clientY: y }));
+      return !from.dispatchEvent(touch('touchmove', x, y));
+    });
+    if (during) during();
+    from.dispatchEvent(touch(end, b.x, b.y));
+    return stopped;
+  }
+
+  weekTest('con il mouse una card senza ora si porta tra le altre, e quelle le fanno posto', async page => {
+    const { app, el } = page;
+    const card = fiveLoose(page);
+    assertEqual([cards(el, 'agenda-day-body'), cards(el, 'agenda-unplanned-list')], [['a', 'b', 'c'], ['u', 'v']]);
+    let seen = null;
+    dragTo(card('c'), card('a'), { during: () => { seen = [document.querySelectorAll('.drag-hole.is-ready').length, /^translateY/.test(card('a').style.transform), el('agenda-day').classList.contains('is-drop')]; } });
+    assertEqual(seen, [1, true, false], 'si apre il posto, e la parte intera non si accende');
+    assertEqual([cards(el, 'agenda-day-body'), app.commits, app.toasts.length, app.edited], [['c', 'a', 'b'], 1, 0, []], 'nello stesso giorno nessun avviso');
+    assert(!document.querySelector('.drag-hole, .is-away, .makes-room') && !card('a').style.transform, 'e la pagina è pulita');
+    await wait(300);
+    assert(!document.querySelector('.drag-chip'), 'la card che seguiva il mouse è sfumata');
+    // Tra quelle senza giorno: cambia anche il giorno, e lo dice l'avviso
+    dragTo(card('b'), card('v'));
+    assertEqual([cards(el, 'agenda-day-body'), app.tasks.find(item => item.id === 'b').date, app.toasts.map(toast => [toast.message, toast.action])],
+      [['c', 'a'], null, [['Ora è in «Da pianificare»', 'Annulla']]]);
+    app.toasts[0].onAction();
+    assertEqual([cards(el, 'agenda-day-body'), cards(el, 'agenda-unplanned-list')], [['c', 'a', 'b'], ['u', 'v']], '«Annulla» la rimette al suo posto');
+  }, { visible: true, prefs: { agendaWideView: 'month' } });
+
+  weekTest('sul telefono la card si prende tenendola premuta, e intanto la pagina non scorre', async page => {
+    const { app, el } = page;
+    app.wide = false;
+    const card = fiveLoose(page);
+    let seen = null;
+    const stopped = await holdTo(card('c'), card('a'), { during: () => { seen = [document.querySelectorAll('.drag-chip').length, app.lifted, document.querySelectorAll('.drag-hole.is-ready').length]; } });
+    assertEqual([stopped, seen], [[true, true], [1, 1, 1]], 'sollevata, non scorre più di lato, e il posto si apre');
+    assertEqual([cards(el, 'agenda-day-body'), app.commits, app.toasts.length], [['c', 'a', 'b'], 1, 0]);
+    // Il clic che il telefono manda dopo aver alzato il dito non apre la card
+    assert(!card('c').dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true })), 'questo clic non conta');
+    assert(card('c').dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true })), 'quello dopo sì');
+  }, { visible: true, prefs: { agendaWideView: 'month' } });
+
+  weekTest('con il dito che si muove prima è uno scorrimento; fermo e basta è un tocco; interrotto non cambia niente', async page => {
+    const { app, el } = page;
+    app.wide = false;
+    const card = fiveLoose(page);
+    assertEqual([await holdTo(card('c'), card('a'), { ms: 0 }), app.lifted], [[false, false], 0], 'la pagina scorre come sempre');
+    await wait(450);
+    assertEqual([app.lifted, document.querySelectorAll('.drag-chip').length], [0, 0], 'e la card non si solleva più tardi');
+    // Tenuta premuta e lasciata lì
+    const at = center(card('b'));
+    card('b').dispatchEvent(new PointerEvent('pointerdown', { ...POINTER, pointerType: 'touch', clientX: at.x, clientY: at.y }));
+    await wait(430);
+    card('b').dispatchEvent(touch('touchend'));
+    assertEqual([app.lifted, app.commits], [1, 0]);
+    assert(card('b').dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true })), 'il suo clic vale come un tocco');
+    // Il telefono interrompe il gesto, per esempio per una chiamata
+    await holdTo(card('c'), card('a'), { end: 'touchcancel' });
+    assertEqual([cards(el, 'agenda-day-body'), app.commits, document.documentElement.classList.contains('is-dragging')], [['a', 'b', 'c'], 0, false]);
+  }, { visible: true, prefs: { agendaWideView: 'month' } });
+
+  weekTest('completata altrove con la card in mano, o cambiando scheda: il gesto finisce, e il clic di quel dito non apre un\'altra card', async page => {
+    const { ui, app, el } = page;
+    app.wide = false;
+    const card = fiveLoose(page);
+    const free = () => [document.documentElement.classList.contains('is-dragging'), document.querySelectorAll('.drag-hole, .is-away, .makes-room').length];
+    await holdTo(card('c'), card('a'), {
+      during: () => {
+        app.tasks = app.tasks.filter(item => item.id !== 'c');
+        ui.render(new Date());
+        assertEqual(free(), [false, 0], 'la card non c\'è più');
+      }
+    });
+    assert(!card('b').dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true })), 'questo clic non conta');
+    await holdTo(card('b'), card('a'), { during: () => ui.cancelDrag() });
+    await wait(400);
+    assertEqual([cards(el, 'agenda-day-body'), app.commits, app.toasts.length, free()], [['a', 'b'], 0, 0, [false, 0]]);
+  }, { visible: true, prefs: { agendaWideView: 'month' } });
+
+  weekTest('una con un\'ora resta alla sua ora, e chi si ripete non va tra quelle senza giorno: l\'avviso dice perché', async page => {
+    const { app, el } = page;
+    const today = utils.todayISO();
+    const tomorrow = utils.addDays(today, 1);
+    const card = fiveLoose(page);
+    app.tasks = app.tasks.concat(task('t', 'Dentista', { date: tomorrow, time: '09:00' }), task('d', 'Dolce', { date: tomorrow }), task('r', 'Camminare', { date: today, repeat: { every: 'day' }, seriesId: 'r' }));
+    page.ui.render(new Date());
+    const upcoming = () => Array.from(el('agenda-upcoming-list').querySelectorAll('.task'), node => node.dataset.id);
+    assertEqual(upcoming().slice(0, 2), ['t', 'd']);
+    el('agenda-upcoming').style.cssText = 'position: absolute; top: 0; left: 400px; width: 200px;';
+    dragTo(card('t'), card('d'));
+    assertEqual([upcoming().slice(0, 2), app.toasts.map(toast => toast.message), app.commits], [['t', 'd'], ['Ha un\'ora: resta alle 09:00'], 0]);
+    el('agenda-unplanned').style.cssText = 'position: absolute; top: 0; left: 400px; width: 200px;';
+    el('agenda-upcoming').style.cssText = 'display: none;';
+    dragTo(card('r'), card('u'));
+    assertEqual([app.toasts.map(toast => toast.message).slice(1), app.commits], [[A.REPEAT_NEEDS_DAY], 0]);
+  }, { visible: true, prefs: { agendaWideView: 'month' } });
+
+  /* ---------- Una lista alla volta (P-013, passo 13.2) ---------- */
 
   /** Oggi due attività con l'ora che si sovrappongono, di due liste, e una senza lista; domani e senza giorno, una per lista. */
   function twoLists(today) {
@@ -1148,7 +1267,7 @@
     assertEqual([app.commits, app.toasts.length], [commits, 3]);
   }, { visible: true });
 
-  weekTest('verso una lista si trascina anche da Focus e da «La tua giornata»; senza liste, da lì, niente', async page => {
+  weekTest('verso una lista si trascina anche da Focus; senza liste parte lo stesso, per cambiare l\'ordine', async page => {
     const { ui, app, el } = page;
     const now = new Date();
     app.tasks = [task('s', 'Spesa', { date: utils.toISODate(now) })];
@@ -1159,14 +1278,15 @@
     focus.style.cssText = 'display: block; width: 300px;';
     el('sections').replaceChildren(buildTask(app.tasks[0], now));
     const card = () => el('sections').querySelector('.task');
-    app.lists = [];
-    dragTo(card(), row('lavoro'));
-    assert(!document.querySelector('.drag-chip') && !('list' in app.tasks[0]), 'senza liste in Focus non si trascina');
-    app.lists = [LAVORO];
+    const starts = () => { let found = null; return { during: () => { found = card().classList.contains('is-drag-source'); }, get found() { return found; } }; };
     // Su un giorno della settimana da Focus non si può: quella scheda non si vede. Sulla lista sì
-    let found = null;
-    dragTo(card(), row('lavoro'), { during: () => { found = card().classList.contains('is-drag-source'); } });
-    assert(found, 'parte dalla card di Focus');
+    const first = starts();
+    dragTo(card(), row('lavoro'), first);
+    assert(first.found, 'parte dalla card di Focus');
     assertEqual([app.tasks[0].list, app.toasts[0].message], ['lavoro', 'Messa in «Lavoro»']);
+    row('lavoro').remove(); // senza liste nella barra laterale non c'è una riga
+    const second = starts();
+    dragTo(card(), el('agenda-bar'), second);
+    assertEqual([second.found, app.commits, app.tasks[0].list], [true, 1, 'lavoro'], 'lasciata altrove torna al suo posto');
   }, { visible: true });
 })();

@@ -163,6 +163,14 @@
     return animation;
   }
 
+  /** Gli spostamenti ancora in corso arrivano subito: chi misura la pagina la vuole ferma (play() e js/ui-order.js). */
+  function arrive(root) {
+    root.querySelectorAll('[data-flip]').forEach(el => {
+      const running = flips.get(el);
+      if (running) running.cancel();
+    });
+  }
+
   /** Il livello dei fantasmi, sempre ultimo figlio di root (sopra la lista). Si sposta solo se serve: ogni spostamento costa un ricalcolo. */
   function ghostLayer(root) {
     let layer = root.querySelector(':scope > .motion-ghosts');
@@ -236,11 +244,7 @@
    */
   function play(root, before, options = {}) {
     if (!before || !canAnimate()) return null;
-    // Gli elementi rimasti al loro posto possono avere ancora uno spostamento in corso: la nuova posizione va letta senza.
-    root.querySelectorAll('[data-flip]').forEach(el => {
-      const running = flips.get(el);
-      if (running) running.cancel();
-    });
+    arrive(root); // quelli rimasti al loro posto possono avere ancora uno spostamento in corso: la nuova posizione va letta senza
     // Prima tutte le letture, in un solo calcolo della pagina (anche il livello dei fantasmi); poi solo scritture.
     const layer = ghostLayer(root);
     const after = measure(root);
@@ -392,5 +396,5 @@
     }, end + 50);
   }
 
-  Aura.motion = { parseDuration, planFlip, staggerDelays, ms, ease, reduced, canAnimate, snapshot, play, slideIn, staggerIn, shiftIn, flash };
+  Aura.motion = { parseDuration, planFlip, staggerDelays, ms, ease, reduced, canAnimate, snapshot, play, arrive, slideIn, staggerIn, shiftIn, flash };
 })(window.Aura = window.Aura || {});

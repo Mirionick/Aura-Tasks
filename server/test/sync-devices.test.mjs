@@ -17,10 +17,10 @@ import { createD1 } from './helpers/d1.mjs';
 
 const SCHEMA = fileURLToPath(new URL('../schema.sql', import.meta.url));
 const APP_JS = fileURLToPath(new URL('../../app-attivita/js/', import.meta.url));
-const MODULES = ['utils.js', 'repeat.js', 'steps.js', 'note.js', 'lists.js', 'vacation.js', 'tasks.js', 'checklist.js', 'points.js', 'focus.js', 'challenges.js', 'rewards.js', 'shop.js', 'storage.js', 'sync.js'];
+const MODULES = ['utils.js', 'repeat.js', 'steps.js', 'note.js', 'lists.js', 'vacation.js', 'tasks.js', 'checklist.js', 'points.js', 'focus.js', 'challenges.js', 'rewards.js', 'shop.js', 'storage.js', 'sync.js', 'order.js'];
 globalThis.window = globalThis; // i moduli dell'app si appendono a window.Aura
 MODULES.forEach(file => vm.runInThisContext(readFileSync(APP_JS + file, 'utf8'), { filename: 'app-attivita/js/' + file }));
-const { sync: S, storage, points: P, tasks: T, focus: F, rewards: RW, shop: SH, challenges: C, steps: ST, note: NT, lists: LS, checklist: CK, utils } = globalThis.Aura;
+const { sync: S, storage, points: P, tasks: T, focus: F, rewards: RW, shop: SH, challenges: C, steps: ST, note: NT, lists: LS, checklist: CK, order: OR, utils } = globalThis.Aura;
 
 const MINUTE = 60 * 1000;
 const HOUR = 60 * MINUTE;
@@ -71,7 +71,7 @@ function withChallenges(before, now) {
 }
 
 /** Quante volte sono successe le cose difficili, per controllare che la prova a caso le faccia davvero. */
-const counts = { conflicts: 0, lost: 0, dropped: 0, races: 0, remembered: 0, habits: 0 };
+const counts = { conflicts: 0, lost: 0, dropped: 0, races: 0, remembered: 0, habits: 0, moved: 0 };
 
 /**
  * Un dispositivo: i suoi dati, il suo localStorage (finto), la sua rete, il suo account (null = senza accesso).
@@ -136,13 +136,25 @@ function toggle(dev, id, done) {
   dev.apply({ tasks: dev.old ? result.tasks.map(task => (known.has(task.id) ? task : bornBefore(task))) : result.tasks, stats: result.stats });
 }
 /**
- * La volta dopo come la crea una versione dell'app di prima, che non conosce i passi (P-009), la nota (P-010) né la lista
- * (P-013): senza i tre campi. `dev.old`: il dispositivo completa così. Il resto resta quello di oggi, recupero compreso:
- * alla prima sincronizzazione, qui o altrove, la volta dopo riprende i campi da quella da cui è nata.
+ * La volta dopo come la crea una versione dell'app di prima, che non conosce i passi (P-009), la nota (P-010), la lista
+ * (P-013) né il posto (P-020): senza i quattro campi. `dev.old`: il dispositivo completa così. Il resto resta quello di oggi,
+ * recupero compreso: alla prima sincronizzazione, qui o altrove, la volta dopo riprende i primi tre da quella da cui è nata;
+ * senza il posto va in fondo al suo giorno, come una nuova.
  */
 function bornBefore(task) {
-  const { steps, note, list, ...rest } = task;
+  const { steps, note, list, order, ...rest } = task;
   return rest;
+}
+/** Quelle senza ora del giorno `date`, nell'ordine in cui si vedono. */
+const loose = (dev, date) => dev.state.tasks.filter(task => !task.done && !task.time && task.date === date).sort(T.compareByPlace);
+/** Trascinata tra le altre del suo giorno: al posto `at` (P-020, passo 20.3). */
+function place(dev, id, at) {
+  const { date } = find(dev, id);
+  const rest = loose(dev, date).filter(task => task.id !== id);
+  const near = i => (rest[i] ? rest[i].id : null);
+  const { tasks, step } = OR.drop(dev.state.tasks, id, { date, after: near(at - 1), before: near(at) }, dev.now);
+  if (step) counts.moved++;
+  dev.apply({ tasks });
 }
 const remove = (dev, id) => dev.apply({ tasks: T.removeTask(dev.state.tasks, id).tasks });
 
@@ -755,6 +767,51 @@ test('le solite cose: le volte in cui si è spuntato arrivano dappertutto, quell
   assert.equal(content(phone.state), content(pc.state));
 });
 
+test('l\'ordine: due spostate su due dispositivi restano dove si sono messe, la stessa va dove dice chi arriva dopo', async () => {
+  const acc = server().account('uno');
+  const phone = device(acc);
+  const pc = device(acc);
+  const both = [phone, pc];
+  const today = utils.todayISO(NOW);
+  const make = (title, i, extra = {}) => {
+    phone.now = NOW + i;
+    return add(phone, title, { date: today, ...extra });
+  };
+  const [bread, call, walk, bank] = ['Pane', 'Telefonata', 'Camminata', 'Banca'].map((title, i) => make(title, i, title === 'Camminata' ? { repeat: { every: 'day' } } : {}));
+  const order = dev => loose(dev, today).map(task => task.title).join(' ');
+  const same = expected => assert.deepEqual(both.map(order), [expected, expected]);
+  await settleAll(both);
+  same('Pane Telefonata Camminata Banca');
+  assert.ok(!phone.state.tasks.some(task => 'order' in task), 'chi non sposta niente non ha il campo');
+  place(phone, bank, 0);
+  await settleAll(both);
+  same('Banca Pane Telefonata Camminata');
+  // Senza internet, una di qua e una di là: restano tutte e due dove si sono messe, e così il titolo cambiato intanto
+  place(phone, walk, 0);
+  place(pc, bread, 3);
+  edit(pc, walk, { title: 'Corsa' });
+  await phone.sync();
+  await settleAll(both);
+  same('Corsa Banca Telefonata Pane');
+  // La stessa: vale chi arriva dopo
+  place(phone, bank, 3);
+  place(pc, bank, 0);
+  await phone.sync();
+  await settleAll(both);
+  same('Banca Corsa Telefonata Pane');
+  // Portata a domani e in cima lì, mentre di là cambia la durata
+  edit(phone, call, { date: utils.addDays(today, 1) });
+  edit(pc, call, { duration: 45 });
+  toggle(phone, walk, true); // la volta dopo tiene il posto della Corsa
+  place(phone, call, 0);
+  await settleAll(both);
+  for (const dev of both) {
+    assert.deepEqual(loose(dev, utils.addDays(today, 1)).map(task => [task.title, task.duration]), [['Telefonata', 45], ['Corsa', 30]]);
+    assert.equal(loose(dev, utils.addDays(today, 1))[1].order, find(dev, walk).order);
+  }
+  assert.equal(content(phone.state), content(pc.state));
+});
+
 /* ---------- Convergenza ---------- */
 
 /** Numeri a caso ripetibili (mulberry32). */
@@ -858,15 +915,25 @@ function randomThings(dev, random) {
   dev.apply({ items: next });
 }
 
+/** Una attività senza ora trascinata a caso tra le altre del suo giorno (P-020): spesso le stesse su tutti i dispositivi. */
+function randomPlace(dev, random) {
+  const open = dev.state.tasks.filter(task => !task.done && !task.time).sort(byId);
+  if (!open.length) return;
+  const task = open[Math.floor(random() * (random() < 0.5 ? Math.min(4, open.length) : open.length))];
+  place(dev, task.id, Math.floor(random() * loose(dev, task.date).length));
+}
+
 /**
  * Un'azione a caso su `dev`, come la farebbe una persona. Metà delle volte tocca una delle quattro attività con l'id più
  * basso, le stesse su tutti i dispositivi: così due dispositivi cambiano spesso le stesse cose. `deleted` raccoglie gli
- * id delle attività tolte. `extra.steps`, `extra.note`, `extra.list` ed `extra.item` danno i numeri dei passi (P-009), delle
- * note (P-010), delle liste (P-013) e delle cose da spuntare (P-016) cambiati, a parte da quelli delle altre azioni.
+ * id delle attività tolte. `extra.steps`, `extra.note`, `extra.list`, `extra.item` ed `extra.order` danno i numeri dei passi
+ * (P-009), delle note (P-010), delle liste (P-013), delle cose da spuntare (P-016) e del posto (P-020) cambiati, a parte da
+ * quelli delle altre azioni.
  */
 function randomAction(dev, random, deleted, extra) {
   if (extra.list() < 0.12) randomLists(dev, extra.list);
   if (extra.item() < 0.2) randomThings(dev, extra.item);
+  if (extra.order() < 0.15) randomPlace(dev, extra.order);
   const { lists } = dev.state;
   const someList = () => (lists.length && extra.list() < 0.85 ? lists[Math.floor(extra.list() * lists.length)].id : null);
   const pick = list => list[Math.floor(random() * list.length)];
@@ -926,11 +993,12 @@ test('convergenza: 3 dispositivi, 500 azioni a caso con sincronizzazioni a caso 
   let withNote = 0; // e con una nota
   let withList = 0; // e in una lista che c'è
   let things = 0; // e le cose da spuntare, in una lista che c'è
+  let placed = 0; // e le attività con un posto scelto
   try {
     for (let seed = 1; seed <= 20; seed++) {
       const random = randomFrom(seed);
       // a parte: le altre azioni restano quelle di prima
-      const extra = { steps: randomFrom(1000 + seed), note: randomFrom(2000 + seed), list: randomFrom(3000 + seed), item: randomFrom(4000 + seed) };
+      const extra = { steps: randomFrom(1000 + seed), note: randomFrom(2000 + seed), list: randomFrom(3000 + seed), item: randomFrom(4000 + seed), order: randomFrom(5000 + seed) };
       let next = 0;
       utils.uid = () => 'id-' + seed + '-' + String(++next).padStart(5, '0'); // id ripetibili: lo stesso seme, la stessa prova
       const srv = server();
@@ -998,6 +1066,7 @@ test('convergenza: 3 dispositivi, 500 azioni a caso con sincronizzazioni a caso 
       withList += state.tasks.filter(task => LS.ofTask(state.lists, task)).length;
       const inLists = state.items.filter(item => LS.isTick(LS.find(state.lists, item.list)));
       things += CK.visible(inLists).length;
+      placed += state.tasks.filter(T.hasOrder).length;
       inLists.filter(item => item.away).forEach(item => assert.ok(
         item.got !== null && !item.note && (item.aisle || item.past || item.usual === false), label + ': ricordo di ' + item.title
       ));
@@ -1016,12 +1085,14 @@ test('convergenza: 3 dispositivi, 500 azioni a caso con sincronizzazioni a caso 
   }
   // La prova fa davvero le cose difficili: conflitti sul server, risposte perse, invii mai arrivati, invii incrociati.
   const made = Object.fromEntries(Object.keys(counts).map(name => [name, counts[name] - before[name]]));
-  console.log('convergenza: ' + JSON.stringify({ ...made, withSteps, withNote, withList, things }));
+  console.log('convergenza: ' + JSON.stringify({ ...made, withSteps, withNote, withList, things, placed }));
   assert.ok(made.conflicts >= 100 && made.lost >= 20 && made.dropped >= 20 && made.races >= 100, JSON.stringify(made));
   assert.ok(withSteps >= 20, 'attività con dei passi alla fine: ' + withSteps);
   assert.ok(withNote >= 100, 'attività con una nota alla fine: ' + withNote);
   assert.ok(withList >= 100, 'attività in una lista alla fine: ' + withList);
   assert.ok(things >= 50, 'cose da spuntare alla fine: ' + things);
+  assert.ok(placed >= 100, 'attività con un posto scelto alla fine: ' + placed);
   assert.ok(made.remembered >= 10, 'cose tolte di cui resta il ricordo: ' + made.remembered);
   assert.ok(made.habits >= 10, 'cose spuntate più di una volta: ' + made.habits);
+  assert.ok(made.moved >= 300, 'attività messe in un altro posto: ' + made.moved);
 });

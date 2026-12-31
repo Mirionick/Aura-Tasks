@@ -133,12 +133,13 @@
   });
 
   test('computer: l\'elenco del foglio ha ogni scorciatoia, e ogni scorciatoia dell\'elenco funziona', () => {
-    assertEqual(C.SHORTCUTS.map(group => group.title), ['Ovunque', 'In Agenda', 'Scegliere più attività', 'Avvisi e fogli']);
+    assertEqual(C.SHORTCUTS.map(group => group.title), ['Ovunque', 'In Agenda', 'Con il fuoco su un\'attività', 'Scegliere più attività', 'Avvisi e fogli']);
     const ARROW = { '←': 'ArrowLeft', '→': 'ArrowRight' };
     const actions = [];
     C.SHORTCUTS.forEach(group => group.rows.forEach(row => row.keys.forEach(combo => {
       if (combo[0] === 'Esc' || combo[1] === 'Invio') return; // Esc chiude i fogli da sé; Ctrl+Invio lo sente «Più attività» (js/ui-many.js)
       if (group.title === 'Scegliere più attività') return; // sono clic e tasti di js/ui-pick.js: tests/ui-pick.test.js
+      if (group.title === 'Con il fuoco su un\'attività') return; // li sente js/ui-order.js: tests/ui-order.test.js
       const press = combo[0] === 'mod' ? key(combo[1].toLowerCase(), { ctrlKey: true }) : key(ARROW[combo[0]] || combo[0]);
       const action = run(press, { tab: group.title === 'In Agenda' ? 'agenda' : 'focus', undo: true });
       assert(action !== null, combo.join('+') + ' non fa niente');
@@ -151,7 +152,8 @@
     assertEqual(C.keyLabel('N'), { shown: 'N', spoken: null });
     assertEqual(C.keyLabel('mod'), { shown: 'Ctrl', spoken: null });
     assertEqual(C.keyLabel('mod', true), { shown: '⌘', spoken: 'Comando' });
-    assertEqual(['←', '→', '/', '?'].map(name => C.keyLabel(name).spoken), ['freccia sinistra', 'freccia destra', 'barra', 'punto interrogativo']);
+    assertEqual([C.keyLabel('Alt'), C.keyLabel('Alt', true)], [{ shown: 'Alt', spoken: null }, { shown: '⌥', spoken: 'Opzione' }]);
+    assertEqual(['←', '→', '↑', '↓', '/', '?'].map(name => C.keyLabel(name).spoken), ['freccia sinistra', 'freccia destra', 'freccia su', 'freccia giù', 'barra', 'punto interrogativo']);
     assertEqual([C.keyLabel('Esc').spoken, C.keyLabel('constructor').spoken], [null, null]);
     assertEqual(C.TEXTS.keys, { on: 'Accese · premi ? per l\'elenco', off: 'Spente' });
   });

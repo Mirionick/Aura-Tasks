@@ -66,11 +66,11 @@
 
   /* ---------- I risultati ---------- */
 
-  /** Per giorno e ora, come nelle liste; quelle senza giorno in fondo, nell'ordine in cui sono state aggiunte. */
+  /** Per giorno e ora, come nelle liste; quelle senza giorno in fondo, nell'ordine in cui si vedono. */
   function byDay(a, b) {
     if (a.date && b.date) return T.compareByDate(a, b);
     if (a.date || b.date) return a.date ? -1 : 1;
-    return T.compareByCreation(a, b);
+    return T.compareByPlace(a, b);
   }
 
   /**

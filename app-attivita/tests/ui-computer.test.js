@@ -243,9 +243,9 @@
     el('side-keys').click();
     assertEqual(app.opened, ['keys-sheet', 'keys-sheet']);
     const titles = Array.from(el('keys-list').querySelectorAll('.keys__title')).map(title => title.textContent);
-    assertEqual(titles, ['Ovunque', 'In Agenda', 'Scegliere più attività', 'Avvisi e fogli']);
+    assertEqual(titles, ['Ovunque', 'In Agenda', 'Con il fuoco su un\'attività', 'Scegliere più attività', 'Avvisi e fogli']);
     const rows = Array.from(el('keys-list').querySelectorAll('.keys__row'));
-    assertEqual(rows.length, 14);
+    assertEqual(rows.length, 15);
     assertEqual(rows.map(row => row.querySelector('.keys__what').textContent), C.SHORTCUTS.flatMap(group => group.rows.map(row => row.text)));
     // Ogni lista ha il nome del suo gruppo
     el('keys-list').querySelectorAll('.keys').forEach(list => assertEqual(document.getElementById(list.getAttribute('aria-labelledby')).className, 'keys__title'));

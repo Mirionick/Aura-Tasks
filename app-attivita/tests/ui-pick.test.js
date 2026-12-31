@@ -67,6 +67,7 @@
       if (load) make('span', '', make('span', '', button, 'day-load'), 'day-load__fill');
       return button;
     };
+    lines(make('button', 'pick-top', answers));
     lines(make('button', '', answers), true).dataset.day = '';
     lines(make('button', 'pick-other', answers));
     lines(make('button', 'pick-none', answers));
@@ -323,6 +324,26 @@
     page.el('pick-move').click();
     page.el('pick-none').click();
     assertEqual([page.said()[1], page.get('o1').date, page.get('o3').date], ['1 attività senza data', null, TODAY]);
+  });
+
+  pickTest('«In cima» (P-020, passo 20.3): prima delle altre, nell\'ordine in cui si toccano; con un\'ora restano dove sono', page => {
+    const before = page.state.tasks;
+    const first = page.el('pick-top');
+    const order = () => T.groupTasks(page.state.tasks, TODAY).sections.find(section => section.key === 'today').tasks.map(task => task.id);
+    assertEqual(order(), ['o2', 'o1', 'o3']);
+    page.begin();
+    ['o3', 'o1', 'o2'].forEach(id => page.tap(id));
+    page.el('pick-move').click();
+    assertEqual([first.hidden, first.querySelector('.catchup-answer__note').textContent.replace(/\u00a0/g, ' ')], [false, 'prima delle altre di oggi · 1 ha un\'ora e resta']);
+    first.click();
+    assertEqual([order(), page.el('pick-sheet').open, page.ui.active(), page.said().map(text => text.replace(/\u00a0/g, ' ')), page.lit],
+      [['o2', 'o3', 'o1'], false, false, ['2 attività in cima · 1 resta alla sua ora'], ['o1', 'o3']]);
+    page.undo();
+    assertEqual(page.state.tasks, before);
+    page.begin();
+    page.tap('o2');
+    page.el('pick-move').click();
+    assert(first.hidden, 'solo con un\'ora: «In cima» non c\'è');
   });
 
   pickTest('«Altro giorno» apre il calendario; Esc e «Indietro» tornano ai giorni, e un giorno le sposta', page => {

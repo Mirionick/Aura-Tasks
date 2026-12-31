@@ -45,7 +45,7 @@
   /* ---------- Scorciatoie da tastiera (passo 7.3) ---------- */
 
   // L'elenco del foglio «Scorciatoie da tastiera», a gruppi. In ogni riga `keys` sono le alternative (1, 2 e 3), e ognuna
-  // è uno o più tasti da premere insieme; 'mod' è Ctrl, o ⌘ sul Mac (vedi keyLabel).
+  // è uno o più tasti da premere insieme; 'mod' è Ctrl, o ⌘ sul Mac, e così 'Alt' è ⌥ (vedi keyLabel).
   const SHORTCUTS = [
     {
       title: 'Ovunque',
@@ -62,6 +62,12 @@
       rows: [
         { keys: [['←'], ['→']], text: 'Il giorno prima e quello dopo; con «Settimana», la settimana' },
         { keys: [['T']], text: 'Oggi' }
+      ]
+    },
+    {
+      title: 'Con il fuoco su un\'attività',
+      rows: [
+        { keys: [['Alt', '↑'], ['Alt', '↓']], text: 'Più su o più giù, tra quelle senza ora' }
       ]
     },
     {
@@ -83,7 +89,10 @@
     }
   ];
   // I tasti che sono un segno: il segno si vede, la parola la legge il lettore dello schermo
-  const SPOKEN = { '←': 'freccia sinistra', '→': 'freccia destra', '/': 'barra', '?': 'punto interrogativo', '⌘': 'Comando' };
+  const SPOKEN = {
+    '←': 'freccia sinistra', '→': 'freccia destra', '↑': 'freccia su', '↓': 'freccia giù', '/': 'barra', '?': 'punto interrogativo', '⌘': 'Comando', '⌥': 'Opzione'
+  };
+  const ON_MAC = { mod: '⌘', Alt: '⌥' }; // gli stessi tasti, sul Mac
 
   // Che cosa fa ogni tasto (event.key, minuscolo per le lettere): ovunque, solo in Agenda, solo le frecce in Agenda
   const KEYS = { n: 'add', c: 'search', 1: 'tab:focus', 2: 'tab:agenda', 3: 'tab:motivation', '/': 'write', '?': 'help' };
@@ -96,7 +105,7 @@
    * `mac`: ⌘ al posto di Ctrl.
    */
   function keyLabel(key, mac = false) {
-    const shown = key === 'mod' ? (mac ? '⌘' : 'Ctrl') : key;
+    const shown = mac && own(ON_MAC, key) ? ON_MAC[key] : key === 'mod' ? 'Ctrl' : key;
     return { shown, spoken: own(SPOKEN, shown) ? SPOKEN[shown] : null };
   }
 

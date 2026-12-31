@@ -12,13 +12,13 @@ Otto, chiusi: un tocco ne apre uno, e se ne possono tenere aperti più di uno. S
 | Argomento | Le voci, in breve |
 |---|---|
 | Scrivere le attività | le frasi, le ripetizioni, l'avviso, «Più di una», la nota, i passi, riscriverne una già fatta |
-| Fare e rimandare | «Cosa faccio adesso?», completare, rimandare, modificare, più attività insieme, «Sistemale», il focus, la musica |
+| Fare e rimandare | «Cosa faccio adesso?», completare, rimandare, modificare, più attività insieme, l'ordine che si vuole, «Sistemale», il focus, la musica |
 | Pianificare | il calendario, «Organizza», «Pianificale», gli avvisi, il buongiorno, «Invia» |
 | Liste e spesa | le liste, la spesa, «Le solite», «Rimettile tutte» |
 | Parlare con Aura | la chat, chiedere come si fa una cosa, la voce, i permessi, «Dividi in passi», Siri, i link condivisi, Claude |
 | Restare in moto | punti e serie, la vacanza, le sfide, l'obiettivo, le abitudini, le settimane, l'anno e la sua immagine, il negozio, i premi |
 | Trovare e non perdere niente | «Cerca», la cronologia, «Annulla», le bozze, il backup, la privacy |
-| Telefono e computer | installarla, il computer, l'account, l'ultima versione, il tema, trascinare, le scorciatoie |
+| Telefono e computer | installarla, il computer, l'account, l'ultima versione, il tema, trascinare con il mouse, le scorciatoie |
 
 ## Una voce
 - **Parte da un bisogno** («Rimettersi in pari», «Mandarla a qualcuno») e dice in una o due frasi come si fa.
@@ -69,7 +69,7 @@ Una versione nuova dice che cosa ha portato, **una volta sola**:
 - **Ogni dispositivo tiene il suo conto**: l'avviso arriva una volta sul telefono e una sul computer, con le novità che valgono lì.
 
 ## Dice solo il vero
-- **Solo quello che c'è qui**: senza il server di Aura mancano le voci che ne hanno bisogno (Siri, gli avvisi, la chat, Claude, l'account); dove non si può parlare manca «Dirglielo a voce»; «Averla tra le app» c'è solo nel browser del telefono; trascinare e le scorciatoie solo con la finestra larga almeno 1200 px. Un argomento rimasto vuoto non si vede.
+- **Solo quello che c'è qui**: senza il server di Aura mancano le voci che ne hanno bisogno (Siri, gli avvisi, la chat, Claude, l'account); dove non si può parlare manca «Dirglielo a voce»; «Averla tra le app» c'è solo nel browser del telefono; trascinare con il mouse e le scorciatoie solo con la finestra larga almeno 1200 px. Un argomento rimasto vuoto non si vede.
 - **Con il mouse** le frasi parlano di clic, e la spunta e «Domani» sono i pulsanti della card, non i gesti.
 - **Gli esempi li controllano i test**, con le stesse regole che leggono le frasi: se un giorno Aura non capisse più «dentista domani alle 15, avvisami un'ora prima», il test lo direbbe.
 - **I nomi dei pulsanti li controlla la CI** (`check_guide()` in `.github/scripts/run-frontend-tests.py`): ogni nome scritto «Così» in una voce deve esistere tale e quale nell'app, e ogni «Mostrami» deve avere un posto dove portare. Se un pulsante cambia nome, la voce va cambiata insieme.

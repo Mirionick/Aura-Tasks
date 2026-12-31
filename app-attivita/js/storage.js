@@ -142,6 +142,8 @@
     // La lista (P-013, passo 13.1): il suo id, o null (tolta a mano: vedi Aura.lists.recover); un valore che non è un id
     // sparisce. L'id di una lista che non c'è resta: può ancora arrivare da un altro dispositivo, o tornare con «Annulla».
     if (LS.hasField(task) && LS.cleanField(task.list) === undefined) delete task.list;
+    // Il posto scelto trascinandola (P-020, passo 20.3): un numero; se non va sparisce, e l'attività torna in ordine di creazione.
+    if ('order' in task && !T.hasOrder(task)) delete task.order;
     // Ferma per una vacanza (P-018, passo 18.3): il campo ripulito; se non va sparisce, e l'attività resta nel suo giorno.
     if ('pause' in task) {
       task.pause = VC.cleanPause(task.pause);

@@ -102,7 +102,7 @@
       .sort((a, b) => rank(a) - rank(b) ||
         (a.date || '').localeCompare(b.date || '') ||
         (a.time ? 0 : 1) - (b.time ? 0 : 1) || (a.time || '').localeCompare(b.time || '') ||
-        a.createdAt - b.createdAt)
+        T.compareByPlace(a, b))
       .slice(0, ASSISTANT.tasksMax);
   }
 

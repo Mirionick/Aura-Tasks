@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="it" data-version="aura-tasks-v93">
+<html lang="it" data-version="aura-tasks-v94">
 <head>
   <meta charset="utf-8">
   <!-- Content-Security-Policy: solo i file di questa app e il server di Aura; niente script né stili inline.
@@ -54,6 +54,7 @@
   <script src="js/later.js" defer></script>
   <script src="js/organize.js" defer></script>
   <script src="js/catchup.js" defer></script>
+  <script src="js/order.js" defer></script>
   <script src="js/planner.js" defer></script>
   <script src="js/pick.js" defer></script>
   <script src="js/send.js" defer></script>
@@ -95,6 +96,7 @@
   <script src="js/ui-account.js" defer></script>
   <script src="js/ui-sync.js" defer></script>
   <script src="js/ui-computer.js" defer></script>
+  <script src="js/ui-order.js" defer></script>
   <script src="js/ui-drag.js" defer></script>
   <script src="js/ui-organize.js" defer></script>
   <script src="js/ui-agenda.js" defer></script>
@@ -948,6 +950,9 @@
       </div>
     </div>
   </div>
+
+  <!-- L'ordine che si vuole (P-020, passo 20.3; js/ui-order.js): dopo Alt e una freccia, a che posto è l'attività -->
+  <p class="sr-only" id="order-live" role="status"></p>
 
   <div class="toast" id="toast" role="status">
     <span class="toast__text" id="toast-text"></span>
@@ -2601,6 +2606,8 @@
       <div class="sheet__body" id="pick-body">
         <div id="pick-days">
           <div class="catchup-answers" id="pick-answers" role="group" aria-labelledby="pick-title">
+            <!-- Prima delle altre del loro giorno: solo quelle senza ora (js/order.js) -->
+            <button class="catchup-answer" type="button" id="pick-top"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-arrow-right"></use></svg> <span class="catchup-answer__label">In cima</span> <span class="catchup-answer__note"></span></button>
             <!-- I sette giorni, con quanto sono già pieni: js/ui-pick.js ne fa sette da questo -->
             <button class="catchup-answer" type="button" data-day><span class="catchup-answer__label"></span> <span class="catchup-answer__note"></span> <span class="day-load" aria-hidden="true"><span class="day-load__fill"></span></span></button>
             <button class="catchup-answer" type="button" id="pick-other"><span class="catchup-answer__label">Altro giorno</span></button>

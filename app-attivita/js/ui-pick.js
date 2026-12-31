@@ -11,7 +11,7 @@
 (function (Aura) {
   'use strict';
 
-  const { utils, lists: LS, pick: PK, planner: PL, daysUI: DU, motion: M } = Aura;
+  const { utils, lists: LS, pick: PK, planner: PL, order: OR, daysUI: DU, motion: M } = Aura;
 
   const byId = id => document.getElementById(id);
   const MIN = 2; // da quante attività in su si propone di sceglierne più d'una, e di prenderle tutte
@@ -247,6 +247,8 @@
   }
   const moveTo = date => fromSheet(PK.move(ctx.getState().tasks, ids, date, Date.now()));
   const putIn = list => fromSheet(PK.setList(ctx.getState().tasks, ids, list));
+  /** «In cima»: nell'ordine in cui sono state scelte. */
+  const putFirst = () => fromSheet(OR.top(ctx.getState().tasks, ids, Date.now()));
 
   /* ---------- Il foglio: in che giorno, o in quale lista ---------- */
 
@@ -275,6 +277,9 @@
       cal.draw();
       return;
     }
+    const first = OR.topNote(picked(), today());
+    els.top.hidden = !first;
+    els.top.querySelector('.catchup-answer__note').textContent = first;
     const choices = PL.dayChoices(ctx.getState().tasks, today());
     els.dayButtons.forEach((button, i) => DU.fillDay(button, choices[i], today(), choices[i] && choices[i].spoken));
     const { text, note } = PK.noDay(picked());
@@ -369,8 +374,8 @@
       'focusEntry:focus-pick', 'agendaEntry:agenda-pick', 'wideEntry:wide-pick', 'week:wk', 'markTemplate:pick-mark-template',
       'bar:pick-bar', 'inner:pick-inner', 'count:pick-count', 'close:pick-close', 'done:pick-done', 'move:pick-move', 'list:pick-list',
       'remove:pick-remove', 'sheet:pick-sheet', 'title:pick-title', 'body:pick-body', 'days:pick-days', 'answers:pick-answers',
-      'other:pick-other', 'none:pick-none', 'cal:pick-cal', 'month:pick-month', 'prev:pick-prev', 'next:pick-next', 'grid:pick-grid',
-      'lists:pick-lists', 'rowTemplate:pick-list-template', 'foot:pick-foot', 'back:pick-back'
+      'top:pick-top', 'other:pick-other', 'none:pick-none', 'cal:pick-cal', 'month:pick-month', 'prev:pick-prev', 'next:pick-next',
+      'grid:pick-grid', 'lists:pick-lists', 'rowTemplate:pick-list-template', 'foot:pick-foot', 'back:pick-back'
     ].forEach(pair => {
       const [key, id] = pair.split(':');
       els[key] = byId(id);
@@ -401,6 +406,7 @@
       if (!active() && document.activeElement === document.body) ctx.root.focus({ preventScroll: true });
     });
     els.dayButtons.forEach(button => button.addEventListener('click', () => moveTo(button.dataset.date)));
+    els.top.addEventListener('click', putFirst);
     els.none.addEventListener('click', () => moveTo(null));
     els.other.addEventListener('click', openCalendar);
     els.back.addEventListener('click', closeCalendar);
