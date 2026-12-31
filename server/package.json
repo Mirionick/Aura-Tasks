@@ -11,7 +11,8 @@
     "db:init": "wrangler d1 execute aura --remote --file=schema.sql",
     "db:init:local": "wrangler d1 execute aura --local --file=schema.sql",
     "vapid": "node scripts/vapid.mjs",
-    "accesso": "node scripts/accesso.mjs"
+    "accesso": "node scripts/accesso.mjs",
+    "accendi": "node scripts/accendi.mjs"
   },
   "engines": {
     "node": ">=22.13"

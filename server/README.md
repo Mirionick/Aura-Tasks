@@ -58,7 +58,17 @@ Non riceve mai le note e i passi delle attività (dei passi solo quelli appena p
 5. Metti l'indirizzo del server in `app-attivita/js/remote.js` (`SERVER_URL`) e pubblica l'app.
 
 ## Aggiornare il server
-- `npm test`, poi `npm run deploy`. **Il push su GitHub aggiorna solo l'app, non il server.**
+**Il push su GitHub aggiorna solo l'app, non il server.** Il server si pubblica con un comando solo (P-019, passo 19.1):
+- su Windows, un **doppio clic su `Accendi Aura.cmd`**, nella cartella del progetto;
+- dal terminale, da questa cartella, `npm run accendi`.
+
+Fa tutto nell'ordine giusto e lo dice a parole: scarica l'ultima versione di `main`, controlla l'accesso a Cloudflare (se manca apre il browser), esegue i test, mostra che cosa è acceso e che cosa si accende, e **chiede prima di cambiare qualcosa online**. Con un sì aggiunge le tabelle nuove, crea la chiave degli account se manca, pubblica e riprova gli indirizzi per un minuto. Se dopo il server non risponde, propone di tornare alla versione di prima. Per ultimo, se è ancora spento, propone l'accesso con Google.
+- `npm run accendi -- --prova` controlla soltanto: online non cambia niente.
+- `npm run accendi -- --si` pubblica senza la domanda, per chi ha già detto di sì.
+- È `scripts/accendi.mjs`, con i test in `test/accendi.test.mjs`. Non legge e non mostra nessun segreto.
+
+**A mano**, un passo alla volta:
+- `npm test`, poi `npm run deploy`.
 - Se cambia `schema.sql`, esegui `npm run db:init` **prima** di `npm run deploy`. Usa solo `CREATE … IF NOT EXISTS`, quindi non cancella nulla. Per modificare una tabella che esiste già serve un `ALTER TABLE`.
 - **Workers AI** non ha chiavi né passi d'installazione: è il binding `[ai]` di `wrangler.toml`, legato all'account. Prima di pubblicare l'assistente, controlla nella dashboard di Cloudflare che l'account sia sul **piano gratuito**: lì, finiti i 10.000 neuroni del giorno, le richieste falliscono e non si paga; sul piano a pagamento l'eccedenza si paga.
 - Le chiavi VAPID non si cambiano: con chiavi nuove le notifiche si fermano finché ogni telefono non rifà la sottoscrizione. L'app se ne accorge entro un giorno. Se serve davvero: `npm run vapid -- --force`.
@@ -72,7 +82,8 @@ Non riceve mai le note e i passi delle attività (dei passi solo quelli appena p
   - l'assistente, con un'IA finta al posto di Workers AI;
   - l'accesso con Google, con un Google finto che firma con chiavi generate nella prova;
   - i promemoria che scrive `js/reminders.js` dell'app, che il server deve accettare sempre (`test/reminders-app.test.mjs`);
-  - la sincronizzazione (`test/sync.test.mjs`), e due e tre dispositivi con `js/sync.js` dell'app e il server vero (`test/sync-devices.test.mjs`).
+  - la sincronizzazione (`test/sync.test.mjs`), e due e tre dispositivi con `js/sync.js` dell'app e il server vero (`test/sync-devices.test.mjs`);
+  - il comando che pubblica (`test/accendi.test.mjs`), con Git e Wrangler finti: in che ordine lavora, che senza un sì non cambia niente, che cosa dice quando qualcosa non va.
 - **In locale, col runtime vero di Cloudflare**:
   ```
   npm run vapid -- --local    # chiavi usa e getta in .dev.vars (Git lo ignora)
@@ -96,7 +107,7 @@ Non riceve mai le note e i passi delle attività (dei passi solo quelli appena p
   node scripts/eval-assistant.mjs --models gemma,mistral,llama33
   ```
   `ASSISTANT_EVAL` vale solo qui: permette alla richiesta di scegliere il modello e aggiunge alla risposta token, neuroni e testo grezzo. **Non va mai messa sul server pubblicato.**
-  Una passata su questi tre modelli con le prime 40 frasi consuma circa 5.000 neuroni, cioè metà della quota del giorno; una sul solo modello in uso (`--models gemma`) circa 600. Le 22 frasi di «Dividi in passi» si possono provare da sole con `--only 41-62`; prima di pubblicare il passo 9.3, però, si fa la passata intera sul modello in uso (`node scripts/eval-assistant.mjs --models gemma`, 62 frasi), perché la riga nuova delle istruzioni vale per ogni messaggio. I risultati dell'11 novembre 2026 sono in `app-attivita/docs/assistente.md`.
+  Una passata su questi tre modelli con le prime 40 frasi consuma circa 5.000 neuroni, cioè metà della quota del giorno; una sul solo modello in uso (`--models gemma`) circa 600. Le 22 frasi di «Dividi in passi» si possono provare da sole con `--only 41-62`; quando cambiano le istruzioni, però, si fa la passata intera sul modello in uso (`node scripts/eval-assistant.mjs --models gemma`, 62 frasi), prima o subito dopo la pubblicazione, perché ogni riga vale per tutti i messaggi. Se Aura capisce peggio di prima, `npx wrangler rollback` rimette la versione precedente. Per il passo 9.3 è ancora da fare. I risultati dell'11 novembre 2026 sono in `app-attivita/docs/assistente.md`.
 
 ## API
 Il codice del dispositivo viaggia nell'intestazione `Authorization: Bearer <codice>`.
@@ -126,7 +137,7 @@ Il codice del dispositivo viaggia nell'intestazione `Authorization: Bearer <codi
 Anche quelli dell'accesso con Google stanno fuori da `/api/`, perché ci si arriva navigando: `GET /auth/google` (l'app comincia) e `GET /auth/google/callback` (Google torna). Rispondono sempre con un 303, verso Google o di nuovo verso l'app. Forma e regole in `app-attivita/docs/accesso-google.md`.
 
 ## Il connettore per Claude
-**Pubblicarlo** (una volta, con il via del Product Owner): `npm run db:init`, che aggiunge le tabelle nuove, **poi** `npm run deploy`. Non servono chiavi né variabili; `MAX_CLAUDE_PER_DAY` è facoltativa (frasi di Claude al giorno per tutto il server, 1.000 se manca).
+**Pubblicarlo** (una volta, con il via del Product Owner): `npm run accendi`, vedi «Aggiornare il server»; a mano, `npm run db:init`, che aggiunge le tabelle nuove, **poi** `npm run deploy`. Non servono chiavi né variabili; `MAX_CLAUDE_PER_DAY` è facoltativa (frasi di Claude al giorno per tutto il server, 1.000 se manca).
 
 **Collegarlo**, dal sito di Claude o dalla sua app per il computer:
 1. **Personalizza › Connettori › «+» › «Aggiungi connettore personalizzato»** (Customize › Connectors › Add custom connector).
@@ -139,7 +150,7 @@ Dopo, il connettore si usa anche dall'app di Claude sul telefono. **«Scollega C
 **Se non si collega**: `npx wrangler tail aura` mostra il motivo di ogni rifiuto (per esempio «indirizzo di ritorno non ammesso»), mai token, codici né frasi.
 
 ## La sincronizzazione
-**Pubblicarla** (con il via del Product Owner): `npm run db:init`, che aggiunge le tabelle `sync_accounts` e `sync_records`, **poi** `npm run deploy`. Non servono chiavi né variabili: quelle dei limiti (in «Limiti contro gli abusi») sono facoltative. Funziona solo con l'accesso con Google già attivo (sotto).
+**Pubblicarla** (con il via del Product Owner): `npm run accendi`, vedi «Aggiornare il server»; a mano, `npm run db:init`, che aggiunge le tabelle `sync_accounts` e `sync_records`, **poi** `npm run deploy`. Non servono chiavi né variabili: quelle dei limiti (in «Limiti contro gli abusi») sono facoltative. Funziona solo con l'accesso con Google già attivo (sotto).
 
 **Se non va**: `npx wrangler tail aura` mostra solo i motivi (per esempio «troppi invii insieme dallo stesso account»), mai record, id o account.
 
@@ -157,7 +168,7 @@ Serve un **client OAuth di Google**, gratuito, che crea il Product Owner. Il seg
    Le «Origini JavaScript» non servono. **Crea**.
 5. Google mostra **ID client** e **Client secret**: tienili aperti per il passo 2 (il segreto, nella console nuova, si vede per intero solo adesso).
 
-**2. I secrets, sul PC** (nel terminale, nella cartella `server/`):
+**2. I secrets, sul PC**: `npm run accendi` li propone per ultimi, con gli stessi passi e l'indirizzo già pronto da incollare. A mano, nel terminale, dalla cartella `server/`:
 ```
 npx wrangler secret put GOOGLE_CLIENT_ID       # incolla l'ID client e premi Invio
 npx wrangler secret put GOOGLE_CLIENT_SECRET   # incolla il Client secret e premi Invio

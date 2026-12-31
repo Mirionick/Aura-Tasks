@@ -103,8 +103,8 @@ Per provare la PWA (offline, installazione) serve un indirizzo `http://localhost
 Pubblicare vuol dire portare il lavoro su `main` secondo la regola 5 di `../AGENTS.md`. Quando l'utente dice **"pubblica"**:
 1. Esegui i controlli della skill `/release-check` (`../.claude/skills/release-check/SKILL.md`): stato di Git e file estranei, file dei segreti ignorati, controllo privacy, identità dei commit.
 2. Esegui i test (vedi "Test"), che devono essere tutti verdi, e passa la "Checklist prima di chiudere una modifica".
-   - Se è cambiato `server/`: `npm test`. Poi, con il via del Product Owner, `npm run deploy` in `server/`, **prima** del merge se l'app pubblicata ne ha bisogno: il merge aggiorna solo l'app.
-     - Se è cambiato `schema.sql`: `npm run db:init` **prima** di `npm run deploy` (aggiunge solo ciò che manca, non cancella nulla).
+   - Se è cambiato `server/`: `npm test`. Poi, con il via del Product Owner, `npm run accendi` in `server/` (o un doppio clic su `Accendi Aura.cmd`), **prima** del merge se l'app pubblicata ne ha bisogno: il merge aggiorna solo l'app. Il comando pubblica solo `main`; un server di un altro ramo si pubblica a mano, con `npm run deploy`.
+     - A mano, se è cambiato `schema.sql`: `npm run db:init` **prima** di `npm run deploy` (aggiunge solo ciò che manca, non cancella nulla).
 3. Fai il commit sul branch di lavoro, con un messaggio chiaro in italiano: la prima riga dice cosa cambia per chi usa l'app, le righe dopo danno i dettagli.
    - Su Windows PowerShell 5.1 scrivi il messaggio in un file UTF-8 e usa `git commit -F <file>`. Con `-m`, le virgolette dentro il messaggio si perdono o fanno fallire il comando.
 4. Esegui il `git push` del branch e apri, o aggiorna, la Pull Request verso `main` con il modello `../.github/pull_request_template.md`. Se Git chiede di accedere a GitHub, avvisa l'utente: farà il login dalla finestra del browser.
@@ -868,6 +868,6 @@ La licenza premium va fatta quando serve.
 - [ ] `sw.js` è aggiornato (`APP_FILES`, `CACHE_VERSION`) se sono cambiati file, e `VERSION` in `js/update.js` è uguale a `CACHE_VERSION`.
 - [ ] Una funzione nuova ha la sua voce nella guida dell'app (`js/guide.js`), le sue domande (`tests/ask.test.js`) e la sua riga nelle novità (`js/news.js`).
 - [ ] Se lo schema è cambiato: `SCHEMA_VERSION` aumentato e passo aggiunto in `migrate()`.
-- [ ] Se è cambiato `server/`: `npm test` verde, prova completa in locale, nessun segreto nei file; `npm run db:init` (se è cambiato `schema.sql`) e `npm run deploy` con il via del Product Owner (vedi "Pubblicare con Git").
+- [ ] Se è cambiato `server/`: `npm test` verde, prova completa in locale, nessun segreto nei file; `npm run accendi` con il via del Product Owner (vedi "Pubblicare con Git"). Una funzione nuova del server ha la sua riga in `FEATURES` di `server/scripts/accendi.mjs`, che dice se è accesa.
 - [ ] Questa guida (`docs/CLAUDE-GUIDE.md`) e la specifica della funzione in `docs/` sono aggiornate, compresa la categoria gratuita/premium delle funzioni nuove; una regola cambiata è aggiornata nel suo unico posto (vedi la nota in cima).
 - [ ] `../docs/stato.md` e `../docs/decisioni.md` sono aggiornati.

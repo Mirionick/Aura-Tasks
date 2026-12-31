@@ -1,0 +1,2 @@
+# I file .cmd vogliono gli a capo di Windows, anche su un computer dove Git non li cambia da solo
+*.cmd text eol=crlf
