@@ -61,7 +61,7 @@
 .icon { color: inherit !important; }
 
 /* La stella di «Il tuo anno» è color crema: sullo sfondo chiaro del sistema non si vedrebbe */
-.year-open__star { fill: currentColor; }
+.year-open__star { fill: ButtonText; }
 
 /* La × che svuota «Cerca» è un disco pieno: qui i suoi due colori si scambiano */
 .search__clear .icon { forced-color-adjust: none; background: ButtonText; color: ButtonFace !important; }

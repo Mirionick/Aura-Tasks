@@ -2388,7 +2388,15 @@ button {
   text-align: center;
 }
 .year-hero__count { font-size: calc(17 * var(--px)); font-weight: 750; line-height: 1.25; }
-.year-hero__count strong { display: block; color: var(--sky-star); font-size: calc(60 * var(--px-ui)); font-weight: 800; letter-spacing: -.03em; line-height: 1.05; font-variant-numeric: tabular-nums; }
+.year-hero__count strong {
+  display: block;
+  color: var(--sky-star);
+  font-size: min(calc(60 * var(--px-ui)), 19vw); /* anche «10.419», con il testo grande, resta su uno schermo stretto */
+  font-weight: 800;
+  letter-spacing: -.03em;
+  line-height: 1.05;
+  font-variant-numeric: tabular-nums;
+}
 .year-hero__days { margin-top: 4px; font-size: calc(14 * var(--px)); line-height: 1.45; text-wrap: balance; }
 .year-hero__sky { margin: 6px -14px 0; }
 .year-hero__svg { display: block; width: 100%; height: auto; overflow: visible; }
