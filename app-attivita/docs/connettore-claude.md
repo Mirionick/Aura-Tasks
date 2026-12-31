@@ -8,7 +8,7 @@ In una chat con Claude si dice «mettilo su Aura», oppure è Claude a chiedere 
 
 | Passo | Contenuto | Stato |
 |---|---|---|
-| 6.1 | Server: accesso OAuth con il codice di Aura, connettore MCP con lo strumento, limiti, pulizie, test | scritto il 23 novembre 2026; da pubblicare con `npm run db:init`, poi `npm run deploy` |
+| 6.1 | Server: accesso OAuth con il codice di Aura, connettore MCP con lo strumento, limiti, pulizie, test | scritto il 23 novembre 2026; da pubblicare con `npm run accendi` |
 | 6.2 | App: riga e foglio «Claude» nelle Impostazioni (codice, stato, «Scollega Claude»), frasi «Da Claude», testo della Privacy | scritto il 27 novembre 2026 (PR 23); funziona quando il server del 6.1 è pubblicato |
 
 Chi non usa Claude non vede differenze, tranne la riga nuova nelle Impostazioni. Finché il server non è pubblicato, il foglio «Claude» risponde «Il server di Aura non è ancora pronto per Claude: va aggiornato.», e la riga nelle Impostazioni può dire «Stato non disponibile».

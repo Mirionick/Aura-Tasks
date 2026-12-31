@@ -204,7 +204,7 @@ Nuove API (sessione dell'account come `Bearer`; il codice del dispositivo non va
 ## Piano
 Tre PR, nell'ordine, ognuna con le sue prove:
 1. **Dati alla versione 9** (solo app): `done`, `focusLog`, `legacy`, statistiche ricavate, sfide che restano, id della volta dopo. Nessuna sincronizzazione ancora; per chi usa l'app non cambia niente. Fatta (dicembre 2026): vedi `docs/stato.md`.
-2. **Server**: tabelle, API, limiti, pulizia, prove del server. Fatta (dicembre 2026), in `server/src/sync.js` con le prove in `server/test/sync.test.mjs`; si pubblica con `npm run db:init` e `npm run deploy` (vedi `server/README.md`).
+2. **Server**: tabelle, API, limiti, pulizia, prove del server. Fatta (dicembre 2026), in `server/src/sync.js` con le prove in `server/test/sync.test.mjs`; si pubblica con `npm run accendi` (vedi `server/README.md`).
 3. **Sincronizzazione nell'app**: `sync.js`, `ui-sync.js`, foglio «Account», domande, privacy, prove con più dispositivi e nel browser. Fatta (dicembre 2026): vedi `docs/stato.md`.
 
 ## Che cosa resta fuori

@@ -9,7 +9,7 @@ Tutto è **facoltativo**. Finché l'utente non tocca "Attiva i promemoria" o "Cr
   - **Cron** ogni minuto.
 - Guida, comandi e API in `server/README.md`.
 - Indirizzo del server: costante `SERVER_URL` in `js/remote.js`.
-- Pubblicazione: `npm run deploy` in `server/`. Il push su GitHub aggiorna solo l'app.
+- Pubblicazione: `npm run accendi` in `server/`, o un doppio clic su `Accendi Aura.cmd`. Il push su GitHub aggiorna solo l'app.
 - **Nessuna dipendenza**: cifratura Web Push (RFC 8291, aes128gcm) e firma VAPID (RFC 8292, ES256) sono scritte con WebCrypto in `server/src/webpush.js`.
 - **Segreti**:
   - `VAPID_PUBLIC_KEY` e `VAPID_PRIVATE_KEY` stanno solo nei secrets di Cloudflare. `npm run vapid` li crea e li passa a Wrangler da stdin, senza mostrarli né scriverli su disco;
