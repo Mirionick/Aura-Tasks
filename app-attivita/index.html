@@ -36,6 +36,7 @@
   <script src="js/checklist.js" defer></script>
   <script src="js/aisles.js" defer></script>
   <script src="js/nlp.js" defer></script>
+  <script src="js/away.js" defer></script>
   <script src="js/usual.js" defer></script>
   <script src="js/spoken.js" defer></script>
   <script src="js/phrase.js" defer></script>
@@ -946,6 +947,8 @@
                    aria-describedby="phrase-summary">
           </div>
           <p class="field__hint" id="phrase-summary" aria-live="polite">Giorno, ora, durata ed energia: i campi sotto si compilano da soli.</p>
+          <!-- «Ferie dal 10 al 24 agosto» (P-018, passo 18.4): forse è una vacanza, e il suo foglio si apre già compilato -->
+          <button class="btn btn--soft phrase-vacation" id="phrase-vacation" type="button" hidden></button>
           <!-- «Più di una» (P-014, passo 14.4; js/ui-many.js): apre il foglio #many-sheet. Si vede a destra di «Scrivi in una
                frase», ma con Tab e con il lettore dello schermo viene dopo la frase, come «Nota» dopo il titolo -->
           <button class="note-open many-open" id="many-open" type="button" aria-haspopup="dialog">
@@ -2423,8 +2426,13 @@
           <svg class="icon" aria-hidden="true" focusable="false"><use href="#i-close"></use></svg>
         </button>
       </header>
-      <div class="sheet__body">
-        <p class="vacation-intro">La serie ti aspetta e le attività che si ripetono si fermano. Quando torni riparte tutto da solo.</p>
+      <div class="sheet__body" id="vacation-body">
+        <!-- Aperto da una frase detta ad Aura o a Siri (passo 18.4): se era un'attività, si aggiunge da qui -->
+        <div class="guide-asked" id="vacation-asked" hidden>
+          <p class="sheet-note"><svg class="icon" aria-hidden="true" focusable="false"><use id="vacation-asked-icon" href="#i-mic"></use></svg><span id="vacation-asked-text"></span></p>
+          <button class="btn btn--soft btn--small" id="vacation-asked-add" type="button" aria-haspopup="dialog">Aggiungila alle attività</button>
+        </div>
+        <p class="vacation-intro" id="vacation-intro">La serie ti aspetta e le attività che si ripetono si fermano. Quando torni riparte tutto da solo.</p>
         <fieldset class="vacation-days">
           <legend class="sr-only">Quando</legend>
           <div class="date-picker">
@@ -2453,6 +2461,14 @@
         </section>
         <p class="organize-note" id="vacation-none" hidden></p>
         <p class="organize-note" id="vacation-fixed" hidden></p>
+        <section class="vacation-more" id="vacation-more" aria-labelledby="vacation-more-title" hidden>
+          <h3 class="organize-group__title" id="vacation-more-title">Altre vacanze</h3>
+          <ul class="vacation-others" id="vacation-others" role="list"></ul>
+        </section>
+        <button class="btn btn--ghost btn--small vacation-another" id="vacation-another" type="button" hidden>
+          <svg class="icon" aria-hidden="true" focusable="false"><use href="#i-plus"></use></svg>
+          <span>Segna un'altra vacanza</span>
+        </button>
       </div>
       <footer class="sheet__footer">
         <button class="btn btn--soft btn--block" id="vacation-end" type="button" hidden></button>
@@ -3593,6 +3609,15 @@
           <span class="vacation-row__rule"></span>
         </span>
       </label>
+    </li>
+  </template>
+
+  <template id="vacation-other-template">
+    <li>
+      <button class="vacation-other" type="button">
+        <span class="vacation-other__text"><span class="vacation-other__when"></span> <span class="vacation-other__days"></span></span>
+        <svg class="icon vacation-other__chevron" aria-hidden="true" focusable="false"><use href="#i-chevron"></use></svg>
+      </button>
     </li>
   </template>
 

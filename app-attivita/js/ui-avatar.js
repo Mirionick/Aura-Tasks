@@ -1,9 +1,9 @@
 /*
  * Aura Tasks — il volto di Aura: la parte che tocca la pagina (specifica in docs/aura-volto.md).
  * Il volto accanto alla striscia di Focus («Cosa devo ricordarti?»), la presentazione e il tour «Ti mostro Aura» con il
- * consenso, la domanda della sera, l'anno che finisce, la settimana scorsa proposta a inizio settimana, le attività in ritardo
- * da sistemare, e gli stati del volto (saluta, pensa, ascolta, parla) dove c'è: la riga di Focus, il foglio «Aura» accanto alla
- * frase, il tour e la fine di «Rimettiamoci in pari». In fondo a «Il tuo anno» il volto è fermo.
+ * consenso, la domanda della sera, «Eri in vacanza?», l'anno che finisce, la settimana scorsa proposta a inizio settimana, le
+ * attività in ritardo da sistemare, e gli stati del volto (saluta, pensa, ascolta, parla) dove c'è: la riga di Focus, il foglio
+ * «Aura» accanto alla frase, il tour e la fine di «Rimettiamoci in pari». In fondo a «Il tuo anno» il volto è fermo.
  * La logica sta in js/avatar.js. La striscia e il foglio «Aura» restano di js/ui-assistant.js: questo modulo gli dice
  * che cosa scrivere nella striscia (stripOverride) e riceve da lui i momenti in cui Aura pensa, ascolta e parla (face).
  * Le preferenze (campo avatar) si leggono e si scrivono con ctx.getPrefs e ctx.setPrefs. Al server non va niente.
@@ -11,7 +11,7 @@
 (function (Aura) {
   'use strict';
 
-  const { utils, vacation: V, avatar: AV, suggest: SG, weeks: W, year: Y, catchUp: C, remote: R, motion: M } = Aura;
+  const { utils, vacation: V, points: P, avatar: AV, suggest: SG, weeks: W, year: Y, catchUp: C, remote: R, motion: M } = Aura;
 
   const byId = id => document.getElementById(id);
   const els = {};
@@ -33,7 +33,7 @@
   const assistant = () => ctx.assistant();
   const active = () => assistant().isActive();
 
-  let current = null; // che cosa dice la striscia in questa apertura: 'intro', 'evening', 'year', 'week', 'late' o null
+  let current = null; // che cosa dice la striscia in questa apertura: 'intro', 'evening', 'away', 'year', 'week', 'late' o null
   let pending = null; // il momento di questa apertura che non si è ancora visto: come `current`, oppure 'greet'
   let quiet = false;  // in questa apertura Aura si è presentata: la sera aspetta la prossima
   let since = null;   // il giorno in cui è cominciata la frase di `current` ('AAAA-MM-GG')
@@ -94,7 +94,7 @@
     target.replaceChildren(...Array.from(els.face.children, child => child.cloneNode(true)));
   }
 
-  /* ---------- Aperture: presentazione, sera, anno che finisce, settimana scorsa, attività in ritardo, saluto ---------- */
+  /* ---------- Aperture: presentazione, sera, «Eri in vacanza?», anno che finisce, settimana scorsa, attività in ritardo, saluto ---------- */
 
   /** C'è un'attività al suo momento? Viene prima delle proposte: l'anno, la settimana scorsa e le attività in ritardo. */
   const busy = now => SG.hasOnTime(ctx.getState().tasks, utils.todayISO(now), now);
@@ -104,6 +104,12 @@
 
   /** Quante attività in ritardo da proporre: tutte, anche con una lista scelta. */
   const lateCount = now => (isAway(utils.todayISO(now)) ? 0 : C.overdue(ctx.getState().tasks, utils.todayISO(now)).length);
+
+  /** Una proposta che non ha più senso: le attività in ritardo sono poche, i giorni vuoti sono già segnati. */
+  function isGone(kind, now) {
+    if (kind === 'late') return lateCount(now) < C.CATCHUP.propose;
+    return kind === 'away' && P.gapOf(ctx.getState().stats, utils.todayISO(now)) === null;
+  }
 
   /** Un'apertura (l'avvio, o il ritorno in Aura dopo 30 minuti): che cosa farà Aura quando la riga si vedrà. */
   function onOpening() {
@@ -116,6 +122,7 @@
       avatar,
       active: active(),
       now,
+      away: free && V.isDue(V.listOf(stats), P.gapOf(stats, today), avatar.awayOn, today),
       year: free && Y.isDue(stats, avatar.yearOn, today),
       week: free && W.isDue(stats, avatar.weekOn, today),
       late: free && !isAway(today) && C.isDue(tasks, avatar.lateOn, now)
@@ -128,12 +135,12 @@
 
   /**
    * Dopo mezzanotte, con l'app rimasta aperta, la domanda della sera di ieri non vale più (né quella non ancora vista), e
-   * nemmeno le tre proposte, che lasciano il posto già dopo qualche minuto, o a un'attività al suo momento; quella delle
-   * attività in ritardo anche quando non sono più abbastanza. Se non si è ancora vista, torna all'apertura dopo.
+   * nemmeno le proposte, che lasciano il posto già dopo qualche minuto, a un'attività al suo momento, o quando non hanno più
+   * senso (isGone). Se non si è ancora vista, torna all'apertura dopo.
    */
   function expire(now) {
     if (!current) return false;
-    if (!AV.overrideStale({ kind: current, since, seenAt, now, busy: busy(now), gone: lateCount(now) < C.CATCHUP.propose })) return false;
+    if (!AV.overrideStale({ kind: current, since, seenAt, now, busy: busy(now), gone: isGone(current, now) })) return false;
     if (pending === current) pending = null;
     current = null;
     return true;
@@ -163,13 +170,13 @@
   }
 
   /**
-   * Che cosa dice la striscia invece di «Cosa faccio adesso?»: la presentazione, l'anno che finisce, la settimana scorsa, le
-   * attività in ritardo (quante sono adesso), oppure la sera (se l'assistente e la sera sono accesi).
+   * Che cosa dice la striscia invece di «Cosa faccio adesso?»: la presentazione, «Eri in vacanza?», l'anno che finisce, la
+   * settimana scorsa, le attività in ritardo (quante sono adesso), oppure la sera (se l'assistente e la sera sono accesi).
    */
   function stripOverride() {
     const now = Date.now();
     expire(now);
-    if (current === 'intro' || current === 'week') return { kind: current, ...AV.STRIP[current] };
+    if (current === 'intro' || current === 'away' || current === 'week') return { kind: current, ...AV.STRIP[current] };
     if (current === 'year') return { kind: 'year', ...Y.stripText(utils.todayISO(now)) };
     if (current === 'late') return { kind: 'late', ...C.stripText(lateCount(now)) };
     if (current === 'evening' && active() && avatarPrefs().evening) return { kind: 'evening', ...AV.STRIP.evening };
@@ -184,6 +191,7 @@
     }
     current = null;
     if (kind === 'intro') openTour();
+    else if (kind === 'away') ctx.openVacation();
     else if (kind === 'year') ctx.openYear();
     else if (kind === 'week') ctx.openWeeks();
     else if (kind === 'late') ctx.openCatchUp();

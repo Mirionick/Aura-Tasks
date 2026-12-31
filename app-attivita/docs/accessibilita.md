@@ -29,6 +29,7 @@ Con questi temi i colori li sceglie chi usa il computer: il browser mette i suoi
 **Com'è fatto**: un foglio a parte, `css/contrast.css`, che `index.html` carica con `media="(forced-colors: active)"`: senza un tema a contrasto elevato non vale niente. Usa solo i colori di sistema (`CanvasText`, `ButtonText`, `Highlight`…); la CI controlla l'una e l'altra cosa (`check_contrast()`). Tre cose da sapere: in Chrome `Highlight` lascia vedere un po' quello che c'è sotto; agli SVG il browser lascia il colore dell'app, quindi le icone prendono quello del testo intorno; il verde degli esempi nei campi e il giallo delle righe che si aprono li decide il tema.
 
 ## Il lettore dello schermo
+- **Il fuoco non si perde** passando da un foglio a un altro, per esempio dalla chat di Aura a «In vacanza» o a «Organizza la giornata»: chiuso il secondo si torna nella pagina, dov'era prima del primo (`shut()` di `js/app.js`).
 - **Gli elenchi**: Safari non annuncia come elenco un `<ul>` senza pallini, e quelli di Aura non li hanno. Ogni elenco ha quindi `role="list"`: VoiceOver dice quante voci ci sono e quando si entra e si esce. Vale anche per quelli creati da JavaScript, con `setAttribute('role', 'list')`. La CI si ferma su un elenco senza ruolo (`check_lists()`).
 - **I nomi**: «120+» si legge «120+ minuti», come gli altri tempi; nelle righe di «Oppure», in «Cosa faccio adesso?», il titolo e la durata sono due parole separate.
 

@@ -1,7 +1,7 @@
 /*
  * Aura Tasks — il volto di Aura: logica pura (specifica in docs/aura-volto.md).
- * Quando Aura si presenta, saluta, chiede com'è andata la sera, propone l'anno che finisce, la settimana scorsa e di
- * rimettersi in pari; le schermate del tour; le risposte fisse della sera; quanto dura ogni stato del volto e quale può
+ * Quando Aura si presenta, saluta, chiede com'è andata la sera e se si era in vacanza, propone l'anno che finisce, la settimana
+ * scorsa e di rimettersi in pari; le schermate del tour; le risposte fisse della sera; quanto dura ogni stato del volto e quale può
  * prendere il posto di un altro.
  * Niente DOM, niente localStorage, niente rete: tutto arriva come parametro, così i test sono ripetibili.
  */
@@ -25,11 +25,12 @@
   const STRIP = {
     intro: { kicker: 'Ciao, sono Aura!', title: 'Ti mostro come funziono?' },
     evening: { kicker: 'Buonasera!', title: 'Com\'è andata oggi?' },
+    away: { kicker: 'Bello rivederti!', title: 'Eri in vacanza?' },
     week: { kicker: 'La settimana scorsa', title: 'Vuoi rivederla?' },
     late: { kicker: 'In ritardo', title: 'Le sistemiamo?' }
   };
 
-  const OFFERS = ['year', 'week', 'late']; // le proposte: vengono dopo un'attività al suo momento, e se ne vanno da sole
+  const OFFERS = ['away', 'year', 'week', 'late']; // le proposte: vengono dopo un'attività al suo momento, e se ne vanno da sole
 
   const TEXTS = {
     remind: 'Cosa devo ricordarti?',
@@ -68,8 +69,8 @@
   /**
    * Le preferenze del volto (campo `avatar` di aura-tasks:prefs). Un valore che manca o non va vale quello di partenza:
    * introAt (quando Aura si è presentata, ms) e i giorni dell'ultimo saluto, dell'ultima domanda della sera e dell'ultima
-   * volta che ha proposto un anno, la settimana scorsa e di rimettersi in pari ('AAAA-MM-GG') a null; l'interruttore della
-   * sera acceso.
+   * volta che ha chiesto se si era in vacanza, e proposto un anno, la settimana scorsa e di rimettersi in pari ('AAAA-MM-GG') a
+   * null; l'interruttore della sera acceso.
    */
   function sanitize(raw) {
     const base = raw && typeof raw === 'object' && !Array.isArray(raw) ? raw : {};
@@ -77,6 +78,7 @@
       introAt: Number.isFinite(base.introAt) && base.introAt > 0 ? base.introAt : null,
       greetOn: utils.isISODate(base.greetOn) ? base.greetOn : null,
       eveningOn: utils.isISODate(base.eveningOn) ? base.eveningOn : null,
+      awayOn: utils.isISODate(base.awayOn) ? base.awayOn : null,
       yearOn: utils.isISODate(base.yearOn) ? base.yearOn : null,
       weekOn: utils.isISODate(base.weekOn) ? base.weekOn : null,
       lateOn: utils.isISODate(base.lateOn) ? base.lateOn : null,
@@ -92,14 +94,16 @@
   }
 
   /**
-   * Che cosa fa Aura a un'apertura: si presenta ('intro', una volta sola), chiede com'è andata ('evening'), propone l'anno
-   * che finisce ('year'), la settimana scorsa ('week') o di rimettersi in pari ('late'), saluta e basta ('greet', una volta al
-   * giorno), oppure niente (null), in questo ordine. `year`, `week` e `late` dicono se sono da proporre adesso
-   * (js/ui-avatar.js): dopo la sera, perché quella vale solo oggi, mentre loro possono aspettare un'altra apertura.
+   * Che cosa fa Aura a un'apertura: si presenta ('intro', una volta sola), chiede com'è andata ('evening') e, a chi torna dopo
+   * qualche giorno vuoto, se era in vacanza ('away'); propone l'anno che finisce ('year'), la settimana scorsa ('week') o di
+   * rimettersi in pari ('late'); saluta e basta ('greet', una volta al giorno), oppure niente (null), in questo ordine. `away`,
+   * `year`, `week` e `late` dicono se sono da proporre adesso (js/ui-avatar.js): dopo la sera, perché quella vale solo oggi,
+   * mentre loro possono aspettare un'altra apertura.
    */
-  function moment({ avatar, active, now, year = false, week = false, late = false }) {
+  function moment({ avatar, active, now, away = false, year = false, week = false, late = false }) {
     if (!avatar.introAt) return 'intro';
     if (eveningDue({ avatar, active, now })) return 'evening';
+    if (away) return 'away';
     if (year) return 'year';
     if (week) return 'week';
     if (late) return 'late';
@@ -112,6 +116,7 @@
     const next = { ...avatar, greetOn: utils.todayISO(now) };
     if (kind === 'intro' && !avatar.introAt) next.introAt = now;
     if (kind === 'evening') next.eveningOn = utils.todayISO(now);
+    if (kind === 'away') next.awayOn = utils.todayISO(now);
     if (kind === 'year') next.yearOn = utils.todayISO(now);
     if (kind === 'week') next.weekOn = utils.todayISO(now);
     if (kind === 'late') next.lateOn = utils.todayISO(now);
@@ -120,14 +125,14 @@
 
   /**
    * Se la frase di Aura nella striscia è scaduta e torna la proposta. Valgono tutte solo il giorno in cui sono comparse
-   * (`since`, 'AAAA-MM-GG'): dopo mezzanotte, con l'app rimasta aperta, non più. L'anno, la settimana scorsa e le attività in
-   * ritardo, da quando si sono viste (`seenAt`, ms, o null), restano solo offerMinutes minuti, e lasciano subito il posto a
-   * un'attività al suo momento (`busy`): la striscia serve a dire che cosa fare adesso. Quelle in ritardo se ne vanno anche
-   * quando non sono più abbastanza (`gone`). La presentazione resta finché non la tocchi.
+   * (`since`, 'AAAA-MM-GG'): dopo mezzanotte, con l'app rimasta aperta, non più. Le proposte (OFFERS), da quando si sono viste
+   * (`seenAt`, ms, o null), restano solo offerMinutes minuti, e lasciano subito il posto a un'attività al suo momento (`busy`):
+   * la striscia serve a dire che cosa fare adesso. Due se ne vanno anche quando non hanno più senso (`gone`): le attività in
+   * ritardo non sono più abbastanza, i giorni vuoti sono già segnati. La presentazione resta finché non la tocchi.
    */
   function overrideStale({ kind, since, seenAt, now, busy = false, gone = false }) {
     if (kind !== 'evening' && !OFFERS.includes(kind)) return false;
-    if (since !== utils.todayISO(now) || (kind === 'late' && gone)) return true;
+    if (since !== utils.todayISO(now) || (gone && (kind === 'late' || kind === 'away'))) return true;
     return OFFERS.includes(kind) && (busy || (seenAt !== null && now - seenAt >= AVATAR.offerMinutes * 60 * 1000));
   }
 

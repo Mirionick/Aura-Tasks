@@ -701,9 +701,10 @@
     assertEqual(el('wk').querySelector('.wk-col').dataset.dropDay, utils.addDays(monday, -7));
     assertEqual(el('wk').querySelectorAll('[data-add-day]').length, 0, 'una settimana passata: niente «Aggiungi»');
     assertEqual(ui.addPreset(), null, 'e niente giorno per «Nuova attività»');
-    // Lo stesso con il mese
+    // Lo stesso con il mese. Nei primi giorni del mese la settimana passata è in quello prima: di freccia ne servono due
     el('view-month').click();
     el('cal-next').click();
+    if (el('cal-today').hidden) el('cal-next').click();
     el('cal-today').focus();
     el('cal-today').click();
     assert(el('cal-today').hidden);

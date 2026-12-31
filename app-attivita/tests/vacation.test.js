@@ -70,6 +70,15 @@
     assertEqual(Object.keys(V.errorsOf({ from: '2026-09-30', to: '2027-02-01' }, '2026-12-31', long)), ['from']);
   });
 
+  test('vacation.errorsOf: due vacanze non finite non stanno negli stessi giorni', () => {
+    const summer = trip({ id: 'v2', from: '2027-08-10', to: '2027-08-24' });
+    const field = (from, to, old = null) => Object.keys(V.errorsOf({ from, to }, '2026-12-31', old, [summer])).join();
+    assertEqual([field('2027-08-01', '2027-08-09'), field('2027-08-25', '2027-08-30')], ['', ''], 'prima e dopo');
+    assertEqual([field('2027-08-01', '2027-08-10'), field('2027-08-24', '2027-08-30'), field('2027-08-15', '2027-08-16')], ['to', 'to', 'to']);
+    const twin = trip({ id: 'v3', from: '2027-08-10', to: '2027-08-24' });
+    assertEqual([field(twin.from, twin.to, twin), field(twin.from, '2027-08-20', twin)], ['', 'to'], 'segnata uguale su due dispositivi: non è un errore finché non si cambia');
+  });
+
   test('vacation.save ed end: si segna, si cambia, si finisce prima', () => {
     const { vacations, vacation } = V.save([], { from: '2026-12-28', to: '2027-01-06', stop: ['gym'] }, at('2026-12-27'));
     assert(vacation.id && vacation.createdAt === at('2026-12-27'), 'id e istante');
@@ -299,6 +308,106 @@
     assertEqual(V.withPauseOf([plain], plain), [plain]);
   });
 
+  /* ---------- Una frase (passo 18.4) ---------- */
+
+  test('vacation.follow: «sono in vacanza…» apre una vacanza nuova, o quella che c\'è già', () => {
+    const today = '2026-12-31';
+    const now = trip();
+    const summer = trip({ id: 'v2', from: '2027-08-10', to: '2027-08-24' });
+    const plan = (vacations, from, to) => {
+      const found = V.follow(vacations, { kind: 'go', from, to }, today);
+      return [found.old && found.old.id, found.from, found.to];
+    };
+    assertEqual(plan([], null, null), [null, '2026-12-31', '2027-01-06'], 'una settimana da oggi');
+    assertEqual(plan([], null, '2027-01-10'), [null, '2026-12-31', '2027-01-10']);
+    assertEqual(plan([], '2027-01-02', null), [null, '2027-01-02', '2027-01-08'], 'una settimana da quel giorno');
+    assertEqual(plan([], '2027-01-02', '2027-01-03'), [null, '2027-01-02', '2027-01-03']);
+    assertEqual(plan([now], null, null), ['v1', '2026-12-28', '2027-01-06'], 'quella di adesso, com\'è');
+    assertEqual(plan([now], null, '2027-01-10'), ['v1', '2026-12-28', '2027-01-10'], 'più lunga');
+    assertEqual(plan([now], null, '2027-01-02'), ['v1', '2026-12-28', '2027-01-02'], 'più corta');
+    assertEqual(plan([now], '2027-01-02', '2027-01-09'), ['v1', '2026-12-28', '2027-01-09'], 'già cominciata resta cominciata');
+    assertEqual(plan([now], '2026-12-26', null), ['v1', '2026-12-26', '2027-01-06'], 'cominciata prima');
+    assertEqual(plan([now], '2027-01-20', '2027-01-25'), [null, '2027-01-20', '2027-01-25'], 'un\'altra, più avanti');
+    assertEqual(plan([summer], '2027-08-12', '2027-08-26'), ['v2', '2027-08-12', '2027-08-26'], 'non ancora cominciata, si sposta');
+    assertEqual(plan([summer], '2027-08-08', null), ['v2', '2027-08-08', '2027-08-24'], 'parte prima, torna quando doveva');
+    assertEqual(plan([summer], null, '2027-01-03'), [null, '2026-12-31', '2027-01-03'], 'una in mezzo, prima di quella già segnata');
+    assertEqual(plan([now, summer], '2027-08-12', null), ['v2', '2027-08-12', '2027-08-24']);
+    assertEqual(plan([trip({ to: '2026-12-30' })], null, null), [null, '2026-12-31', '2027-01-06'], 'quella finita ieri non conta');
+  });
+
+  test('vacation.follow: «torno il…» cambia la fine, «sono tornato» e «non vado più» finiscono quella giusta', () => {
+    const today = '2026-12-31';
+    const now = trip();
+    const summer = trip({ id: 'v2', from: '2027-08-10', to: '2027-08-24' });
+    const plan = (vacations, kind, from = null, to = null, gap = null) => {
+      const found = V.follow(vacations, { kind, from, to }, today, gap);
+      return found && (found.end ? 'fine ' + found.end.id : [found.old && found.old.id, found.from, found.to]);
+    };
+    assertEqual([plan([now], 'until', null, '2027-01-09'), plan([now], 'until', null, '2026-12-30')], [['v1', '2026-12-28', '2027-01-09'], 'fine v1']);
+    assertEqual([plan([summer], 'until', null, '2027-08-20'), plan([summer], 'until', null, '2027-01-03'), plan([], 'until', null, '2027-01-03')], [['v2', '2027-08-10', '2027-08-20'], null, null],
+      '«torno lunedì» detto senza essere via è un\'attività');
+    assertEqual([plan([now, summer], 'back'), plan([summer], 'back'), plan([], 'back')], ['fine v1', null, null]);
+    assertEqual([plan([now, summer], 'off'), plan([summer], 'off'), plan([], 'off')], ['fine v1', 'fine v2', null]);
+    assertEqual([plan([now, summer], 'off', '2027-08-01', '2027-08-31'), plan([now, summer], 'off', '2027-08-12'), plan([now], 'off', '2027-08-01', '2027-08-31')], ['fine v2', 'fine v2', null]);
+  });
+
+  test('vacation.follow: chi è già tornato trova i giorni vuoti, se non dice quali', () => {
+    const today = '2026-12-31';
+    const gap = { from: '2026-12-20', to: '2026-12-29', streak: 5 };
+    const plan = (kind, from, to, empty = gap) => {
+      const found = V.follow([], { kind, from, to }, today, empty);
+      return found && [found.from, found.to];
+    };
+    assertEqual([plan('back'), plan('been', null, null)], [['2026-12-20', '2026-12-29'], ['2026-12-20', '2026-12-29']]);
+    assertEqual(plan('been', '2026-12-18', '2026-12-30'), ['2026-12-18', '2026-12-30'], 'i giorni detti vincono');
+    assertEqual(plan('been', null, '2026-12-28'), ['2026-12-20', '2026-12-28']);
+    assertEqual(plan('been', null, '2026-12-15'), ['2026-12-09', '2026-12-15'], 'prima dei giorni vuoti: una settimana');
+    assertEqual([plan('been', null, null, null), plan('back', null, null, null)], [['2026-12-24', '2026-12-30'], null], 'senza giorni vuoti');
+  });
+
+  test('points.gapOf: i giorni vuoti che hanno appena fermato la serie, da tre in su', () => {
+    const before = daysOf('2026-12-18', '2026-12-19', '2026-12-20', '2026-12-21');
+    const gap = (today, more = {}, stats = {}, least) => P.gapOf({ ...P.emptyStats(), days: { ...before, ...more }, ...stats }, today, least);
+    assertEqual(gap('2026-12-25'), { from: '2026-12-22', to: '2026-12-24', streak: 4 }, 'oggi non è ancora un giorno vuoto');
+    assertEqual(gap('2026-12-24'), null, 'per due giorni c\'è «Ripara la serie»');
+    assertEqual(gap('2026-12-24', {}, {}, 1), { from: '2026-12-22', to: '2026-12-23', streak: 4 }, 'ma chi dice «sono tornato» lo sa');
+    assertEqual(gap('2026-12-25', daysOf('2026-12-25')), { from: '2026-12-22', to: '2026-12-24', streak: 5 }, 'con qualcosa di già fatto oggi');
+    assertEqual(gap('2026-12-27', daysOf('2026-12-25', '2026-12-26', '2026-12-27')), { from: '2026-12-22', to: '2026-12-24', streak: 7 }, 'tornati da tre giorni');
+    assertEqual(gap('2026-12-28', daysOf('2026-12-25', '2026-12-26', '2026-12-27', '2026-12-28')), null, 'da quattro non è più adesso');
+    assertEqual([gap('2027-01-22'), gap('2027-01-21')], [{ from: '2026-12-22', to: '2027-01-21', streak: 4 }, { from: '2026-12-22', to: '2027-01-20', streak: 4 }]);
+    assertEqual(gap('2027-01-23'), null, 'di più di un mese fa una vacanza non si segna');
+    assertEqual(P.gapOf({ ...P.emptyStats(), days: daysOf('2026-12-20', '2026-12-21') }, '2026-12-25'), null, 'prima c\'era una serie di due giorni soltanto');
+    assertEqual([P.gapOf(P.emptyStats(), '2026-12-25'), P.gapOf(P.emptyStats(), '2026-12-25', 1)], [null, null], 'chi comincia adesso');
+    const marked = { vacations: [trip({ from: '2026-12-22', to: '2026-12-24' })] };
+    assertEqual([gap('2026-12-25', {}, marked), gap('2026-12-25', {}, marked, 1)], [null, null], 'già segnati');
+    assertEqual(gap('2026-12-25', {}, { shop: [{ item: 'repair', day: '2026-12-24' }] }), null, 'riparato l\'ultimo, ne mancano due');
+  });
+
+  test('vacation.isDue: «Eri in vacanza?» una volta sola per gli stessi giorni, e mai in vacanza', () => {
+    const gap = { from: '2026-12-22', to: '2026-12-24', streak: 4 };
+    assertEqual([V.isDue([], gap, null, '2026-12-25'), V.isDue([], null, null, '2026-12-25')], [true, false]);
+    assertEqual([V.isDue([], gap, '2026-12-25', '2026-12-26'), V.isDue([], gap, '2026-12-24', '2026-12-25'), V.isDue([], gap, '2026-10-02', '2026-12-25')], [false, true, true]);
+    assertEqual([V.isDue([trip({ from: '2026-12-25' })], gap, null, '2026-12-25'), V.isDue([trip()], gap, null, '2026-12-25')], [false, true]);
+  });
+
+  test('a caso: i giorni di gapOf, segnati come vacanza, danno la serie che promette', () => {
+    let seed = 18;
+    const random = () => { seed = (seed * 1103515245 + 12345) % 2147483648; return seed / 2147483648; };
+    let found = 0;
+    for (let i = 0; i < 400; i += 1) {
+      const days = {};
+      for (let back = 0; back < 40; back += 1) if (random() < (back < 9 ? .3 : .85)) Object.assign(days, daysOf(utils.addDays('2026-12-31', -back)));
+      const stats = { ...P.emptyStats(), days };
+      const gap = P.gapOf(stats, '2026-12-31');
+      if (!gap) continue;
+      found += 1;
+      const with_ = P.withVacations(stats, [trip({ from: gap.from, to: gap.to })]);
+      assertEqual([P.streakOf(with_, '2026-12-31'), gap.streak > P.streakOf(stats, '2026-12-31'), P.gapOf(with_, '2026-12-31')], [gap.streak, true, null]);
+      for (let day = gap.from; day <= gap.to; day = utils.addDays(day, 1)) assert(!days[day], day + ' non era vuoto');
+    }
+    assert(found > 40, 'capita abbastanza spesso: ' + found);
+  });
+
   test('Agenda: le volte dopo non cadono in vacanza, e ripartono nel loro giro', () => {
     const vacations = [trip()];
     const days = task => Object.keys(A.returnsByDay([task], '2026-12-24')).slice(0, 4);
@@ -385,6 +494,16 @@
       { text: 'La serie ti aspetta e le ripetizioni si fermano', on: false },
       { text: 'La serie ti aspetta e le ripetizioni si fermano', on: false }
     ]);
+    const gap = { from: '2026-12-24', to: '2026-12-30', streak: 15 };
+    assertEqual([[], [past], [now], [next]].map(list => V.stateOf(list, today, gap)), [
+      { text: 'Eri via? Ritrovi la serie di 15 giorni', on: false },
+      { text: 'Eri via? Ritrovi la serie di 15 giorni', on: false },
+      { text: 'Fino a mer 6 gen', on: true },
+      { text: 'Da dom 1 ago a sab 14 ago', on: true }
+    ]);
+    assertEqual([V.rangeText(past, today, 15), V.rangeText(now, today, 15)], ['10 giorni, già passati: ritrovi la serie di 15 giorni.', '10 giorni. Torni giovedì 7 gennaio.']);
+    assertEqual([V.spanText(past, today), V.spanText(trip({ from: '2026-12-30', to: '2026-12-30' }), today), V.spanText(trip({ from: today, to: today }), today)],
+      ['Da dom 20 dic a mar 29 dic', 'Ieri', 'Fino a oggi']);
     assertEqual(V.streakNote(now, today), 'In pausa fino a mer 6 gen');
     assertEqual([V.savedText(now, today, 5), V.savedText(next, today, 5), V.savedText(past, today, 5), V.savedText(past, today, 1), V.savedText(past, today)], [
       'Buona vacanza! Torni giovedì 7 gennaio', 'Segnata: in vacanza da domenica 1 agosto', 'Fatto: la tua serie è di 5 giorni', 'Fatto: la tua serie è di 1 giorno',

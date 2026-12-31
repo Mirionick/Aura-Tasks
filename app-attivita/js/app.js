@@ -96,6 +96,7 @@
     phraseField: byId('phrase-field'),
     phrase: byId('task-phrase'),
     phraseSummary: byId('phrase-summary'),
+    phraseVacation: byId('phrase-vacation'),
     title: byId('task-title'),
     noteOpen: byId('note-open'),
     noteField: byId('note-field'),
@@ -1410,6 +1411,7 @@
   /* ---------- Fogli (dialog) ---------- */
 
   const closing = new WeakMap(); // foglio → funzione che completa la chiusura in corso
+  let beforeSheets = null;       // che cosa aveva il fuoco nella pagina prima del primo foglio aperto
 
   function openSheet(dialog) {
     const pending = closing.get(dialog);
@@ -1421,7 +1423,23 @@
       updateCovered();
     }
     document.documentElement.classList.add('is-locked');
+    if (!document.querySelector('dialog[open]')) beforeSheets = document.activeElement;
     dialog.showModal();
+  }
+
+  /**
+   * close(), con il fuoco al posto giusto. Da solo torna all'elemento che aveva aperto il foglio, e quando si passa da un foglio
+   * a un altro sbaglia: se il secondo è già aperto glielo toglie, e quando si chiude il secondo quell'elemento non si vede più.
+   */
+  function shut(dialog) {
+    const before = document.activeElement;
+    dialog.close();
+    const after = document.activeElement;
+    if (before && before.closest('dialog[open]')) {
+      if (after !== before) before.focus({ preventScroll: true });
+    } else if (beforeSheets && !document.querySelector('dialog[open]') && (after === document.body || after.closest('dialog'))) {
+      beforeSheets.focus({ preventScroll: true });
+    }
   }
 
   /** Sblocca lo scorrimento della pagina quando non resta nessun foglio aperto. */
@@ -1429,11 +1447,11 @@
     if (!document.querySelector('dialog[open]')) document.documentElement.classList.remove('is-locked');
   }
 
-  /** Chiude con l'animazione di uscita, poi chiama close(). */
+  /** Chiude con l'animazione di uscita, poi chiama shut(). */
   function closeSheet(dialog) {
     if (!dialog.open || closing.has(dialog)) return;
     if (reducedMotion.matches) {
-      dialog.close();
+      shut(dialog);
       releaseScroll();
       onSheetClosed(dialog);
       return;
@@ -1444,7 +1462,7 @@
       dialog.removeEventListener('animationend', onEnd);
       closing.delete(dialog);
       dialog.classList.remove('is-closing');
-      if (shouldClose && dialog.open) dialog.close();
+      if (shouldClose && dialog.open) shut(dialog);
       releaseScroll();
       if (shouldClose) onSheetClosed(dialog);
     };
@@ -1632,7 +1650,7 @@
     phraseAt = null;
     phraseNote = '';
     phraseTitle = '';
-    els.phraseSummary.textContent = phraseHint();
+    showPhrase(null);
     els.phrase.placeholder = 'Es. ' + PH.example(phraseExample++, state.lists);
     repeatRule = null;
     repeatFollows = true;
@@ -1871,7 +1889,7 @@
     } else {
       phraseTitle = phrase.title;
       phraseNote = phrase.note;
-      els.phraseSummary.textContent = phraseSummary(PH.parse(phrase.text, new Date(phraseAt), phraseOptions()));
+      showPhrase(PH.parse(phrase.text, new Date(phraseAt), phraseOptions()));
       recall.back(picked.said);
     }
     phraseAt = phrase.at; // cambiandola si conta da adesso, tranne una detta a Siri
@@ -2278,7 +2296,7 @@
     phraseNote = said.added;
     phraseTitle = said.title;
     setErrors({});
-    els.phraseSummary.textContent = phraseSummary(said);
+    showPhrase(said);
     recall.back(saidBy(said));
     recall.typed();
   }
@@ -2297,7 +2315,7 @@
     }
     if (phraseTitle) {
       els.phrase.value = '';
-      els.phraseSummary.textContent = phraseHint();
+      showPhrase(null);
       phraseTitle = '';
     }
     phraseBase = null;
@@ -2311,6 +2329,25 @@
     if (!els.phrase.value.trim()) return phraseHint();
     const untimed = utils.isTime(els.timeInput.value) ? '' : 'per l\'avviso scegli l\'ora';
     return PH.summary(said, { today: utils.todayISO(), lists: state.lists, untimed });
+  }
+
+  /**
+   * La riga sotto la frase (`said` null: vuota) e, con «ferie dal 10 al 24 agosto», il pulsante che apre il foglio «In vacanza»
+   * (P-018, passo 18.4). È solo un'offerta: i campi si compilano come sempre, e «Aggiungi» aggiunge l'attività.
+   */
+  function showPhrase(said) {
+    const offer = said && vacationCtl ? vacationCtl.offer(els.phrase.value, phraseAt || Date.now()) : null;
+    const summary = said ? phraseSummary(said) : phraseHint();
+    els.phraseSummary.textContent = offer ? summary.replace(/\.?$/, '. ') + offer.ask : summary;
+    if (offer) els.phraseVacation.textContent = offer.action;
+    els.phraseVacation.hidden = !offer;
+  }
+
+  function phraseToVacation() {
+    const text = els.phrase.value;
+    const at = phraseAt;
+    closeSaved(); // la frase va nell'altro foglio: non resta una bozza
+    vacationCtl.hear(text, at || Date.now(), { text, add: () => openAddSheet(text, '', null, null, at) });
   }
 
   function syncDuration() {
@@ -3462,7 +3499,7 @@
   const ASSISTANT_BUSY = '(assistente)'; // al posto di un id in inboxShowing: l'assistente sta gestendo la coda
   let inboxCheckedAt = 0;
   let inboxShowing = null; // id della frase mostrata adesso nel foglio "Nuova attività"
-  let inboxAsked = null; // id della domanda a cui sta rispondendo la guida (P-017, passo 17.2)
+  let inboxAsked = null; // id della domanda a cui risponde la guida (P-017, passo 17.2), o della frase nel foglio «In vacanza»
   let inboxShown = 0; // frasi già mostrate in questa serie, per "2 di 3"
   // Frasi che l'assistente non ha gestito (IA che non risponde, quota finita, non capita): vanno nel foglio di sempre,
   // e quando il foglio si chiude escono dalla coda come prima. Non si riprovano con l'IA.
@@ -3496,6 +3533,16 @@
   const isQuestion = item => item.source !== 'claude' && !PH.hasLink(item.text) && Boolean(guideCtl.read(item.text));
 
   /**
+   * Una frase della vacanza detta a Siri («sono in vacanza fino al 6 gennaio», «sono tornato»; P-018, passo 18.4): apre il suo
+   * foglio, con i giorni già scelti, o la vacanza finisce. Anche questa la capiscono le regole, e al server non torna niente.
+   */
+  const isVacation = item => item.source !== 'claude' && !inboxForSheet.has(item.id) && !PH.hasLink(item.text)
+    && vacationCtl.understands(item.text, R.saidAt(item, Date.now()));
+
+  /** Le frasi che non vanno all'assistente né nelle liste: hanno un foglio loro. */
+  const hasOwnSheet = item => isQuestion(item) || isVacation(item);
+
+  /**
    * Le frasi in coda sulle cose da spuntare («latte, pane e uova nella spesa», «ho preso il latte»; P-016, passo 16.3). Le
    * capiscono le regole (Aura.spoken), anche senza internet e con l'assistente spento, e si fanno subito, tutte insieme: lo
    * dice un avviso, con «Annulla». Prima di svuotare una lista l'avviso chiede. A «che cosa manca nella spesa?» risponde
@@ -3503,7 +3550,7 @@
    * un'attività.
    */
   function takeThings() {
-    const waiting = remote.inbox.filter(item => !inboxForSheet.has(item.id) && !isQuestion(item));
+    const waiting = remote.inbox.filter(item => !inboxForSheet.has(item.id) && !hasOwnSheet(item));
     if (!waiting.length) return;
     const now = Date.now();
     const answers = !assistantCtl.takesSiri();
@@ -3558,8 +3605,9 @@
   /**
    * Le frasi in coda, se non c'è già un foglio aperto. Quelle sulle cose da spuntare si fanno subito (takeThings). Le altre
    * con l'assistente acceso (e internet) passano prima da lui; quelle che non gestisce, e tutte con l'assistente spento, si
-   * aprono una alla volta nel foglio "Nuova attività". Per ultime le domande sull'app, nella guida: così «Mostrami» porta a
-   * vedere una cosa e nessun foglio la copre. Con più domande la seconda aspetta che se ne vada l'avviso di «Mostrami».
+   * aprono una alla volta nel foglio "Nuova attività"; quelle della vacanza nel loro. Per ultime le domande sull'app, nella
+   * guida: così «Mostrami» porta a vedere una cosa e nessun foglio la copre. Con più domande la seconda aspetta che se ne vada
+   * l'avviso di «Mostrami».
    */
   function showNextInboxItem() {
     if (inboxShowing || inboxAsked || !remote.inbox.length || toastKind === 'guide' || document.querySelector('dialog[open]')) return;
@@ -3578,7 +3626,7 @@
         const alertForNew = said.alert && said.title && !assistantCtl.knowsAlert(item);
         if (PH.hasLink(item.text) || said.repeat || alertForNew) inboxForSheet.add(item.id);
       });
-      const items = remote.inbox.filter(item => !inboxForSheet.has(item.id) && !isQuestion(item));
+      const items = remote.inbox.filter(item => !inboxForSheet.has(item.id) && !hasOwnSheet(item));
       if (items.length && document.readyState !== 'complete') {
         // Le richieste all'IA partono dopo il caricamento: il primo disegno resta senza attese.
         window.addEventListener('load', () => setTimeout(showNextInboxItem, 0), { once: true });
@@ -3607,6 +3655,18 @@
       inboxShowing = item.id;
       openAddSheet(item.text, label, null, null, R.saidAt(item, Date.now()));
     };
+    if (isVacation(item)) {
+      inboxAsked = item.id;
+      const add = () => {
+        inboxAsked = null;
+        openInSheet();
+      };
+      if (vacationCtl.hear(item.text, R.saidAt(item, Date.now()), { text: item.text, label, add })) return;
+      inboxAsked = null;
+      inboxSeen(item.id); // «sono tornato»: già fatto, lo dice l'avviso
+      setTimeout(remote.inbox.length ? showNextInboxItem : tellThings, 250);
+      return;
+    }
     if (!isQuestion(item)) {
       openInSheet();
       return;
@@ -3660,7 +3720,7 @@
       inboxShowing = null;
       inboxSeen(id);
     }
-    if (inboxAsked && !guideCtl.host()) {
+    if (inboxAsked && !guideCtl.host() && !vacationCtl.isOpen()) {
       const id = inboxAsked;
       inboxAsked = null;
       inboxSeen(id);
@@ -4189,6 +4249,7 @@
   els.phrase.addEventListener('input', applyPhrase);
   [els.phrase, els.title].forEach(input => input.addEventListener('paste', onPasteList));
   byId('many-open').addEventListener('click', () => openMany());
+  els.phraseVacation.addEventListener('click', phraseToVacation);
   // Una modifica fatta a mano diventa la nuova base: la frase non la riporta indietro.
   const forgetPhraseBase = event => {
     if (event.target !== els.phrase) phraseBase = null;
@@ -4199,7 +4260,7 @@
     const button = event.target.closest('button');
     // Aprire una riga o «Più attività» per guardarle, chiudere il foglio e riprendere una bozza non sono modifiche, e un titolo
     // già usato completa la frase
-    if (button && !button.matches('.fold__button, .used, #many-open, .draft > button, [data-close]')) phraseBase = null;
+    if (button && !button.matches('.fold__button, .used, #many-open, #phrase-vacation, .draft > button, [data-close]')) phraseBase = null;
   });
   // Il titolo, i passi, il giorno, l'ora, la ripetizione e gli avvisi pesano con la nota: l'avviso «troppo grande» li segue
   ['input', 'change', 'click'].forEach(type => els.form.addEventListener(type, event => {
@@ -4370,7 +4431,7 @@
       account: accountCtl ? accountCtl.state() : { signedIn: false },
       computer: computerCtl ? computerCtl.installInfo() : {},
       listsLabel: LS.summary(state.lists),
-      vacation: V.stateOf(V.listOf(state.stats), utils.todayISO()),
+      vacation: vacationCtl ? vacationCtl.state() : { text: '', on: false },
       dataLabel: dataLabel(state),
       news: guideCtl ? NW.fresh(guideCtl.news()).length : 0
     };
@@ -4486,7 +4547,8 @@
     face: (where, state, text) => { if (avatarCtl) avatarCtl.face(where, state, text); },
     onOpening: () => { if (avatarCtl) avatarCtl.onOpening(); },
     // «organizza la giornata» detto ad Aura (P-008, passo 8.2): lo stesso foglio di «Organizza», per quel giorno
-    openOrganize: date => { if (organizeCtl) organizeCtl.open(date); }
+    openOrganize: date => { if (organizeCtl) organizeCtl.open(date); },
+    vacation: () => vacationCtl // «sono in vacanza fino al 6 gennaio» (P-018, passo 18.4): il foglio «In vacanza»
   });
   // Il volto di Aura accanto alla striscia (P-002, passo 2): «Cosa devo ricordarti?», la presentazione con il tour e il
   // consenso, la domanda della sera, l'anno che finisce (P-018, passo 18.1), la settimana scorsa proposta a inizio settimana
@@ -4501,6 +4563,7 @@
     openYear: () => yearCtl.open(),
     openWeeks: () => weeksCtl.open(),
     openCatchUp: () => catchUpCtl.open(), // tutte, anche con una lista scelta: la proposta le conta tutte
+    openVacation: () => vacationCtl.openPast(), // «Eri in vacanza?»: i giorni vuoti che hanno fermato la serie
     openSheet,
     closeSheet,
     setupSheet,

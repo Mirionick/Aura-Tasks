@@ -4,6 +4,7 @@
 
 **Interfaccia**
 - In cima al foglio "Nuova attività" c'è il campo **"Scrivi in una frase"**. Mentre scrivi, i campi sotto si compilano e restano modificabili. Una riga dice cosa è stato capito: "Capito: Domani · alle 10:00 · 30 min".
+  - **«È una vacanza? La serie può aspettarti.»** (P-018, passo 18.4): sotto una frase come «ferie dal 10 al 24 agosto» compare anche «Segna la vacanza», che porta nel foglio [«In vacanza»](vacanza.md) con quei giorni. Chi non lo tocca aggiunge un'attività, come sempre.
 - Nel campo vuoto c'è un esempio, un altro a ogni apertura del foglio e ogni giorno («Es. tra un'ora lavatrice», «Es. venerdì sera cinema»): fa vedere che cosa si può dire (`Aura.phrase.example()`; P-011, passo 11.1). Chi ha una delle liste pronte ne trova anche uno con la sua: «latte nella lista Spesa» (P-013, passo 13.3), o «latte e pane nella spesa» se la sua «Spesa» è da spuntare.
 - La frase sovrascrive solo i campi di cui parla. Se modifichi un campo a mano, quella diventa la nuova base.
 - **Il giorno già scelto resta**, se la frase non ne dice un altro (P-011, passo 11.2): in Agenda, sul 24, «Nuova attività» propone il 24, e «cena alle 20» è il 24 alle 20:00. Così «ogni due settimane», «ogni mese» e «ogni anno» partono da quel giorno. Vale per un giorno dopo oggi; con oggi, o senza un giorno, un'ora già passata è di domani.

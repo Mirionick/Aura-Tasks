@@ -8,7 +8,7 @@
 
 // Quando aggiungi, togli o rinomini un file dell'app: aggiorna APP_FILES e aumenta la versione.
 // La stessa versione va in VERSION di js/update.js: la pagina la confronta con le cache (lo controlla la CI).
-const CACHE_VERSION = 'aura-tasks-v88';
+const CACHE_VERSION = 'aura-tasks-v89';
 const APP_FILES = [
   './',
   './index.html',
@@ -27,6 +27,7 @@ const APP_FILES = [
   './js/checklist.js',
   './js/aisles.js',
   './js/nlp.js',
+  './js/away.js',
   './js/usual.js',
   './js/spoken.js',
   './js/phrase.js',
