@@ -70,6 +70,7 @@
     abitudini: ['dove vedo le abitudini?', 'come funzionano le abitudini?'],
     settimane: ['dove vedo com\'è andata la settimana?', 'dove trovo le statistiche?', 'dove vedo il grafico'],
     anno: ['dove vedo il riepilogo dell\'anno?', 'come rivedo il mio 2026?', 'come vedo com\'è andato l\'anno?', 'posso vedere l\'anno scorso?'],
+    'anno-immagine': ['come faccio un\'immagine del mio anno?', 'come mando il mio anno a un amico?', 'come condivido il mio 2026?', 'dove trovo l\'immagine da mandare?'],
     negozio: ['dove trovo il negozio?', 'come spendo i punti?', 'come riparo la serie?', 'come compro un tema?'],
     premi: ['cosa sono i premi?', 'come aggiungo un premio?', 'come riscatto un premio?'],
     cercare: ['come cerco un\'attività?', 'si può cercare?', 'come cerco nelle note'],

@@ -1,7 +1,7 @@
 /*
- * Test del foglio «Il tuo anno» nella pagina (js/ui-year.js, P-018 passo 18.1; specifica in docs/anno.md): che cosa mostra,
- * le parti che senza niente da dire non si vedono, le frecce e i tasti con più di un anno, e quando si ridisegna o si chiude.
- * Con un foglio finto che ha gli stessi id di quello vero.
+ * Test del foglio «Il tuo anno» nella pagina (js/ui-year.js, P-018 passi 18.1 e 18.2; specifica in docs/anno.md): che cosa
+ * mostra, le parti che senza niente da dire non si vedono, le frecce e i tasti con più di un anno, «Fanne un'immagine», le idee
+ * per l'anno nuovo, e quando si ridisegna o si chiude. Con un foglio finto che ha gli stessi id di quello vero.
  */
 (function () {
   'use strict';
@@ -14,9 +14,10 @@
   const PARTS = [
     ['h2', 'year-sheet-title'], ['div', 'year-nav'], ['button', 'year-prev', 'year-nav'], ['button', 'year-next', 'year-nav'], ['p', 'year-live'], ['div', 'year-body'],
     ['div', 'year', 'year-body'], ['strong', 'year-done', 'year'], ['span', 'year-done-label', 'year'], ['p', 'year-days', 'year'], ['div', 'year-sky', 'year'],
-    ['g', 'year-sky-layer', 'year-sky'], ['p', 'year-months', 'year'], ['p', 'year-note', 'year'], ['ul', 'year-tiles', 'year'], ['section', 'year-moments', 'year'],
+    ['g', 'year-sky-layer', 'year-sky'], ['p', 'year-months', 'year'], ['p', 'year-note', 'year'], ['button', 'year-picture', 'year'], ['ul', 'year-tiles', 'year'], ['section', 'year-moments', 'year'],
     ['ul', 'year-moments-list', 'year-moments'], ['div', 'year-when', 'year'], ['section', 'year-habits', 'year'], ['ul', 'year-habits-list', 'year-habits'],
-    ['section', 'year-lists', 'year'], ['ul', 'year-lists-list', 'year-lists'], ['section', 'year-end', 'year'], ['h3', 'year-end-title', 'year-end'], ['p', 'year-end-text', 'year-end']
+    ['section', 'year-lists', 'year'], ['ul', 'year-lists-list', 'year-lists'], ['section', 'year-ideas', 'year'], ['h3', 'year-ideas-title', 'year-ideas'],
+    ['ul', 'year-ideas-list', 'year-ideas'], ['section', 'year-end', 'year'], ['h3', 'year-end-title', 'year-end'], ['p', 'year-end-text', 'year-end']
   ];
   const HOME = { id: 'casa', name: 'Casa <b>', color: 'orange', createdAt: 1 };
   const PILL = {
@@ -50,7 +51,7 @@
     const sheet = document.createElement('dialog');
     sheet.id = 'year-sheet';
     document.body.appendChild(sheet);
-    const page = { sheet, state: data };
+    const page = { sheet, state: data, pictures: [], tried: [] };
     PARTS.forEach(([tag, id, parent]) => {
       const node = tag === 'g' ? document.createElementNS(SVG, tag) : document.createElement(tag);
       node.id = id;
@@ -59,6 +60,8 @@
     });
     page.ui = UI.init({
       getState: () => page.state,
+      openPicture: card => page.pictures.push(card),
+      tryIdea: (phrase, year) => page.tried.push([phrase, year]),
       setupSheet: dialog => { page.ready = dialog; },
       setAutofocus: (dialog, target) => { page.focused = target; },
       openSheet: dialog => { dialog.open = true; },
@@ -66,7 +69,7 @@
     });
     page.text = id => page[id].textContent.replace(/\u00a0/g, ' ');
     page.texts = id => Array.from(page[id].children, child => child.textContent.replace(/\u00a0/g, ' '));
-    page.shown = () => ['year-nav', 'year-tiles', 'year-moments', 'year-when', 'year-habits', 'year-lists', 'year-end'].filter(id => !page[id].hidden);
+    page.shown = () => ['year-nav', 'year-tiles', 'year-moments', 'year-when', 'year-habits', 'year-lists', 'year-ideas', 'year-end'].filter(id => !page[id].hidden);
     page.ends = () => [page['year-prev'], page['year-next']].map(button => button.getAttribute('aria-disabled')).join();
     page.key = (key, modifiers = {}) => {
       const event = new KeyboardEvent('keydown', { key, bubbles: true, cancelable: true, ...modifiers });
@@ -92,7 +95,7 @@
     assert(page.sheet.open && page.ready === page.sheet && page.focused === page['year-sheet-title']);
     assertEqual([page.text('year-sheet-title'), page.text('year-done'), page.text('year-done-label')], ['Il tuo 2026', '25', 'attività completate']);
     assertEqual(page.text('year-days'), 'In 10 giorni diversi, da martedì 3 marzo.');
-    assertEqual(page.shown(), ['year-tiles', 'year-moments', 'year-when', 'year-habits', 'year-lists', 'year-end'], 'un anno solo: niente frecce');
+    assertEqual(page.shown(), ['year-tiles', 'year-moments', 'year-when', 'year-habits', 'year-lists', 'year-ideas', 'year-end'], 'un anno solo: niente frecce');
     assertEqual(page.texts('year-tiles'), ['4 h 10 min di focus Il tempo di 2 film', '4 giorni di fila 24 – 27 dicembre', '250 punti guadagnati Il tuo livello: Fiamma']);
     assertEqual(page.texts('year-moments-list'), ['Il giorno lunedì 21 dicembre 8 attività', 'La settimana 21 – 27 dicembre 18 attività', 'Il mese dicembre 18 attività']);
     assert(page.text('year-when').endsWith('Il tuo giorno è stato il martedì. Hai completato di più la mattina, 72 volte su 100.'), page.text('year-when'));
@@ -115,7 +118,7 @@
   });
 
   yearTest('con poco si vede solo quello che c\'è: niente frecce, grafico, abitudini, liste', () => state([['2026-12-28', 9, 9], ['2026-12-29', 1, 9]]), page => {
-    assertEqual([page.text('year-done'), page.shown()], ['10', ['year-tiles', 'year-moments', 'year-end']]);
+    assertEqual([page.text('year-done'), page.shown()], ['10', ['year-tiles', 'year-moments', 'year-ideas', 'year-end']]);
     assertEqual(page.texts('year-tiles'), ['100 punti guadagnati Il tuo livello: Scintilla'], 'né focus né una serie di tre giorni');
     assertEqual(page['year-sky'].querySelectorAll('.year-halo, .year-line').length, 0, 'un mese solo non ha con che cosa confrontarsi');
     assertEqual([page.text('year-note'), page.texts('year-months')], ['Ogni attività completata è una stella.', ['Dic']]);
@@ -132,6 +135,38 @@
     assertEqual([page.key('ArrowRight'), page.text('year-sheet-title')], [true, 'Il tuo 2026']);
     assertEqual([page.key('ArrowLeft', { altKey: true }), page.key('ArrowDown'), page.text('year-sheet-title')], [false, false, 'Il tuo 2026'], 'gli altri tasti no');
     assertEqual([page.key('ArrowLeft'), page.text('year-sheet-title')], [true, 'Il tuo 2025']);
+  });
+
+  yearTest('«Fanne un\'immagine» la chiede per l\'anno che si guarda', twoYears, page => {
+    page['year-picture'].click();
+    page['year-prev'].click();
+    page['year-picture'].click();
+    assertEqual(page.pictures.map(({ title, done }) => title + ' ' + done), ['Il mio 2026 12', 'Il mio 2025 12']);
+    assertEqual([page.ui.host() === page.sheet, page.tried], [true, []]);
+  });
+
+  yearTest('«E nel 2027?»: un\'idea si apre già scritta; aggiunta, resta al suo posto e non si apre più', life, page => {
+    const buttons = () => Array.from(page['year-ideas-list'].querySelectorAll('button'));
+    const look = () => buttons().map(button => button.lastChild.textContent + (button.getAttribute('aria-disabled') === 'true' ? ' spenta' : '')).join();
+    assertEqual([page.text('year-ideas-title'), buttons().length, look()], ['E nel 2027?', 4, 'Prova,Prova,Prova,Prova']);
+    const second = buttons()[1];
+    second.click();
+    assertEqual(page.tried, [['Leggere 20 minuti ogni sera alle 22 dal 1 gennaio', 2027]]);
+    page.state = { ...page.state, tasks: page.state.tasks.concat({ ...PILL, id: 'leggere', seriesId: 'leggere', title: 'Leggere' }) };
+    page.ui.render(NOW);
+    assert(buttons()[1] === second, 'è lo stesso pulsante: chiuso «Nuova attività», il fuoco torna lì');
+    assertEqual([look(), second.classList.contains('is-own')], ['Prova,Aggiunta spenta,Prova,Prova', true]);
+    second.click();
+    assertEqual(page.tried.length, 1);
+    page.ui.open(NOW);
+    assertEqual([buttons().length, page.texts('year-ideas-list').some(text => text.startsWith('Leggere'))], [4, false], 'riaprendo, al suo posto ce n\'è un\'altra');
+  });
+
+  yearTest('le idee sono dell\'anno che finisce', twoYears, page => {
+    page['year-prev'].click();
+    assertEqual([page.shown().includes('year-ideas'), page.text('year-ideas-title')], [false, '']);
+    page['year-next'].click();
+    assertEqual(page.shown().includes('year-ideas'), true);
   });
 
   yearTest('con un anno solo le frecce della tastiera fanno scorrere e basta', life, page => {

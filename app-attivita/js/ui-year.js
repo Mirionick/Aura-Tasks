@@ -1,10 +1,11 @@
 /*
- * Aura Tasks — il foglio «Il tuo anno» (P-018, passo 18.1; specifica in docs/anno.md): in alto il cielo dell'anno con il
- * numero di attività completate, sotto le parti che hanno qualcosa da dire. Con più anni da raccontare si cambia con due
+ * Aura Tasks — il foglio «Il tuo anno» (P-018, passi 18.1 e 18.2; specifica in docs/anno.md): in alto il cielo dell'anno con
+ * il numero di attività completate, sotto le parti che hanno qualcosa da dire. Con più anni da raccontare si cambia con due
  * frecce, o con ← e → della tastiera. Si apre dalla riga in fondo a «I tuoi numeri» (js/ui-motivation.js) e dalla striscia
- * di Focus, quando l'anno finisce (js/ui-avatar.js).
+ * di Focus, quando l'anno finisce (js/ui-avatar.js). Da qui il cielo diventa un'immagine (js/ui-picture.js) e, a fine anno,
+ * un'idea per quello nuovo apre «Nuova attività» già scritta.
  * Tocca la pagina come app.js, che con init() gli passa quello che serve: lo stato e i fogli. La logica sta in js/year.js;
- * i grafici e le barre delle liste li disegna js/ui-weeks.js. Il foglio si guarda e basta: non cambia nessun dato.
+ * i grafici e le barre delle liste li disegna js/ui-weeks.js. Il foglio da solo non cambia nessun dato.
  */
 (function (Aura) {
   'use strict';
@@ -22,6 +23,7 @@
   let year = null;     // l'anno nel foglio
   let histories = [];  // la storia delle abitudini, letta una volta e buona per tutti gli anni
   let drawn = {};      // attività, registro, liste e giorno dell'ultimo disegno: se non cambiano, non si rifà
+  let ideas = new Map(); // i pulsanti delle idee per l'anno nuovo, per `say`: restano gli stessi finché si guarda quest'anno
 
   const make = (tag, className, text) => {
     const node = document.createElement(tag);
@@ -81,10 +83,39 @@
     fill(els.when, view.when ? whenOf(view.when) : [], els.when);
     fill(els.habitsList, view.habits.map(row => rowOf({ value: row.title, count: row.count })), els.habits);
     fill(els.listsList, view.lists.map(WU.listOf), els.lists);
+    drawIdeas();
     els.end.hidden = !view.closing;
     els.endTitle.textContent = view.closing ? view.closing.title : '';
     els.endText.textContent = view.closing ? view.closing.text : '';
     return view;
+  }
+
+  /** «E nel 2027?»: qualche idea, tra quelle che non ci sono già. Una aggiunta resta al suo posto, e lo dice. */
+  function drawIdeas() {
+    const next = Y.ideas(ctx.getState().tasks, year, drawn.today, Array.from(ideas.keys()));
+    els.ideasTitle.textContent = next ? next.title : '';
+    fill(els.ideasList, next ? next.items.map(ideaOf) : [], els.ideas);
+  }
+
+  /** La riga di un'idea, con il suo pulsante. */
+  function ideaOf({ say, phrase, isOwn }) {
+    const row = ideas.get(say) || make('li');
+    if (!row.firstChild) {
+      const button = make('button', 'year-idea');
+      button.type = 'button';
+      button.append(make('span', 'year-idea__text', say), ' ', make('span', 'year-idea__go'));
+      ideas.set(say, row);
+      row.append(button);
+      button.addEventListener('click', () => {
+        if (button.getAttribute('aria-disabled') !== 'true') ctx.tryIdea(button.dataset.phrase, year + 1);
+      });
+    }
+    const button = row.firstChild;
+    button.dataset.phrase = phrase;
+    button.classList.toggle('is-own', isOwn);
+    button.setAttribute('aria-disabled', String(isOwn));
+    button.lastChild.textContent = isOwn ? 'Aggiunta' : 'Prova';
+    return row;
   }
 
   /** Mette `nodes` in un contenitore; senza, `part` (la parte intera, con il suo titolo) non si vede. */
@@ -147,6 +178,7 @@
     if (start === null) return;
     year = start;
     drawn = {};
+    ideas = new Map();
     refresh(today);
     els.live.textContent = '';
     ctx.setAutofocus(els.sheet, els.title);
@@ -172,6 +204,7 @@
     const target = Y.move(ctx.getState().stats, year, step, drawn.today);
     if (target === year) return;
     year = target;
+    ideas = new Map();
     const view = draw();
     els.body.scrollTop = 0;
     els.live.textContent = view.say;
@@ -213,6 +246,9 @@
       habitsList: byId('year-habits-list'),
       lists: byId('year-lists'),
       listsList: byId('year-lists-list'),
+      ideas: byId('year-ideas'),
+      ideasTitle: byId('year-ideas-title'),
+      ideasList: byId('year-ideas-list'),
       end: byId('year-end'),
       endTitle: byId('year-end-title'),
       endText: byId('year-end-text')
@@ -220,8 +256,11 @@
     ctx.setupSheet(els.sheet);
     els.prev.addEventListener('click', () => go(-1));
     els.next.addEventListener('click', () => go(1));
+    byId('year-picture').addEventListener('click', () => ctx.openPicture(Y.picture(ctx.getState().stats, year, drawn.today)));
     els.sheet.addEventListener('keydown', onKey);
-    return { open, render };
+    /** Il foglio, se è aperto: gli avvisi vanno lì sopra. */
+    const host = () => (els.sheet.open ? els.sheet : null);
+    return { open, render, host };
   }
 
   Aura.yearUI = { init };

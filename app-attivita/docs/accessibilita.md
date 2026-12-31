@@ -34,6 +34,7 @@ Con questi temi i colori li sceglie chi usa il computer: il browser mette i suoi
 ## Il testo molto grande e spaziato
 - **I tre numeri in alto** («Per oggi», «Tempo», «Fatte oggi») vanno su due righe quando non ci stanno (`.is-stacked`, `fitStats()` di `js/app.js`). Se non basta, su uno schermo di 320 o 360 px con il testo grande e la spaziatura di WCAG 1.4.12, un riquadro va a capo (`.is-wrapped`): prima la pagina si allargava fino a 387 px.
 - **«Torna: Palestra · 18:00»** non comincia mai una riga con il puntino.
+- **In Motivazione**, sotto i 390 px, il saldo dei premi e del negozio e la riga «Apri il negozio» vanno a capo quando non ci stanno; in «I tuoi numeri» un valore lungo, come «248 giorni», va a capo invece di finire con i puntini. In Focus i due chip di serie e punti si mettono uno sotto l'altro.
 
 ## Come si prova
 In Chrome e in Edge: strumenti per sviluppatori › Rendering › «Emulate CSS media feature prefers-contrast» e «forced-colors». Sull'iPhone basta accendere «Aumenta contrasto»: Aura cambia subito, anche aperta.

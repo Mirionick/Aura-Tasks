@@ -1,14 +1,15 @@
 /*
- * Aura Tasks — «Il tuo anno» (P-018, passo 18.1; specifica in docs/anno.md): che cosa c'è stato in un anno. Solo funzioni
- * pure: quali anni si possono raccontare, il cielo, i numeri, i momenti più pieni, quando si completa di più, le abitudini,
- * le liste e le frasi. Niente DOM, niente localStorage: l'interfaccia sta in js/ui-year.js.
+ * Aura Tasks — «Il tuo anno» (P-018, passi 18.1 e 18.2; specifica in docs/anno.md): che cosa c'è stato in un anno. Solo
+ * funzioni pure: quali anni si possono raccontare, il cielo, i numeri, i momenti più pieni, quando si completa di più, le
+ * abitudini, le liste, le frasi, che cosa va nell'immagine e qualche idea per l'anno nuovo. Niente DOM, niente localStorage:
+ * l'interfaccia sta in js/ui-year.js, l'immagine la disegna js/picture.js.
  * Nessun numero si tiene a parte: tutto viene dal registro (stats) e dalle abitudini (js/habits.js), quindi «Svuota» non
  * toglie niente. Si dice solo quello che c'è stato: niente confronti con altri anni, niente traguardi mancati.
  */
 (function (Aura) {
   'use strict';
 
-  const { utils, points: P, agenda: AG, motivation: Mo, weeks: W } = Aura;
+  const { utils, points: P, agenda: AG, search: S, motivation: Mo, weeks: W } = Aura;
 
   /**
    * Le scelte:
@@ -21,7 +22,8 @@
    * - habits: quante abitudini, con almeno `times` volte; film: i minuti di un film;
    * - sky: il cielo, in unità del viewBox dell'SVG. Tra `edge` e `height - edge` le stelle delle attività; i mesi tra
    *   `top` (il più pieno) e `low`; `perDay` è il numero di stelle disegnate al massimo in un giorno, come nella settimana;
-   *   da `many` in su le stelle si fanno più piccole.
+   *   da `many` in su le stelle si fanno più piccole;
+   * - ideas: quante idee per l'anno nuovo si vedono insieme.
    */
   const YEAR = {
     enough: 10,
@@ -32,7 +34,8 @@
     part: 0.4,
     habits: { shown: 5, times: 3 },
     film: 120,
-    sky: { width: 336, height: 190, side: 6, edge: 8, top: 28, low: 158, perDay: 30, many: 1500 }
+    sky: { width: 336, height: 190, side: 6, edge: 8, top: 28, low: 158, perDay: 30, many: 1500 },
+    ideas: 4
   };
 
   const LETTERS = ['L', 'M', 'M', 'G', 'V', 'S', 'D'];
@@ -41,6 +44,16 @@
     { from: 12, text: 'il pomeriggio' },
     { from: 18, text: 'la sera' },
     { from: 23, text: 'la notte' }
+  ];
+  // Le idee per l'anno nuovo: la frase che apre «Nuova attività», e le parole che dicono che quell'abitudine c'è già
+  const IDEAS = [
+    { say: 'Camminare mezz\'ora ogni giorno alle 18', words: ['cammin', 'passeggi', 'corsa', 'correre'] },
+    { say: 'Leggere 20 minuti ogni sera alle 22', words: ['legg', 'lettura', 'libro'] },
+    { say: 'Bere un bicchiere d\'acqua ogni mattina alle 8', words: ['acqua'] },
+    { say: 'Chiamare una persona cara ogni domenica alle 18', words: ['chiam', 'telefon'] },
+    { say: 'Stretching 10 minuti ogni mattina alle 7:30', words: ['stretching', 'yoga', 'ginnastica', 'allenament'] },
+    { say: 'Mettere in ordine un cassetto ogni sabato alle 11', words: ['ordin'] },
+    { say: 'Scrivere una cosa bella della giornata ogni sera alle 21', words: ['diario', 'scrivere'] }
   ];
   const monthLong = new Intl.DateTimeFormat('it-IT', { month: 'long' });
 
@@ -192,8 +205,9 @@
   /**
    * Il cielo dell'anno: { layers, months, line }.
    * - layers: le stelle, una per attività completata, in tre gruppi dalla più tenue: ognuna { x, y, r }, nel posto del suo
-   *   giorno (Aura.motivation.scatter), dentro la colonna del suo mese. Con poche stelle sono più grandi, con tantissime
-   *   più piccole: quelle dei mesi si vedono sempre;
+   *   giorno (Aura.motivation.scatter), dentro la colonna del suo mese. Con un mese solo si va dal primo giorno all'ultimo
+   *   con qualcosa di completato, e il cielo non resta mezzo vuoto. Con poche stelle sono più grandi, con tantissime più
+   *   piccole: quelle dei mesi si vedono sempre;
    * - months: una stella grande per ogni mese con qualcosa, { x, y, isBest }: più in alto, più attività. Con un mese solo
    *   non c'è: non avrebbe con che cosa confrontarsi, e sembrerebbe un'attività;
    * - line: la linea che le unisce, per l'attributo `d`.
@@ -202,6 +216,8 @@
     const { width, height, side, edge, top, low, perDay, many } = YEAR.sky;
     const column = (width - 2 * side) / months.length;
     const slots = new Map(months.map((month, slot) => [month.key, slot]));
+    const dates = data.days.filter(entry => entry.done > 0).map(({ day }) => Number(day.slice(8)) - 1);
+    const [start, alone] = months.length > 1 ? [0, 0] : [dates[0], dates[dates.length - 1] - dates[0] + 1];
     const grow = data.done < 60 ? 1.9 : data.done < 250 ? 1.45 : 1.1 * Math.min(1, Math.sqrt(many / data.done));
     const layers = [[], [], []];
     data.days.forEach(({ day, done }) => {
@@ -210,7 +226,7 @@
       for (let order = 0; order < Math.min(done, perDay); order++) {
         const { across, down, size } = Mo.scatter(day, order);
         layers[Math.floor(size * layers.length)].push({
-          x: round1(side + (slot + (date + across) / months[slot].length) * column),
+          x: round1(side + (slot + (date - start + across) / (alone || months[slot].length)) * column),
           y: round1(edge + down * (height - 2 * edge)),
           r: round2((0.5 + size * 0.8) * grow)
         });
@@ -250,14 +266,18 @@
 
   /* ---------- I numeri e i momenti ---------- */
 
+  const daysCount = data => (data.activeDays === 1 ? 'in un giorno solo' : 'in ' + utils.formatNumber(data.activeDays) + ' giorni diversi');
+
+  /** L'anno è finito, o quasi: dal 27 dicembre non è più «finora». */
+  const isOver = (data, today) => !data.isCurrent || today.slice(5) >= YEAR.offer.from;
+
   /**
    * In quanti giorni: «In 187 giorni diversi.» Chi ha cominciato dopo gennaio (`since`, il primo giorno di tutto il
-   * registro) legge da quando: «In 48 giorni diversi, da lunedì 9 novembre.» L'anno in corso, «Finora in…».
+   * registro) legge da quando: «In 48 giorni diversi, da lunedì 9 novembre.» Un anno non finito (`over`), «Finora in…».
    */
-  function daysText(data, since, isOver) {
-    const count = data.activeDays === 1 ? 'in un giorno solo' : 'in ' + utils.formatNumber(data.activeDays) + ' giorni diversi';
+  function daysText(data, since, over) {
     const began = yearOf(since) === data.year && since.slice(5) > YEAR.after ? ', da ' + dayText(since) : '';
-    return (isOver ? utils.capitalize(count) : 'Finora ' + count) + began + '.';
+    return (over ? utils.capitalize(daysCount(data)) : 'Finora ' + daysCount(data)) + began + '.';
   }
 
   /** «3 – 25 ottobre», «28 settembre – 20 ottobre». */
@@ -355,6 +375,55 @@
     return null;
   }
 
+  /* ---------- L'immagine e l'anno nuovo ---------- */
+
+  /**
+   * Che cosa c'è nell'immagine da tenere o da mandare (la disegna js/picture.js): { year, title, done, doneLabel, days,
+   * numbers, sky, months, label }. `numbers` sono al massimo tre, [{ value, label }]: il focus, la serie più lunga e il mese
+   * più pieno; `label` dice tutto a parole. Solo numeri: mai i titoli delle attività né i nomi delle liste.
+   */
+  function picture(stats, year, today) {
+    const data = gather(stats, year, today);
+    const months = monthsOf(data, today);
+    const run = longestRun(data, P.repairedDays(stats));
+    const month = fullest(months);
+    const numbers = [
+      data.focus > 0 && { value: whole(utils.formatDuration(data.focus)), label: 'di focus' },
+      run && run.length >= YEAR.run && { value: utils.formatNumber(run.length) + '\u00a0giorni', label: 'di fila' },
+      month && { value: month.name, label: 'il mese più pieno' }
+    ].filter(Boolean);
+    const card = {
+      year,
+      title: 'Il mio ' + year + (isOver(data, today) ? '' : ', finora'),
+      done: utils.formatNumber(data.done),
+      doneLabel: 'attività completate',
+      days: daysCount(data),
+      numbers,
+      sky: sky(data, months),
+      months: monthNames(months)
+    };
+    const words = numbers.map(({ value, label }) => value + (value === (month && month.name) ? ', ' : ' ') + label);
+    card.label = card.title + ': ' + [card.done + ' ' + card.doneLabel + ' ' + card.days, ...words].join('; ') + '.';
+    return card;
+  }
+
+  /**
+   * Le idee per un'abitudine nuova, quando un anno finisce o è appena cominciato: { title, items: [{ say, phrase, isOwn }] }.
+   * `say` si legge nella pagina, `phrase` è quella che apre «Nuova attività»: a dicembre comincia dal primo gennaio. Sono
+   * le prime YEAR.ideas tra quelle che non ci sono già in `tasks`, tra le attività che si ripetono. Quelle che la pagina
+   * mostra già (`shown`, i loro `say`) restano lì anche dopo averle aggiunte, con `isOwn`. null negli altri mesi, o se non
+   * ne resta nessuna.
+   */
+  function ideas(tasks, year, today, shown = []) {
+    if (!closing(year, today)) return null;
+    const own = tasks.filter(task => task.repeat && !task.done).map(task => S.fold(task.title));
+    const isOwn = ({ words }) => own.some(title => words.some(word => title.includes(word)));
+    const start = yearOf(today) === year ? ' dal 1 gennaio' : '';
+    const items = IDEAS.filter(idea => (shown.length ? shown.includes(idea.say) : !isOwn(idea))).slice(0, YEAR.ideas)
+      .map(idea => ({ say: idea.say, phrase: idea.say + start, isOwn: isOwn(idea) }));
+    return items.length ? { title: 'E nel ' + (year + 1) + '?', items } : null;
+  }
+
   /* ---------- Tutto insieme ---------- */
 
   /**
@@ -370,7 +439,6 @@
     const months = monthsOf(data, today);
     const years = yearsOf(stats, today);
     const first = Object.keys(stats.days).filter(day => stats.days[day].done > 0).sort()[0];
-    const isOver = !data.isCurrent || today.slice(5) >= YEAR.offer.from;
     const numbers = tiles(data, longestRun(data, P.repairedDays(stats)), closing(year, today) || data.isCurrent ? Mo.levelOf(stats.totalPoints).name : '');
     return {
       title: title(year),
@@ -378,7 +446,7 @@
       hasAfter: years[years.length - 1] > year,
       done: utils.formatNumber(data.done),
       doneLabel: 'attività completate',
-      days: daysText(data, first, isOver),
+      days: daysText(data, first, isOver(data, today)),
       sky: sky(data, months),
       skyLabel: skyLabel(data, months),
       skyNote: skyNote(months),
@@ -395,6 +463,6 @@
 
   Aura.year = {
     YEAR, yearsOf, startYear, move, entry, isDue, stripText, gather, monthsOf, longestRun, sky, pathOf, monthNames, daysText, rangeText, tiles, moments, partsOf, partText,
-    whenChart, habitRows, closing, describe
+    whenChart, habitRows, closing, picture, IDEAS, ideas, describe
   };
 })(window.Aura = window.Aura || {});

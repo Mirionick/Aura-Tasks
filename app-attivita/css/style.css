@@ -742,7 +742,8 @@ button {
 .rewards-mini {
   position: relative;
   display: inline-flex;
-  flex: none;
+  flex: 0 1 auto;
+  flex-wrap: wrap; /* quando nemmeno da soli ci stanno, i due chip vanno uno sotto l'altro */
   gap: 6px;
   margin: 0;
   padding: 0;
@@ -1993,7 +1994,7 @@ button {
   box-shadow: var(--shadow-card);
 }
 .num dt { color: var(--text-3); font-size: calc(12 * var(--px)); font-weight: 700; line-height: 1.25; }
-.num dd { margin: 4px 0 0; font-size: calc(15 * var(--px)); font-weight: 800; font-variant-numeric: tabular-nums; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.num dd { margin: 4px 0 0; font-size: calc(15 * var(--px)); font-weight: 800; font-variant-numeric: tabular-nums; overflow-wrap: break-word; }
 .nums__hint { margin-top: 8px; padding: 0 4px; color: var(--text-3); font-size: calc(13 * var(--px)); line-height: 1.45; }
 @media (max-width: 359px) {
   .num { flex-basis: 40%; }
@@ -2007,7 +2008,7 @@ button {
   display: inline-flex;
   align-items: center;
   gap: 5px;
-  flex: none;
+  flex: 0 1 auto; /* va a capo solo se non ci sta nemmeno in una riga sua */
   min-height: 30px;
   padding: 0 12px 0 10px;
   border-radius: 999px;
@@ -2016,7 +2017,6 @@ button {
   font-size: calc(14 * var(--px));
   font-weight: 800;
   font-variant-numeric: tabular-nums;
-  white-space: nowrap;
 }
 .prizes__star { width: 15px; height: 15px; flex: none; fill: currentColor; }
 .prizes__empty { margin: 0 0 4px; color: var(--text-2); font-size: calc(14 * var(--px)); line-height: 1.45; }
@@ -2409,6 +2409,26 @@ button {
 /* Le colonne sono quelle del cielo: 6 unità di margine su 336 */
 .year-hero__months { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); margin: 2px -14px 0; padding: 0 1.79%; font-size: calc(13 * var(--px-ui)); font-weight: 700; line-height: 1.3; }
 .year-hero__note { margin-top: 10px; font-size: calc(13 * var(--px)); line-height: 1.45; text-wrap: balance; }
+/* «Fanne un'immagine» (passo 18.2; js/ui-picture.js) */
+.year-hero__picture {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-height: var(--tap);
+  margin-top: 12px;
+  padding: 6px 18px;
+  border: 1px solid var(--glass-border);
+  border-radius: 999px;
+  background: var(--glass);
+  color: var(--hero-text);
+  font-size: calc(15 * var(--px));
+  font-weight: 700;
+  line-height: 1.3;
+  transition: background-color var(--dur-color) var(--ease-out), transform var(--dur-tap) var(--ease-out);
+}
+.year-hero__picture:active { transform: scale(.97); }
+.year-hero__picture .icon { flex: none; width: 18px; height: 18px; }
 
 /* I riquadri riempiono sempre la riga, anche se sono tre */
 .year-tiles { display: flex; flex-wrap: wrap; margin-top: 14px; }
@@ -2421,12 +2441,49 @@ button {
 .year-row__label { color: var(--text-2); font-size: calc(13 * var(--px)); font-weight: 600; line-height: 1.35; }
 .year-row__value { font-size: calc(16 * var(--px)); font-weight: 750; line-height: 1.3; overflow-wrap: anywhere; text-wrap: pretty; }
 .year-row__count { flex: none; color: var(--accent-text); font-size: calc(15 * var(--px)); font-weight: 800; font-variant-numeric: tabular-nums; }
+/* «E nel 2027?»: ogni idea è un pulsante, con «Prova» come gli esempi della guida; una aggiunta resta lì, spenta */
+.year-ideas__note { margin: -4px 2px 10px; color: var(--text-2); font-size: calc(14 * var(--px)); line-height: 1.45; text-wrap: pretty; }
+.year-ideas { display: grid; gap: 8px; margin: 0; padding: 0; list-style: none; }
+.year-idea {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 2px 14px;
+  width: 100%;
+  min-height: 48px;
+  padding: 10px 14px;
+  border: 1px solid transparent;
+  border-radius: 14px;
+  background: var(--accent-soft);
+  color: var(--text);
+  font-size: calc(15 * var(--px));
+  line-height: 1.4;
+  text-align: left;
+  transition: background-color var(--dur-color) var(--ease-out), transform var(--dur-tap) var(--ease-out);
+}
+.year-idea:active { transform: scale(.98); }
+.year-idea__text { flex: 1 1 calc(150 * var(--px)); min-width: 0; overflow-wrap: anywhere; text-wrap: pretty; }
+.year-idea__go { color: var(--accent-text); font-weight: 700; }
+.year-idea.is-own { background: var(--field-bg); color: var(--text-2); cursor: default; }
+.year-idea.is-own:active { transform: none; }
+.year-idea.is-own .year-idea__go { color: var(--text-2); }
 .year-end { display: grid; justify-items: center; margin-top: 26px; padding-bottom: 8px; text-align: center; }
 .year-end__title { margin: 10px 0 0; font-size: calc(24 * var(--px)); font-weight: 800; letter-spacing: -.02em; }
 .year-end__text { margin-top: 4px; color: var(--text-2); font-size: calc(15 * var(--px)); line-height: 1.45; text-wrap: balance; }
 @media (hover: hover) {
   .year-sheet .sheet__header .icon-btn:hover { background: rgba(255, 255, 255, .14); }
+  .year-hero__picture:hover { background: var(--glass-hover); }
+  .year-idea:not(.is-own):hover { filter: brightness(.97); }
 }
+/* «La tua immagine»: intera sullo schermo, qualunque sia la sua altezza */
+.picture { display: block; width: auto; max-width: 100%; height: auto; max-height: 58vh; max-height: 58dvh; margin: 2px auto 0; border-radius: 18px; }
+.picture-hint { margin-top: 12px; color: var(--text-2); font-size: calc(14 * var(--px)); line-height: 1.45; text-align: center; text-wrap: balance; }
+.picture-sheet .status { margin: 12px 0 0; }
+/* Affiancati come in «Invia», ma uno sotto l'altro quando le due parole non ci stanno */
+.picture-sheet .send-actions { display: flex; flex-wrap: wrap; }
+.picture-sheet .send-actions .btn { flex: 2 1 auto; }
+.picture-sheet .send-actions .btn--primary { flex-grow: 3; }
 /* Con «Aumenta contrasto» anche le stelle più tenui e la linea dei mesi si vedono bene, e la riga ha un filo intorno */
 @media (prefers-contrast: more) {
   .year-open { box-shadow: inset 0 0 0 1px var(--glass-border); }
@@ -2492,8 +2549,9 @@ button {
 /* «Apri il negozio»: i cinque colori dell'aurora in anteprima, il nome e la freccia */
 .shop-open {
   display: flex;
+  flex-wrap: wrap; /* con il testo molto grande il nome va sotto i colori */
   align-items: center;
-  gap: 12px;
+  gap: 6px 12px;
   width: 100%;
   min-height: 56px;
   margin-top: 2px;
@@ -2513,7 +2571,7 @@ button {
   border: 2px solid var(--surface);
   border-radius: 50%;
 }
-.shop-open__text { display: grid; gap: 2px; flex: 1 1 auto; min-width: 0; }
+.shop-open__text { display: grid; gap: 2px; flex: 1 1 auto; width: min-content; min-width: 0; }
 .shop-open__title { font-size: calc(16 * var(--px)); font-weight: 750; line-height: 1.25; text-wrap: balance; }
 .shop-open__note { color: var(--text-3); font-size: calc(13 * var(--px)); font-weight: 600; line-height: 1.35; text-wrap: pretty; }
 .shop-open__chevron { flex: none; color: var(--text-3); transform: rotate(-90deg); }
