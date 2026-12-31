@@ -24,11 +24,11 @@
 **Parser**: `Aura.nlp.parseTaskText(testo, adesso)` in `js/nlp.js`. È a regole, offline e senza API.
 - Il foglio la usa attraverso `Aura.phrase.parse()`, che prima toglie i link e poi, se serve, accorcia il titolo: `Aura.nlp` di link e di note non sa niente.
 - `parseTaskText(testo, adesso, { chosen, lists })`: `chosen` è il giorno già scelto nel foglio, `lists` le liste che ci sono, le sole che una frase può dire.
-- Restituisce `{ title, duration, energy, date, time, repeat, alert, list }`. Un campo non riconosciuto vale `null`, e il titolo vale `''`. `repeat` è la regola delle attività che si ripetono (P-005, passo 5.1; vedi [ripetizioni.md](ripetizioni.md)); `alert` è l'avviso chiesto, `{ lead, alerts }`: quanti minuti prima e quante volte, `null` per quello che la frase non dice; `list` è l'id della lista.
+- Restituisce `{ title, duration, energy, date, time, repeat, deadline, alert, list }`. Un campo non riconosciuto vale `null`, e il titolo vale `''`. `repeat` è la regola delle attività che si ripetono (P-005, passo 5.1; vedi [ripetizioni.md](ripetizioni.md)); `deadline` è la scadenza, l'ultimo giorno utile (P-021, passo 21.1; vedi [scadenze.md](scadenze.md)); `alert` è l'avviso chiesto, `{ lead, alerts }`: quanti minuti prima e quante volte, `null` per quello che la frase non dice; `list` è l'id della lista.
 - `adesso` è **sempre un parametro**: serve per "oggi o domani?". Nei test si usa un adesso fisso: **giovedì 29/10/2026 alle 9:00**. Per una frase di Siri o di Claude è **quando è stata detta** (`Aura.remote.saidAt()`): «domani», detto ieri sera e aperto stamattina, è oggi. Una ripetizione comincia comunque da oggi.
 - Le parole si riconoscono su una copia minuscola e senza accenti, lunga quanto il testo, così il titolo conserva gli accenti originali.
-- Ordine di lettura: lista, avviso, ripetizione, «dalle… alle…», quello che resta nel titolo, più giorni, «tra un'ora», ora, durata, giorno, energia, parte del giorno da sola. Ogni regola cancella dalla copia il suo pezzo, così quelle dopo non lo leggono più: il «lunedì» di «ogni lunedì» non diventa una data, «alle 10» non diventa una durata, e nemmeno l'ora di «avvisami un'ora prima». La lista viene per prima: «Weekend» o «Lunedì» possono essere i nomi di una lista.
-- Gli schemi sono tabelle (`DAY_RULES`, `REPEAT_RULES`, `ALERTS`, `HELD`, `OPENERS`), con un esempio accanto a ogni riga: per una frase nuova si aggiunge una riga lì e una in `tests/nlp-frasi.test.js`.
+- Ordine di lettura: lista, avviso, ripetizione, «dalle… alle…», quello che resta nel titolo, più giorni, «tra un'ora», ora, durata, scadenza e giorno, energia, parte del giorno da sola. Ogni regola cancella dalla copia il suo pezzo, così quelle dopo non lo leggono più: il «lunedì» di «ogni lunedì» non diventa una data, «alle 10» non diventa una durata, e nemmeno l'ora di «avvisami un'ora prima». La lista viene per prima: «Weekend» o «Lunedì» possono essere i nomi di una lista.
+- Gli schemi sono tabelle (`DAY_RULES`, `REPEAT_RULES`, `ALERTS`, `HELD`, `OPENERS`), con un esempio accanto a ogni riga: per una frase nuova si aggiunge una riga lì e una in `tests/nlp-frasi.test.js` (in `tests/nlp-scadenze.test.js` se dice entro quando).
 - `Aura.nlp.parseDetails()` dà anche `dateSaid` e `timeSaid`: falsi quando il giorno o l'ora non li ha detti la frase ma li hanno scelti le regole («domani mattina» → 9:00). Servono all'assistente ([assistente.md](assistente.md)), come `alertIntent()` («avvisami un'ora prima del dentista»: di quale attività si parla) e `alertFor()` (l'avviso, contato dal giorno e dall'ora di quell'attività). Per le liste ci sono `takeList(testo, liste)`, la frase senza le parole che dicono la lista, e `listIntent(testo, adesso, liste)`, che riconosce una domanda su una lista e «sposta il dentista nella lista Casa».
 - Nelle regex niente lookbehind né gruppi con nome: Safari meno recente non li supporta.
 
@@ -41,7 +41,7 @@ Le frasi come si dicono sono dei passi 11.1, 11.2 e 11.3 di [P-011](../../docs/p
 **Orario**
 - In cifre: "alle 10", "alle 10:30", "alle 10.30", "alle 1030", "ore 15", "h 10", "domani 14:30 call". Con il punto e senza "alle" solo dopo un giorno o all'inizio ("domani 14.30 call"), perché altrove può essere un prezzo.
 - In lettere: "alle diciotto", "alle otto e venti", "alle 8 e mezza", "alle 5 e un quarto", "alle sei meno dieci", "all'una e tre quarti", "a mezzogiorno e mezzo".
-- Vicino a un'ora: "verso le 9", "entro le 18", "dopo le 18", "alle 9 circa", "alle 9 in punto".
+- Vicino a un'ora: "verso le 9", "entro le 18", "al massimo alle 18", "non più tardi delle 18", "dopo le 18", "alle 9 circa", "alle 9 in punto".
 - **Contato da adesso**: "tra un'ora", "fra mezz'ora", "tra 20 minuti", "tra un'ora e mezza", "entro un'ora". Fino a 10 giorni.
 - **Da quando a quando**: "dalle 15 alle 16:30", "dalle 9 alle 11 di sera", "ore 15-17", "tra le 3 e le 4", "da mezzogiorno alle 2". Dà l'ora e la durata; oltre le 10 ore, il massimo di un'attività, l'intervallo resta nel titolo e vale solo l'inizio.
 - Le ore **dalle 1 alle 7** senza altro si intendono del pomeriggio: "alle 3" → 15:00. Dalle 8 in su restano come sono. Con lo zero davanti ("alle 07:30") sono di mattina.
@@ -64,15 +64,23 @@ Le frasi come si dicono sono dei passi 11.1, 11.2 e 11.3 di [P-011](../../docs/p
 - Se quell'ora di oggi è già passata resta solo il giorno; se la parte del giorno è finita, è quella di domani.
 - "Corso di sera", "crema per la notte", "serata di gala" non sono un orario.
 
-**Durata**: "30 min", "30m", "45'", "dieci minuti", "1h", "un'ora", "un'oretta", "1h30", "1,5 ore", "un'ora e mezza", "due ore e un quarto", "mezz'ora", "tre quarti d'ora", "un paio d'ore". Da 1 a 600 minuti. Le preposizioni se ne vanno con lei: "corsa per 30 minuti al parco" → "Corsa al parco".
+**Durata**: "30 min", "30m", "45'", "dieci minuti", "1h", "un'ora", "un'oretta", "1h30", "1,5 ore", "un'ora e mezza", "due ore e un quarto", "mezz'ora", "tre quarti d'ora", "un paio d'ore". Da 1 a 600 minuti. Le preposizioni se ne vanno con lei: "corsa per 30 minuti al parco" → "Corsa al parco"; e anche "al massimo": "studiare un'ora al massimo" → "Studiare".
 
 **Giorno**
-- "Oggi", "domani", "dopodomani"; "tra 3 giorni", "tra una settimana", "tra due mesi", "tra un anno", "entro 3 giorni".
+- "Oggi", "domani", "dopodomani"; "tra 3 giorni", "tra una settimana", "tra due mesi", "tra un anno".
 - I giorni della settimana ("venerdì", "venerdi", "ven"): sempre il prossimo, escluso oggi. **"Venerdì prossimo" e "venerdì della settimana prossima" sono quelli della settimana prossima**, da lunedì a domenica; "il prossimo venerdì" è il primo che arriva, ma non domani.
 - "Sabato 14", "sabato 14 novembre", "il 15", "l'8 dicembre", "il primo gennaio", "il ventitré dicembre", "15/11", "15-11-2026", "15.11.2026", "2026-11-15". Senza anno vale la prossima data esistente: il 29/02 è il prossimo anno bisestile.
-- **Detti larghi**: "nel weekend" → sabato; "la settimana prossima" → lunedì; "il mese prossimo" → il primo; "a fine mese", "a metà novembre", "a inizio dicembre", "a gennaio". Con "entro" vale l'ultimo giorno ("entro il weekend" → domenica). "Prima di venerdì" è il giovedì, "dopo il weekend" il lunedì.
+- **Detti larghi**: "nel weekend" → sabato; "la settimana prossima" → lunedì; "il mese prossimo" → il primo; "a fine mese", "a metà novembre", "a inizio dicembre", "a gennaio", "nel mese di aprile". "Dopo il weekend" è il lunedì. **Un mese detto per nome è anche quello in corso**, da oggi in poi: "dentista a gennaio" detto l'8 gennaio è di oggi, e solo negli ultimi sette giorni è quello dell'anno dopo.
 - **Feste**: Capodanno, Epifania, Pasqua, Pasquetta, Ferragosto, Ognissanti, Immacolata, vigilia di Natale, Natale, Santo Stefano, San Silvestro. Solo quando sono un giorno: "a Natale pranzo dai miei" sì, "i regali di Natale" no.
 - Un giorno abbreviato con la maiuscola a metà frase è una persona: "cena con Gio".
+
+**Scadenza** (P-021, passo 21.1; vedi [scadenze.md](scadenze.md)): l'ultimo giorno utile, che non è il giorno in cui la si fa
+- "Entro venerdì", "entro il 20", "entro 5 giorni", "entro due settimane", "entro marzo", "scade lunedì", "scade tra 3 giorni", "scadenza 15 gennaio", "non oltre il 15", "al massimo venerdì", "al più tardi venerdì", "non più tardi di marzo". Vale ogni modo di dire un giorno che c'è qui sopra, anche davanti: "entro la fine del mese cambiare le gomme".
+- **Di un giorno detto largo vale l'ultimo**: "entro il weekend" e "entro fine settimana" → domenica, "entro marzo" → il 31, "entro l'anno" → il 31 dicembre. **"Prima di" un giorno è quello precedente**: "prima di lunedì" → domenica, "prima di Natale" → il 24. Con "scade" vale il primo, per non arrivare tardi ("scade a marzo" → il primo marzo), o l'ultimo se il periodo è già cominciato ("scade a gennaio", detto a gennaio → il 31).
+- **Con un giorno solo quello è la scadenza**, e «Quando» resta senza data. Con due ognuno va al suo posto: "domani finire la relazione entro venerdì" è di domani e scade venerdì.
+- **Se l'ultimo giorno è oggi, è un'attività di oggi**, senza una scadenza: "entro oggi", "entro stasera" (alle 20), "entro le 18", "prima di venerdì" detto di giovedì.
+- **Con un'ora** l'attività ha quel giorno e quell'ora, e la scadenza è lo stesso giorno: "relazione entro lunedì alle 12".
+- **In una che si ripete** "entro" dice solo l'ora o il giorno: "ogni lunedì palestra entro le 20", "il mutuo entro il 5 di ogni mese". Ogni volta ha già il suo giorno.
 
 **Ripetizione** (P-005, passo 5.1; vedi [ripetizioni.md](ripetizioni.md))
 - "Ogni giorno", "tutti i giorni", "ogni mattina", "tutte le sere", "tutti i giorni tranne la domenica".
@@ -117,6 +125,7 @@ Le frasi come si dicono sono dei passi 11.1, 11.2 e 11.3 di [P-011](../../docs/p
 - Quando manca un altro avviso, non quello di Aura: "raccomandata senza avviso di ricevimento", "telefonare se non arriva nessun avviso". E "studiare senza notifiche", che può voler dire quelle del telefono: un avviso di troppo dà meno fastidio di uno che non arriva.
 - Quello che tiene solo in parte, e allora il titolo dice tutto: "ferie da lunedì a venerdì" e "dal 15 al 20 gennaio" (il primo giorno), "tutto il weekend al mare" (sabato), "pastiglia alle 8 e alle 20" (le 8), "dalle 8 alle 20 mercatino" (le 8).
 - Un'ora che fa parte del nome: "prendere il treno delle 8:30", "chiamare Anna prima delle 10".
+- Una scadenza di cui si parla soltanto: "controllare quando scade la tessera", "la bolletta scaduta", "cambiare la data di scadenza".
 - I numeri che non sono un'ora né un giorno: "le 10 regole", "comprare 1/2 chilo di pane", "torta per 10-12 persone", "leggere 2 capitoli".
 
 ## Esempi
@@ -144,6 +153,11 @@ Sono anche test, con adesso = giovedì 29/10/2026 alle 9:00. Tutte le frasi prov
 | "dentista domani alle 15, avvisami un'ora prima" | Dentista | — | — | 30/10 | 15:00 (avviso un'ora prima) |
 | "volo sabato alle 9, ricordamelo la sera prima" | Volo | — | — | 31/10 | 09:00 (avviso 13 ore prima, alle 20:00) |
 | "yoga domani alle 18 senza avviso" | Yoga | — | — | 30/10 | 18:00 (nessun avviso) |
+| "bolletta entro venerdì" | Bolletta | — | — | — (scade il 30/10) | — |
+| "domani finire la relazione entro lunedì" | Finire la relazione | — | — | 30/10 (scade il 02/11) | — |
+| "relazione entro lunedì alle 12" | Relazione | — | — | 02/11 (scade quel giorno) | 12:00 |
+| "bollo scade il 30 settembre" | Bollo | — | — | — (scade il 30/09/2027) | — |
+| "entro le 18 spedire il pacco" | Spedire il pacco | — | — | 29/10 | 18:00 |
 | "comprare il pane" | Comprare il pane | — | — | — | — |
 
 Con le liste «Casa», «Lavoro», «Studio» e «Spesa»:
@@ -159,12 +173,14 @@ Con le liste «Casa», «Lavoro», «Studio» e «Spesa»:
 
 **Test**
 - `tests/nlp-frasi.test.js`: una tabella per argomento, con una riga per frase; le frasi che non devono cambiare; ogni minuto del giorno in cifre e in lettere; ogni giorno dei dodici mesi dopo, in dieci forme; giorno, ora e titolo in ogni ordine; maiuscole, apostrofi tipografici, spazi e punto finale; le frasi dette di notte, di sabato, a fine anno e al cambio dell'ora; le liste, dette in ogni modo e in ogni punto, con nomi di ogni tipo, le domande su una lista e gli spostamenti.
+- `tests/nlp-scadenze.test.js`: le frasi che dicono entro quando, quelle con due giorni o con un'ora, e quelle che parlano di una scadenza senza darla.
 - `tests/nlp.test.js`: i casi di prima, le date impossibili come il 31/02, il testo vuoto, gli accenti nel titolo.
 
 **Limiti noti**
 - "Pastiglia un'ora dopo i pasti" legge una durata di un'ora; "via Roma 15/3" il 15 marzo; "Gio compleanno", con «Gio» come prima parola, giovedì.
 - "Domani il treno delle 8", senza i minuti, tiene le 8 solo nel titolo.
 - "Andare a dormire alle 11" sono le 11 di mattina: la sera bisogna dirla.
+- "Relazione entro venerdì, la comincio lunedì" prende la scadenza e lascia il resto nel titolo; "l'offerta scade alle 18", senza un giorno, è di oggi alle 18, e "scade" resta nel titolo.
 - "Il venerdì santo" e i giorni di Carnevale non sono tra le feste.
 - "Avvisami un'ora prima del dentista", scritto nel foglio «Nuova attività», resta nel titolo: lì si aggiunge un'attività. Detto ad Aura cambia quella che c'è già ([assistente.md](assistente.md), «Avvisi»).
 - Una lista non si crea con la voce, e nel foglio una lista pronta che non è ancora nata non si può dire: prima va scelta o creata a mano.

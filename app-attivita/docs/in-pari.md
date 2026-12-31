@@ -9,11 +9,11 @@ Regole pure in `js/catchup.js` (`Aura.catchUp`), con i test in `tests/catchup.te
 - **Dalla striscia di Focus**: «8 attività aspettano» e «Le sistemiamo?». Aura lo propone da tre attività in ritardo in su, al massimo una volta al giorno, mai dalle 18 in poi: la sera Aura chiede com'è andata, e non parla di quello che è rimasto. Quando compare e quando se ne va è in [aura-volto.md](aura-volto.md). Da qui si vedono tutte, anche con una lista scelta.
 
 ## Un'attività alla volta
-In alto «2 di 8» con la barra, e una riga che all'inizio dice «Puoi fermarti quando vuoi.» e poi che cosa è successo a quella di prima («Per domani · Chiamare l'idraulico»). Nella card il titolo, la prima riga della nota, per quando era («Era per dom 13 alle 09:30 · 4 giorni fa»), quanto dura, se si ripete e la sua lista. Dice da quando aspetta, mai che si doveva fare prima. Le più vecchie vengono per prime, come in «In ritardo».
+In alto «2 di 8» con la barra, e una riga che all'inizio dice «Puoi fermarti quando vuoi.» e poi che cosa è successo a quella di prima («Per domani · Chiamare l'idraulico»). Nella card il titolo, la prima riga della nota, per quando era («Era per dom 13 alle 09:30 · 4 giorni fa») e, se ne ha una, la scadenza («… · entro venerdì»; «Scadeva ieri», se era quel giorno), quanto dura, se si ripete e la sua lista. Dice da quando aspetta, mai che si doveva fare prima. Le più vecchie vengono per prime, come in «In ritardo».
 
 | Risposta | Che cosa fa |
 |---|---|
-| «Oggi», «Domani» e i due giorni più utili | l'attività va in quel giorno; sotto c'è quanto è già pieno («3 attività», «libero») |
+| «Oggi», «Domani» e i due giorni più utili | l'attività va in quel giorno; sotto c'è quanto è già pieno («3 attività», «libero»), o «scaduta» se viene dopo la sua scadenza ([scadenze.md](scadenze.md)) |
 | «Altro giorno» | al posto delle risposte compare il calendario dell'Agenda, da oggi in poi |
 | «Senza data» | resta da fare, senza un giorno (in una lista da spuntare diventa una cosa: [da-spuntare.md](da-spuntare.md)); per una che si ripete c'è invece **«Salta questa volta»**, con il giorno in cui torna |
 | «Già fatta» | si completa come con la spunta: stessi punti, stessa festa |

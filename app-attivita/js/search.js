@@ -8,7 +8,7 @@
 (function (Aura) {
   'use strict';
 
-  const { utils, tasks: T, note: N, steps: ST, lists: L, checklist: CK } = Aura;
+  const { utils, tasks: T, note: N, steps: ST, lists: L, deadline: DL, checklist: CK } = Aura;
 
   /**
    * - query: caratteri che si scrivono nel campo;
@@ -66,11 +66,11 @@
 
   /* ---------- I risultati ---------- */
 
-  /** Per giorno e ora, come nelle liste; quelle senza giorno in fondo, nell'ordine in cui si vedono. */
+  /** Per giorno e ora, come nelle liste; poi quelle con una scadenza, e in fondo le altre senza giorno, nell'ordine in cui si vedono. */
   function byDay(a, b) {
     if (a.date && b.date) return T.compareByDate(a, b);
     if (a.date || b.date) return a.date ? -1 : 1;
-    return T.compareByPlace(a, b);
+    return DL.byDeadline(T.compareByPlace)(a, b);
   }
 
   /**
@@ -265,8 +265,8 @@
   const lowerFirst = text => text.charAt(0).toLowerCase() + text.slice(1);
 
   /**
-   * Quando è un'attività, adesso `now` (Date): { text, late }. «Oggi · 10:00», «mar 3 nov», «Senza data», «Completata
-   * ieri»; `late` se il giorno o l'ora sono già passati, come sulle card.
+   * Quando è un'attività, adesso `now` (Date): { text, late }. «Oggi · 10:00», «mar 3 nov», «Entro venerdì», «Senza data»,
+   * «Completata ieri»; `late` se il giorno o l'ora sono già passati, come sulle card.
    */
   function when(task, now) {
     const today = utils.toISODate(now);
@@ -274,7 +274,7 @@
       const day = Number.isFinite(task.completedAt) ? utils.todayISO(task.completedAt) : null;
       return { text: 'Completata' + (day ? ' ' + lowerFirst(utils.formatDateLabel(day, today)) : ''), late: false };
     }
-    if (!task.date) return { text: 'Senza data', late: false };
+    if (!task.date) return { text: DL.of(task) ? utils.capitalize(DL.dayText(DL.of(task), today)) : 'Senza data', late: false };
     return {
       text: utils.formatDateLabel(task.date, today) + (task.time ? ' · ' + task.time : ''),
       late: task.date < today || T.isTimePassed(task, now)

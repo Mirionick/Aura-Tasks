@@ -132,6 +132,9 @@
     assertEqual([0, 1, 2, 11].map(days => B.dayText(NOW - days * DAY, NOW)), ['oggi', 'ieri', 'mer 6', 'lun 28 dic']);
     assertEqual(B.detailOf(at(0), NOW), ['Eliminata oggi', 'era per mar 12, 15:00']);
     assertEqual(B.detailOf(at(23, tasks[1]), NOW), ['Eliminata mer 16 dic', 'ancora 7 giorni']);
+    assertEqual(['2027-01-15', '2027-02-10', '2027-01-07'].map(deadline => B.detailOf(at(0, { ...tasks[1], deadline }), NOW)[1]),
+      ['da fare entro ven 15', 'da fare entro mer 10 feb', 'da fare entro ieri']);
+    assertEqual(B.detailOf(at(0, { ...tasks[0], deadline: '2027-01-15' }), NOW)[1], 'era per mar 12, 15:00', 'il giorno viene prima');
     assertEqual(B.detailOf(at(29.5, done[1]), NOW), ['Eliminata mer 9 dic', 'completata ieri', 'ultimo giorno']);
     assertEqual(B.detailOf({ at: NOW - DAY, tasks: inside(done) }, NOW), ['Eliminate ieri']);
     assertEqual([B.countText(1), B.countText(12345)], ['1 attività', '12.345 attività']);

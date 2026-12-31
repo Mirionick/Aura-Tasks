@@ -22,7 +22,8 @@ Le regole pure sono in `js/pick.js` (`Aura.pick`), la parte che tocca la pagina 
 - **«Sposta»**: gli stessi sette giorni di «Rimettiamoci in pari» ([in-pari.md](in-pari.md)), ognuno con quanto è già pieno, poi «Senza data» e «Altro giorno», con il calendario.
   - Quelle che si ripetono hanno sempre un giorno: con «Senza data» restano dove sono, e il pulsante lo dice prima.
   - Spostando a oggi un'attività con un'ora già passata, l'ora se ne va, e l'avviso lo dice.
-  - **«In cima»** (passo 20.3) le mette prima delle altre del loro giorno, nell'ordine in cui si sono toccate ([ordine.md](ordine.md)). Quelle con un'ora non si muovono, e il pulsante lo dice; se hanno tutte un'ora non c'è.
+  - Lo dice anche di quelle con una scadenza ([scadenze.md](scadenze.md)): «3 attività a mer 13 · 2 scadono prima», «2 attività senza data · 1 senza più scadenza».
+  - **«In cima»** (passo 20.3) le mette prima delle altre del loro giorno, nell'ordine in cui si sono toccate ([ordine.md](ordine.md)). Quelle con un'ora e quelle sotto «In scadenza» non si muovono, e il pulsante lo dice; se sono tutte così non c'è.
 - **«Lista»**: una riga per ogni lista, con quello che ha da fare, e «Nessuna lista». Dove sono già tutte c'è una spunta. Senza liste il pulsante non c'è.
 - **«Elimina»**: restano trenta giorni in «Eliminate di recente» ([eliminate.md](eliminate.md)). Se tra loro ce n'è una che si ripete, l'avviso dice che non si ripete più.
 - **Dopo**, si smette di scegliere, le card vanno al loro posto e si illuminano, e un avviso dice che cosa è cambiato: «3 attività a domani», «Eliminate 4 attività». Conta solo quelle cambiate davvero; se erano già tutte lì lo dice, e si continua a scegliere.

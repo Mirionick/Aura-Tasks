@@ -25,7 +25,7 @@ Se l'ultima volta c'erano una nota o dei passi, un pulsante li offre: «Aggiungi
 ## «Fai di nuovo»
 Nel foglio di un'attività completata, accanto a «Elimina», c'è «Fai di nuovo»: lo stesso foglio diventa «Nuova attività», già scritto, e in cima dice «Di nuovo · fatta ieri».
 - **Che cosa porta**: il titolo, la durata e l'energia come sono scritti in quel momento nel foglio; la lista, la nota, i passi, tutti da fare, e gli avvisi scelti, che contano se si sceglie un'ora.
-- **Che cosa no**: il giorno, l'ora e la ripetizione. «Quando» è lì sotto, da toccare.
+- **Che cosa no**: il giorno, l'ora, la scadenza e la ripetizione. «Quando» è lì sotto, da toccare.
 - **Quella completata resta nella storia** com'era, con i suoi punti. Finché non si tocca «Aggiungi attività» non cambia niente.
 
 ## In chat con Aura

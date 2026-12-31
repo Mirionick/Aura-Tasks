@@ -10,13 +10,17 @@
 (function (Aura) {
   'use strict';
 
-  const { utils, tasks: T, agenda: A, catchUp: CU } = Aura;
+  const { utils, deadline: DL, tasks: T, agenda: A, catchUp: CU } = Aura;
 
   const STEP = 1000; // tra una e l'altra, quando i numeri si danno da capo
 
   const find = (tasks, id) => tasks.find(task => task.id === id) || null;
   const dayOf = task => task.date || null;
   const isLoose = task => Boolean(task) && !task.done && !task.time;
+  /** Il suo posto lo dà la scadenza: è senza data, e in Focus sta sotto «In scadenza», dalla più vicina (P-021, passo 21.1). */
+  const byDeadline = (task, today) => dayOf(task) === null && DL.isNear(task, today);
+  /** Può andare in cima: né un'ora né una scadenza vicina le danno già un posto. */
+  const canTop = (task, today) => isLoose(task) && !byDeadline(task, today);
 
   /** L'attività con quel posto; `order` undefined la rimette dov'è nata, senza il campo. */
   function withOrder(task, order) {
@@ -73,12 +77,20 @@
     return changes.length ? { tasks: next, step: { kind: 'order', date, moved, timeless: Boolean(there.step && there.step.timeless), changes } } : { tasks, step: null };
   }
 
+  /** Quelle di `tasks` che «In cima» lascia dove sono: { left: quante, timed: true se è per la loro ora }. */
+  function stillOf(tasks, today) {
+    const still = tasks.filter(task => !canTop(task, today));
+    return { left: still.length, timed: still.every(task => Boolean(task) && Boolean(task.time)) };
+  }
+
   /**
    * «In cima»: ognuna diventa la prima del suo giorno; più d'una, nell'ordine di `ids`, quello in cui sono state scelte. Quelle con
-   * un'ora restano alla loro ora (`step.left`: quante).
+   * un'ora e quelle in scadenza restano dove sono (`step.left`: quante; `step.timed`: hanno tutte un'ora).
    */
   function top(tasks, ids, now) {
-    const chosen = ids.map(id => find(tasks, id)).filter(isLoose);
+    const today = utils.todayISO(now);
+    const all = ids.map(id => find(tasks, id));
+    const chosen = all.filter(task => canTop(task, today));
     const days = Array.from(new Set(chosen.map(dayOf)));
     const next = days.reduce((list, date) => {
       const mine = chosen.filter(task => dayOf(task) === date);
@@ -89,7 +101,7 @@
       return write(list, new Map(mine.map((task, i) => [task.id, end - (mine.length - i) * STEP])));
     }, tasks);
     const changes = changesOf(tasks, next);
-    return { tasks: next, step: changes.length ? { kind: 'top', changes, total: chosen.length, left: ids.length - chosen.length } : null };
+    return { tasks: next, step: changes.length ? { kind: 'top', changes, total: chosen.length, ...stillOf(all, today) } : null };
   }
 
   /** «Annulla»: ogni attività torna com'era; se intanto è cambiata, solo il giorno e il posto, e solo se sono ancora quelli dati qui. */
@@ -246,31 +258,40 @@
   /** Per il lettore di schermo, dopo Alt e una freccia: "2ª di 5". */
   const placeText = (at, total) => at + 'ª di ' + total;
 
-  /** L'avviso di una lasciata in un altro giorno: `before` è com'era. Portata a oggi con un'ora già passata non ce l'ha più, e lo dice. */
-  const movedText = (step, before, today) => A.moveText(before.date, step.date, today, before.repeat) + (step.timeless ? ', senza ora' : '');
+  /**
+   * L'avviso di una lasciata in un altro giorno: `before` è com'era. Portata a oggi con un'ora già passata non ce l'ha più, e lo dice;
+   * e così se il giorno nuovo viene dopo la scadenza (Aura.deadline.moveNote).
+   */
+  const movedText = (step, before, today) =>
+    A.moveText(before.date, step.date, today, before.repeat) + (step.timeless ? ', senza ora' : '') + DL.moveNote(before, step.date, today);
 
   /** Una card con un'ora lasciata nel suo giorno: perché torna dov'era. */
   const timedText = task => 'Ha un\'ora: resta alle ' + task.time;
 
+  /** Una sotto «In scadenza» lasciata tra quelle senza data: perché torna dov'era. */
+  const dueText = (task, today) => DL.aloneText(task, today) + ': resta sotto «In scadenza»';
+
   /**
-   * Sotto «In cima», nel foglio delle attività scelte: prima di quali andrebbero, e quante hanno un'ora e restano dove sono. Vuoto se
-   * ce l'hanno tutte.
+   * Sotto «In cima», nel foglio delle attività scelte: prima di quali andrebbero, e quante restano dove sono perché hanno un'ora, o una
+   * scadenza vicina. Vuoto se restano tutte.
    */
   function topNote(tasks, today) {
-    const chosen = tasks.filter(isLoose);
+    const chosen = tasks.filter(task => canTop(task, today));
     if (!chosen.length) return '';
     const days = new Set(chosen.map(dayOf));
     const [day] = days;
     const where = days.size > 1 || (day !== null && day !== today) ? (chosen.length === 1 ? 'del suo giorno' : 'del loro giorno') : day === null ? 'senza data' : 'di oggi';
-    const left = tasks.length - chosen.length;
-    return 'prima delle altre ' + where + (left ? '\u00a0· ' + (left === 1 ? '1 ha un\'ora e resta' : left + ' hanno un\'ora e restano') : '');
+    const { left, timed } = stillOf(tasks, today);
+    const still = timed ? (left === 1 ? '1 ha un\'ora e resta' : left + ' hanno un\'ora e restano') : left === 1 ? '1 resta dov\'è' : left + ' restano dove sono';
+    return 'prima delle altre ' + where + (left ? '\u00a0· ' + still : '');
   }
 
-  /** L'avviso di «In cima»: "3 attività in cima", e quelle rimaste alla loro ora. */
-  function topText(step) {
-    const moved = step.total === 1 ? 'In cima' : step.total + ' attività in cima';
-    return step.left ? A.joinTight([moved, step.left === 1 ? '1 resta alla sua ora' : step.left + ' restano alla loro ora']) : moved;
+  /** L'avviso di «In cima»: "3 attività in cima", e quelle rimaste dov'erano. */
+  function topText({ total, left, timed }) {
+    const moved = total === 1 ? 'In cima' : total + ' attività in cima';
+    const still = left === 1 ? '1 resta ' + (timed ? 'alla sua ora' : 'dov\'è') : left + ' restano ' + (timed ? 'alla loro ora' : 'dove sono');
+    return left ? A.joinTight([moved, still]) : moved;
   }
 
-  Aura.order = { STEP, TEXTS, put, drop, top, revert, landing, slots, neighbours, NOWHERE, zones, shifts, nearest, pull, placeText, movedText, timedText, topNote, topText };
+  Aura.order = { STEP, TEXTS, put, drop, top, revert, landing, slots, neighbours, NOWHERE, zones, shifts, nearest, pull, placeText, movedText, timedText, dueText, topNote, topText };
 })(window.Aura = window.Aura || {});

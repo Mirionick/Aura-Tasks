@@ -250,6 +250,8 @@
 
   const IN_JANUARY = {
     'go - 2027-01-03': ['sono in vacanza fino a domani'],
+    'go - 2027-01-31': ['sono in vacanza fino a gennaio'], // è già gennaio: fino alla fine
+    'until 2027-01-30': ['torno a gennaio'],
     'go - 2027-01-09': ['sono in vacanza fino a sabato; sono in vacanza fino a sabato prossimo'],
     'go 2026-12-23 2027-01-07': ['sono in vacanza dal 23 al 7'],
     'go 2026-12-25 -': ['sono in vacanza da Natale'],

@@ -9,7 +9,7 @@
 (function (Aura) {
   'use strict';
 
-  const { utils, lists: LS, tasks: T, checklist: CK, aisles: AI, nlp, recall: RC, suggest: SG, steps: ST } = Aura;
+  const { utils, deadline: DL, lists: LS, tasks: T, checklist: CK, aisles: AI, nlp, recall: RC, suggest: SG, steps: ST } = Aura;
 
   const ASSISTANT = {
     messageMax: 500,
@@ -93,10 +93,10 @@
 
   /* ---------- Ciò che si manda ---------- */
 
-  /** Le attività da mandare: in ritardo, oggi, senza data e prossimi 7 giorni, in quest'ordine; al massimo 40. */
+  /** Le attività da mandare: in ritardo, oggi, in scadenza, senza data e prossimi 7 giorni, in quest'ordine; al massimo 40. */
   function selectTasks(tasks, today) {
     const limit = utils.addDays(today, ASSISTANT.horizonDays);
-    const rank = task => (!task.date ? 2 : task.date < today ? 0 : task.date === today ? 1 : 3);
+    const rank = task => (!task.date ? (DL.isNear(task, today) ? 2 : 3) : task.date < today ? 0 : task.date === today ? 1 : 4);
     return tasks
       .filter(task => !task.done && (!task.date || task.date <= limit))
       .sort((a, b) => rank(a) - rank(b) ||
@@ -566,7 +566,16 @@
     return RC.details(last, lists, { duration: !guessed, energy: !guessed, list: Boolean(list) });
   }
 
-  /** Un'aggiunta: giorno e ora con la regola dell'aggiunta rapida, poi la validazione del modulo e i freni. */
+  /** T.validateInput(), con il giorno che la scadenza le dà se è oggi: così l'attività salvata è quella che dice l'avviso. */
+  function validInput(input, today) {
+    const { value, errors } = T.validateInput(input);
+    return { value: Object.keys(errors).length ? value : DL.settle([value], today)[0], errors };
+  }
+
+  /**
+   * Un'aggiunta: giorno e ora con la regola dell'aggiunta rapida, poi la validazione del modulo e i freni. La scadenza («entro
+   * venerdì», P-021) la leggono le regole: il modello non la conosce, e quel giorno lo dà come giorno dell'attività.
+   */
   function planAdd(action, { tasks, entries, words, today, spokenDay, at, list, lists }) {
     let date = action.date || null;
     let time = action.time || null;
@@ -575,7 +584,7 @@
       if (!words.dateSaid) {
         // L'utente non ha nominato un giorno: vale quello delle regole (nessuno, oppure oggi o domani se c'è l'ora). Così
         // con un giorno detto largo («la settimana prossima»): vale il loro, e per un altro del modello l'app chiede.
-        if (date === null || date === spokenDay || date === words.date) date = words.date;
+        if (date === null || date === spokenDay || date === words.date || date === words.deadline) date = words.date;
         else brake = 'words';
       } else if (date !== words.date) {
         // Un giorno diverso da quello letto dalle regole: l'app chiede, e nella domanda propone il suo, come per l'ora.
@@ -593,16 +602,17 @@
     }
     if (time && !date) date = utils.dayForTime(time, at);
     const title = titleOf(action.title, words);
-    const { value, errors } = T.validateInput({
+    const { value, errors } = validInput({
       title,
       duration: action.duration || T.DEFAULTS.duration,
       energy: action.energy || T.DEFAULTS.energy,
       ...rememberedFor(title, { tasks, words, list, lists }),
       date,
       time,
+      deadline: words ? words.deadline : null,
       ...alertFields(words && words.alert),
       ...(list ? { list } : {})
-    });
+    }, today);
     if (Object.keys(errors).length) return null;
     if (!brake && value.date && value.date < today) brake = 'past';
     const twin = item => fold(item.title) === fold(value.title) && (item.date || null) === value.date;
@@ -622,10 +632,19 @@
     const before = fieldsOf(task, Boolean(list));
     const next = { ...before, ...(list ? { list } : {}) };
     let brake = null;
-    if ('date' in action) {
+    // «La bolletta scade venerdì», «sposta la scadenza a lunedì», «togli la scadenza»: cambia la scadenza, non il giorno (P-021)
+    const dueOnly = 'date' in action && Boolean(words) && !words.deadline && /\bscad(?:e|enza)\b/.test(fold(message)) && !before.repeat;
+    if (words && words.deadline) next.deadline = words.deadline;
+    if (dueOnly) {
+      next.deadline = action.date || null;
+      if (action.date && words.dateSaid && action.date !== words.date) { // un giorno letto in due modi: si chiede, come sotto
+        if (!dayAlreadyThere(words.date, before.deadline, said.days)) next.deadline = words.date;
+        brake = 'words';
+      }
+    } else if ('date' in action) {
       if (words && !words.dateSaid && action.date) {
-        // Un giorno che l'utente non ha nominato: «oggi» messo dal modello non sposta niente, un altro giorno chiede.
-        if (action.date !== spokenDay && action.date !== before.date) {
+        // Un giorno che l'utente non ha nominato: «oggi» messo dal modello, o l'ultimo giorno utile, non sposta niente; un altro chiede.
+        if (![spokenDay, before.date, words.deadline].includes(action.date)) {
           next.date = action.date; // la domanda mostra il giorno proposto dal modello
           brake = 'words';
         } else {
@@ -646,7 +665,7 @@
         next.repeat = null; // senza giorno non si ripete, come nel foglio (P-005)
       }
     }
-    if ('time' in action) next.time = action.time || null;
+    if ('time' in action && !dueOnly) next.time = action.time || null;
     // Un'ora diversa da quella letta dalle regole: l'app chiede, e nella domanda propone la sua (vedi agreedTime).
     // Togliere l'ora (time: null) non è un'ora letta in un altro modo: lì la domanda resta quella del modello.
     // E nemmeno un'ora che le regole hanno scelto da «domani mattina»: lì vale quella del modello.
@@ -662,12 +681,13 @@
     if (action.duration) next.duration = action.duration;
     if (action.energy) next.energy = action.energy;
     if (next.time && !next.date) next.date = utils.dayForTime(next.time, at);
-    if (words) {
+    if (words && !dueOnly) {
       if (words.dateSaid && 'date' in action && next.date !== words.date) brake = 'words';
       if (otherTime) brake = 'words';
       Object.assign(next, alertFields(nlp.alertFor(message, new Date(at), next))); // «… e ricordamelo la sera prima»
     }
-    const { value, errors } = T.validateInput(next);
+    if (next.deadline && next.date === before.date && DL.isTimed(before, today)) next.date = next.deadline; // «entro venerdì alle 12»: l'ora la segue
+    const { value, errors } = validInput(next, today);
     if (Object.keys(errors).length) return null;
     if (sameFields(value, before) && (!list || LS.idOf(task) === list)) return { same: true, title: task.title };
     if (!brake && value.date && value.date < today && value.date !== before.date) brake = 'past';
@@ -924,10 +944,22 @@
   const lowerFirst = text => text.charAt(0).toLowerCase() + text.slice(1);
 
   /** "Domani alle 18:00", "Oggi", "mar 3 nov", "Senza data". */
-  function whenLabel(fields, today) {
+  function dayLabel(fields, today) {
     if (!fields.date) return 'Senza data';
     return utils.formatDateLabel(fields.date, today) + (fields.time ? ' alle ' + fields.time : '');
   }
+
+  /** true se l'unico giorno che ha è quello della scadenza (P-021): «entro venerdì», «entro venerdì alle 12:00». */
+  const onlyDue = (fields, today) => DL.of(fields) !== null && (!fields.date || DL.isTimed(fields, today));
+
+  /** Come dayLabel(), con la scadenza: "Entro venerdì", "Domani, entro venerdì", "lun 18 gen, dopo la scadenza". */
+  function whenLabel(fields, today) {
+    if (onlyDue(fields, today)) return utils.capitalize(DL.dayText(DL.of(fields), today)) + (fields.time ? ' alle ' + fields.time : '');
+    return joined([dayLabel(fields, today), DL.besideText(fields, today)]);
+  }
+
+  /** Il giorno di una spostata: «domani alle 18:00», e «lun 18 gen, dopo la scadenza» se viene dopo. */
+  const movedLabel = (fields, today) => joined([lowerFirst(dayLabel(fields, today)), DL.isAfter(fields, today) && DL.besideText(fields, today)]);
 
   /**
    * «in «Casa»», la lista che un'azione ha messo all'attività; '' se non l'ha cambiata, o se la lista non c'è più. `lists` sono
@@ -943,8 +975,9 @@
     if (after.date !== before.date || after.time !== before.time) {
       if (!after.date) parts.push('senza giorno');
       else if (!after.time && before.time && after.date === before.date) parts.push('senza ora');
-      else parts.push(lowerFirst(whenLabel(after, today)));
+      else parts.push(lowerFirst(dayLabel(after, today)));
     }
+    if (DL.of(after) !== DL.of(before)) parts.push(DL.of(after) ? DL.dayText(DL.of(after), today) : 'senza scadenza');
     if (after.duration !== before.duration) parts.push(utils.formatDuration(after.duration));
     if (after.energy !== before.energy) parts.push('energia ' + T.ENERGY[after.energy].label.toLowerCase());
     if (!sameAlerts(before, after)) parts.push(alertLabel(after) || 'avvisi come sempre');
@@ -952,7 +985,7 @@
   }
 
   const sameAlerts = (a, b) => T.leadOf(a) === T.leadOf(b) && T.alertsOf(a) === T.alertsOf(b);
-  const onlyMoved = (before, after) => after.duration === before.duration && after.energy === before.energy && sameAlerts(before, after);
+  const onlyMoved = (before, after) => after.duration === before.duration && after.energy === before.energy && sameAlerts(before, after) && DL.of(after) === DL.of(before);
 
   /** L'avviso scelto per un'attività («avviso un'ora prima», «2 avvisi», «senza avviso»); '' se sono quelli di sempre. */
   function alertLabel(fields) {
@@ -1030,12 +1063,15 @@
     const { before, after } = entry;
     const place = placeOf(before, after, lists);
     const tail = place ? ', ' + place : '';
-    if (entry.type === 'add') return 'Ho aggiunto ' + title + (after.date ? ' per ' + lowerFirst(addedLabel(after, today)) + tail : place ? ' ' + place : '') + '.';
+    if (entry.type === 'add') {
+      const when = after.date || DL.of(after) ? (onlyDue(after, today) ? ', ' : ' per ') + lowerFirst(addedLabel(after, today)) + tail : place ? ' ' + place : '';
+      return 'Ho aggiunto ' + title + when + '.';
+    }
     if (!onlyMoved(before, after)) return 'Ho cambiato ' + title + ': ' + joined(changeParts(before, after, today, lists)) + '.';
     if (sameFields(before, after)) return place ? 'Ho spostato ' + title + ' ' + place + '.' : 'Ho cambiato ' + title + '.'; // solo la lista
     if (!after.date) return 'Ho tolto il giorno a ' + title + tail + '.';
     if (!after.time && before.time && after.date === before.date) return 'Ho tolto l\'ora a ' + title + tail + '.';
-    return 'Ho spostato ' + title + ' a ' + lowerFirst(whenLabel(after, today)) + tail + '.';
+    return 'Ho spostato ' + title + ' a ' + movedLabel(after, today) + tail + '.';
   }
 
   /**
@@ -1067,7 +1103,7 @@
       const when = addedLabel(value, today);
       const anyway = ': la aggiungo lo stesso' + (place ? ' ' + place : '') + '?';
       if (entry.brake === 'duplicate') return 'C\'è già ' + title + ' · ' + when + anyway;
-      if (entry.brake === 'past') return title + ' sarebbe per ' + lowerFirst(when) + ', che è passato' + anyway;
+      if (entry.brake === 'past') return title + ' sarebbe per ' + lowerFirst(joined([dayLabel(value, today), alertLabel(value)])) + ', che è passato' + anyway;
       return 'Aggiungo ' + title + ' · ' + joined([when, place]) + '?';
     }
     const tail = place ? ', ' + place : '';
@@ -1078,7 +1114,7 @@
       }
       if (!value.date) return 'Tolgo il giorno a ' + title + tail + '?';
       if (!value.time && before.time && value.date === before.date) return 'Tolgo l\'ora a ' + title + tail + '?';
-      return 'Sposto ' + title + ' a ' + lowerFirst(whenLabel(value, today)) + tail + '?';
+      return 'Sposto ' + title + ' a ' + movedLabel(value, today) + tail + '?';
     }
     return 'Cambio ' + title + ': ' + joined(changeParts(before, value, today, lists)) + '?';
   }

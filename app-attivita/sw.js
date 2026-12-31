@@ -11,13 +11,13 @@
 // Se cambia un file dell'app: «node .github/scripts/versione.mjs 90» scrive il numero nuovo qui, in index.html e in
 // js/update.js (la pagina confronta il suo con le cache), e le impronte. Un file nuovo si aggiunge qui con '': l'impronta
 // la mette lui. Lo controlla la CI.
-const CACHE_VERSION = 'aura-tasks-v94';
+const CACHE_VERSION = 'aura-tasks-v95';
 // Ogni file con la sua impronta: una copia che non corrisponde non si usa, e un aggiornamento scarica solo i file cambiati.
 const APP_FILES = {
-  './index.html': 'sha256-1UighS9OhNrEYV9p3sohUV5wsRhhBl09aY812BNkU5g=',
+  './index.html': 'sha256-KtzE30MVXws8yqtQ/wrjGX7QMI8rZzdpxEHm57Ihpr4=',
   './manifest.webmanifest': 'sha256-A7LX+IOFRrL9XhZMT+fTPdXsjEzY6Pmp9MbD7z1hWbA=',
-  './css/style.css': 'sha256-FDUpp3iMNG8dtjRNMf07ql933gvaCKeuqjXv+JEXt7E=',
-  './css/pc.css': 'sha256-PzNdnGUZyr1MXQ8caTbW0FQGK/JzySXTWSDs6JCccyg=',
+  './css/style.css': 'sha256-S70bhQmWwAsyKUdmpwpZK3QH0fRmt3TpHRktTr3Ebow=',
+  './css/pc.css': 'sha256-b+4FHQzGv/8VfCtMO06Hi84kRD2Th4MVzG/+GUI6yCM=',
   './css/contrast.css': 'sha256-NwmGVWU5YV5zk44PCRNCYsDFrCGrtAiqrpt99AQoXrg=',
   './js/theme.js': 'sha256-PzbxX3n+OfgBN3fxgKEqUfaRCKCtHKq2UXTNO6C7wJ0=',
   './js/utils.js': 'sha256-Vg0F1WVxJCXnNKHMQkkGCxr9mdXFe6EqBsXrIYEV3nI=',
@@ -25,38 +25,39 @@ const APP_FILES = {
   './js/steps.js': 'sha256-Xb0QeoTnEYkwSVrecyN7YQWjw3vzdzy0HGzdfwCnwDQ=',
   './js/note.js': 'sha256-nt10WTzaSXobCTztS/YeHn5YJosz0RM4ldHdts8aqBQ=',
   './js/lists.js': 'sha256-6Z1hbx7sLUHWlnqp4rsZagHLTsjbcRc0Avj4DBs1pwM=',
+  './js/deadline.js': 'sha256-YxLbtBJknAYro9qSQSlQJfbVDmPf/ihRKVX9R0atufo=',
   './js/vacation.js': 'sha256-Yfxlwq7rJpiEnEHn/EgskMzZFypGp18Lhg9Nn14zn6s=',
-  './js/tasks.js': 'sha256-fN2f0c/Tt3Sr3XRTMJHlL4RdeS3Nv/JBlHx8Q7xDjbM=',
-  './js/checklist.js': 'sha256-MehWM4Xij54VusvGEHzEGhXwm5Iys04ZSz5RIQ8uoOM=',
+  './js/tasks.js': 'sha256-yeqf8Qm0yDAOUqW2Mr6y+2UwBXpAeWzHRTx22ljo9ig=',
+  './js/checklist.js': 'sha256-xiQnF4gTZP2ACrCS2Y3t765OnzsHiE1iECZsjf3+osc=',
   './js/aisles.js': 'sha256-r/l2vfnVt/3El+J+100RR+/J6zcHNw/mOsjH8vriNqM=',
-  './js/nlp.js': 'sha256-p6ug3r7C0CiYTlWMxZcCGDqQ5htmfg/Sr+rod0VZiIU=',
-  './js/away.js': 'sha256-GZfPG7qUJ2vYlIVnXdSDInbK0IvT3fbOhMCb2SUiMPE=',
+  './js/nlp.js': 'sha256-CO+FW9q7YlK+APl+/fYsmUc89rIrFnQzbtsAtRNY6WQ=',
+  './js/away.js': 'sha256-qeLn/vgTd+UG5HUkAK2pm13UqFEZS9DF+TR60OqPOnE=',
   './js/usual.js': 'sha256-QhZFq25UgxQCyO2BvKD6FEkPkXX86p2lJGHpysfbywc=',
-  './js/spoken.js': 'sha256-vrfQXCzXt6Y12jFQfnBQ7wrzXDJpU+LWx4i6UEzOL40=',
-  './js/phrase.js': 'sha256-6qFBZlxQ4N2AH72KKv17IK6P4lPklhPJayTwAGvPr4I=',
+  './js/spoken.js': 'sha256-r63T+4eK0wMVdyqrmDjr+S6SoXrFyaefolEaoS2i05A=',
+  './js/phrase.js': 'sha256-+r3unWeWJNVBBNMlTi8WVV9UYZg8AEe4TLLf6qEKyqQ=',
   './js/recall.js': 'sha256-kefMySzgHGrBx5uC66arTuVdjaDRrsNEnUyAxh6Wdpc=',
-  './js/many.js': 'sha256-nDdNyaMKlvR4Ka5AWR2Vwg9+hLoN1akyWlCScxgXC+A=',
-  './js/draft.js': 'sha256-P/DTc83tiHFfrly3mRyPIjutvgIwBXeKC0bgYIBne/o=',
+  './js/many.js': 'sha256-PPH9vpBxN3U+6erdn7S88MbPBhvuz2oUB0HIZv8sqc4=',
+  './js/draft.js': 'sha256-vuGpS9nQQ1100Ipe2rzhgZIyTbL7GQYeTbSrZ3l3zEw=',
   './js/points.js': 'sha256-fprwyAW/g9piYZFuwrK+vPkBhaP0VDxlCRqSl58zIc4=',
   './js/focus.js': 'sha256-gudXKOMhHwkV2/2fUpkj1+Q3Kg+VEreVciVRKfxgiXg=',
   './js/challenges.js': 'sha256-14FpF8PzBvrPTzwuHCx3VG/T/X4hJEsrxb/s/8Hb0QI=',
-  './js/suggest.js': 'sha256-19OU53XHRTb1ymM9DTKBwutswLnN2mGRgvycoAueW54=',
-  './js/assistant.js': 'sha256-kiUzgAHt+/bmd/M3R6S+o7KsryOBGLojDCjiOngbd2s=',
+  './js/suggest.js': 'sha256-9yX7XDSMfHpZLLefj5DpVFRv/OZSOKLlKw2RBHUg4ms=',
+  './js/assistant.js': 'sha256-Obc2DZL02qQM+JCcff4day32praVCMUq2eW3767KUA0=',
   './js/voice.js': 'sha256-ov1Z9rCuHj0kdDv+tsVyK0AYnHboleE1c71TaFyO52A=',
   './js/avatar.js': 'sha256-pRxfYj6Xb/vp+pBJ3ijZ7r108vvKIWSLPZXh5NEDmDk=',
-  './js/agenda.js': 'sha256-8vKEUwU0IQJEtFyaZZO7sgISJhsQ8iQZsRmP82l+WS4=',
+  './js/agenda.js': 'sha256-mAegcIDx/5yqsRX8BEDnjolp3TRs/YPDfJYnge6GQxA=',
   './js/later.js': 'sha256-rCHBlS6/sb7rvhpwNHerFSn50OOjJFbn85n1dOMF8tM=',
-  './js/organize.js': 'sha256-OlhMY6Qp2Dx5nh5nuGp+GyFQYuVyW8TreALJ55I7gPA=',
-  './js/catchup.js': 'sha256-bWbm86z6VH5/U3Pr09kmJaD9ejQCCArck7J741It920=',
-  './js/order.js': 'sha256-qcEVV0rE9R3HlAsr8RJjE7vmeih1K5AEXPQ0zUzoYyY=',
-  './js/planner.js': 'sha256-il85anjeBlV8Xrf4yUrNi0jQ5SKFTFkyINQg+2xR5vQ=',
-  './js/pick.js': 'sha256-jIapgUe5sO4TG98L3U766RYnAUN7ENcT9C6P2A6elm8=',
-  './js/send.js': 'sha256-uOB/+3fQ7cVQae06ICWKCEJGOMOunrwNRlse4D3l2uw=',
-  './js/search.js': 'sha256-L8U8dPNFRt1Go9m7vxussjwj+LrPgFH5CulrDtmMEIM=',
-  './js/bin.js': 'sha256-vRsiT5j67R6mKe+GcNbvpG/YFwS/npId9uxdGiSo57s=',
-  './js/guide.js': 'sha256-BAI/ECbTu4ylDDTplgwnw9RotuxM6JKC/q/YuCqjj9I=',
+  './js/organize.js': 'sha256-gRAZKjPSGn3qhZm7J5ze6es71XB8veud3z9aMn2Q5A8=',
+  './js/catchup.js': 'sha256-LLFUsXOpQJtBPBtCxByx4lBuT3v9s31w+Hv8M2NhsZM=',
+  './js/order.js': 'sha256-7OIdPSaKiKzZ/ya81zOLXhJ/lDz4BnaxeLKgtVb0ac4=',
+  './js/planner.js': 'sha256-x7BEWll1BkElVOmZt+EhcAZE8qxY81IbxytCUX3dXs0=',
+  './js/pick.js': 'sha256-oVMLEmpLbXTJLp5aB9/tIp5ivobvLGkUNsCy849obWk=',
+  './js/send.js': 'sha256-1yHyTC31M5fnurGbBd7oP55BHqgTOvjaRo7UX60EYmE=',
+  './js/search.js': 'sha256-oRB0N0dfSsp8RYC3bRz+hhZaEHh0DzWtqb310K4eiLU=',
+  './js/bin.js': 'sha256-tLDd+JWAP+WCSylh5a3kffych1mTp+XLAqvEnlbmGIY=',
+  './js/guide.js': 'sha256-mOQaTU8YlDdx3nI0oNTbRl1sCdCgfNxguQrqsN8zJww=',
   './js/ask.js': 'sha256-A7rfDzk/QHZDU+SoYLnfN6YMGR4QhB7y3aHTjYzE7Rc=',
-  './js/news.js': 'sha256-G5hR6kDxhddjj8uDYoVLMiO2rYAl/gDr+cEGw0fHdx8=',
+  './js/news.js': 'sha256-kCDXzSkP3JWSulDrg3OH8C9zUeDQdmqQzhHaGscKRgE=',
   './js/motivation.js': 'sha256-mIAldQORkuW2Dpd285xRKjAj5CoJfxzrLF5pMlWtbSA=',
   './js/habits.js': 'sha256-UT3ti3xpxhxczfhdTOhzgf/UZTtOM4d2irEGwc0z/j4=',
   './js/weeks.js': 'sha256-GMXbEcceTuOtruuI2JjazA7x4dsLrUUYwh5gVxMprtI=',
@@ -69,19 +70,20 @@ const APP_FILES = {
   './js/sound.js': 'sha256-kG0U7Lva+m6BaGXszF8R+PEw3cXyM7MH8vK80FLXTCc=',
   './js/sound-worker.js': 'sha256-ufrvl+QMqmXf1O6xicsq8lzr4Op4rYoBoGfyFLOJnY0=',
   './js/swipe.js': 'sha256-FFA+trEglt0RGYbpN1BwEETQ/FTxd0nfLtJ8yE7Cv/A=',
-  './js/storage.js': 'sha256-+aHDr6RxzOVwE5GpVQTyVBx1suUQg1oqp8ZramaH7pw=',
-  './js/reminders.js': 'sha256-qUtUwlDi6rf6gmJaL2ZmraDNjMoKfoobByBCmRdQme4=',
-  './js/morning.js': 'sha256-qi0EgJ9s4SJ9w7vzVEqwYyeJMi8eyU6HzWhhRA/cfHQ=',
-  './js/remote.js': 'sha256-r5lnGKy0nmSymcowiaVAOLXBp2f1jkbA2mxZ60rooio=',
+  './js/storage.js': 'sha256-xZB+R2AwA9i17sEWnWiTSXhsJa43bmeORTNHrZxX6mY=',
+  './js/reminders.js': 'sha256-PQ/yBd+RUlp8JTmCoutXWtM23WST9M3pySewg9rVSU4=',
+  './js/morning.js': 'sha256-IPC9sUOiIW0ppXqEKxsfpUhgHvW1i8ykfJYE+JXXNrQ=',
+  './js/due-notice.js': 'sha256-VIeX3OAIZuYg9C+0k6/cHJaM5C1WNEC8DJQcRWBHoeY=',
+  './js/remote.js': 'sha256-J4RrjI5t9gSb688Rnx7JREFrRV1r/upb/1vm8JkGtx4=',
   './js/account.js': 'sha256-jxGjbWFaNacsbtrFrSFDaf4KF3XB2u54Zdy0UL8OGMw=',
-  './js/sync.js': 'sha256-GeTUaa7jeaONP9JJxj4ZmB5gqyM5NHn9AH6fPWOfVno=',
+  './js/sync.js': 'sha256-JPAXpL9+/2UNuDP0VCjcb53hD9OLa6V2XmIQmjLh76s=',
   './js/motion.js': 'sha256-QAQTMCB7CeBZ/+XKT0QsAJaSCxsP7OWuYBrgR9SwL8c=',
   './js/awake.js': 'sha256-GxwLZEC92GvH/FOiAKSKOqibW062ycoxeZNTf9sKkJs=',
   './js/hold.js': 'sha256-jSAPga5i1nGPXO7fM/QfTRrJ5W34Av58M84g9uYFR3I=',
   './js/computer.js': 'sha256-wcgBu+WgtJv9hheaQKnrZIdK7dOOQOtv4BimVqi9/Xk=',
   './js/settings.js': 'sha256-MZU0qqSQThVyww67jSu9w4i4KJw0d0g/hG54CXiqXlQ=',
   './js/claude.js': 'sha256-hRlL+4sKOpG7q6ZQIZxNnEnioicUZhpudbx6HizG1CE=',
-  './js/update.js': 'sha256-DwdUquTSXzDeGN0my99pJw/eOqp3jSBWAnMCbciTkrg=',
+  './js/update.js': 'sha256-o2ZtHNhnhLdXbH0Zb/fEILVdP1rJM+Tf5+82C/Er+BA=',
   './js/ui-focus.js': 'sha256-oOr9z8yw7Dog+ueWYdNCtL06nL4CGfPi3cdwOnAunt4=',
   './js/ui-voice.js': 'sha256-SbURQbOKIUhBbGlAwyMStmpT5KKG5PNUGRhy2JkrwaU=',
   './js/ui-assistant.js': 'sha256-yBU9D8YsCj4xTAJm9LBGU3k1BtWXuZBHK3ReOUrbSGI=',
@@ -91,12 +93,12 @@ const APP_FILES = {
   './js/ui-account.js': 'sha256-Iu1NRSQbGkU2ZpPVYToRqP0s+aI/K1FQRx63N/z8IVo=',
   './js/ui-sync.js': 'sha256-fs9hoEYlf5nKHQ8pu80vIrrQtpmhBplo3QRfh3t+Zlc=',
   './js/ui-computer.js': 'sha256-/9+wcCVvQLCLPy09OlUA777kcR7ln2rnkHHmBLNdQxg=',
-  './js/ui-order.js': 'sha256-oZBRtjuYjhzfvcUYItM3aEGx9vztqJzAQDsLuFfKYfQ=',
+  './js/ui-order.js': 'sha256-YVJ2vv5Y/q0OuECr1y2792Uxy+RSXfdq+AQQZZpWhuI=',
   './js/ui-drag.js': 'sha256-1qCDxPsJz4FUXqW97pDNs8cPBWFmGXwjct9PNe8PPpo=',
   './js/ui-organize.js': 'sha256-ibcCYGJwBl0xOoZ6r0x71B2XKO8tPwrPiDW3TLQbhLY=',
-  './js/ui-agenda.js': 'sha256-XYFX20dgfFixihZ4xEgOqODJErnotkLy2E/mzp7hxZM=',
-  './js/ui-days.js': 'sha256-dKBN3S253M0mcI4fJMf6xI/LH/4G/+m4s+jlyNJYQTI=',
-  './js/ui-catchup.js': 'sha256-OAc3uS8kHUffKrU5kHuKiQe7Nrv11Pepuj9HXLxh+50=',
+  './js/ui-agenda.js': 'sha256-WOO9tX8ce8PUjjTDDEQm9GuMf9d+jSs3CoKLgVpXUa4=',
+  './js/ui-days.js': 'sha256-FkTyc0qzGmbgB9wfAZq+14xlKSuluaumFtYOUhG0XjE=',
+  './js/ui-catchup.js': 'sha256-MSHnVv0rwmjvQ/oR0PBk2N0hKSmKMoARcbfJMDYHwYo=',
   './js/ui-pick.js': 'sha256-6HMRFxIP+rHMQu5yBToe5AstdgbZ4BumrO+4P6gWt7U=',
   './js/ui-motivation.js': 'sha256-OO1oAWBZKjLcN6QB8FuV8OuRu+TKdOu47QXqoUO3MyE=',
   './js/ui-habits.js': 'sha256-irx9Ilh6z92bZb+GtD+nH04SFQLbQXgfYN3O4ulqpnU=',
@@ -115,6 +117,7 @@ const APP_FILES = {
   './js/ui-note.js': 'sha256-vcnUW8IxjgKVUnm7/DuczdBIHwZwYjD9NiFxRRWdB7I=',
   './js/ui-steps.js': 'sha256-IrHAZ6ondmGtg0GtgV/7M8SOlq3SnYPBVQJ7/MS9HZg=',
   './js/ui-folds.js': 'sha256-z0sqvDFFeX4xBiy3IwOtFUI8uygEFdQIOzAblw7X1X0=',
+  './js/ui-deadline.js': 'sha256-jGp48iU+PKFe46mRnxMInZXuMm6W5dYDMu4ddHKFIgM=',
   './js/ui-recall.js': 'sha256-k974uOKiSk1zs5TNCCwiVVbxNJD8YloxQULwY/CLa7M=',
   './js/ui-many.js': 'sha256-BG+E2/fnC/9oJLWHTSKPJQeJkB1VEtrPcLB9AsrVnzQ=',
   './js/ui-draft.js': 'sha256-MaXank4f2nOZVblfoRV2otlIED4oRQNen3CM6iz2qaA=',
@@ -125,7 +128,7 @@ const APP_FILES = {
   './js/ui-checklist.js': 'sha256-Uxsb0rwqWDqQ3WOJ53bZtSQTnTQP+cFbX4+4UFMFiSw=',
   './js/ui-search.js': 'sha256-3cxRFgXuHNbh5oWQykHtGmE6qTryRP8MAERn4s5bAgU=',
   './js/ui-guide.js': 'sha256-PLb72NxiC8qLkC//eyCdbs0/w9SpcBAv0uofr33cbs4=',
-  './js/app.js': 'sha256-kemkWbZgxa1VzWNCZKl6T1ETi6vO4sXg6Ib7s+NcQCw=',
+  './js/app.js': 'sha256-QfLaDZmMlRdlbEWyPI9tjdzf1GoBWjeVyvfrhYssUwI=',
   './images/empty-focus.webp': 'sha256-CGX6eKNqqJew/haF4tWLJBccN8/3NqF5dyw1g4xu3NE=',
   './images/suggest-none.webp': 'sha256-x/v4ffrL6Qo29qy65GkT7MNKT5RYUSgB1NMwgG/+Ji0=',
   './images/level-1-spark.webp': 'sha256-GPVuIPnJ2munnMHPHZefcfnCkGIcUe56Re9R+P28UVk=',
@@ -324,7 +327,7 @@ const BREAK_BODY = 'Tocca per riprendere.';
 // js/reminders.js), quindi il tag della notifica è «aura-<id>--2», «aura-<id>--dopo5», «aura-<id>--fine»…
 // Con «All'ora» gli avvisi dopo l'inizio arrivano dal server con «Adesso, alle 10:00»: qui diventa «In programma dalle
 // 10:00», che resta giusto anche cinque o dieci minuti dopo. Se la riga non finisce con l'ora, resta quella del server.
-const NOTICE_NAME = /--(?:[23]|[23]?g\d{8}|dopo\d{1,3}|fine)$/;
+const NOTICE_NAME = /--(?:[23]|[23]?g\d{8}|dopo\d{1,3}|fine|2?scade\d{8}(?:\d{4})?)$/;
 const AFTER_NAME = /--dopo\d{1,3}$/;
 const AFTER_BODY = 'In programma dalle ';
 
@@ -333,6 +336,11 @@ const AFTER_BODY = 'In programma dalle ';
 // tonde e vicine, «Tra 2 ore, alle 10:00». Le righe con i minuti («Tra 40 minuti, alle 10:00») restano come sono.
 const FAR_NAME = /--[23]?g(\d{4})(\d{2})(\d{2})$/;
 const FAR_BODY = /^Alle (\d{2}):(\d{2})$/;
+
+// L'avviso di una scadenza (P-021, passo 21.1): il nome porta l'ultimo giorno, e l'ora se ce n'è una («aura-<id>--scade20270115»,
+// «…--2scade20270115», «…--scade202701151200»). Dal server la riga arriva con l'ora dell'avviso: qui diventa «Scade domani»,
+// «Scade oggi» o «Scade domani alle 12:00», giusta anche se il telefono era spento ed è arrivata la mattina dopo.
+const DUE_NAME = /--2?scade(\d{4})(\d{2})(\d{2})(?:(\d{2})(\d{2}))?$/;
 
 // Il buongiorno di Aura (P-011, passo 11.4): al server va solo l'ora, con il giorno nell'id («giorno-20261226»), e dal server
 // la riga arriva come «Alle 08:00». Il testo di ogni giorno l'app lo lascia sul dispositivo (syncMorning in js/app.js),
@@ -361,12 +369,15 @@ self.addEventListener('push', event => {
   const tag = message.tag || 'aura';
   const focusEnd = typeof tag === 'string' && tag.startsWith(FOCUS_TAG);
   const morning = typeof tag === 'string' ? MORNING_TAG.exec(tag) : null;
+  const due = typeof tag === 'string' ? DUE_NAME.exec(tag) : null;
   let body = message.body || '';
   if (focusEnd) {
     body = String(message.title).startsWith(BREAK_TITLE) ? BREAK_BODY : FOCUS_BODY;
   } else if (typeof tag === 'string' && AFTER_NAME.test(tag)) {
     const time = /(\d{2}:\d{2})$/.exec(body);
     if (time) body = AFTER_BODY + time[1];
+  } else if (due) {
+    body = dueBody(due, new Date());
   } else {
     body = farBody(tag, body, new Date());
   }
@@ -403,6 +414,15 @@ function farBody(tag, body, now) {
   const tomorrow = new Date(now.getFullYear(), now.getMonth(), now.getDate() + 1);
   if (localDay(start) === localDay(now)) return 'Oggi ' + line;
   return localDay(start) === localDay(tomorrow) ? 'Domani ' + line : body;
+}
+
+/** «Scade domani», «Scade oggi alle 12:00»: `due` è quello che DUE_NAME trova nel tag. Un altro giorno si dice per intero. */
+function dueBody(due, now) {
+  const day = new Date(Number(due[1]), Number(due[2]) - 1, Number(due[3]));
+  const tomorrow = new Date(now.getFullYear(), now.getMonth(), now.getDate() + 1);
+  const when = localDay(day) === localDay(now) ? 'oggi' : localDay(day) === localDay(tomorrow) ? 'domani'
+    : new Intl.DateTimeFormat('it-IT', { weekday: 'long', day: 'numeric', month: 'long' }).format(day);
+  return 'Scade ' + when + (due[4] ? ' alle ' + due[4] + ':' + due[5] : '');
 }
 
 /** Il giorno di adesso, 'AAAA-MM-GG' in ora locale, come Aura.utils.todayISO(). */

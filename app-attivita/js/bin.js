@@ -6,7 +6,7 @@
 (function (Aura) {
   'use strict';
 
-  const { utils, tasks: T, agenda: A, search: SE } = Aura;
+  const { utils, deadline: DL, tasks: T, agenda: A, search: SE } = Aura;
 
   const KEY = 'aura-tasks:bin';
   const DAY = 24 * 60 * 60 * 1000;
@@ -145,12 +145,13 @@
   /** Il titolo di una riga: quello dell'attività, o quante sono. */
   const titleOf = ({ tasks }) => (tasks.length === 1 ? tasks[0].task.title : countText(tasks.length) + ' completate');
 
-  /** Che attività era, per riconoscerla: «era per mar 12 gen, 15:00», «completata mer 6», o niente se non aveva un giorno. */
+  /** Che attività era, per riconoscerla: «era per mar 12 gen, 15:00», «da fare entro ven 15», «completata mer 6»; niente se non aveva né un giorno né una scadenza. */
   function wasText(task, now) {
     const today = utils.toISODate(new Date(now));
     const short = day => (utils.daysBetween(day, today) === 1 ? 'ieri' : A.dayShort(day, today));
     if (task.done) return Number.isFinite(task.completedAt) ? 'completata ' + short(utils.todayISO(task.completedAt)) : 'completata';
-    return task.date ? 'era per ' + short(task.date) + (task.time ? ', ' + task.time : '') : '';
+    if (task.date) return 'era per ' + short(task.date) + (task.time ? ', ' + task.time : '');
+    return DL.of(task) ? 'da fare entro ' + short(DL.of(task)) : '';
   }
 
   /** Sotto il titolo, a pezzi: quando è stata eliminata, che attività era e, negli ultimi giorni, quanto manca. */

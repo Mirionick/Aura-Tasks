@@ -11,10 +11,10 @@
 (function (Aura) {
   'use strict';
 
-  const { utils, repeat: RP, steps: ST, tasks: T, lists: LS, nlp, phrase: PH, recall: RC } = Aura;
+  const { utils, repeat: RP, steps: ST, tasks: T, lists: LS, deadline: DL, nlp, phrase: PH, recall: RC } = Aura;
 
   const MANY = { max: 100 }; // righe alla volta
-  const BLANK = { title: '', duration: String(T.DEFAULTS.duration), energy: T.DEFAULTS.energy, date: '', time: '', repeat: null, alerts: 1, lead: null };
+  const BLANK = { title: '', duration: String(T.DEFAULTS.duration), energy: T.DEFAULTS.energy, date: '', time: '', repeat: null, deadline: '', alerts: 1, lead: null };
 
   /* ---------- Le righe ---------- */
 
@@ -125,12 +125,12 @@
 
   /** Quello che un titolo dà alle righe sotto; l'ora solo se la dice («Stasera» è il giorno: non tutte alle 20:00). */
   function given(said, timeSaid, list) {
-    const { date, repeat, duration, energy, alert } = said;
-    return { date, time: timeSaid ? said.time : null, repeat, duration, energy, alert, list: list ? list.id : said.list };
+    const { date, repeat, deadline, duration, energy, alert } = said;
+    return { date, time: timeSaid ? said.time : null, repeat, deadline, duration, energy, alert, list: list ? list.id : said.list };
   }
 
   const kindsOf = gives => {
-    const kinds = [(gives.date || gives.repeat) && 'day', gives.list && 'list'].filter(Boolean);
+    const kinds = [(gives.date || gives.repeat || gives.deadline) && 'day', gives.list && 'list'].filter(Boolean);
     return kinds.length ? kinds : ['other'];
   };
 
@@ -157,7 +157,7 @@
   /* ---------- Che cosa dice una riga ---------- */
 
   const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
-  const SAID = ['duration', 'energy', 'date', 'time', 'repeat', 'alert', 'list'];
+  const SAID = ['duration', 'energy', 'date', 'time', 'repeat', 'deadline', 'alert', 'list'];
 
   /**
    * Una riga: { kind, said, dated, gives }. `kind` è 'task', 'title' (vale per quelle sotto), 'detail' (dice solo l'ora, la
@@ -171,7 +171,7 @@
     if (!hasWords(words)) return { kind: 'link', said, dated: false };
     const { timeSaid, dateSaid } = nlp.parseDetails(words, now, { chosen, lists });
     if (!hasWords(said.title)) {
-      const day = !timeSaid && Boolean(said.date || said.repeat || said.list);
+      const day = !timeSaid && Boolean(said.date || said.repeat || said.deadline || said.list);
       return { kind: row.headed || day ? 'title' : 'detail', said, gives: given(said, timeSaid, null) };
     }
     const list = row.headed ? listNamed(lists, said.title) : null;
@@ -355,15 +355,19 @@
   const NO_TIME = 'per l\'avviso scrivi l\'ora'; // senza, un avviso chiesto si perderebbe
 
   /**
-   * Come sarà un'attività (una riga di read()), sotto il suo titolo: { when, more, list, missing }. "Domani alle 15:00" o
-   * "Senza data"; la ripetizione, la durata, l'energia se non è media, l'avviso, i passi e la nota; la lista, o null; che cosa
+   * Come sarà un'attività (una riga di read()), sotto il suo titolo: { when, more, list, missing }. "Domani alle 15:00",
+   * "Entro venerdì" o "Senza data"; la scadenza, se c'è anche il giorno, la ripetizione, la durata, l'energia se non è media, l'avviso, i passi e la nota; la lista, o null; che cosa
    * manca perché valga tutto quello che dice, o ''.
    */
   function details({ value, said }, { today, lists }) {
-    const { date, time, repeat, duration, energy, lead = null, alerts = 1, note, steps = [] } = value;
+    const { date, time, repeat, deadline, duration, energy, lead = null, alerts = 1, note, steps = [] } = value;
+    const hour = time ? ' alle ' + time : '';
+    const due = deadline ? DL.dayText(deadline, today) : '';
+    const onlyDue = Boolean(due) && (!date || (Boolean(time) && date === deadline)); // «entro venerdì», o «entro venerdì alle 12»
     return {
-      when: date ? utils.formatDateLabel(date, today) + (time ? ' alle ' + time : '') : 'Senza data',
+      when: onlyDue ? utils.capitalize(due) + hour : date ? utils.formatDateLabel(date, today) + hour : 'Senza data',
       more: [
+        !onlyDue && due,
         repeat && RP.label(repeat).toLowerCase(),
         utils.formatDuration(duration),
         energy !== T.DEFAULTS.energy && 'energia ' + T.ENERGY[energy].label.toLowerCase(),

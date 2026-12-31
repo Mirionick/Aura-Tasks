@@ -7,7 +7,7 @@
 (function (Aura) {
   'use strict';
 
-  const { utils, tasks: T, lists: LS, avatar: AV, agenda: A, catchUp: C } = Aura;
+  const { utils, tasks: T, lists: LS, deadline: DL, avatar: AV, agenda: A, catchUp: C } = Aura;
 
   const PLAN = {
     min: 2,       // «Pianificale» accanto a «Da pianificare»: per una sola basta «Metti a…»
@@ -19,10 +19,11 @@
   const find = (tasks, id) => tasks.find(task => task.id === id) || null;
 
   /**
-   * Le attività senza giorno, come in «Da pianificare»: dalla prima aggiunta. Con una lista scelta (`list`), solo le sue.
+   * Le attività senza giorno: prima quelle con una scadenza, dalla più vicina (P-021, passo 21.1), poi le altre come in «Da
+   * pianificare». Con una lista scelta (`list`), solo le sue.
    * `today` qui non conta: c'è perché js/ui-catchup.js le chiede allo stesso modo di quelle in ritardo.
    */
-  const waiting = (tasks, today, list = null) => A.unplanned(LS.only(tasks, list));
+  const waiting = (tasks, today, list = null) => A.unplanned(LS.only(tasks, list)).sort(DL.byDeadline(T.compareByPlace));
 
   /* ---------- I prossimi giorni ---------- */
 
@@ -60,7 +61,8 @@
 
   /**
    * «Scegli tu»: le attività `ids` che non hanno ancora un giorno, una dopo l'altra, ognuna nel più libero dei prossimi
-   * sette, a parità nel primo. Di oggi contano come prese anche le ore già passate; dalle 18 oggi non si propone più.
+   * sette, a parità nel primo, e mai dopo la sua scadenza. Di oggi contano come prese anche le ore già passate; dalle 18 oggi non
+   * si propone più.
    */
   function spread(tasks, ids, now) {
     const today = utils.todayISO(now);
@@ -73,7 +75,8 @@
     const next = ids.reduce((list, id) => {
       const task = find(list, id);
       if (!task || task.done || task.date) return list;
-      const freest = taken.indexOf(Math.min(...taken));
+      const inTime = taken.filter((minutes, i) => !DL.of(task) || dates[i] <= DL.of(task)); // i giorni sono in ordine: sono i primi
+      const freest = inTime.indexOf(Math.min(...inTime));
       const { tasks: moved, step } = C.move(list, id, dates[freest], now);
       if (!step) return list;
       taken[freest] += task.duration;
@@ -105,12 +108,15 @@
 
   /* ---------- Le frasi ---------- */
 
-  /** Sotto il titolo, da quanto è lì: "Aggiunta oggi", "Aggiunta ieri", "Aggiunta 3 settimane fa". */
-  function whenText(task, today) {
+  /** Da quanto è lì: "Aggiunta oggi", "Aggiunta ieri", "Aggiunta 3 settimane fa". */
+  function addedText(task, today) {
     if (!Number.isFinite(task.createdAt)) return '';
     const days = utils.daysBetween(utils.todayISO(task.createdAt), today);
     return 'Aggiunta ' + (days < 1 ? 'oggi' : days === 1 ? 'ieri' : C.agoText(days));
   }
+
+  /** Sotto il titolo: "Aggiunta 3 settimane fa"; con una scadenza conta di più quella, "Scade venerdì". */
+  const whenText = (task, today) => DL.aloneText(task, today) || addedText(task, today);
 
   /** Che cosa è successo all'attività di prima: "per sab 19", "resta senza data", "già fatta, +20 punti", "5 nei giorni più liberi". */
   function answerText(step, today) {

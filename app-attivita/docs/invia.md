@@ -26,11 +26,11 @@ Spesa:
 Già fatte:
 - Uova
 ```
-- **Una riga per attività**, con il giorno e l'ora se li ha. In un giorno basta l'ora: «Dentista alle 15:00», sotto «Venerdì 18 dicembre:». Una che si ripete dice ogni quanto: «Pastiglia, ogni giorno alle 08:00».
+- **Una riga per attività**, con il giorno, l'ora e la scadenza, se li ha: «Bolletta della luce, entro lunedì 11 gennaio» ([scadenze.md](scadenze.md)). In un giorno basta l'ora: «Dentista alle 15:00», sotto «Venerdì 18 dicembre:». Una che si ripete dice ogni quanto: «Pastiglia, ogni giorno alle 08:00».
 - **Mai «oggi» né «domani»**: chi riceve può leggerlo dopo. L'anno c'è solo se non è quello di adesso.
-- **Un giorno già passato non si scrive**: a chi riceve interessa che è da fare. La durata, l'energia e gli avvisi restano fuori, perché riguardano chi li ha scelti.
+- **Un giorno già passato non si scrive**, e nemmeno una scadenza già passata: a chi riceve interessa che è da fare. La durata, l'energia e gli avvisi restano fuori, perché riguardano chi li ha scelti.
 - **I passi** ([passi.md](passi.md)) stanno sotto, con una casella: «☐ Spazzolino». Di una lista o di un giorno solo quelli da fare; di un'attività sola tutti, anche quelli già fatti («☑ Documenti»).
-- **In una lista** prima quelle con un giorno, in ordine, poi le altre come sono state aggiunte. **In un giorno** prima quelle senza ora, come nell'Agenda.
+- **In una lista** prima quelle con un giorno, in ordine, poi quelle con una scadenza, dalla più vicina, e le altre come sono state aggiunte. **In un giorno** prima quelle senza ora, come nell'Agenda, e in fondo quelle che scadono quel giorno.
 - **Una lista da spuntare** (P-016, passo 16.1) ha sotto le attività le sue cose, nell'ordine in cui si vedono: anche per reparto ([reparti.md](reparti.md)), senza i nomi dei reparti. Si contano così («5 cose»), e quelle già spuntate, tutte e non solo degli ultimi sette giorni, si aggiungono con «Con quelle già spuntate (2)», sotto «Già spuntate:».
 
 ## Il foglio

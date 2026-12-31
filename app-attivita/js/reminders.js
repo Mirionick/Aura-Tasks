@@ -8,7 +8,7 @@
 (function (Aura) {
   'use strict';
 
-  const { utils, repeat: RP, focus: F, tasks: T } = Aura;
+  const { utils, repeat: RP, focus: F, tasks: T, deadline: DL } = Aura;
 
   const MINUTE_MS = 60 * 1000;
   /**
@@ -57,13 +57,15 @@
    * - «dopo5» e «dopo10»: con «All'ora», quelli dopo l'inizio (il service worker ne cambia la riga sotto il titolo);
    * - «fine»: l'avviso alla fine del tempo previsto;
    * - «g20261230», «2g20261230»: un avviso più di un'ora prima, con il giorno dell'attività (P-011, passo 11.3): il service
-   *   worker ne fa «Domani alle 10:00».
+   *   worker ne fa «Domani alle 10:00»;
+   * - «scade20270115», «2scade20270115», «scade202701151200»: quelli della scadenza, con l'ultimo giorno e l'ora se ce n'è una
+   *   (P-021, passo 21.1; Aura.dueNotice): il service worker ne fa «Scade domani».
    * L'id del promemoria di un'attività non contiene mai «--» (reminderId), quindi l'id di un avviso si legge sempre
    * all'indietro (taskOfReminder). Il primo avviso, fino a un'ora prima, ha l'id del promemoria di sempre: il server lo
    * riconosce.
    */
   const NOTICE_SEP = '--';
-  const NOTICE_NAME = /^(?:[23]|[23]?g\d{8}|dopo\d{1,3}|fine)$/; // come in sw.js
+  const NOTICE_NAME = /^(?:[23]|[23]?g\d{8}|dopo\d{1,3}|fine|2?scade\d{8}(?:\d{4})?)$/; // come in sw.js
   /** Con «All'ora» (anticipo 0) gli avvisi in più vengono dopo l'inizio, ogni 5 minuti. */
   const AFTER_STEP = 5;
 
@@ -358,13 +360,14 @@
    *   accetta 200. Mentre il suo focus conta, un'attività non ha l'avviso della fine prevista, che sarebbe un doppione.
    * - `mornings`: i buongiorno che devono arrivare (Aura.morning.notices), al massimo quindici. Il loro posto lo lasciano gli
    *   avvisi più lontani.
+   * - `dues`: gli avvisi delle scadenze (Aura.dueNotice.notices), che contano come quelli delle attività.
    * `now` (Date o ms) è un parametro, così i test non dipendono dall'orologio.
    */
-  function planReminders(tasks, { lead, now, focus = null, end = false, mornings = [] }) {
+  function planReminders(tasks, { lead, now, focus = null, end = false, mornings = [], dues = [] }) {
     const nowMs = typeof now === 'number' ? now : now.getTime();
     const before = LEADS.includes(lead) ? lead : DEFAULT_LEAD;
     const focusEnd = focusReminder(focus, tasks, nowMs);
-    const notices = [];
+    const notices = dues.slice();
     tasks.forEach(task => {
       const start = task.done || !serverTitle(task.title) ? null : taskMoment(task);
       if (start === null) return;
@@ -447,13 +450,15 @@
   /** Con i promemoria spenti, dove si sceglie o si chiede un avviso: nel foglio dell'attività e nella risposta di Aura. */
   const OFF_HINT = 'I promemoria sono spenti: li accendi dalla campanella in alto.';
 
+  /** «Vuoi un avviso?» si chiede al massimo una volta al giorno (`asked`, il giorno dell'ultima) e mai dopo un «Disattiva» (`stopped`). */
+  const mayAsk = (reminders, now) => reminders.stopped !== true && reminders.asked !== utils.todayISO(now);
+
   /**
    * «Vuoi un avviso?» dopo aver aggiunto un'attività: true se conviene chiederlo.
    * - L'attività ha giorno e ora, non è completata e la sua ora deve ancora venire.
    * - I promemoria sono spenti e si possono accendere su questo dispositivo (`canEnable`: server raggiungibile, notifiche
    *   supportate e non bloccate).
-   * - Al massimo una volta al giorno (`reminders.asked`, il giorno dell'ultima domanda) e mai dopo un «Disattiva»
-   *   (`reminders.stopped`). Se però quell'attività ha un anticipo suo (P-011, passo 11.3) l'avviso l'ha appena chiesto: la
+   * - Quando lo dice mayAsk(). Se però quell'attività ha un anticipo suo (P-011, passo 11.3) l'avviso l'ha appena chiesto: la
    *   domanda arriva sempre, altrimenti l'avviso non suonerebbe e Aura non lo direbbe.
    * - Mai per un'attività senza avviso.
    * `now` (Date o ms) è un parametro, così i test non dipendono dall'orologio.
@@ -463,7 +468,7 @@
     const nowMs = typeof now === 'number' ? now : now.getTime();
     const start = taskMoment(task);
     if (start === null || start <= nowMs) return false;
-    return T.leadOf(task) !== null || (reminders.stopped !== true && reminders.asked !== utils.todayISO(nowMs));
+    return T.leadOf(task) !== null || mayAsk(reminders, nowMs);
   }
 
   /**
@@ -477,15 +482,17 @@
   /**
    * Il numero sull'icona per oggi e i giorni dopo: { 'AAAA-MM-GG': quante }, con le attività da fare di ogni giorno, da
    * `today` in poi, in ordine di giorno e solo i giorni con almeno un'attività. Decisione 5 di P-002: solo le attività
-   * del giorno, non quelle in ritardo né quelle senza giorno. Il numero di oggi è `days[today] || 0`; gli altri servono
+   * del giorno, non quelle in ritardo né quelle senza giorno; una senza giorno conta nel suo ultimo, se ha una scadenza
+   * (Aura.deadline.lastDay). Il numero di oggi è `days[today] || 0`; gli altri servono
    * al service worker, che dopo mezzanotte, ad app chiusa, rimette il numero giusto quando arriva un avviso. Tutti i
    * giorni, senza un limite: il server può avere avvisi anche fra mesi, e Aura può restare chiusa fino ad allora.
    */
   function badgeDays(tasks, today) {
     const counts = new Map();
     tasks.forEach(task => {
-      if (task.done || !utils.isISODate(task.date) || utils.daysBetween(today, task.date) < 0) return;
-      counts.set(task.date, (counts.get(task.date) || 0) + 1);
+      const day = task.done ? null : DL.lastDay(task);
+      if (!utils.isISODate(day) || utils.daysBetween(today, day) < 0) return;
+      counts.set(day, (counts.get(day) || 0) + 1);
     });
     const days = {};
     [...counts.keys()].sort().forEach(day => { days[day] = counts.get(day); });
@@ -493,8 +500,9 @@
   }
 
   Aura.reminders = {
-    LEADS, DEFAULT_LEAD, MAX_REMINDERS, MAX_NOTICES, MAX_BODY, MAX_AHEAD, FOCUS_PREFIX, BREAK_TITLE, MORNING_PREFIX, taskMoment, reminderId, noticeId, taskOfReminder,
+    LEADS, DEFAULT_LEAD, MAX_REMINDERS, MAX_NOTICES, MAX_BODY, MAX_AHEAD, TITLE_MAX, FOCUS_PREFIX, BREAK_TITLE, MORNING_PREFIX,
+    serverTitle, taskMoment, reminderId, noticeId, taskOfReminder,
     alertPlan, joined, planLabel, alertText, alertsHint, alertsLabel, hasOwnAlerts, planReminders, buildReminders, focusReminder, listKey, leadLabel, noticesLabel,
-    OFF_HINT, isSilent, shouldOffer, offerQuestion, badgeDays
+    OFF_HINT, isSilent, mayAsk, shouldOffer, offerQuestion, badgeDays
   };
 })(window.Aura = window.Aura || {});

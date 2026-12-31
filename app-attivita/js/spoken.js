@@ -463,10 +463,10 @@
   // Detto da solo, quello che è di sicuro da comprare: «acqua frizzante», «caffè in grani»; «gelato al limone» no
   const isShelf = name => rule('^[a-z]+ (?:(?!' + TIE + '|e )[a-z]|in (?:' + Array.from(PACKED).join('|') + ')$)').test(fold(CK.keyOf(name)));
 
-  /** Una frase con un giorno, un'ora, una ripetizione o un avviso è un'attività, anche se è di una lista da spuntare. */
+  /** Una frase con un giorno, un'ora, una scadenza, una ripetizione o un avviso è un'attività, anche se è di una lista da spuntare. */
   function isDated(text, now, lists) {
-    const { date, time, repeat, alert } = nlp.parseDetails(text, now, { lists });
-    return Boolean(date || time || repeat || alert);
+    const { date, time, deadline, repeat, alert } = nlp.parseDetails(text, now, { lists });
+    return Boolean(date || time || deadline || repeat || alert);
   }
 
   /** … e senza una lista detta lo è anche una cosa che dura: «pane 45 minuti». I 30 m della pellicola sono metri. */
@@ -994,8 +994,8 @@
   }
 
   /** La lista di una frase, com'è capita (Aura.phrase.summary): «lista «Spesa»», o «3 cose nella lista «Spesa»: Latte, Pane e Uova». */
-  function listText({ title, date, note }, list) {
-    const found = LS.isTick(list) && !date && !note ? names(title, list) : [];
+  function listText({ title, date, deadline, note }, list) {
+    const found = LS.isTick(list) && !date && !deadline && !note ? names(title, list) : [];
     return found.length > 1 ? CK.countText(found.length) + ' nella lista ' + quoted(list.name) + ': ' + together(found, NAMED_MAX.row) : 'lista ' + quoted(list.name);
   }
 

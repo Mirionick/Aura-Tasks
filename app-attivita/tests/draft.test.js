@@ -16,7 +16,7 @@
   const READY = { id: 'l-spesa', name: 'Spesa', color: 'green', createdAt: 2 };
   const NO_LIST = { chosen: null, touched: false, fresh: null };
   const NONE = { duration: false, energy: false, list: false };
-  const FIELDS = { title: '', duration: '30', energy: 'medium', date: '', time: '', repeat: null, alerts: 1, lead: null };
+  const FIELDS = { title: '', duration: '30', energy: 'medium', date: '', time: '', repeat: null, deadline: '', alerts: 1, lead: null };
   const step = (id, title, done = false) => ({ id, title, done });
 
   /** Quello che dà il foglio di «Nuova attività» (readDraft() in app.js). */
@@ -44,7 +44,7 @@
 
   test('draft.clean: il foglio com\'è scritto torna uguale', () => {
     const full = sheet('Dentista', {
-      fields: { title: 'Dentista', duration: '45', energy: 'high', date: '2026-12-22', time: '15:00', repeat: { every: 'week', days: [2] }, alerts: 2, lead: 60 },
+      fields: { title: 'Dentista', duration: '45', energy: 'high', date: '2026-12-22', time: '15:00', repeat: { every: 'week', days: [2] }, deadline: '2026-12-24', alerts: 2, lead: 60 },
       picked: { own: { ...NONE, duration: true }, said: { ...NONE, energy: true } },
       fromTime: true,
       note: { text: 'Portare le lastre\n\nPiano 2', left: 'troppo lunga' },
@@ -79,7 +79,7 @@
 
   test('draft.clean: un valore che non può esserci torna com\'è nel foglio vuoto', () => {
     const odd = made('Dentista', {
-      fields: { title: 'Dentista', duration: 45, energy: 'enorme', date: '2026-02-31', time: '25:00', repeat: { every: 'ogni tanto' }, alerts: 9, lead: -5, altro: 1 },
+      fields: { title: 'Dentista', duration: 45, energy: 'enorme', date: '2026-02-31', time: '25:00', repeat: { every: 'ogni tanto' }, deadline: 'venerdì', alerts: 9, lead: -5, altro: 1 },
       picked: 'sì', fromTime: 1, note: 'x', steps: 'y', list: 7, source: { text: 'Da Siri', icon: 'javascript:1' }, item: 3, seed: null
     });
     assertEqual(odd, sheet('Dentista'));

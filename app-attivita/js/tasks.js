@@ -6,7 +6,7 @@
 (function (Aura) {
   'use strict';
 
-  const { utils, repeat: RP, steps: ST, note: NT, lists: LS } = Aura;
+  const { utils, repeat: RP, steps: ST, note: NT, lists: LS, deadline: DL } = Aura;
 
   /** Livelli di energia. La chiave è quella salvata nei dati; `order` permette i confronti (bassa < media < alta). */
   const ENERGY = {
@@ -50,6 +50,7 @@
   const SECTIONS = [
     { key: 'overdue', title: 'In ritardo' },
     { key: 'today', title: 'Oggi' },
+    { key: 'due', title: 'In scadenza' }, // senza un giorno, e da fare entro la prossima settimana (P-021, passo 21.1)
     { key: 'tomorrow', title: 'Domani' },
     { key: 'upcoming', title: 'Prossimi giorni' },
     { key: 'someday', title: 'Senza data' }
@@ -57,7 +58,7 @@
 
   /** Le schede dell'app, nell'ordine della barra, e le sezioni della lista che mostrano (le completate vanno a parte). */
   const TABS = ['focus', 'agenda', 'motivation'];
-  const TAB_SECTIONS = { focus: ['overdue', 'today', 'someday'], agenda: ['tomorrow', 'upcoming'] };
+  const TAB_SECTIONS = { focus: ['overdue', 'today', 'due', 'someday'], agenda: ['tomorrow', 'upcoming'] };
 
   /**
    * Controlla i dati del modulo "Nuova attività".
@@ -105,6 +106,9 @@
     // La lista (P-013, passo 13.1), solo quando la manda il foglio: il suo id, o null («Nessuna»).
     const list = LS.cleanField(input.list);
     if (list !== undefined) value.list = list;
+    // La scadenza (P-021, passo 21.1): c'è solo se è un giorno e l'attività non si ripete; un valore che non va, senza errori.
+    const deadline = DL.of({ repeat, deadline: input.deadline });
+    if (deadline) value.deadline = deadline;
     return { value, errors };
   }
 
@@ -130,7 +134,7 @@
       seriesId: repeat ? id : null
     };
     const full = NT.withNote(ST.withSteps(withLead(withAlerts(task, value.alerts), value.lead), value.steps), value.note);
-    return LS.withList(full, value.list);
+    return DL.withDeadline(LS.withList(full, value.list), value.deadline);
   }
 
   /** L'attività con `alerts` solo se vale 2 o 3 e ha un'ora (alertsOf); altrimenti senza il campo. Non cambia l'originale. */
@@ -176,12 +180,12 @@
    * solo quando `value.steps`, `value.note` o `value.list` ci sono, così le modifiche dell'assistente, di «Organizza» e
    * dell'Agenda, e i loro «Annulla», li lasciano come sono.
    */
-  const EDITABLE_FIELDS = ['title', 'duration', 'energy', 'date', 'time', 'repeat', 'alerts', 'lead'];
+  const EDITABLE_FIELDS = ['title', 'duration', 'energy', 'date', 'time', 'repeat', 'alerts', 'lead', 'deadline'];
 
   /**
    * I campi modificabili di un'attività, nella stessa forma di validateInput().value. L'ora e la ripetizione ci sono solo
    * con un giorno; quante volte avvisare (`alerts`) solo con un'ora, e solo quando vale 2 o 3; quanto prima (`lead`) quando
-   * l'attività ha il campo, null se è «Come sempre» (withLead).
+   * l'attività ha il campo, null se è «Come sempre» (withLead); la scadenza (`deadline`) solo quando c'è.
    */
   function editableFields(task) {
     const date = task.date || null;
@@ -196,6 +200,8 @@
     const alerts = alertsOf({ time: fields.time, alerts: task.alerts, lead: task.lead });
     if (alerts > 1) fields.alerts = alerts;
     if (hasLead(task)) fields.lead = leadOf({ time: fields.time, lead: task.lead });
+    const deadline = DL.of({ repeat: fields.repeat, deadline: task.deadline });
+    if (deadline) fields.deadline = deadline;
     return fields;
   }
 
@@ -208,6 +214,7 @@
     return Boolean(a && b) && EDITABLE_FIELDS.every(field => {
       if (field === 'alerts') return alertsOf(a) === alertsOf(b);
       if (field === 'lead') return leadOf(a) === leadOf(b);
+      if (field === 'deadline') return DL.of(a) === DL.of(b);
       const x = a[field] == null ? null : a[field];
       const y = b[field] == null ? null : b[field];
       return field === 'repeat' ? RP.same(x, y) : x === y;
@@ -216,7 +223,7 @@
 
   /**
    * Modifica un'attività con dati già controllati da validateInput(). Cambiano solo titolo, durata, energia, giorno, ora,
-   * ripetizione e avvisi, e i passi, la nota e la lista se `value.steps`, `value.note` e `value.list` ci sono (il
+   * ripetizione, avvisi e scadenza, e i passi, la nota e la lista se `value.steps`, `value.note` e `value.list` ci sono (il
    * foglio): id, creazione, completamento, punti già assegnati e campi sconosciuti restano com'erano. `list` c'è anche
    * quando vale undefined: l'attività resta senza il campo (Aura.lists.withList).
    * Una ripetizione nuova ha bisogno di una serie: la sua, se non ce n'è un'altra da fare nella stessa serie, altrimenti
@@ -229,9 +236,9 @@
     if (index === -1) return { tasks, previous: null, changed: false };
     const previous = tasks[index];
     const fields = editableFields(value);
-    const { lead } = fields;
+    const { lead, deadline } = fields;
     delete fields.lead; // lo scrive withLead(), che guarda se l'attività aveva già il campo
-    let next = withLead(withAlerts({ ...previous, ...fields }, fields.alerts), lead);
+    let next = DL.withDeadline(withLead(withAlerts({ ...previous, ...fields }, fields.alerts), lead), deadline);
     if (Array.isArray(value.steps) || value.steps === null) next = ST.withSteps(next, value.steps);
     if (typeof value.note === 'string' || value.note === null) next = NT.withNote(next, value.note);
     if (LS.hasField(value)) next = LS.withList(next, value.list);
@@ -407,6 +414,7 @@
 
   /** In quale sezione va un'attività da fare, rispetto a oggi. */
   function sectionOf(task, today) {
+    if (DL.isNear(task, today)) return 'due';
     if (!task.date) return 'someday';
     const diff = utils.daysBetween(today, task.date);
     if (diff < 0) return 'overdue';
@@ -487,6 +495,7 @@
     buckets.upcoming.sort(byDate);
     buckets.today.sort(byTime);
     buckets.tomorrow.sort(byTime);
+    buckets.due.sort(DL.byDeadline(byTime));
     buckets.someday.sort(byPlace);
     completed.sort((a, b) => b.completedAt - a.completedAt);
 

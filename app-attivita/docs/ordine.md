@@ -8,6 +8,7 @@ Le regole pure sono in `js/order.js` (`Aura.order`), il posto che si apre e la t
 - **In Focus** in «Oggi» e in «Senza data»; **in Agenda** in «In giornata», in «Prossimi giorni» e in «Da pianificare».
 - **Quelle con un'ora** restano in ordine d'ora, prima delle altre: l'ora conta di più. Una lasciata altrove nel suo giorno torna al suo posto, e l'avviso dice perché: «Ha un'ora: resta alle 15:00».
 - **«In ritardo» e la settimana sul computer** vanno per giorno: da lì un'attività si porta altrove, ma l'ordine non si sceglie.
+- **«In scadenza»**, in Focus, va dalla più vicina ([scadenze.md](scadenze.md)). Lasciata tra quelle senza data, una di quelle torna dov'era, e l'avviso dice perché: «Scade lunedì: resta sotto «In scadenza»». In Agenda, in «Da pianificare», segue l'ordine a mano come le altre.
 - **L'ordine è uno solo**: lo seguono anche «Organizza la giornata», «Cerca», la settimana, quello che si invia e quello che legge Aura; e a parità di tutto il resto anche «Cosa faccio adesso?».
 - **Una nuova va in fondo**, come sempre. Chi non sposta niente vede le cose come prima.
 

@@ -11,7 +11,7 @@
 (function (Aura) {
   'use strict';
 
-  const { utils, repeat: RP, steps: ST, note: NT, lists: LS, tasks: T } = Aura;
+  const { utils, repeat: RP, steps: ST, note: NT, lists: LS, deadline: DL, tasks: T } = Aura;
 
   /**
    * - titleMax: caratteri di un nome, come il titolo di un'attività;
@@ -404,8 +404,8 @@
   // I campi di un'attività che una cosa non ha: di un'attività senza giorno, da fare, si sanno già
   const PLAIN = { date: null, time: null, done: false, completedAt: null, pointsAwarded: null, repeat: null, seriesId: null };
 
-  /** In una lista da spuntare un'attività è solo una cosa: da fare, senza un giorno, senza una ripetizione e senza passi. */
-  const isThing = task => !task.done && !task.date && !task.repeat && !ST.of(task).length;
+  /** In una lista da spuntare un'attività è solo una cosa: da fare, senza un giorno, una ripetizione, una scadenza né passi. */
+  const isThing = task => !task.done && !task.date && !task.repeat && !DL.of(task) && !ST.of(task).length;
 
   /** Con queste liste un'attività è solo una cosa: sta in una da spuntare, e non ha altro. */
   const willTick = (task, lists) => isTick(LS.ofTask(lists, task)) && isThing(task);

@@ -47,6 +47,12 @@
           words: 'avviso promemoria anticipo ora prima ricordare silenziare senza'
         },
         {
+          id: 'scadenza', title: 'Dire entro quando farla',
+          text: 'L\'ultimo giorno utile, anche se non sai ancora quando la farai. Aura te la mostra per tempo, e ti avvisa il giorno prima.',
+          say: 'bolletta della luce entro venerdì',
+          words: 'scadenza scadenze scade scadono scadere termine ultimo limite consegna consegnare'
+        },
+        {
           id: 'piu', title: 'Scriverne tante insieme',
           text: 'Con «Più di una» ne scrivi una per riga, o incolli un elenco già pronto.',
           go: 'many', words: 'aggiungere attività copiare importare elenco lista incollare molte diverse'
@@ -156,7 +162,7 @@
         },
         {
           id: 'avvisi', title: 'Ricevere gli avvisi',
-          text: 'Una notifica prima delle attività con un\'ora, anche ad app chiusa. Si accende dalla campanella.',
+          text: 'Una notifica prima delle attività con un\'ora e il giorno prima di una scadenza, anche ad app chiusa. Si accende dalla campanella.',
           go: 'reminders', needs: 'server', words: 'notifiche promemoria attivare disattivare accendere spegnere spengo suono arrivare ricordare'
         },
         {

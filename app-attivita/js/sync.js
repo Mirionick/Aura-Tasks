@@ -9,7 +9,7 @@
 (function (Aura) {
   'use strict';
 
-  const { utils, storage, steps: ST, note: NT, lists: LS, checklist: CK, vacation: VC, points: P, rewards: RW, shop: SH } = Aura;
+  const { utils, storage, steps: ST, note: NT, lists: LS, deadline: DL, checklist: CK, vacation: VC, points: P, rewards: RW, shop: SH } = Aura;
 
   const KEY = 'aura-tasks:sync';
   const KINDS = ['task', 'list', 'item', 'reward', 'done', 'focus', 'spent', 'shop', 'vacation', 'challenge', 'milestone', 'look', 'legacy'];
@@ -31,7 +31,7 @@
   const DONE_GROUP = ['done', 'completedAt', 'pointsAwarded'];
   const TASK_GROUPS = [DONE_GROUP, ['date', 'pause']];
   const VACATION_GROUPS = [['from', 'to']];
-  const SCHEDULE = ['date', 'pause', 'time', 'repeat', 'alerts', 'lead', 'seriesId'];
+  const SCHEDULE = ['date', 'pause', 'time', 'repeat', 'alerts', 'lead', 'seriesId', 'deadline'];
 
   const encoder = new TextEncoder();
   const isObject = value => Boolean(value) && typeof value === 'object' && !Array.isArray(value);
@@ -248,7 +248,9 @@
    * avvisi, serie): se Aura.storage.sanitizeTask ne cambierebbe un campo (un'ora o una ripetizione senza giorno, 2 o 3
    * avvisi o un anticipo senza ora), vale tutto l'orario di qui, che è sempre valido.
    */
-  function mergeTask(base, local, remote) {
+  function mergeTask(base, given, remote) {
+    // Il giorno che qui le ha dato la scadenza (Aura.deadline.settle) non conta come una scelta: vale quello scelto altrove
+    const local = !own(base, 'date') && own(remote, 'date') && given.date === DL.of(given) ? { ...given, date: remote.date } : given;
     const merged = mergeFields(base, local, remote, TASK_GROUPS);
     if (!same(own(local, 'steps'), own(base, 'steps')) && !same(own(remote, 'steps'), own(base, 'steps'))) {
       merged.steps = ST.merge(own(base, 'steps'), own(local, 'steps'), own(remote, 'steps')); // anche vuoto: tolti a mano

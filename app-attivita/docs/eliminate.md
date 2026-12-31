@@ -21,8 +21,8 @@ Le regole pure sono in `js/bin.js` (`Aura.bin`), il foglio in `js/ui-bin.js` (`A
 - **Nella guida**, «Riprendere un'attività eliminata», che risponde anche a «ho eliminato un'attività per sbaglio» e a «c'è un cestino?» ([guida.md](guida.md)).
 
 ## Il foglio
-- Una riga per ogni volta che si è eliminato qualcosa, dalla più recente: il titolo e, sotto, quando è stata eliminata e che attività era («Eliminata ieri · era per mar 12 gen, 15:00», «Eliminata oggi · completata ieri»).
-- **«Ripristina»** la rimette al suo posto con tutto quello che aveva: giorno, ora, nota, passi, lista, ripetizione, avviso, vacanza. In cima una frase dice che è tornata, e «Mostrala» porta alla sua card.
+- Una riga per ogni volta che si è eliminato qualcosa, dalla più recente: il titolo e, sotto, quando è stata eliminata e che attività era («Eliminata ieri · era per mar 12 gen, 15:00», «Eliminata oggi · completata ieri»; una senza giorno ma con una scadenza «da fare entro ven 15 gen»).
+- **«Ripristina»** la rimette al suo posto con tutto quello che aveva: giorno, ora, scadenza, nota, passi, lista, ripetizione, avviso, vacanza. In cima una frase dice che è tornata, e «Mostrala» porta alla sua card.
 - La riga di uno «Svuota» le riprende tutte insieme; **«Vedi quali»** le elenca, cinquanta alla volta, ognuna con il suo «Ripristina».
 - Se intanto è cambiato qualcosa: un'attività che si ripeteva torna senza la regola se la sua serie è ripartita, perché da fare ce n'è una sola per volta ([ripetizioni.md](ripetizioni.md)); una di una lista che adesso è da spuntare torna lì, come cosa da spuntare, e «Mostrala» non c'è; una di una vacanza finita riparte dal giorno giusto ([vacanza.md](vacanza.md)).
 - **«Svuota»**, in fondo, chiede conferma («Eliminarle per sempre?»): dopo non si torna indietro.

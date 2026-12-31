@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="it" data-version="aura-tasks-v94">
+<html lang="it" data-version="aura-tasks-v95">
 <head>
   <meta charset="utf-8">
   <!-- Content-Security-Policy: solo i file di questa app e il server di Aura; niente script né stili inline.
@@ -31,6 +31,7 @@
   <script src="js/steps.js" defer></script>
   <script src="js/note.js" defer></script>
   <script src="js/lists.js" defer></script>
+  <script src="js/deadline.js" defer></script>
   <script src="js/vacation.js" defer></script>
   <script src="js/tasks.js" defer></script>
   <script src="js/checklist.js" defer></script>
@@ -77,6 +78,7 @@
   <script src="js/storage.js" defer></script>
   <script src="js/reminders.js" defer></script>
   <script src="js/morning.js" defer></script>
+  <script src="js/due-notice.js" defer></script>
   <script src="js/remote.js" defer></script>
   <script src="js/account.js" defer></script>
   <script src="js/sync.js" defer></script>
@@ -120,6 +122,7 @@
   <script src="js/ui-note.js" defer></script>
   <script src="js/ui-steps.js" defer></script>
   <script src="js/ui-folds.js" defer></script>
+  <script src="js/ui-deadline.js" defer></script>
   <script src="js/ui-recall.js" defer></script>
   <script src="js/ui-many.js" defer></script>
   <script src="js/ui-draft.js" defer></script>
@@ -142,6 +145,7 @@
     <symbol id="i-close" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></symbol>
     <symbol id="i-clock" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5"/><path d="M12 7.5V12l3 2"/></symbol>
     <symbol id="i-repeat" viewBox="0 0 24 24"><path d="M17 2.5l3.5 3.5L17 9.5"/><path d="M3.5 11.5V10a4 4 0 0 1 4-4h13"/><path d="M7 21.5L3.5 18 7 14.5"/><path d="M20.5 12.5V14a4 4 0 0 1-4 4h-13"/></symbol>
+    <symbol id="i-flag" viewBox="0 0 24 24"><path d="M6 21V4.2M6 5c3.2-2 6.4 1.7 12-.5v8.7c-5.6 2.2-8.8-1.5-12 .5"/></symbol>
     <symbol id="i-steps" viewBox="0 0 24 24"><path d="M3.5 6.5l1.75 1.75L8.5 5M11.5 6.5h9M11.5 12h9M11.5 17.5h9"/><circle cx="6" cy="12" r="1.25"/><circle cx="6" cy="17.5" r="1.25"/></symbol>
     <!-- Più attività insieme (P-014): righe, e un più in fondo -->
     <symbol id="i-lines" viewBox="0 0 24 24"><path d="M4 6h16M4 12h8M4 18h8M17.5 12.5v7M14 16h7"/></symbol>
@@ -1155,6 +1159,34 @@
         <!-- Le altre scelte (P-012, passo 12.3; js/ui-folds.js): una riga l'una, che dice il suo valore di adesso; un tocco la
              apre lì sotto. «Avviso» c'è solo con un'ora; «Si ripete» e «Passi» non ci sono in un'attività completata -->
         <div class="folds" id="sheet-folds">
+          <!-- «Scadenza» (P-021, passo 21.1; js/ui-deadline.js): l'ultimo giorno utile, che non è «Quando». Non c'è in una che si
+               ripete, che ha già i suoi giorni, né in un'attività completata -->
+          <div class="fold" id="deadline-fold">
+            <button class="fold__button" type="button" aria-expanded="false" aria-controls="deadline-fold-body">
+              <svg class="icon fold__icon" aria-hidden="true" focusable="false"><use href="#i-flag"></use></svg>
+              <span class="fold__text"><span class="fold__name">Scadenza</span> <span class="fold__value">Nessuna</span></span>
+              <svg class="icon fold__chevron" aria-hidden="true" focusable="false"><use href="#i-chevron"></use></svg>
+            </button>
+            <div class="fold__body" id="deadline-fold-body" hidden>
+              <fieldset class="field">
+                <legend class="sr-only">Scadenza</legend>
+                <div class="chips chips--grid chips--due" id="due-chips">
+                  <button class="chip" type="button" data-due="none" aria-pressed="true">Nessuna</button>
+                  <button class="chip" type="button" data-due="tomorrow" aria-pressed="false">Domani</button>
+                  <button class="chip" type="button" data-due="week" aria-pressed="false">Tra 7 giorni</button>
+                  <button class="chip" type="button" data-due="month" aria-pressed="false">Fine mese</button>
+                </div>
+                <div class="date-picker" id="due-picker">
+                  <svg class="icon" aria-hidden="true" focusable="false"><use href="#i-calendar"></use></svg>
+                  <span class="date-picker__label" id="due-label" aria-hidden="true">Altro giorno</span>
+                  <input class="date-picker__input" id="task-deadline" name="deadline" type="date"
+                         aria-label="Scegli l'ultimo giorno" aria-describedby="due-hint">
+                </div>
+                <p class="field__hint" id="due-hint" aria-live="polite"></p>
+              </fieldset>
+            </div>
+          </div>
+
           <!-- «Lista» (P-013, passo 13.1; js/ui-lists.js): «Nessuna», le liste e «Nuova lista». Chi non ne ha trova quattro
                nomi pronti: la lista nasce quando si salva l'attività -->
           <div class="fold" id="list-fold">
@@ -2914,6 +2946,22 @@
             </span>
             <input class="switch-row__input" id="reminder-end" type="checkbox" role="switch"><span class="switch" aria-hidden="true"></span>
           </label>
+          <!-- L'avviso delle scadenze (P-021, passo 21.1), acceso all'inizio -->
+          <label class="switch-row panel__switch">
+            <span class="switch-row__text">
+              Avvisami delle scadenze
+              <span class="switch-row__hint">Il giorno prima, e l'ultimo giorno alle 9 se non è fatta</span>
+            </span>
+            <input class="switch-row__input" id="reminder-due" type="checkbox" role="switch" checked><span class="switch" aria-hidden="true"></span>
+          </label>
+          <div id="due-options">
+            <div class="date-picker">
+              <svg class="icon" aria-hidden="true" focusable="false"><use href="#i-clock"></use></svg>
+              <span class="date-picker__label" id="due-time-label" aria-hidden="true">Il giorno prima alle 18:00</span>
+              <input class="date-picker__input" id="due-time" type="time" step="300" required aria-label="A che ora arriva l'avviso, il giorno prima di una scadenza" aria-describedby="due-notice">
+            </div>
+            <p class="field__hint" id="due-notice"></p>
+          </div>
           <!-- Il buongiorno di Aura (P-011, passo 11.4), spento all'inizio -->
           <label class="switch-row panel__switch">
             <span class="switch-row__text">
@@ -2946,7 +2994,7 @@
               <span class="steps__say">Al server vanno solo il titolo e l'ora</span>
               <svg class="icon" aria-hidden="true" focusable="false"><use href="#i-chevron"></use></svg>
             </summary>
-            <p class="panel__note" data-privacy="reminders">Al server di Aura arrivano solo il titolo e l'ora delle attività con promemoria, l'ora dei loro avvisi (anche di quello alla fine, se lo scegli) e, durante un focus, il titolo dell'attività con l'ora in cui finisce il tempo o la pausa. Del buongiorno arriva solo l'ora: le cose del giorno le scrive Aura sul tuo dispositivo. Si cancellano quando l'ora è passata.</p>
+            <p class="panel__note" data-privacy="reminders">Al server di Aura arrivano solo il titolo e l'ora delle attività con promemoria, l'ora dei loro avvisi (anche di quello alla fine, se lo scegli), il titolo e l'ultimo giorno di quelle con una scadenza e, durante un focus, il titolo dell'attività con l'ora in cui finisce il tempo o la pausa. Del buongiorno arriva solo l'ora: le cose del giorno le scrive Aura sul tuo dispositivo. Si cancellano quando l'ora è passata.</p>
           </details>
         </section>
 
@@ -3726,6 +3774,11 @@
           <span class="meta meta--repeat">
             <svg class="icon" aria-hidden="true" focusable="false"><use href="#i-repeat"></use></svg>
             <span class="sr-only"></span>
+          </span>
+          <!-- La scadenza (P-021): «Entro venerdì»; senza, non c'è (js/ui-deadline.js) -->
+          <span class="meta meta--due">
+            <svg class="icon" aria-hidden="true" focusable="false"><use href="#i-flag"></use></svg>
+            <span class="meta__due"></span>
           </span>
           <span class="meta">
             <svg class="icon" aria-hidden="true" focusable="false"><use href="#i-clock"></use></svg>

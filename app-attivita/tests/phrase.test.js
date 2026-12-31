@@ -98,11 +98,11 @@
   });
 
   test('Frase: gli esempi nel campo vuoto sono tutti diversi e si capiscono tutti', () => {
-    const seen = Array.from({ length: 12 }, (_, n) => PH.example(n));
-    assertEqual([seen[0], new Set(seen).size, seen.slice(6)], ['domani alle 10 dentista', 6, seen.slice(0, 6)], 'finiti, ricominciano');
+    const seen = Array.from({ length: 14 }, (_, n) => PH.example(n));
+    assertEqual([seen[0], new Set(seen).size, seen.slice(7)], ['domani alle 10 dentista', 7, seen.slice(0, 7)], 'finiti, ricominciano');
     seen.forEach(text => {
       const said = parse(text);
-      assert(said.date && said.title && (said.time || said.repeat) && said.title.length < text.length, text);
+      assert(said.title && (said.date ? said.time || said.repeat : said.deadline) && said.title.length < text.length, text);
     });
   });
 
@@ -131,12 +131,12 @@
   });
 
   test('Frase: per chi ha una lista pronta un esempio è con la sua', () => {
-    const round = lists => Array.from({ length: 7 }, (_, n) => PH.example(n, lists));
+    const round = lists => Array.from({ length: 8 }, (_, n) => PH.example(n, lists));
     assertEqual(round([]), round(undefined));
-    assertEqual(round(LISTS).filter(text => /lista/.test(text)), ['latte nella lista Spesa'], 'uno solo, in un giro di sette');
+    assertEqual(round(LISTS).filter(text => /lista/.test(text)), ['latte nella lista Spesa'], 'uno solo, in un giro di otto');
     ['Casa', 'Lavoro', 'Studio', 'Spesa'].forEach(name => {
       const lists = [{ id: 'x', name }];
-      const said = PH.parse(PH.example(6, lists), NOW, { lists });
+      const said = PH.parse(PH.example(7, lists), NOW, { lists });
       assert(said.list === 'x' && said.title && !/lista/i.test(said.title), name);
     });
     assertEqual(round([{ id: 'x', name: 'constructor' }, { id: 'y', name: 'Viaggi' }]), round([]), 'per le altre nessun esempio');
@@ -397,8 +397,8 @@
     assertEqual([said('latte')[1], said('dentista')[1]], [null, null], 'mentre si scrive, una parola sola resta un titolo');
     assertEqual(said('latte e pane nella spesa', [{ ...spesa, tick: false }, casa]).slice(0, 2), ['Latte e pane nella spesa', null], 'come prima, se non è da spuntare');
     // L'esempio nel campo vuoto è una frase che funziona
-    const example = PH.example(6, [spesa]);
+    const example = PH.example(7, [spesa]);
     assertEqual([example, said(example)[1]], ['latte e pane nella spesa', 'spesa']);
-    assertEqual(PH.example(6, [{ ...spesa, tick: false }]), 'latte nella lista Spesa');
+    assertEqual(PH.example(7, [{ ...spesa, tick: false }]), 'latte nella lista Spesa');
   });
 })();

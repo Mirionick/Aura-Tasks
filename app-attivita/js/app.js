@@ -21,11 +21,11 @@
 (function (Aura) {
   'use strict';
 
-  const { utils, repeat: RP, steps: ST, note: NT, lists: LS, vacation: V, bin: BN, tasks: T, nlp, phrase: PH, recall: RC, many: MN, draft: DR, pick: PK, points: P, focus: F, motivation: Mo, rewards: RW, shop: SH, challenges: C, agenda: A, later: Later, send: SD, checklist: CK, usual: US, habits: HB, year: YR, spoken: SP, storage, sync: S, theme,
-    reminders: RM, morning: MO, remote: R, motion: M, settings: Settings, focusUI: FocusUI, assistantUI: AssistantUI, avatarUI: AvatarUI, settingsUI: SettingsUI,
+  const { utils, repeat: RP, steps: ST, note: NT, lists: LS, deadline: DL, vacation: V, bin: BN, tasks: T, nlp, phrase: PH, recall: RC, many: MN, draft: DR, pick: PK, points: P, focus: F, motivation: Mo, rewards: RW, shop: SH, challenges: C, agenda: A, later: Later, send: SD, checklist: CK, usual: US, habits: HB, year: YR, spoken: SP, storage, sync: S, theme,
+    reminders: RM, morning: MO, dueNotice: DN, remote: R, motion: M, settings: Settings, focusUI: FocusUI, assistantUI: AssistantUI, avatarUI: AvatarUI, settingsUI: SettingsUI,
     agendaUI: AgendaUI, motivationUI: MotivationUI, habitsUI: HabitsUI, weeksUI: WeeksUI, yearUI: YearUI, pictureUI: PictureUI, vacationUI: VacationUI, binUI: BinUI, historyUI: HistoryUI, listsUI: ListsUI, listFilterUI: ListFilterUI, checklistUI: ChecklistUI, rewardsUI: RewardsUI, challengesUI: ChallengesUI, shopUI: ShopUI,
     musicUI: MusicUI, swipeUI: SwipeUI, soundUI: SoundUI, claudeUI: ClaudeUI, accountUI: AccountUI, syncUI: SyncUI,
-    computerUI: ComputerUI, organizeUI: OrganizeUI, catchUpUI: CatchUpUI, orderUI: OrderUI, pickUI: PickUI, stepsUI: StepsUI, foldsUI: FoldsUI, noteUI: NoteUI, recallUI: RecallUI, manyUI: ManyUI, draftUI: DraftUI, sendUI: SendUI, searchUI: SearchUI, guideUI: GuideUI, news: NW, update: U } = Aura;
+    computerUI: ComputerUI, organizeUI: OrganizeUI, catchUpUI: CatchUpUI, orderUI: OrderUI, pickUI: PickUI, stepsUI: StepsUI, foldsUI: FoldsUI, deadlineUI: DeadlineUI, noteUI: NoteUI, recallUI: RecallUI, manyUI: ManyUI, draftUI: DraftUI, sendUI: SendUI, searchUI: SearchUI, guideUI: GuideUI, news: NW, update: U } = Aura;
 
   /*
    * Una versione sola. Se il service worker nuovo prende il comando mentre la pagina si carica, i pezzi che mancano arrivano
@@ -140,6 +140,12 @@
     folds: byId('sheet-folds'),
     tickHint: byId('tick-hint'),
     tickNames: byId('tick-names'),
+    deadlineFold: byId('deadline-fold'),
+    dueChips: byId('due-chips'),
+    duePicker: byId('due-picker'),
+    dueLabel: byId('due-label'),
+    deadlineInput: byId('task-deadline'),
+    dueHint: byId('due-hint'),
     listFold: byId('list-fold'),
     alertsFold: byId('alerts-fold'),
     repeatFold: byId('repeat-fold'),
@@ -177,6 +183,11 @@
     reminderStatus: byId('reminder-status'),
     reminderLeads: byId('reminder-leads'),
     reminderEnd: byId('reminder-end'),
+    reminderDue: byId('reminder-due'),
+    dueOptions: byId('due-options'),
+    dueTime: byId('due-time'),
+    dueTimeLabel: byId('due-time-label'),
+    dueNotice: byId('due-notice'),
     reminderMorning: byId('reminder-morning'),
     morningOptions: byId('morning-options'),
     morningTime: byId('morning-time'),
@@ -321,11 +332,11 @@
    * Come commit(), ma `change` dice quali parti dello stato cambiano: per esempio { rewards } o { stats } dai premi
    * (js/ui-rewards.js). Le altre restano com'erano. Le sfide di oggi seguono ogni modifica (withChallenges), e così la
    * lista scritta nei completamenti, che si può cambiare anche dopo (Aura.points.keepLists), le cose da spuntare, che
-   * stanno a parte dalle attività (Aura.checklist.settle), e le attività ferme per una vacanza (withVacations).
+   * stanno a parte dalle attività (Aura.checklist.settle), e i giorni delle attività: vacanze e scadenze (withDays).
    */
   function commitState(change, motion = {}) {
     const before = M.snapshot(els.main);
-    const next = withVacations(CK.settle({ ...state, ...change }));
+    const next = withDays(CK.settle({ ...state, ...change }));
     state = withChallenges({ ...next, stats: P.keepLists(next.stats, next.tasks) });
     // Se nella memoria del browser non c'è più posto, prima delle attività se ne vanno quelle eliminate
     const saved = storage.save(state) || (Boolean(binCtl) && binCtl.clear() && storage.save(state));
@@ -350,7 +361,7 @@
    */
   const stateWith = ids => ({ ...state, ...CK.asTasks(state, ids) });
 
-  /** L'attività com'è adesso: una ripetizione appena nata, o saltata, una vacanza può averla già portata più avanti (withVacations). */
+  /** L'attività com'è adesso: una vacanza può averla già portata più avanti, e la scadenza averle dato un giorno (withDays). */
   const asNow = task => (task && state.tasks.find(t => t.id === task.id)) || task;
 
   /**
@@ -375,7 +386,7 @@
    */
   function applySynced(next) {
     const before = state;
-    state = withChallenges(withVacations(CK.settle(next)));
+    state = withChallenges(withDays(CK.settle(next)));
     if (!storage.save(state)) {
       state = before;
       return false;
@@ -401,20 +412,22 @@
 
   /**
    * Lo stato con le attività che si ripetono d'accordo con le vacanze (P-018, passo 18.3; Aura.vacation.settle): quelle che si
-   * fermano passano a dopo il ritorno, e se la vacanza cambia o finisce tornano. Se non cambia niente, è `next`.
+   * fermano passano a dopo il ritorno, e se la vacanza cambia o finisce tornano. E con le scadenze (P-021, passo 21.1;
+   * Aura.deadline.settle): una senza data, arrivato l'ultimo giorno, è di quel giorno. Se non cambia niente, è `next`.
    */
-  function withVacations(next) {
-    const tasks = V.settle(next.tasks, V.listOf(next.stats), utils.todayISO());
+  function withDays(next) {
+    const today = utils.todayISO();
+    const tasks = DL.settle(V.settle(next.tasks, V.listOf(next.stats), today), today);
     return tasks === next.tasks ? next : { ...next, tasks };
   }
 
   /**
    * I dati al passo con oggi fuori da commitState(): all'apertura, tornando nell'app, a un giorno nuovo, dopo un'importazione e
    * con i dati cambiati in un'altra scheda. Le sfide nate adesso si salvano subito, così riaprendo restano le stesse; e con una
-   * vacanza che comincia o che finisce cambiano le attività, e i loro promemoria.
+   * vacanza che comincia o che finisce, o una scadenza che è oggi, cambiano le attività, e i loro promemoria.
    */
   function keepToday() {
-    const next = withChallenges(withVacations(state));
+    const next = withChallenges(withDays(state));
     if (next === state) return;
     const moved = next.tasks !== state.tasks;
     state = next;
@@ -810,6 +823,7 @@
       list.className = 'task-list';
       const showDate = DATED_SECTIONS.includes(section.key);
       if (section.key === 'today' || section.key === 'someday') list.dataset.order = section.tasks[0].date || ''; // qui l'ordine si sceglie (P-020)
+      if (section.key === 'someday') list.dataset.far = ''; // una che scade presto sta in «In scadenza» (P-021)
       section.tasks.forEach(task => list.appendChild(buildTask(task, now, { showDate, showList: !only })));
 
       el.append(header, list);
@@ -954,7 +968,7 @@
     node.querySelector('.task__edit').setAttribute('aria-label', 'Modifica: ' + task.title);
     NoteUI.fillLine(node.querySelector('.task__memo'), task); // la prima riga della nota (P-010), solo se c'è
     const atMeta = node.querySelector('.meta--at');
-    if (task.time && showTime) {
+    if (task.time && showTime && !DL.isTimed(task, today)) { // quella della scadenza la dice la bandierina
       node.querySelector('.meta__at').textContent = task.time;
       // Oggi, con l'ora già passata: rossa come «Ieri», e detta anche al lettore di schermo.
       if (T.isTimePassed(task, now)) {
@@ -968,6 +982,7 @@
     const repeatMeta = node.querySelector('.meta--repeat');
     if (!task.done && task.repeat) repeatMeta.querySelector('.sr-only').textContent = RP.spokenLabel(task.repeat);
     else repeatMeta.remove();
+    DeadlineUI.fillCard(node.querySelector('.meta--due'), task, today, showTime); // «Entro venerdì» (P-021), solo se c'è
     node.querySelector('.meta__time').textContent = utils.formatDuration(task.duration);
 
     const pill = node.querySelector('.pill');
@@ -983,7 +998,7 @@
     else stepsMeta.remove();
 
     const dateMeta = node.querySelector('.meta--date');
-    if (showDate && task.date) {
+    if (showDate && task.date && (task.done || task.date !== DL.of(task))) { // quello della scadenza lo dice già la bandierina
       dateMeta.querySelector('.meta__date').textContent = utils.formatDateLabel(task.date, today);
       dateMeta.classList.toggle('meta--overdue', task.date < today);
     } else {
@@ -1383,7 +1398,7 @@
     editedId = id;
     if (!commit(next, undefined, icon ? { fly: { key, rect: icon.getBoundingClientRect() } } : { slide: key, slideX })) return false;
     if (icon) setTimeout(() => M.flash(icon, 'is-popping'), M.ms('move'));
-    showToast(A.moveText(previous.date, date, today, previous.repeat) + where, {
+    showToast(A.moveText(previous.date, date, today, previous.repeat) + DL.moveNote(previous, date, today) + where, {
       action: 'Annulla',
       onAction: () => {
         const back = Later.undo(state.tasks, id, previous.date, date);
@@ -1638,6 +1653,10 @@
   let dayFromTime = false;  // il giorno l'ha messo l'ora, scritta senza un giorno (onTimeInput): se cambia lei, cambia anche lui
   // «Lista» (P-013), «Avviso», «Si ripete» e «Passi» (P-012, passo 12.3): righe che dicono il loro valore e si aprono con
   // un tocco
+  // «Scadenza» (P-021, passo 21.1; js/ui-deadline.js): l'ultimo giorno utile
+  const deadlineField = DeadlineUI.createField({
+    fold: els.deadlineFold, chips: els.dueChips, picker: els.duePicker, label: els.dueLabel, input: els.deadlineInput, hint: els.dueHint
+  }, { onPick: onDeadline });
   const listFold = FoldsUI.createFold(els.listFold);
   const alertsFold = FoldsUI.createFold(els.alertsFold);
   const repeatFold = FoldsUI.createFold(els.repeatFold);
@@ -1756,7 +1775,8 @@
     stepsEditor.load([], { checks: false });
     els.listFold.hidden = false;
     listsCtl.picker.load(null);
-    [listFold, alertsFold, repeatFold, stepsFold].forEach(fold => fold.close()); // quello che è scelto lo dicono le righe, anche chiuse
+    deadlineField.write('');
+    [deadlineField.fold, listFold, alertsFold, repeatFold, stepsFold].forEach(fold => fold.close()); // quello che è scelto lo dicono le righe, anche chiuse
     stepsSplit.reset(); // niente nota, e una risposta chiesta prima non tocca il foglio nuovo
     els.editAgain.hidden = true;
     els.editSend.hidden = true;
@@ -1858,6 +1878,7 @@
       date: fields.date || '',
       time: fields.time || '',
       repeat: fields.repeat,
+      deadline: fields.deadline,
       alerts: fields.alerts,
       lead: fields.lead
     });
@@ -2288,7 +2309,7 @@
   function syncTickHint() {
     const list = LS.find(listsHere(), listsCtl.picker.current().chosen);
     const saved = editingId ? state.tasks.find(task => task.id === editingId) : null;
-    const thing = LS.isTick(list) && !(saved && saved.done) && !els.dateInput.value && !repeatRule && !stepsEditor.filled();
+    const thing = LS.isTick(list) && !(saved && saved.done) && !els.dateInput.value && !repeatRule && !deadlineField.day() && !stepsEditor.filled();
     const { text, names } = thing ? SP.hintText(els.title.value, list, { editing: Boolean(editingId), note: Boolean(noteField.text().trim()) }) : { text: '', names: '' };
     if (els.tickHint.textContent !== text) els.tickHint.textContent = text; // si sente quando cambia; i nomi, che cambiano a ogni lettera, no
     els.tickNames.textContent = names;
@@ -2326,6 +2347,7 @@
       time: els.timeInput.value,
       // Una volta completata tiene la regola salvata; senza giorno, però, non si ripete (una regola vuole un giorno).
       repeat: repeatKept && !utils.isISODate(els.dateInput.value) ? null : repeatRule,
+      deadline: deadlineField.day(), // con una ripetizione non vale: validateInput la toglie
       alerts: alertsCount, // senza un'ora non vale: validateInput lo toglie
       lead: alertsLead, // e così l'anticipo
       // Le righe vuote non si salvano (Aura.steps.fromSheet); senza «Passi» (un'attività completata) i passi restano
@@ -2358,6 +2380,7 @@
     otherLead = alertsLead === null || els.leadChips.querySelector('[data-lead="' + alertsLead + '"]:not(#lead-other)') ? null : alertsLead;
     repeatRule = values.repeat || null;
     repeatFollows = followsDate(repeatRule, values.date);
+    deadlineField.write(values.deadline);
     syncDuration();
     syncEnergyHint();
     syncDate(); // l'ora resta solo con un giorno; senza giorno «Si ripete» torna «Mai»
@@ -2532,6 +2555,46 @@
     if (!els.skipFold.hidden) {
       els.repeatSkipDate.textContent = 'torna ' + utils.formatDateLabel(coming(RP.afterSkip(repeatRule, date, today)), today).toLowerCase();
     }
+    syncDeadline();
+  }
+
+  /* ---------- «Scadenza» (P-021, passo 21.1) ---------- */
+
+  /** Non c'è in una che si ripete, che ha già i suoi giorni, né in un'attività completata, che la tiene com'è. */
+  function syncDeadline() {
+    els.deadlineFold.hidden = Boolean(repeatRule) || repeatKept;
+    syncDueHint();
+    syncFolds();
+  }
+
+  /** Sotto le scelte: che cos'è una scadenza, e quando si è scelto il giorno anche quando arriva il suo avviso (Aura.dueNotice). */
+  function syncDueHint() {
+    const saved = editingId ? state.tasks.find(task => task.id === editingId) : null;
+    const time = utils.isTime(els.timeInput.value) ? els.timeInput.value : null;
+    const alert = DN.taskHint({
+      date: els.dateInput.value || null,
+      time,
+      deadline: deadlineField.day(),
+      lead: time ? alertsLead : null,
+      done: Boolean(saved && saved.done),
+      createdAt: saved ? saved.createdAt : Date.now()
+    }, { enabled: remote.reminders.enabled, ...dueOptions() });
+    deadlineField.hint(alert ? DL.TEXTS.what + ' ' + alert : DL.TEXTS.hint);
+  }
+
+  /**
+   * Una scadenza scelta a mano. Se «Quando» era l'ultimo giorno di prima, ce l'aveva messo lei: con un'ora («entro venerdì alle 12»)
+   * va all'ultimo giorno nuovo, e senza, quando era già arrivato (Aura.deadline.settle), torna «Senza data».
+   */
+  function onDeadline(day, before) {
+    phraseBase = null; // una scelta fatta a mano: la frase non la riporta indietro
+    const { value } = els.dateInput;
+    const withTime = utils.isTime(els.timeInput.value);
+    if (day && before && value === before && (withTime || value <= utils.todayISO())) {
+      els.dateInput.value = withTime ? day : '';
+      dayFromTime = false;
+    }
+    syncDate();
   }
 
   /** La riga − «Ogni 2 settimane» + (P-011, passo 11.2): c'è quando l'attività si ripete. */
@@ -2601,9 +2664,10 @@
     const task = editingId ? state.tasks.find(t => t.id === editingId) : null;
     const held = Boolean(task) && V.isHeld(task) && els.dateInput.value === task.date;
     const fromTime = tomorrow ? 'Oggi quest\'ora è già passata: l\'attività è per domani.' : 'L\'attività è per oggi.';
-    const hint = held ? 'Si è fermata per la vacanza: riparte da qui.' : dayFromTime ? fromTime : '';
+    const late = repeatRule ? '' : DL.lateHint(els.dateInput.value, deadlineField.day(), utils.todayISO());
+    const hint = held ? 'Si è fermata per la vacanza: riparte da qui.' : dayFromTime ? fromTime : late;
     if (els.whenHint.textContent !== hint) els.whenHint.textContent = hint;
-    els.whenHint.classList.toggle('sr-only', !tomorrow && !held);
+    els.whenHint.classList.toggle('sr-only', !tomorrow && !held && !late);
     syncAlerts();
   }
 
@@ -2666,11 +2730,12 @@
     }
     // Solo se cambia: la riga è una regione «live», e riscriverla uguale (a ogni lettera della frase) la ripeterebbe
     if (els.alertsHint.textContent !== hint) els.alertsHint.textContent = hint;
+    syncDueHint(); // l'ora e «Nessuno» valgono anche per l'avviso della scadenza
   }
 
   /** Il riquadro delle righe che si aprono: senza righe (un'attività completata senza ora) non c'è. */
   function syncFolds() {
-    els.folds.hidden = els.listFold.hidden && els.alertsFold.hidden && els.repeatFold.hidden && els.stepsFold.hidden;
+    els.folds.hidden = [els.deadlineFold, els.listFold, els.alertsFold, els.repeatFold, els.stepsFold].every(fold => fold.hidden);
   }
 
   function pickAlerts(count) {
@@ -2784,16 +2849,19 @@
   /**
    * «Vuoi un avviso?» dopo aver aggiunto un'attività con giorno e ora (passo 4 di P-002, seconda parte), se i promemoria
    * sono spenti e si possono accendere qui: al massimo una volta al giorno, mai dopo un «Disattiva», ma sempre se
-   * l'attività ha un anticipo suo (Aura.reminders.shouldOffer). «Attiva» apre il foglio «Promemoria e Siri» e li accende:
-   * il permesso delle notifiche si chiede subito, dentro il tocco, come su «Attiva i promemoria». Restituisce true se
-   * l'avviso con la domanda è partito.
+   * l'attività ha un anticipo suo (Aura.reminders.shouldOffer). Con una scadenza chiede dell'avviso del giorno prima
+   * (Aura.dueNotice). «Attiva» apre il foglio «Promemoria e Siri» e li accende: il permesso delle notifiche si chiede subito,
+   * dentro il tocco, come su «Attiva i promemoria». Restituisce true se l'avviso con la domanda è partito.
    */
   function offerReminder(task, added) {
     const canEnable = R.availability() === 'ok' && R.pushSupport().ok;
-    if (!RM.shouldOffer(task, { reminders: remote.reminders, now: Date.now(), canEnable })) return false;
+    const options = { reminders: remote.reminders, now: Date.now(), canEnable };
+    const byDue = T.leadOf(task) === null && DN.shouldOffer(task, options);
+    if (!byDue && !RM.shouldOffer(task, options)) return false;
+    const question = byDue ? DN.offerQuestion(task, options) : RM.offerQuestion(task, remote.reminders.lead);
     remote.reminders.asked = utils.todayISO();
     saveRemote();
-    showToast(added + '. ' + RM.offerQuestion(task, remote.reminders.lead), {
+    showToast(added + '. ' + question, {
       action: 'Attiva',
       duration: 7000,
       onAction: () => {
@@ -3251,6 +3319,14 @@
       chip.setAttribute('aria-pressed', String(Number(chip.dataset.lead) === remote.reminders.lead));
     });
     els.reminderEnd.checked = remote.reminders.end === true;
+    const dueAt = DN.timeOf(remote.reminders); // l'avviso delle scadenze: l'ora, o null se è spento
+    els.reminderDue.checked = dueAt !== null;
+    els.dueOptions.hidden = dueAt === null;
+    if (dueAt) {
+      els.dueTimeLabel.textContent = 'Il giorno prima alle ' + dueAt;
+      if (document.activeElement !== els.dueTime) els.dueTime.value = dueAt;
+      els.dueNotice.textContent = DN.hint(state.tasks, { enabled, ...dueOptions() });
+    }
     const { morning } = remote.reminders; // il buongiorno: l'ora, solo se è acceso
     els.reminderMorning.checked = Boolean(morning);
     els.morningOptions.hidden = !morning;
@@ -3552,8 +3628,8 @@
     }
     remote = Object.assign(R.defaults(), { inbox: previous.inbox, done: previous.done });
     remote.reminders.lead = previous.reminders.lead;
-    ['end', 'asked', 'morning', 'morningAsked'].forEach(name => { // come l'anticipo, queste scelte restano
-      if (previous.reminders[name]) remote.reminders[name] = previous.reminders[name];
+    ['end', 'asked', 'morning', 'morningAsked', 'due'].forEach(name => { // come l'anticipo, queste scelte restano
+      if (name in previous.reminders) remote.reminders[name] = previous.reminders[name];
     });
     // Scollegare con i promemoria accesi li spegne come «Disattiva»: «Vuoi un avviso?» non torna. «Annulla» rimette tutto.
     if (previous.reminders.enabled || previous.reminders.stopped === true) remote.reminders.stopped = true;
@@ -3857,17 +3933,20 @@
     return syncChain;
   }
 
+  /** Le scelte che servono agli avvisi delle scadenze (Aura.dueNotice; P-021, passo 21.1). */
+  const dueOptions = () => ({ time: DN.timeOf(remote.reminders), morning: remote.reminders.morning || null, now: Date.now() });
+
   /**
    * L'elenco dei promemoria di adesso, e quanti avvisi restano fuori per i limiti del server (Aura.reminders.planReminders).
-   * Con il focus in corso c'è anche la sua fine (fase 2b delle tre modalità), e con il buongiorno acceso l'ora di ogni
-   * mattina con qualcosa da fare (P-011, passo 11.4).
+   * Con il focus in corso c'è anche la sua fine (fase 2b delle tre modalità), con il buongiorno acceso l'ora di ogni mattina
+   * con qualcosa da fare (P-011, passo 11.4), e gli avvisi delle scadenze.
    */
   function reminderPlan() {
     const now = Date.now();
     const { lead, end, morning } = remote.reminders;
     const focus = focusCtl ? focusCtl.getSession() : null;
     const mornings = morning ? MO.notices(state.tasks, { now, time: morning, vacations: V.listOf(state.stats) }) : [];
-    return RM.planReminders(state.tasks, { lead, now, focus, end: end === true, mornings });
+    return RM.planReminders(state.tasks, { lead, now, focus, end: end === true, mornings, dues: DN.notices(state.tasks, dueOptions()) });
   }
 
   /**
@@ -4448,6 +4527,26 @@
     saveRemote();
     syncRemoteUI();
     syncReminders(false); // con i promemoria attivi il server riceve subito gli avvisi alla fine, o li toglie
+  });
+  let lastDue = DN.DUE.time; // spento e riacceso, torna alla stessa ora, come il buongiorno
+  els.reminderDue.addEventListener('change', () => {
+    lastDue = DN.timeOf(remote.reminders) || lastDue;
+    remote.reminders.due = els.reminderDue.checked ? lastDue : false;
+    saveRemote();
+    syncRemoteUI();
+    syncReminders(false);
+  });
+  els.dueTime.addEventListener('input', () => {
+    const { value } = els.dueTime;
+    if (!utils.isTime(value) || value === remote.reminders.due) return; // come per il buongiorno, qui sotto
+    remote.reminders.due = value;
+    saveRemote();
+    syncRemoteUI();
+    scheduleReminderSync();
+  });
+  els.dueTime.addEventListener('blur', () => {
+    syncRemoteUI();
+    syncReminders(false);
   });
   let lastMorning = MO.MORNING.time; // spento e riacceso, il buongiorno torna alla stessa ora
   els.reminderMorning.addEventListener('change', () => {

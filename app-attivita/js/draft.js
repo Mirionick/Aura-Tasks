@@ -34,11 +34,12 @@
     date: value => (!value ? '' : utils.isISODate(value) ? value : undefined),
     time: value => (!value ? '' : utils.isTime(value) ? value : undefined),
     repeat: value => (value === null ? null : RP.clean(value) || undefined),
+    deadline: value => (!value ? '' : utils.isISODate(value) ? value : undefined),
     alerts: value => (T.ALERTS.includes(value) ? value : undefined),
     lead: value => (value === null || (Number.isInteger(value) && value >= T.NO_ALERT) ? value : undefined)
   };
   const NAMES = Object.keys(FIELDS);
-  const BLANK = { title: '', duration: String(T.DEFAULTS.duration), energy: T.DEFAULTS.energy, date: '', time: '', repeat: null, alerts: 1, lead: null };
+  const BLANK = { title: '', duration: String(T.DEFAULTS.duration), energy: T.DEFAULTS.energy, date: '', time: '', repeat: null, deadline: '', alerts: 1, lead: null };
 
   function cleanFields(raw) {
     const fields = {};

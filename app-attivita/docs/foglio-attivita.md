@@ -12,13 +12,14 @@ Il giorno e l'ora stanno insieme, al posto di «Data» e «Ora»: «Senza data»
 - **La ×** accanto all'ora toglie solo l'ora. «Senza data» toglie il giorno e l'ora.
 
 ## Le righe
-«Lista» ([liste.md](liste.md), P-013), «Avviso», «Si ripete» e «Passi» sono una riga l'una, con il **valore di adesso**: «10 minuti prima», «Ogni lunedì e giovedì», «2 fatti su 5». Un tocco apre le scelte lì sotto, un altro le richiude; nessuna si apre o si chiude da sola. Il valore scelto per questa attività ha il colore dell'accento.
+«Scadenza» ([scadenze.md](scadenze.md), P-021), «Lista» ([liste.md](liste.md), P-013), «Avviso», «Si ripete» e «Passi» sono una riga l'una, con il **valore di adesso**: «10 minuti prima», «Ogni lunedì e giovedì», «2 fatti su 5». Un tocco apre le scelte lì sotto, un altro le richiude; nessuna si apre o si chiude da sola. Il valore scelto per questa attività ha il colore dell'accento.
 
 - **Quello che la frase ha capito si legge senza aprire niente**: con «ogni lunedì alle 21 calcetto, avvisami un'ora prima» le righe dicono «Un'ora prima» e «Ogni lunedì».
 - **«Avviso»** c'è solo con l'ora, e dice gli avvisi che arriveranno davvero: «Un'ora prima e all'ora», «Subito e un'ora prima», «Già passato» ([promemoria-e-siri.md](promemoria-e-siri.md)); se per lei non se ne vogliono, «Nessuno» (P-015, passo 15.4). Con i promemoria spenti dice «Promemoria spenti», preceduto da quello che si è scelto per lei, se c'è.
 - **«Salta questa volta»** è in vista, sotto «Si ripete», quando si modifica una ripetizione da fare: è una riga che fa qualcosa invece di aprirsi, e dice quando torna («torna lun 21 dic»). Chi vuole saltare un giorno la trova prima di «Elimina», che invece ferma la serie.
 - **Un'attività completata** ha solo «Avviso», se ha l'ora.
-- **«Lista»** è la prima, e il suo valore ha anche il puntino del suo colore. In un'attività nuova è già quella scelta in Focus o nell'Agenda, se ce n'è una, o quella dell'ultima volta con lo stesso titolo ([si-ricorda.md](si-ricorda.md)). Se è da spuntare e l'attività non ha un giorno, sotto le righe si legge «Senza un giorno va tra le cose da spuntare di «Spesa».» (P-016, passo 16.1; [da-spuntare.md](da-spuntare.md)).
+- **«Scadenza»** è la prima, appena sotto «Quando»: «Nessuna», «Domani», «Ven 15 gen». Non c'è in un'attività che si ripete, che ha già i suoi giorni: scegliendo una ripetizione se ne va, e con «Mai» torna com'era.
+- **«Lista»** viene subito dopo, e il suo valore ha anche il puntino del suo colore. In un'attività nuova è già quella scelta in Focus o nell'Agenda, se ce n'è una, o quella dell'ultima volta con lo stesso titolo ([si-ricorda.md](si-ricorda.md)). Se è da spuntare e l'attività non ha un giorno, sotto le righe si legge «Senza un giorno va tra le cose da spuntare di «Spesa».» (P-016, passo 16.1; [da-spuntare.md](da-spuntare.md)).
 - Un errore nella ripetizione apre la sua riga.
 
 ## In fondo al foglio
