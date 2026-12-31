@@ -9,7 +9,7 @@
 (function (Aura) {
   'use strict';
 
-  const { search: S, lists: L } = Aura;
+  const { search: S, lists: L, bin: B } = Aura;
   const SVG = 'http://www.w3.org/2000/svg';
   // Il lettore dello schermo sente quanti risultati ci sono quando si smette di scrivere, non a ogni lettera
   const SPEAK_MS = 700;
@@ -82,6 +82,17 @@
     button.replaceChildren(text, ...(go ? [icon('i-arrow-right', 'hit__go')] : []));
   }
 
+  /** Un'attività eliminata: il titolo e quando è stata eliminata. */
+  function fillDeleted(line, entry, task, words, now) {
+    const day = B.dayText(entry.at, now.getTime());
+    fillHit(line, { ...S.describe(task, words, now), when: 'Eliminata ' + day, late: false, label: task.title + ', eliminata ' + day });
+    const button = line.querySelector('.hit');
+    delete button.dataset.hit;
+    button.dataset.bin = entry.id;
+    button.dataset.task = task.id;
+    button.setAttribute('aria-haspopup', 'dialog');
+  }
+
   /** Una voce della guida: il titolo e la risposta, che si legge già qui. Un tocco la apre nella guida. */
   function fillEntry(line, { id, title, text }) {
     const button = buttonIn(line, 'hit');
@@ -127,8 +138,8 @@
   /**
    * `ctx` viene da app.js: getTasks(), getLists() e getItems(), le attività, le liste e le cose da spuntare di adesso;
    * showTask(id), che porta alla card nella sua scheda, o alla cosa nella sua lista; focusCard(id), il fuoco della tastiera
-   * lì sopra, a foglio chiuso; guide(), la guida (js/ui-guide.js); hasScreenKeyboard(), se si scrive con la tastiera del
-   * telefono; openSheet, closeSheet, setupSheet e setAutofocus. Restituisce:
+   * lì sopra, a foglio chiuso; guide(), la guida (js/ui-guide.js); bin(), quelle eliminate di recente (js/ui-bin.js);
+   * hasScreenKeyboard(), se si scrive con la tastiera del telefono; openSheet, closeSheet, setupSheet e setAutofocus. Restituisce:
    * - open(): apre il foglio, con la ricerca di prima ancora scritta e selezionata;
    * - sync(): dopo ogni modifica dei dati, anche da un altro dispositivo, a foglio aperto rifà i risultati.
    */
@@ -143,7 +154,7 @@
     const intro = byId('search-intro');
     const tip = byId('search-tip'); // si può anche chiedere come si fa una cosa: risponde la guida
     const none = byId('search-none');
-    const groups = ['open', 'things', 'done'].map(key => ({
+    const groups = ['open', 'things', 'done', 'bin'].map(key => ({
       key,
       root: byId('search-' + key),
       count: byId('search-' + key + '-count'),
@@ -169,9 +180,11 @@
 
     /**
      * Le righe di un gruppo, nell'ordine in cui si vedono: { id, fill }. Una per attività e, se è aperta, una per ognuna
-     * delle altre volte, 20 alla volta, con «Mostra altre» in fondo. `thing`: è una cosa da spuntare.
+     * delle altre volte, 20 alla volta, con «Mostra altre» in fondo. `thing`: è una cosa da spuntare; `entry`: è stata
+     * eliminata, e un tocco apre «Eliminate di recente» sulla sua riga.
      */
-    function linesOf({ key, task, others = [], thing = false }, words, now) {
+    function linesOf({ key, task, others = [], thing = false, entry = null }, words, now) {
+      if (entry) return [{ id: key, fill: line => fillDeleted(line, entry, task, words, now) }];
       const count = others.length + 1;
       const list = L.ofTask(ctx.getLists(), task);
       const shown = opened.get(key) || 0;
@@ -241,10 +254,11 @@
       const rows = {
         open: result.open.map(task => ({ key: task.id, task })),
         things: result.things.map(item => ({ key: item.id, task: item, thing: true })),
-        done: S.grouped(result.done, words)
+        done: S.grouped(result.done, words),
+        bin: ctx.bin().find(input.value).map(({ entry, task }) => ({ key: entry.id + ':' + task.id, task, entry }))
       };
       const now = new Date();
-      const found = rows.open.length + rows.things.length + rows.done.length;
+      const found = rows.open.length + rows.things.length + rows.done.length + rows.bin.length;
       const asked = words.length ? ctx.guide().sure(input.value) : null;
       const answers = drawGuide(asked);
       clear.hidden = !input.value;
@@ -257,7 +271,7 @@
         none.lastElementChild.hidden = answers > 0;
       }
       groups.forEach(group => drawGroup(group, rows[group.key], words, now));
-      return words.length ? S.countText(rows.open.length, rows.done.length, rows.things.length, answers) : '';
+      return words.length ? S.countText(rows.open.length, rows.done.length, rows.things.length, answers, rows.bin.length) : '';
     }
 
     /** Una riga svuotata e riscritta si sente anche quando il numero è quello di prima. */
@@ -369,6 +383,8 @@
       if (entry) ctx.guide().open({ entry: entry.dataset.entry });
       const hit = event.target.closest('[data-hit]');
       if (hit) go(hit.dataset.hit);
+      const deleted = event.target.closest('[data-bin]');
+      if (deleted) ctx.bin().open({ entry: deleted.dataset.bin, task: deleted.dataset.task });
       const times = event.target.closest('.hit-times');
       if (times) toggleTimes(times.dataset.key);
       const moreTimes = event.target.closest('.hit-more');

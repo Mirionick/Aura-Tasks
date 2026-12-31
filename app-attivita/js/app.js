@@ -21,9 +21,9 @@
 (function (Aura) {
   'use strict';
 
-  const { utils, repeat: RP, steps: ST, note: NT, lists: LS, vacation: V, tasks: T, nlp, phrase: PH, recall: RC, many: MN, draft: DR, points: P, focus: F, motivation: Mo, rewards: RW, shop: SH, challenges: C, agenda: A, later: Later, send: SD, checklist: CK, usual: US, habits: HB, year: YR, spoken: SP, storage, sync: S, theme,
+  const { utils, repeat: RP, steps: ST, note: NT, lists: LS, vacation: V, bin: BN, tasks: T, nlp, phrase: PH, recall: RC, many: MN, draft: DR, points: P, focus: F, motivation: Mo, rewards: RW, shop: SH, challenges: C, agenda: A, later: Later, send: SD, checklist: CK, usual: US, habits: HB, year: YR, spoken: SP, storage, sync: S, theme,
     reminders: RM, morning: MO, remote: R, motion: M, settings: Settings, focusUI: FocusUI, assistantUI: AssistantUI, avatarUI: AvatarUI, settingsUI: SettingsUI,
-    agendaUI: AgendaUI, motivationUI: MotivationUI, habitsUI: HabitsUI, weeksUI: WeeksUI, yearUI: YearUI, pictureUI: PictureUI, vacationUI: VacationUI, historyUI: HistoryUI, listsUI: ListsUI, listFilterUI: ListFilterUI, checklistUI: ChecklistUI, rewardsUI: RewardsUI, challengesUI: ChallengesUI, shopUI: ShopUI,
+    agendaUI: AgendaUI, motivationUI: MotivationUI, habitsUI: HabitsUI, weeksUI: WeeksUI, yearUI: YearUI, pictureUI: PictureUI, vacationUI: VacationUI, binUI: BinUI, historyUI: HistoryUI, listsUI: ListsUI, listFilterUI: ListFilterUI, checklistUI: ChecklistUI, rewardsUI: RewardsUI, challengesUI: ChallengesUI, shopUI: ShopUI,
     musicUI: MusicUI, swipeUI: SwipeUI, soundUI: SoundUI, claudeUI: ClaudeUI, accountUI: AccountUI, syncUI: SyncUI,
     computerUI: ComputerUI, organizeUI: OrganizeUI, catchUpUI: CatchUpUI, stepsUI: StepsUI, foldsUI: FoldsUI, noteUI: NoteUI, recallUI: RecallUI, manyUI: ManyUI, draftUI: DraftUI, sendUI: SendUI, searchUI: SearchUI, guideUI: GuideUI, news: NW, update: U } = Aura;
 
@@ -268,6 +268,7 @@
   let habitsCtl = null;     // «Le tue abitudini», la card in Motivazione (js/ui-habits.js, P-011 passo 11.5), pronta all'avvio
   let weeksCtl = null;      // il foglio «Le tue settimane» (js/ui-weeks.js, P-013 passo 13.5), pronto all'avvio
   let yearCtl = null;       // il foglio «Il tuo anno» (js/ui-year.js, P-018 passo 18.1), pronto all'avvio
+  let binCtl = null;        // «Eliminate di recente» (js/ui-bin.js, P-019 passo 19.3), pronte all'avvio
   let vacationCtl = null;   // «In vacanza»: la riga in cima a Focus e il foglio (js/ui-vacation.js, P-018 passo 18.3), pronti all'avvio
   let historyCtl = null;    // «Completate», in fondo a Motivazione (js/ui-history.js, P-012 passo 12.1), pronta all'avvio
   let listsCtl = null;      // le liste: la riga «Lista», «Le tue liste» e il foglio di una lista (js/ui-lists.js), pronte all'avvio
@@ -321,7 +322,8 @@
     const before = M.snapshot(els.main);
     const next = withVacations(CK.settle({ ...state, ...change }));
     state = withChallenges({ ...next, stats: P.keepLists(next.stats, next.tasks) });
-    const saved = storage.save(state);
+    // Se nella memoria del browser non c'è più posto, prima delle attività se ne vanno quelle eliminate
+    const saved = storage.save(state) || (Boolean(binCtl) && binCtl.clear() && storage.save(state));
     render();
     const plan = M.play(els.main, before, motion);
     // Una card finita in «Completate» chiusa vola verso il titolo: quando arriva, il contatore fa un piccolo salto.
@@ -332,6 +334,7 @@
     scheduleReminderSync(); // con i promemoria spenti non fa nulla
     if (focusCtl) focusCtl.sync(); // l'attività del focus completata o eliminata: la sessione si chiude
     syncSteps(); // il foglio «Passi» aperto: le spunte di adesso, o si chiude
+    if (binCtl) binCtl.sync(); // un'attività che c'è di nuovo («Annulla») non è più tra le eliminate
     if (syncCtl) syncCtl.changed(); // con l'accesso fatto, la modifica va all'account 3 secondi dopo l'ultima
     return saved;
   }
@@ -356,6 +359,7 @@
     scheduleReminderSync(); // con i promemoria attivi, il server riceve l'elenco nuovo
     if (focusCtl) focusCtl.sync();
     syncSteps();
+    if (binCtl) binCtl.sync();
     if (syncCtl) syncCtl.changed(); // con l'accesso fatto, i dati importati vanno anche agli altri dispositivi
   }
 
@@ -375,6 +379,7 @@
     scheduleReminderSync();
     if (focusCtl) focusCtl.sync();
     syncSteps(); // un passo spuntato, o tolto, su un altro dispositivo
+    if (binCtl) binCtl.sync(); // un'attività ripresa su un altro dispositivo
     return true;
   }
 
@@ -1284,6 +1289,7 @@
     if (busy.has(id)) return false; // sta finendo di completarsi
     const { tasks: next, removed, index } = T.removeTask(state.tasks, id);
     if (!removed || !commit(next, undefined, { ...motion, slide: 'task:' + id })) return false;
+    binCtl.add([{ task: removed, index }]);
     // La volta da fare porta con sé la ripetizione (docs/ripetizioni.md): chi voleva togliere solo questa può tornare indietro
     showToast(removed.repeat && !removed.done ? 'Eliminata: non si ripete più' : 'Attività eliminata', {
       action: 'Annulla',
@@ -1337,6 +1343,7 @@
   function onClearCompleted() {
     const { tasks: next, removed } = T.removeCompleted(state.tasks);
     if (!removed.length || !commit(next)) return;
+    binCtl.add(removed);
     const message = removed.length === 1
       ? 'Eliminata 1 attività completata'
       : 'Eliminate ' + utils.formatNumber(removed.length) + ' attività completate';
@@ -1450,9 +1457,12 @@
     const after = document.activeElement;
     if (before && before.closest('dialog[open]')) {
       if (after !== before) before.focus({ preventScroll: true });
-    } else if (beforeSheets && !document.querySelector('dialog[open]') && (after === document.body || after.closest('dialog'))) {
-      beforeSheets.focus({ preventScroll: true });
+      return;
     }
+    if (after !== document.body && !after.closest('dialog:not([open])')) return;
+    const under = document.querySelector('dialog.sheet[open]'); // ce n'è un altro sotto: il pulsante toccato non c'è più, si riparte dal titolo
+    const next = under ? under.querySelector('.sheet__title') : beforeSheets;
+    if (next) next.focus({ preventScroll: true });
   }
 
   /** Sblocca lo scorrimento della pagina quando non resta nessun foglio aperto. */
@@ -4464,12 +4474,14 @@
 
   // Dati modificati in un'altra scheda. Se là le sfide non sono al passo (una versione di prima), le porta al passo questa.
   window.addEventListener('storage', event => {
+    if (event.key === BN.KEY && binCtl) binCtl.sync();
     if (event.key !== storage.KEY && event.key !== null) return;
     state = storage.load().state;
     keepToday();
     render();
     if (focusCtl) focusCtl.sync();
     syncSteps();
+    if (binCtl) binCtl.sync();
   });
 
   window.addEventListener('scroll', updateScrim, { passive: true });
@@ -4507,6 +4519,7 @@
       computer: computerCtl ? computerCtl.installInfo() : {},
       listsLabel: LS.summary(state.lists),
       vacation: vacationCtl ? vacationCtl.state() : { text: '', on: false },
+      bin: binCtl ? binCtl.count() : 0,
       dataLabel: dataLabel(state),
       news: guideCtl ? NW.fresh(guideCtl.news()).length : 0
     };
@@ -4760,6 +4773,7 @@
     openBackup: openBackupSheet,
     openLists: () => listsCtl.open(),
     openVacation: () => vacationCtl.open(),
+    openBin: () => binCtl.open(),
     disconnect: disconnectDevice
   });
   // La musica nel focus, senza account: l'avviso o il carosello in Focus, il foglio «Quando te lo ricordo?», la riga
@@ -4866,6 +4880,7 @@
     showTask,
     focusCard: focusFound,
     guide: () => guideCtl, // le voci «Nella guida» (P-017, passo 17.2)
+    bin: () => binCtl, // e quelle eliminate di recente (P-019, passo 19.3)
     hasScreenKeyboard: () => !finePointer.matches,
     openSheet,
     closeSheet,
@@ -4938,6 +4953,22 @@
     setAutofocus,
     focusPage: () => els.main.focus({ preventScroll: true })
   });
+  // «Eliminate di recente» (P-019, passo 19.3): dalle Impostazioni, se ce n'è almeno una, e da «Cerca»
+  binCtl = BinUI.init({
+    getTasks: () => state.tasks,
+    getAll: () => state.tasks.concat(state.items || []),
+    getLists: () => state.lists,
+    commit: tasks => commitUnder(byId('bin-sheet'), tasks),
+    changed: () => {
+      settingsCtl.sync();
+      if (searchCtl) searchCtl.sync();
+    },
+    showTask,
+    openSheet,
+    closeAllSheets,
+    setupSheet,
+    setAutofocus
+  });
   // «Rimettiamoci in pari» (P-014, passo 14.2): «Sistemale» accanto a «In ritardo» e il foglio con un'attività alla volta. Lo
   // stesso foglio dà un giorno a quelle senza data (P-015, passo 15.2).
   const catchUpSheet = byId('catchup-sheet');
@@ -4946,6 +4977,7 @@
     stateWith,
     commit: (tasks, stats) => commitUnder(catchUpSheet, tasks, stats),
     complete: (id, from) => completeLate(id, from, catchUpSheet),
+    removed: list => binCtl.add(list), // «Elimina»: resta trenta giorni in «Eliminate di recente»
     uncomplete,
     focusTaskId: () => (focusCtl && focusCtl.getSession() ? focusCtl.getSession().taskId : null),
     openOrganize: () => organizeCtl.open(utils.todayISO()),
@@ -5115,6 +5147,7 @@
     share: sheetOf(() => openRemoteSheet('siri'), () => byId(byId('siri-details').hidden ? 'siri-share' : 'siri-share-steps')),
     lists: sheetOf(() => listsCtl.open()),
     vacation: sheetOf(() => vacationCtl.open()),
+    bin: sheetOf(() => binCtl.open()),
     // Senza una lista da spuntare, il foglio di una lista nuova: i nomi pronti ci sono già, e «Spesa» accende «Da spuntare»
     shopping: () => {
       const list = tickList();

@@ -84,6 +84,7 @@
         return { ...page.state, tasks: page.state.tasks.concat(page.things || []) };
       },
       commit,
+      removed: list => page.calls.push('eliminate ' + list.map(({ task: one, index }) => one.id + ' ' + index).join(', ')),
       complete: id => {
         const result = P.setDone(page.state, id, true, page.now);
         commit(result.tasks, result.stats);
@@ -231,6 +232,8 @@
     page.tap(page.days[0]);
     page.tap('elimina');
     assertEqual([page.get('Idraulico').time, page.text('catchup-last')], [null, 'Eliminata · Report'], 'le 9:30 di oggi sono già passate');
+    const place = before.tasks.findIndex(t => t.id === 'Report');
+    assertEqual(page.calls.filter(call => /^eliminate/.test(call)), ['eliminate Report ' + place], 'resta in «Eliminate di recente»');
     page.tap('catchup-back');
     assertEqual([page.at(), page.text('catchup-last'), page.text('catchup-live').split('.')[0]], ['2 di 4 Report', 'Per oggi, senza ora · Idraulico', '2 di 4: Report']);
     page.tap('catchup-back');

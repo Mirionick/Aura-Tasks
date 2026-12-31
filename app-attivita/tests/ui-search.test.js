@@ -53,6 +53,7 @@
       group('open'),
       group('things'),
       group('done'),
+      group('bin'),
       node('section', { id: 'search-guide', attrs: { hidden: '' } }, [node('ul', { id: 'search-guide-list' })])
     ]);
     const sheet = node('dialog', { id: 'search-sheet', attrs: { style: 'position:fixed;top:20px;bottom:auto;height:300px;margin:0;padding:0;border:0' } }, [
@@ -68,6 +69,10 @@
       getItems: () => page.items || [],
       showTask: id => page.calls.push('showTask ' + id),
       focusCard: id => page.calls.push('focusCard ' + id),
+      bin: () => ({
+        find: text => window.Aura.bin.find(page.deleted || [], text),
+        open: ({ entry, task: id }) => page.calls.push('eliminate ' + entry + ' ' + id)
+      }),
       guide: () => ({
         sure: text => K.sure(text, G.topicsFor({})),
         open: ({ entry }) => page.calls.push('guida ' + entry)
@@ -474,6 +479,24 @@
     await wait(760);
     assertEqual(page.el('status').textContent, S.countText(0, 0, 0, answers(page).length));
     assert(/nella guida$/.test(page.el('status').textContent));
+  });
+
+  searchTest('quelle eliminate di recente stanno in fondo, e un tocco apre il loro foglio', page => {
+    const { bin: B, tasks: T } = window.Aura;
+    const { tasks: left, removed, index } = T.removeTask(page.tasks, 'spesa');
+    page.deleted = B.add([], [{ task: removed, index }], Date.now() - 24 * 60 * 60 * 1000);
+    page.tasks = left;
+    page.ui.open();
+    page.type('spesa');
+    assertEqual([page.el('bin').hidden, page.el('bin-count').textContent, page.el('none').hidden], [false, '1', true], 'non è «Nessuna attività»');
+    const row = page.el('bin-list').querySelector('.hit');
+    assertEqual([row.querySelector('.hit__title').textContent, row.querySelector('.hit__when').textContent, row.getAttribute('aria-label')], ['Spesa', 'Eliminata ieri', 'Spesa, eliminata ieri']);
+    row.click();
+    assertEqual(page.calls.slice(-1), ['eliminate ' + page.deleted[0].id + ' spesa']);
+    page.type('dentif');
+    assertEqual(page.el('bin-list').querySelector('.hit__piece').textContent, 'Dentifricio', 'anche nella nota');
+    page.type('badge');
+    assertEqual([page.el('bin').hidden, page.el('done').hidden], [true, false]);
   });
 
   searchTest('il lettore dello schermo sente quanti risultati ci sono quando si smette di scrivere', async page => {

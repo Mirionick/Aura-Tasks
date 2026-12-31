@@ -15,7 +15,7 @@ Regole pure in `js/history.js` (`Aura.history`), con i test in `tests/history.te
 Un risultato completato ([cerca.md](cerca.md)) apre la sezione dove sta la sua card. Se è lontana, l'elenco **comincia dal suo giorno**, e in cima c'è «Mostra le più recenti»: arrivare a un'attività di un anno fa non costa più che a una di ieri. Un'attività completata, eliminata o arrivata da un altro dispositivo nel frattempo non sposta il giorno da cui si guarda.
 
 ## «Svuota»
-Chiede prima, nella pagina: «Eliminare 151 attività completate? Spariscono da qui, dall'Agenda e da «Cerca». Punti, serie e abitudini restano.» Con l'accesso fatto dice anche «anche sugli altri dispositivi». Il numero è quello di tutte, non solo di quelle mostrate. Dopo «Elimina» c'è ancora «Annulla» nell'avviso, come per ogni eliminazione. Fino alla versione 59 bastava un tocco per eliminare la storia di un anno, con pochi secondi per ripensarci.
+Chiede prima, nella pagina: «Eliminare 151 attività completate? Spariscono da qui e dall'Agenda. Per trenta giorni le riprendi da «Eliminate di recente», nelle Impostazioni. Punti, serie e abitudini restano.» (P-019, passo 19.3; [eliminate.md](eliminate.md)). Con l'accesso fatto dice «anche sugli altri dispositivi». Il numero è quello di tutte, non solo di quelle mostrate. Dopo «Elimina» c'è ancora «Annulla» nell'avviso, come per ogni eliminazione. Fino alla versione 59 bastava un tocco per eliminare la storia di un anno, con pochi secondi per ripensarci.
 
 ## Perché è veloce
 - `render()` di `app.js` passa da qui a ogni tocco. A sezione chiusa scrive solo il numero; aperta, legge e costruisce solo il pezzo che si vede. Un test conta quante attività legge.

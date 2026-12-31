@@ -73,8 +73,8 @@
     const one = count === 1;
     return {
       question: one ? 'Eliminare l\'attività completata?' : 'Eliminare ' + utils.formatNumber(count) + ' attività completate?',
-      detail: (one ? 'Sparisce' : 'Spariscono') + ' da qui, dall\'Agenda e da «Cerca»' + (synced ? ', anche sugli altri dispositivi' : '') +
-        '. Punti, serie e abitudini restano.'
+      detail: (one ? 'Sparisce' : 'Spariscono') + ' da qui e dall\'Agenda' + (synced ? ', anche sugli altri dispositivi' : '') +
+        '. Per trenta giorni ' + (one ? 'la' : 'le') + ' riprendi da «Eliminate di recente», nelle Impostazioni. Punti, serie e abitudini restano.'
     };
   }
 

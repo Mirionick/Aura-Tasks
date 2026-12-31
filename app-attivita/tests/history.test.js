@@ -82,15 +82,15 @@
   test('completate: la conferma di «Svuota» dice quante sono, da dove spariscono e che cosa resta', () => {
     assertEqual(H.clearText(151, false), {
       question: 'Eliminare 151 attività completate?',
-      detail: 'Spariscono da qui, dall\'Agenda e da «Cerca». Punti, serie e abitudini restano.'
+      detail: 'Spariscono da qui e dall\'Agenda. Per trenta giorni le riprendi da «Eliminate di recente», nelle Impostazioni. Punti, serie e abitudini restano.'
     });
     assertEqual(H.clearText(1, false), {
       question: 'Eliminare l\'attività completata?',
-      detail: 'Sparisce da qui, dall\'Agenda e da «Cerca». Punti, serie e abitudini restano.'
+      detail: 'Sparisce da qui e dall\'Agenda. Per trenta giorni la riprendi da «Eliminate di recente», nelle Impostazioni. Punti, serie e abitudini restano.'
     });
     assertEqual(H.clearText(12345, true), {
       question: 'Eliminare 12.345 attività completate?',
-      detail: 'Spariscono da qui, dall\'Agenda e da «Cerca», anche sugli altri dispositivi. Punti, serie e abitudini restano.'
+      detail: 'Spariscono da qui e dall\'Agenda, anche sugli altri dispositivi. Per trenta giorni le riprendi da «Eliminate di recente», nelle Impostazioni. Punti, serie e abitudini restano.'
     });
   });
 })();

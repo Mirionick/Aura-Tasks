@@ -318,6 +318,7 @@
     const { tasks, step } = act(before, task.id, clock());
     if (!step) return;
     if (tasks !== before) save(() => ctx.commit(tasks)); // lasciata senza data, non cambia niente
+    if (step.kind === 'remove') ctx.removed(step.changes.map(change => ({ task: change.before, index: change.index })));
     went(asSaved(step), task.title);
   }
 

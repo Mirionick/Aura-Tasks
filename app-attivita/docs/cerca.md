@@ -21,10 +21,11 @@ Regole pure in `js/search.js` (`Aura.search`), con i test in `tests/search.test.
 - Con più parole le vuole **tutte**, in qualunque ordine, ognuna nel titolo, nella nota, in un passo o nel nome della sua lista: «preventivo riunione» trova «Riunione con Luca» con la nota «Portare il preventivo», «luca lavoro» la trova se è nella lista «Lavoro».
 
 ## I risultati
-- **Tre gruppi**, quando hanno qualcosa, ognuno con il suo numero:
+- **Quattro gruppi**, quando hanno qualcosa, ognuno con il suo numero:
   - **«Da fare»**: prima quelle con tutte le parole nel titolo, poi le altre; in ognuna delle due parti in ordine di giorno e ora, quelle senza giorno in fondo;
   - **«Da spuntare»**: le cose delle liste da spuntare, con il nome della lista («In «Spesa»», «In «Spesa» · già spuntata»); prima quelle da prendere, e prima ancora quelle con le parole nel nome;
-  - **«Completate»**: dalla più recente.
+  - **«Completate»**: dalla più recente;
+  - **«Eliminate di recente»** (P-019, passo 19.3; [eliminate.md](eliminate.md)): quelle degli ultimi trenta giorni, con quando sono state eliminate. Un tocco apre il loro foglio sulla riga giusta, da cui si ripristinano.
 - 20 per gruppo, poi «Mostra altre», altre 20 alla volta.
 - **Una completata, una riga sola** (passo 12.2 di [P-012](../../docs/proposte/P-012.md)): «Pastiglia», fatta ogni giorno per un anno, occupava trecento righe e nascondeva tutto il resto. Adesso la riga dice l'ultima volta e accanto ha «12 volte», che apre lì sotto le altre, dalla più recente, 20 alla volta con «Mostra altre volte»; un altro tocco le chiude. Un tocco sulla riga o su una delle altre volte va a quella card.
   - È la stessa attività se il titolo è lo stesso, senza guardare maiuscole e accenti: vale per una ripetizione e per chi riscrive «Spesa» ogni settimana. Se una parola cercata non è nel titolo ma nella nota o in un passo, devono essere uguali anche quelli, perché la riga ne mostra il pezzo: «Riunione» con due note diverse resta su due righe.
