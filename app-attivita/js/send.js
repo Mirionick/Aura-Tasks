@@ -96,7 +96,7 @@
     const mine = LS.only(tasks, list);
     const open = mine.filter(task => !task.done);
     const dated = open.filter(task => task.date).sort(T.compareByDate);
-    const loose = open.filter(task => !task.date).sort(T.compareByCreation);
+    const loose = open.filter(task => !task.date).sort(T.compareByPlace);
     const from = utils.addDays(today, 1 - SEND.recent);
     const finished = mine.filter(task => task.done && Number.isFinite(task.completedAt) && utils.todayISO(task.completedAt) >= from);
     const things = CK.ofList(items, list.id);
@@ -113,7 +113,7 @@
     // Quelle che si ripetono e tornano lì: quella volta i loro passi ripartono
     const back = (day > today ? A.returnsByDay(mine, today, day)[day] || [] : []).map(task => ST.withSteps(task, ST.reset(task.steps)));
     const open = mine.filter(task => !task.done && task.date === day).concat(back);
-    const untimed = open.filter(task => !task.time).sort(T.compareByCreation);
+    const untimed = open.filter(task => !task.time).sort(T.compareByPlace);
     const timed = open.filter(task => task.time).sort(T.compareByTime);
     // Di oggi le completate oggi, come in Focus; degli altri giorni quelle che l'Agenda mostra lì
     const finished = day === today ? T.completedOn(mine, today) : mine.filter(task => task.done && A.doneDay(task) === day);

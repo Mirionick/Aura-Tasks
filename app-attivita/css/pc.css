@@ -418,7 +418,7 @@ dialog .toast { left: 50%; max-width: calc(100vw - 32px); }
   text-wrap: balance;
 }
 .agenda-bar__nav { display: flex; align-items: center; gap: 2px; }
-/* L'invito a trascinare solo dove c'è un mouse o un trackpad: con il dito non si trascina */
+/* L'invito a trascinare solo dove c'è un mouse o un trackpad: con il dito prima si tiene premuta, e lo dice la guida */
 @media (any-pointer: fine) {
   .agenda-bar__hint { display: block; }
 }
@@ -463,7 +463,7 @@ dialog .toast { left: 50%; max-width: calc(100vw - 32px); }
   background: var(--surface);
   box-shadow: var(--shadow-card);
 }
-.wk-col.is-past { background: var(--field-bg); box-shadow: none; }
+.wk-col.is-past { background: var(--bg); box-shadow: none; } /* come lo sfondo, in tutti e due i temi: i giorni passati stanno un passo indietro */
 .wk-col.is-today { border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent), var(--shadow-card); }
 .wk-col__head { margin: 0; padding: 0 3px; font-size: calc(14.5 * var(--px)); line-height: 1.3; }
 .wk-col__day { display: flex; align-items: center; gap: 6px; }
@@ -581,31 +581,11 @@ dialog .toast { left: 50%; max-width: calc(100vw - 32px); }
 #agenda-unplanned.is-week .has-catchup .wk-hint { grid-area: 1 / 3; text-align: right; text-wrap: balance; }
 #agenda-unplanned.is-week .has-catchup .catchup-btn { grid-area: 1 / 4; margin: -8px 0; }
 
-/* ---------- Trascinare con il mouse (js/ui-drag.js) ---------- */
+/* ---------- Trascinare con il mouse (js/ui-drag.js; il resto, che vale anche sul telefono, sta in style.css) ---------- */
 
-/* La card da cui si parte resta al suo posto, tenue; quella che segue il mouse sta sopra tutto, e non riceve il mouse */
-.wk-card.is-drag-source,
-.task.is-drag-source { opacity: .35; }
-.drag-chip {
-  position: fixed;
-  z-index: 60;
-  top: 0;
-  left: 0;
-  pointer-events: none;
-  will-change: transform;
-}
-.drag-chip__card { border-color: var(--accent); box-shadow: var(--shadow-dialog); }
-/* Dove si può lasciare: il posto si accende */
-.wk-col.is-drop { background: var(--accent-soft); outline: 2px dashed var(--accent); outline-offset: -2px; }
-#agenda-unplanned.is-drop { background: var(--accent-soft); outline: 2px dashed var(--accent); outline-offset: -2px; }
-#agenda-unplanned:not(.is-week).is-drop { border-radius: var(--radius); box-shadow: 0 0 0 8px var(--accent-soft); outline-offset: 6px; }
-.cal__day.is-drop .cal__num { background: var(--accent-soft); box-shadow: inset 0 0 0 2px var(--accent); color: var(--accent-text); }
+.wk-col.is-drop,
+#agenda-unplanned.is-week.is-drop { background: var(--accent-soft); outline: 2px dashed var(--accent); outline-offset: -2px; }
 .side-list.is-drop { background: var(--accent-soft); outline: 2px dashed var(--accent); outline-offset: -2px; color: var(--text); }
-/* Mentre si trascina niente testo selezionato; il puntatore dice se lì la card resta */
-html.is-dragging,
-html.is-dragging * { cursor: grabbing !important; -webkit-user-select: none; user-select: none; }
-html.is-dragging.is-refused,
-html.is-dragging.is-refused * { cursor: no-drop !important; }
 
 /* ---------- Motivazione: le card su due colonne ---------- */
 

@@ -240,6 +240,11 @@
     event.stopPropagation();
   }
 
+  /** Il dito, rimasto fermo, ha sollevato la card (js/ui-drag.js): questo gesto non è più uno scorrimento. */
+  function release() {
+    if (gesture) abort(gesture);
+  }
+
   /**
    * Fa vedere il gesto su una card, senza fare niente («Mostrami» nella guida, P-017): la card scopre «Fatto» (`side` 'done') o
    * il giorno in cui andrebbe ('later'), aspetta un momento e torna al suo posto. Con «Riduci movimento» resta ferma.
@@ -275,13 +280,13 @@
     ctx = options;
     root = options.root;
     template = document.getElementById('swipe-template');
-    if (!root || !template) return { active: () => false, show: () => {} };
+    if (!root || !template) return { active: () => false, show: () => {}, release: () => {} };
     root.addEventListener('pointerdown', onDown, { passive: true });
     root.addEventListener('pointermove', onMove, { passive: true });
     root.addEventListener('pointerup', onUp, { passive: true });
     root.addEventListener('pointercancel', onCancel, { passive: true });
     root.addEventListener('click', onClick, true);
-    return { active: () => Boolean(gesture && gesture.bg), show };
+    return { active: () => Boolean(gesture && gesture.bg), show, release };
   }
 
   Aura.swipeUI = { init };

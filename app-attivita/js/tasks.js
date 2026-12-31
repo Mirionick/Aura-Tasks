@@ -304,7 +304,7 @@
    * giorno (nextId). `tasks` è l'elenco in cui arriva e `events` i completamenti (stats.done), per non ripetere un id che
    * c'è già. I passi (P-009) sono gli stessi, con gli stessi id, tutti da fare: così due dispositivi che creano la stessa
    * volta dopo hanno gli stessi passi.
-   * Anche la nota (P-010), quanto prima avvisare (P-011) e la lista (P-013) sono gli stessi.
+   * Anche la nota (P-010), quanto prima avvisare (P-011), la lista (P-013) e il posto (P-020) sono gli stessi.
    */
   function nextOccurrence(task, now, tasks = [], events = {}) {
     const seriesId = task.seriesId || task.id;
@@ -325,6 +325,7 @@
     }, alertsOf(task));
     if (hasLead(task)) next = { ...next, lead: leadOf(task) };
     if (LS.hasField(task)) next = { ...next, list: LS.idOf(task) };
+    if (hasOrder(task)) next = { ...next, order: task.order };
     if (ST.hasField(task)) next = { ...next, steps: ST.reset(task.steps) };
     return NT.hasField(task) ? { ...next, note: NT.of(task) } : next;
   }
@@ -448,13 +449,22 @@
     return tasks.reduce((sum, task) => sum + task.duration, 0);
   }
 
-  // Ordini delle liste, esportati anche per l'Agenda (js/agenda.js) come compareByCreation, compareByTime e compareByDate.
+  const hasOrder = task => Number.isFinite(task.order);
+
+  /**
+   * Il posto di un'attività senza ora tra quelle del suo giorno: il numero scelto trascinandola (`order`, facoltativo; P-020, passo
+   * 20.3, js/order.js) o, se non c'è, quando è nata. Così chi non sposta niente vede l'ordine di sempre, e una nuova va in fondo.
+   */
+  const placeOf = task => (hasOrder(task) ? task.order : task.createdAt);
+
+  // Ordini delle liste, esportati anche per l'Agenda (js/agenda.js) come compareByCreation, compareByPlace, compareByTime e compareByDate.
   const byCreation = (a, b) => a.createdAt - b.createdAt;
-  // Nello stesso giorno: prima quelle con orario, in ordine d'ora; quelle senza orario restano in ordine di creazione.
+  const byPlace = (a, b) => placeOf(a) - placeOf(b) || byCreation(a, b);
+  // Nello stesso giorno: prima quelle con orario, in ordine d'ora; quelle senza orario al posto che hanno (byPlace).
   const byTime = (a, b) => {
     if (a.time && b.time && a.time !== b.time) return a.time < b.time ? -1 : 1;
     if (Boolean(a.time) !== Boolean(b.time)) return a.time ? -1 : 1;
-    return byCreation(a, b);
+    return byPlace(a, b);
   };
   const byDate = (a, b) => (a.date === b.date ? byTime(a, b) : a.date < b.date ? -1 : 1);
 
@@ -477,7 +487,7 @@
     buckets.upcoming.sort(byDate);
     buckets.today.sort(byTime);
     buckets.tomorrow.sort(byTime);
-    buckets.someday.sort(byCreation);
+    buckets.someday.sort(byPlace);
     completed.sort((a, b) => b.completedAt - a.completedAt);
 
     const sections = SECTIONS
@@ -549,6 +559,9 @@
     summarize,
     compareByTime: byTime,
     compareByDate: byDate,
-    compareByCreation: byCreation
+    compareByCreation: byCreation,
+    compareByPlace: byPlace,
+    placeOf,
+    hasOrder
   };
 })(window.Aura = window.Aura || {});

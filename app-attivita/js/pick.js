@@ -8,7 +8,7 @@
 (function (Aura) {
   'use strict';
 
-  const { utils, tasks: T, lists: LS, points: P, agenda: A, catchUp: CU } = Aura;
+  const { utils, tasks: T, lists: LS, points: P, agenda: A, catchUp: CU, order: OR } = Aura;
 
   const find = (tasks, id) => tasks.find(task => task.id === id) || null;
   const isOpen = task => Boolean(task) && !task.done;
@@ -83,6 +83,7 @@
    */
   function revert(state, step, now) {
     if (step.kind === 'done') return P.uncomplete(state, step.done, now);
+    if (step.kind === 'top') return { tasks: OR.revert(state.tasks, step), stats: state.stats };
     if (step.kind !== 'list') return { tasks: CU.revert(state.tasks, step).tasks, stats: state.stats };
     const before = new Map(step.changes.map(change => [change.id, change.before]));
     const tasks = state.tasks.map(task => {
@@ -139,6 +140,7 @@
       const ended = step.changes.filter(({ before }) => before.repeat).length;
       return [(total === 1 ? 'Eliminata ' : 'Eliminate ') + tasks, ended ? count(ended, 'non si ripete più', 'non si ripetono più') : ''].filter(Boolean);
     }
+    if (step.kind === 'top') return [OR.topText(step)];
     if (step.kind === 'list') {
       const list = LS.find(lists, step.list);
       return [tasks + (list ? ' in «' + list.name + '»' : ' senza lista')];

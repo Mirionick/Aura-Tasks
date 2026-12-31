@@ -3,9 +3,10 @@
 Le idee che non hanno ancora una proposta, e quelle che ne hanno avuta una o si sono scartate. Prima di implementarne una, decidi se è **gratuita o premium** e annotalo nella tabella di "Funzioni premium" in `CLAUDE-GUIDE.md`.
 
 ## Idee (non prioritarie)
-- Ordinamento manuale con trascinamento.
+Per adesso nessuna.
 
 ## Passate a una proposta o scartate
+- **Ordinamento manuale con trascinamento**: fatto con il passo 20.3 di [P-020](../../docs/proposte/P-020.md), con il dito, con il mouse e con la tastiera (vedi [ordine.md](ordine.md)).
 - **Modalità Pomodoro**: è il passo 13.4 di [P-013](../../docs/proposte/P-013.md), la pausa del focus che finisce (vedi [pausa.md](pausa.md)).
 - **Statistiche settimanali**: fatte con il passo 13.5 di [P-013](../../docs/proposte/P-013.md), «Le tue settimane» (vedi [settimane.md](settimane.md)). Quelle di un anno intero con il passo 18.1 di [P-018](../../docs/proposte/P-018.md), «Il tuo anno» (vedi [anno.md](anno.md)).
 - **Anticipo diverso per ogni attività** («avvisami un'ora prima» detto nella frase): fatto con il passo 11.3 di [P-011](../../docs/proposte/P-011.md) (vedi [promemoria-e-siri.md](promemoria-e-siri.md), «Quanto prima, attività per attività»).

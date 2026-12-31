@@ -105,6 +105,16 @@
           words: 'selezionare scelgo gruppo multipla spostare completare eliminare cancellare mettere lista'
         },
         {
+          id: 'ordine', title: 'Metterle nell\'ordine che vuoi',
+          text: 'Tieni premuta un\'attività senza ora e portala dove vuoi, anche in un altro giorno. Quelle con un\'ora restano in ordine d\'ora.',
+          mouse: {
+            text: 'Trascina un\'attività senza ora dove vuoi, anche in un altro giorno. Quelle con un\'ora restano in ordine d\'ora.',
+            at: 'Trascinala dove vuoi'
+          },
+          go: 'order', at: 'Tienila premuta', when: 'Serve almeno un\'attività senza ora.',
+          words: 'ordinare riordinare spostare trascinare cima prima sopra sotto su giù alto basso priorità precedenza importante'
+        },
+        {
           id: 'pari', title: 'Rimettersi in pari',
           text: '«Sistemale», accanto a «In ritardo», te le mostra una alla volta: per ognuna basta un tocco.',
           mouse: { text: '«Sistemale», accanto a «In ritardo», te le mostra una alla volta: per ognuna basta un clic.' },
@@ -372,9 +382,9 @@
           go: 'theme', words: 'tema modalità notte sfondo colori aspetto cambiare dark light luminoso nero'
         },
         {
-          id: 'trascinare', title: 'Spostare con il mouse',
-          text: 'Nell\'Agenda trascini un\'attività sul giorno che vuoi. In «Settimana» scegli anche l\'ora.',
-          go: 'week', needs: 'wide', words: 'trascinare drag'
+          id: 'trascinare', title: 'Trascinare con il mouse',
+          text: 'Trascini un\'attività su un giorno del calendario o della settimana, oppure su una lista della barra laterale.',
+          go: 'week', needs: 'wide', words: 'spostare drag'
         },
         {
           id: 'tasti', title: 'Fare tutto dalla tastiera',

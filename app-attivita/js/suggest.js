@@ -155,7 +155,7 @@
     return why + ' e ' + fit;
   }
 
-  const byScore = (a, b) => b.score - a.score || a.task.createdAt - b.task.createdAt || (a.task.id < b.task.id ? -1 : a.task.id > b.task.id ? 1 : 0);
+  const byScore = (a, b) => b.score - a.score || T.compareByPlace(a.task, b.task) || (a.task.id < b.task.id ? -1 : a.task.id > b.task.id ? 1 : 0);
 
   /**
    * L'ordine delle proposte: prima quelle al loro momento, dalla più vicina alla sua ora; poi quelle che finiscono prima
@@ -166,7 +166,7 @@
     return Number(b.inTime) - Number(a.inTime) || byScore(a, b);
   }
 
-  const shortest = list => list.slice().sort((a, b) => a.duration - b.duration || a.createdAt - b.createdAt)[0] || null;
+  const shortest = list => list.slice().sort((a, b) => a.duration - b.duration || T.compareByPlace(a, b))[0] || null;
 
   /** Quando non c'è niente da proporre: perché, e che cosa suggerire al posto della proposta. */
   function fallbackFor(open, fitting, energy) {

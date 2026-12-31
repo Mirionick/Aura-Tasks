@@ -18,7 +18,7 @@
 (function (Aura) {
   'use strict';
 
-  const { utils, vacation: V, tasks: T, lists: L, agenda: A, planner: PL, motion: M, repeat: R, dragUI: D } = Aura;
+  const { utils, vacation: V, tasks: T, lists: L, agenda: A, planner: PL, order: OR, motion: M, repeat: R, dragUI: D } = Aura;
 
   const byId = id => document.getElementById(id);
   const SVG = 'http://www.w3.org/2000/svg';
@@ -202,6 +202,8 @@
       const items = document.createElement('ul');
       items.setAttribute('role', 'list');
       items.className = 'task-list';
+      items.dataset.order = day; // qui l'ordine si sceglie (P-020, passo 20.3)
+      items.dataset.loose = '';
       info.untimed.forEach(task => items.appendChild(card(task, now)));
       blocks.push(group('In giornata', 'untimed', items, action));
       action = null;
@@ -229,6 +231,7 @@
     const spot = focusSpot(els.dayBody);
     const day = view.selected;
     const { info, blocks, rows } = dayBlocks(tasks, day, now, today, returns, list);
+    els.day.dataset.dropDay = day; // una card si può lasciare qui, anche se il giorno è libero
     els.dayTitle.textContent = A.dayTitle(day, today);
     els.dayInfo.textContent = A.joinTight(A.dayInfo(info, restDays().has(day)).split(' · ')); // con il testo grande può andare a capo
     els.dayBody.replaceChildren(...blocks);
@@ -486,6 +489,7 @@
   function renderWeekUnplanned(tasks, now) {
     const list = A.unplanned(tasks);
     els.unplanned.classList.add('is-week');
+    delete els.unplannedList.dataset.order; // qui le card stanno fianco a fianco: si trascinano solo sui giorni
     els.unplanned.hidden = false;
     els.wkHint.hidden = false;
     els.unplannedInfo.textContent = countText(list);
@@ -701,6 +705,7 @@
     const list = document.createElement('ul');
     list.setAttribute('role', 'list');
     list.className = 'task-list';
+    list.dataset.order = date;
     tasks.forEach(task => list.appendChild(card(task, now)));
     block.append(head, list);
     return block;
@@ -724,6 +729,7 @@
     const list = A.unplanned(tasks);
     const plan = A.planDate(view.selected, today);
     els.unplanned.classList.remove('is-week');
+    els.unplannedList.dataset.order = '';
     els.wkHint.hidden = true;
     els.unplanned.hidden = !list.length && !ctx.wideLayout();
     els.unplannedInfo.textContent = countText(list);
@@ -924,12 +930,11 @@
     (weekOn() ? [els.week, els.unplanned] : [els.cal, els.day, els.unplanned]).forEach(el => { if (!el.hidden) M.slideIn(el, 0); });
   }
 
-  /* ---------- Trascinare con il mouse (il gesto sta in js/ui-drag.js) ---------- */
+  /* ---------- Trascinare, con il mouse e con il dito (il gesto sta in js/ui-drag.js) ---------- */
 
   /**
-   * Una card trascinata con il mouse e lasciata su un giorno (`date`), su «Da pianificare» (null) o su una lista della barra
-   * laterale: cambia solo il giorno (Aura.agenda.moveTask) o solo la lista, con l'avviso e «Annulla». Restituisce true se
-   * l'ha spostata.
+   * Una card trascinata e lasciata su un giorno (`date`), su «Da pianificare» (null) o su una lista della barra laterale: cambia
+   * solo il giorno (Aura.agenda.moveTask) o solo la lista, con l'avviso e «Annulla». Restituisce true se l'ha spostata.
    */
   function dropTask(id, { date, list }) {
     if (list) return dropOnList(id, list);
@@ -944,6 +949,27 @@
       onAction: () => {
         const undo = T.updateTask(ctx.stateWith([id]).tasks, id, T.editableFields(result.previous));
         if (undo.changed) ctx.commit(V.withPauseOf(undo.tasks, result.previous));
+      }
+    });
+    return true;
+  }
+
+  /**
+   * Lasciata tra due card (P-020, passo 20.3), nel giorno `date`: prende quel posto e, se veniva da un altro giorno, cambia anche
+   * quello, e allora c'è l'avviso con «Annulla». Nello stesso giorno no: per tornare indietro basta rispostarla.
+   */
+  function placeTask(id, { date, after, before }) {
+    const { tasks, step } = OR.drop(ctx.getState().tasks, id, { date, after, before }, Date.now());
+    if (!step) return false;
+    if (step.moved) ctx.setEdited(id);
+    if (!ctx.commit(tasks)) return false;
+    if (!step.moved) return true;
+    const { before: previous } = step.changes.find(change => change.id === id);
+    ctx.showToast(OR.movedText(step, previous, utils.todayISO()), {
+      action: 'Annulla',
+      onAction: () => {
+        const back = ctx.stateWith(step.changes.map(change => change.id));
+        ctx.commit(V.withPauseOf(OR.revert(back.tasks, step), previous));
       }
     });
     return true;
@@ -974,32 +1000,48 @@
     if (refusal === 'repeat') ctx.showToast(A.REPEAT_NEEDS_DAY, { duration: 6000 });
   }
 
+  /** Lasciata nell'elenco del giorno `date`, dove non può scegliere il posto: una con un'ora, o una che si ripete tra quelle senza data. */
+  function explainStay(id, date) {
+    const task = ctx.getState().tasks.find(item => item.id === id);
+    if (!task) return;
+    if (task.time && (task.date || null) === date) ctx.showToast(OR.timedText(task));
+    else refuseDrop(id, null, A.dropRefusal(task, date, utils.todayISO()));
+  }
+
   /**
-   * La card da cui parte un trascinamento: una da fare, nella settimana o nell'Agenda del mese; mai «Torna: …». Da Focus si
-   * parte solo se c'è una lista su cui lasciarla. `home` è la parte della pagina in cui sta: in Focus la stessa attività può
-   * avere due card, una nella lista e una in «La tua giornata».
+   * La card da cui parte un trascinamento: una da fare, nella settimana, nell'Agenda o in Focus; mai «Torna: …», né una appena
+   * spuntata. `home` è la parte della pagina in cui sta: in Focus la stessa attività può avere due card, una nella lista e una in
+   * «La tua giornata». `root` è la sua scheda.
    */
   function dragSource(el) {
     const node = el.closest('[data-drag], .task');
-    if (!node || node.closest('.motion-ghosts')) return null;
-    const { lists, tasks } = ctx.getState();
-    const home = [els.tab].concat(lists.length ? [els.sections, els.side] : []).find(part => part.contains(node));
+    if (!node || node.closest('.motion-ghosts, .task--pending, .task--completing')) return null;
+    const home = [els.tab, els.sections, els.side].find(part => part.contains(node));
     const id = node.dataset.drag || node.dataset.id;
-    const task = tasks.find(item => item.id === id);
-    return home && task && !task.done ? { id, node, home } : null;
+    const task = ctx.getState().tasks.find(item => item.id === id);
+    if (!home || !task || task.done) return null;
+    return { id, node, home, root: home === els.tab ? els.tab : els.sections.closest('.tab') };
   }
 
   /**
    * Dove si può lasciare: una lista della barra laterale ({ el, list }) o, nell'Agenda, una colonna della settimana, un
-   * giorno del calendario o «Da pianificare» ({ el, date }, senza giorno con null).
+   * giorno del calendario, il giorno scelto o «Da pianificare» ({ el, date }, senza giorno con null). `wide`: gli ultimi due, che sono
+   * una parte intera della pagina: dove hanno un elenco con un ordine, vale il posto tra le card.
    */
   function dropZone(el) {
     const list = el.closest('[data-drop-list]');
     if (list) return { el: list, list: list.dataset.dropList };
     const day = el.closest('[data-drop-day], .cal__day');
-    if (day && els.tab.contains(day)) return { el: day, date: day.dataset.dropDay || day.dataset.date };
+    if (day && els.tab.contains(day)) return { el: day, date: day.dataset.dropDay || day.dataset.date, wide: day === els.day };
     const plan = el.closest('[data-drop-unplanned]');
-    return plan && els.tab.contains(plan) ? { el: plan, date: null } : null;
+    return plan && els.tab.contains(plan) ? { el: plan, date: null, wide: true } : null;
+  }
+
+  /** Fin dove la pagina si vede: la barra delle schede, quando sta in basso. */
+  function pageBottom() {
+    const bar = document.querySelector('.tabbar');
+    const top = bar ? bar.getBoundingClientRect().top : 0;
+    return top > window.innerHeight / 2 ? top : window.innerHeight;
   }
 
   /** Perché un'attività non resta in quel posto, o null (Aura.agenda.dropRefusal, Aura.lists.dropRefusal). */
@@ -1172,15 +1214,23 @@
     els.wkNext.addEventListener('click', () => go(1));
     els.wkToday.addEventListener('click', goToday);
     els.plan.addEventListener('click', () => ctx.openPlan(ctx.shownList()));
-    // Trascinare con il mouse, sul computer: una card su un altro giorno, su «Da pianificare» o su una lista
+    // Trascinare una card: tra le altre, nell'ordine che si vuole, su un altro giorno, su «Da pianificare» o su una lista
     dragCtl = D.init({
       root: els.main,
-      enabled: () => ctx.wideLayout() && ctx.canDrag(),
+      enabled: () => ctx.canDrag(),
+      wide: ctx.wideLayout,
+      getTasks: () => ctx.getState().tasks,
       source: dragSource,
       zone: dropZone,
       check: checkDrop,
       drop: dropTask,
+      place: placeTask,
       refuse: refuseDrop,
+      stays: explainStay,
+      dayName: ({ date }) => utils.capitalize(A.dayShort(date, utils.todayISO())),
+      bottom: pageBottom,
+      lifted: ctx.releaseSwipe,
+      vibrate: ctx.vibrate,
       chip: id => {
         const task = ctx.getState().tasks.find(item => item.id === id);
         return task ? weekCard(task, new Date(), 'div') : null;
@@ -1224,7 +1274,7 @@
 
     // step e goToday: ←, → e T della tastiera sul computer (js/ui-computer.js, passo 7.3)
     // weekCardOf e aimAt: arrivare a un'attività (showTask in app.js) con la settimana sul computer
-    return { render, tick, isVisible, addPreset, refreshSide, isDragging: () => dragCtl.active(), step, goToday, weekCardOf, aimAt };
+    return { render, tick, isVisible, addPreset, refreshSide, isDragging: () => dragCtl.active(), cancelDrag: () => dragCtl.cancel(), step, goToday, weekCardOf, aimAt };
   }
 
   Aura.agendaUI = { init, dayButton, blankCell };

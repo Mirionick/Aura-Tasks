@@ -191,7 +191,7 @@
   /**
    * Il giorno scelto: le attività da fare di quel giorno e, se è un giorno passato, anche le completate (barrate).
    * Restituisce { untimed, timed, openCount, openMinutes, doneCount }: `untimed` («In giornata») ha prima quelle da fare,
-   * in ordine di creazione; `timed` («Con orario») è in ordine d'ora.
+   * al posto che hanno (Aura.tasks.placeOf); `timed` («Con orario») è in ordine d'ora.
    */
   function dayTasks(tasks, day, today) {
     const past = day < today;
@@ -199,7 +199,7 @@
     const open = list.filter(task => !task.done);
     const untimed = list
       .filter(task => !task.time)
-      .sort((a, b) => (a.done === b.done ? T.compareByCreation(a, b) : a.done ? 1 : -1));
+      .sort((a, b) => (a.done === b.done ? T.compareByPlace(a, b) : a.done ? 1 : -1));
     const timed = list.filter(task => task.time).sort(T.compareByTime);
     return { untimed, timed, openCount: open.length, openMinutes: T.totalMinutes(open), doneCount: list.length - open.length };
   }
@@ -292,9 +292,9 @@
     return days;
   }
 
-  /** «Da pianificare»: le attività da fare senza giorno, in ordine di creazione. */
+  /** «Da pianificare»: le attività da fare senza giorno, al posto che hanno (Aura.tasks.placeOf). */
   function unplanned(tasks) {
-    return tasks.filter(task => !task.done && !task.date).sort(T.compareByCreation);
+    return tasks.filter(task => !task.done && !task.date).sort(T.compareByPlace);
   }
 
   /** Il giorno che «Metti a…» e «Nuova attività» propongono: il giorno scelto, mai uno passato (allora null). */

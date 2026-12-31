@@ -25,7 +25,7 @@
     reminders: RM, morning: MO, remote: R, motion: M, settings: Settings, focusUI: FocusUI, assistantUI: AssistantUI, avatarUI: AvatarUI, settingsUI: SettingsUI,
     agendaUI: AgendaUI, motivationUI: MotivationUI, habitsUI: HabitsUI, weeksUI: WeeksUI, yearUI: YearUI, pictureUI: PictureUI, vacationUI: VacationUI, binUI: BinUI, historyUI: HistoryUI, listsUI: ListsUI, listFilterUI: ListFilterUI, checklistUI: ChecklistUI, rewardsUI: RewardsUI, challengesUI: ChallengesUI, shopUI: ShopUI,
     musicUI: MusicUI, swipeUI: SwipeUI, soundUI: SoundUI, claudeUI: ClaudeUI, accountUI: AccountUI, syncUI: SyncUI,
-    computerUI: ComputerUI, organizeUI: OrganizeUI, catchUpUI: CatchUpUI, pickUI: PickUI, stepsUI: StepsUI, foldsUI: FoldsUI, noteUI: NoteUI, recallUI: RecallUI, manyUI: ManyUI, draftUI: DraftUI, sendUI: SendUI, searchUI: SearchUI, guideUI: GuideUI, news: NW, update: U } = Aura;
+    computerUI: ComputerUI, organizeUI: OrganizeUI, catchUpUI: CatchUpUI, orderUI: OrderUI, pickUI: PickUI, stepsUI: StepsUI, foldsUI: FoldsUI, noteUI: NoteUI, recallUI: RecallUI, manyUI: ManyUI, draftUI: DraftUI, sendUI: SendUI, searchUI: SearchUI, guideUI: GuideUI, news: NW, update: U } = Aura;
 
   /*
    * Una versione sola. Se il service worker nuovo prende il comando mentre la pagina si carica, i pezzi che mancano arrivano
@@ -530,6 +530,7 @@
     const previous = activeTab;
     if (tab === previous) return;
     if (pickCtl) pickCtl.leave(); // si scelgono le attività di una scheda sola
+    if (agendaCtl) agendaCtl.cancelDrag(); // e una card che si sta spostando resta nella sua
     const heroBefore = els.hero.offsetHeight;
     tabScroll[previous] = window.scrollY;
     activeTab = tab;
@@ -808,6 +809,7 @@
       list.setAttribute('role', 'list');
       list.className = 'task-list';
       const showDate = DATED_SECTIONS.includes(section.key);
+      if (section.key === 'today' || section.key === 'someday') list.dataset.order = section.tasks[0].date || ''; // qui l'ordine si sceglie (P-020)
       section.tasks.forEach(task => list.appendChild(buildTask(task, now, { showDate, showList: !only })));
 
       el.append(header, list);
@@ -4986,6 +4988,8 @@
     setEdited: id => { editedId = id; },
     drawn: () => { if (pickCtl) pickCtl.render(); }, // le card sono nuove: chi si può scegliere, e «Scegli più attività»
     canDrag: () => !pickCtl.active(),
+    releaseSwipe: () => swipeCtl.release(),
+    vibrate,
     isActive: () => activeTab === 'agenda',
     isWide: () => sideReady && computerCtl.isWide(), // sul computer, «La tua giornata» accanto alla lista di Focus
     // Sul computer, subito: con «Settimana» la settimana su sette colonne è l'Agenda, e si disegna già alla prima volta
@@ -5172,6 +5176,15 @@
     setAutofocus
   });
 
+  // L'ordine che si vuole (P-020, passo 20.3): Alt con ↑ o ↓ sposta l'attività che ha il fuoco. Trascinarle è di js/ui-drag.js
+  OrderUI.init({
+    root: els.main,
+    getState: () => state,
+    commit,
+    canOrder: () => !pickCtl.active(),
+    homeOf: node => [els.sections, byId('tab-agenda')].find(part => part.contains(node)) || els.main
+  });
+
   // Scorrimento sulle card da fare (P-005, passo 5.2; P-014, passo 14.1): verso destra come la spunta, verso sinistra a
   // domani e, fino in fondo, come «Elimina».
   const swipeCtl = SwipeUI.init({
@@ -5243,6 +5256,10 @@
     show: finePointer.matches ? null : () => later(M.ms('move'), () => { if (inSections('.task')) swipeCtl.show(inSections('.task'), side); })
   });
 
+  /** La prima senza ora: quelle con un'ora non cambiano posto. */
+  const looseCard = () => Array.from(els.sections.querySelectorAll('[data-order] > .task'))
+    .find(card => state.tasks.some(task => task.id === card.dataset.id && !task.time && !task.done));
+
   /** La lista da spuntare che si sta guardando, o la prima che c'è. */
   const tickList = () => (LS.isTick(shownList()) ? shownList() : state.lists.find(LS.isTick));
 
@@ -5257,6 +5274,10 @@
     card: () => inAnyList('focus', () => inSections('.task'), { focus: () => inSections('.task__edit') }),
     catchup: () => inAnyList('focus', () => inSections('.catchup-btn')),
     pick: () => inAnyList('focus', () => byId('focus-pick').firstElementChild),
+    order: () => inAnyList('focus', looseCard, {
+      focus: () => looseCard().querySelector('.task__edit'),
+      show: () => later(M.ms('move'), () => { if (looseCard()) OrderUI.show(looseCard()); })
+    }),
     // Sul computer sta in «La tua giornata», accanto all'elenco
     organize: () => inAnyList('focus', () => (computerCtl.isWide() ? byId('day-side').querySelector('.organize-btn') : inSections('.organize-btn'))),
     music: () => inSettings(byId('setting-music')),
