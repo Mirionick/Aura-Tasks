@@ -27,7 +27,7 @@
   const QUESTIONS = {
     frase: ['come aggiungo un\'attività?', 'come si aggiunge un\'attività?', 'posso dettare le attività?'],
     ripete: ['come creo un\'attività che si ripete?', 'come faccio a ripetere un\'attività ogni settimana?', 'come metto un compleanno?',
-      'c\'è un modo per ripetere un\'attività?', 'come smetto di ripetere un\'attività?', 'come faccio a far ripetere una cosa tutti i giorni'],
+      'c\'è un modo per ripetere un\'attività?', 'come smetto di ripetere un\'attività?', 'come fermo un\'attività che si ripete?', 'come faccio a far ripetere una cosa tutti i giorni'],
     avviso: ['come scelgo quando avvisarmi?', 'come faccio ad avere un avviso il giorno prima?', 'come tolgo l\'avviso da un\'attività?',
       'come faccio a farmi avvisare un\'ora prima', 'come silenzio un\'attività?'],
     piu: ['come scrivo tante attività insieme?', 'posso incollare un elenco?', 'si possono aggiungere più attività insieme?'],
@@ -70,6 +70,9 @@
     abitudini: ['dove vedo le abitudini?', 'come funzionano le abitudini?'],
     settimane: ['dove vedo com\'è andata la settimana?', 'dove trovo le statistiche?', 'dove vedo il grafico'],
     anno: ['dove vedo il riepilogo dell\'anno?', 'come rivedo il mio 2026?', 'come vedo com\'è andato l\'anno?', 'posso vedere l\'anno scorso?'],
+    vacanza: ['come vado in vacanza?', 'come vado in ferie senza perdere la serie?', 'come faccio se vado in vacanza?',
+      'come metto una vacanza?', 'come segno le ferie?', 'cosa succede alla serie se vado in vacanza?', 'se vado in vacanza perdo la serie?',
+      'perdo la serie se vado in ferie?', 'c\'è una modalità vacanza?', 'posso sospendere le ripetizioni?', 'come metto in pausa le ripetizioni?'],
     'anno-immagine': ['come faccio un\'immagine del mio anno?', 'come mando il mio anno a un amico?', 'come condivido il mio 2026?', 'dove trovo l\'immagine da mandare?'],
     negozio: ['dove trovo il negozio?', 'come spendo i punti?', 'come riparo la serie?', 'come compro un tema?'],
     premi: ['cosa sono i premi?', 'come aggiungo un premio?', 'come riscatto un premio?'],

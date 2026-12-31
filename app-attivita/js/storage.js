@@ -8,7 +8,7 @@
 (function (Aura) {
   'use strict';
 
-  const { utils, repeat: RP, steps: ST, note: NT, lists: LS, tasks: T, checklist: CK, points: P, focus: F, challenges: CH, suggest: S, assistant: A, avatar: AV, agenda: AG, organize: OR, motivation: MO, rewards: RW, shop: SH, music: MU, news: NW } = Aura;
+  const { utils, repeat: RP, steps: ST, note: NT, lists: LS, vacation: VC, tasks: T, checklist: CK, points: P, focus: F, challenges: CH, suggest: S, assistant: A, avatar: AV, agenda: AG, organize: OR, motivation: MO, rewards: RW, shop: SH, music: MU, news: NW } = Aura;
 
   const KEY = 'aura-tasks:data';
   const BACKUP_PREFIX = 'aura-tasks:backup-';
@@ -142,6 +142,11 @@
     // La lista (P-013, passo 13.1): il suo id, o null (tolta a mano: vedi Aura.lists.recover); un valore che non è un id
     // sparisce. L'id di una lista che non c'è resta: può ancora arrivare da un altro dispositivo, o tornare con «Annulla».
     if (LS.hasField(task) && LS.cleanField(task.list) === undefined) delete task.list;
+    // Ferma per una vacanza (P-018, passo 18.3): il campo ripulito; se non va sparisce, e l'attività resta nel suo giorno.
+    if ('pause' in task) {
+      task.pause = VC.cleanPause(task.pause);
+      if (!task.pause) delete task.pause;
+    }
     return task;
   }
 
@@ -151,7 +156,8 @@
    * che la pulizia toglie escono anche da un totale valido. I minuti di focus (v4)
    * passano da Aura.focus.sanitizeMinutes, i riscatti dei premi (v5) da Aura.rewards.sanitizeSpent, gli acquisti del
    * negozio (v6) da Aura.shop.sanitizeShop, le sfide (v8) da Aura.challenges.sanitize; i completamenti (v9) da
-   * Aura.points.sanitizeDone, i focus finiti da Aura.focus.sanitizeLog e i dati di prima da Aura.points.sanitizeLegacy.
+   * Aura.points.sanitizeDone, i focus finiti da Aura.focus.sanitizeLog e i dati di prima da Aura.points.sanitizeLegacy; le
+   * vacanze (P-018, facoltative come i passi, quindi la versione dello schema resta 9) da Aura.vacation.sanitize.
    * Giorni, minuti, totale e record letti qui servono solo a non perdere niente: fromData() li ricava di nuovo dagli eventi
    * (Aura.points.settle). I campi sconosciuti vengono conservati.
    */
@@ -168,15 +174,16 @@
       ? Array.from(new Set(raw.milestones.filter(m => Number.isInteger(m) && m > 0))).sort((a, b) => a - b)
       : [];
     const shop = SH.sanitizeShop(raw.shop);
+    const vacations = VC.sanitize(raw.vacations);
     const challenges = CH.sanitize(raw.challenges);
     // Le sfide che il registro letto dava per fatte e che la pulizia ha tolto (un `done` o un giorno non validi) escono
     // anche dal totale: altrimenti refresh() ridarebbe i loro punti una seconda volta, o un giorno passato lascerebbe
     // punti senza sfida.
     const lost = Math.max(0, P.challengeTotal(raw.challenges) - P.challengeTotal(challenges));
-    return {
+    const stats = {
       ...raw,
       totalPoints: isCount(raw.totalPoints) ? Math.max(0, raw.totalPoints - lost) : sum + P.challengeTotal(challenges),
-      bestStreak: isCount(raw.bestStreak) ? raw.bestStreak : P.longestStreak(days, P.repairedDays({ shop })),
+      bestStreak: isCount(raw.bestStreak) ? raw.bestStreak : P.recordOf({ days, shop, vacations }),
       milestones,
       days,
       focus: F.sanitizeMinutes(raw.focus),
@@ -187,6 +194,9 @@
       focusLog: F.sanitizeLog(raw.focusLog),
       legacy: P.sanitizeLegacy(raw.legacy)
     };
+    if (vacations.length) stats.vacations = vacations;
+    else delete stats.vacations; // chi non va in vacanza ha i dati di sempre
+    return stats;
   }
 
   /** Testo salvato → stato valido. Lancia un errore se il testo non è leggibile. */

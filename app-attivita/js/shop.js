@@ -177,7 +177,7 @@
     const shop = shopOf(stats);
     if (!shop.some(entry => entry.id === entryId)) return stats;
     const next = { ...stats, shop: shop.filter(entry => entry.id !== entryId) };
-    return { ...next, bestStreak: P.longestStreak(next.days, P.repairedDays(next)) };
+    return { ...next, bestStreak: P.recordOf(next) };
   }
 
   /* ---------- Ripara la serie ---------- */
@@ -192,21 +192,28 @@
    * Il giorno che si può riparare oggi, oppure null. Il giorno mancato D (senza completamenti e non riparato) è ieri o
    * l'altro ieri; il giorno prima di D ha almeno un completamento (c'era una serie da salvare); se D è l'altro ieri, anche
    * ieri ne ha almeno uno (mai due giorni mancati, o riparati, di fila); negli ultimi 30 giorni, oggi compreso, ci sono
-   * meno di 2 giorni riparati. Restituisce { day, lost, streak }: `lost` è la serie che si era fermata (fino al giorno
-   * prima di D), `streak` quella che si avrà dopo la riparazione.
+   * meno di 2 giorni riparati. I giorni di vacanza (P-018, passo 18.3) non sono mancati, e si saltano per trovare il giorno
+   * prima. Restituisce { day, lost, streak }: `lost` è la serie che si era fermata (fino al giorno prima di D), `streak`
+   * quella che si avrà dopo la riparazione.
    */
   function repairOffer(stats, today) {
     const { days } = stats;
     const repaired = P.repairedDays(stats);
-    const missed = day => !hasDone(days, day) && !repaired.has(day);
+    const resting = P.restingDays(stats);
+    const missed = day => !hasDone(days, day) && !repaired.has(day) && !resting.has(day);
+    const wasOn = missing => {
+      let day = utils.addDays(missing, -1);
+      while (resting.has(day) && !hasDone(days, day)) day = utils.addDays(day, -1);
+      return hasDone(days, day);
+    };
     const yesterday = utils.addDays(today, -1);
     const before = utils.addDays(today, -2);
     let day = null;
-    if (missed(yesterday) && hasDone(days, before)) day = yesterday;
-    else if (hasDone(days, yesterday) && missed(before) && hasDone(days, utils.addDays(before, -1))) day = before;
+    if (missed(yesterday) && wasOn(yesterday)) day = yesterday;
+    else if (hasDone(days, yesterday) && missed(before) && wasOn(before)) day = before;
     if (!day || repairsUsed(stats, today) >= SHOP.repair.limit) return null;
-    const lost = P.currentStreak(days, utils.addDays(day, -1), repaired);
-    const streak = P.currentStreak(days, today, new Set(repaired).add(day));
+    const lost = P.currentStreak(days, utils.addDays(day, -1), repaired, resting);
+    const streak = P.currentStreak(days, today, new Set(repaired).add(day), resting);
     return { day, lost, streak };
   }
 
@@ -219,12 +226,11 @@
     const offer = repairOffer(stats, today);
     if (!offer || RW.balance(stats) < SHOP.repair.cost) return null;
     const entry = { id: utils.uid(), item: SHOP.repair.id, cost: SHOP.repair.cost, at: now, day: offer.day };
-    const shop = shopOf(stats).concat(entry);
-    const repaired = P.repairedDays({ shop });
-    const streak = P.currentStreak(stats.days, today, repaired);
+    const next = { ...stats, shop: shopOf(stats).concat(entry) };
+    const streak = P.streakOf(next, today);
     const reached = P.POINTS.milestones.filter(m => streak >= m && !stats.milestones.includes(m));
     return {
-      stats: { ...stats, shop, bestStreak: P.longestStreak(stats.days, repaired), milestones: stats.milestones.concat(reached) },
+      stats: { ...next, bestStreak: P.recordOf(next), milestones: stats.milestones.concat(reached) },
       entry,
       streak,
       reached

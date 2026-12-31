@@ -21,9 +21,9 @@
 (function (Aura) {
   'use strict';
 
-  const { utils, repeat: RP, steps: ST, note: NT, lists: LS, tasks: T, nlp, phrase: PH, recall: RC, many: MN, draft: DR, points: P, focus: F, motivation: Mo, rewards: RW, shop: SH, challenges: C, agenda: A, later: Later, send: SD, checklist: CK, usual: US, habits: HB, year: YR, spoken: SP, storage, sync: S, theme,
+  const { utils, repeat: RP, steps: ST, note: NT, lists: LS, vacation: V, tasks: T, nlp, phrase: PH, recall: RC, many: MN, draft: DR, points: P, focus: F, motivation: Mo, rewards: RW, shop: SH, challenges: C, agenda: A, later: Later, send: SD, checklist: CK, usual: US, habits: HB, year: YR, spoken: SP, storage, sync: S, theme,
     reminders: RM, morning: MO, remote: R, motion: M, settings: Settings, focusUI: FocusUI, assistantUI: AssistantUI, avatarUI: AvatarUI, settingsUI: SettingsUI,
-    agendaUI: AgendaUI, motivationUI: MotivationUI, habitsUI: HabitsUI, weeksUI: WeeksUI, yearUI: YearUI, pictureUI: PictureUI, historyUI: HistoryUI, listsUI: ListsUI, listFilterUI: ListFilterUI, checklistUI: ChecklistUI, rewardsUI: RewardsUI, challengesUI: ChallengesUI, shopUI: ShopUI,
+    agendaUI: AgendaUI, motivationUI: MotivationUI, habitsUI: HabitsUI, weeksUI: WeeksUI, yearUI: YearUI, pictureUI: PictureUI, vacationUI: VacationUI, historyUI: HistoryUI, listsUI: ListsUI, listFilterUI: ListFilterUI, checklistUI: ChecklistUI, rewardsUI: RewardsUI, challengesUI: ChallengesUI, shopUI: ShopUI,
     musicUI: MusicUI, swipeUI: SwipeUI, soundUI: SoundUI, claudeUI: ClaudeUI, accountUI: AccountUI, syncUI: SyncUI,
     computerUI: ComputerUI, organizeUI: OrganizeUI, catchUpUI: CatchUpUI, stepsUI: StepsUI, foldsUI: FoldsUI, noteUI: NoteUI, recallUI: RecallUI, manyUI: ManyUI, draftUI: DraftUI, sendUI: SendUI, searchUI: SearchUI, guideUI: GuideUI, news: NW, update: U } = Aura;
 
@@ -255,6 +255,7 @@
   let habitsCtl = null;     // «Le tue abitudini», la card in Motivazione (js/ui-habits.js, P-011 passo 11.5), pronta all'avvio
   let weeksCtl = null;      // il foglio «Le tue settimane» (js/ui-weeks.js, P-013 passo 13.5), pronto all'avvio
   let yearCtl = null;       // il foglio «Il tuo anno» (js/ui-year.js, P-018 passo 18.1), pronto all'avvio
+  let vacationCtl = null;   // «In vacanza»: la riga in cima a Focus e il foglio (js/ui-vacation.js, P-018 passo 18.3), pronti all'avvio
   let historyCtl = null;    // «Completate», in fondo a Motivazione (js/ui-history.js, P-012 passo 12.1), pronta all'avvio
   let listsCtl = null;      // le liste: la riga «Lista», «Le tue liste» e il foglio di una lista (js/ui-lists.js), pronte all'avvio
   let filterCtl = null;     // una lista alla volta: i pulsanti in Focus, nell'Agenda e nella barra laterale (js/ui-list-filter.js)
@@ -300,12 +301,12 @@
   /**
    * Come commit(), ma `change` dice quali parti dello stato cambiano: per esempio { rewards } o { stats } dai premi
    * (js/ui-rewards.js). Le altre restano com'erano. Le sfide di oggi seguono ogni modifica (withChallenges), e così la
-   * lista scritta nei completamenti, che si può cambiare anche dopo (Aura.points.keepLists), e le cose da spuntare, che
-   * stanno a parte dalle attività (Aura.checklist.settle).
+   * lista scritta nei completamenti, che si può cambiare anche dopo (Aura.points.keepLists), le cose da spuntare, che
+   * stanno a parte dalle attività (Aura.checklist.settle), e le attività ferme per una vacanza (withVacations).
    */
   function commitState(change, motion = {}) {
     const before = M.snapshot(els.main);
-    const next = CK.settle({ ...state, ...change });
+    const next = withVacations(CK.settle({ ...state, ...change }));
     state = withChallenges({ ...next, stats: P.keepLists(next.stats, next.tasks) });
     const saved = storage.save(state);
     render();
@@ -328,13 +329,16 @@
    */
   const stateWith = ids => ({ ...state, ...CK.asTasks(state, ids) });
 
+  /** L'attività com'è adesso: una ripetizione appena nata, o saltata, una vacanza può averla già portata più avanti (withVacations). */
+  const asNow = task => (task && state.tasks.find(t => t.id === task.id)) || task;
+
   /**
    * Dopo un'importazione o un ripristino: lo stato nuovo è già salvato (storage.replaceData), si ridisegna. Se non ha le
    * sfide di oggi, nascono adesso.
    */
   function applyState(next) {
     state = next;
-    keepChallenges();
+    keepToday();
     render();
     scheduleReminderSync(); // con i promemoria attivi, il server riceve l'elenco nuovo
     if (focusCtl) focusCtl.sync();
@@ -349,7 +353,7 @@
    */
   function applySynced(next) {
     const before = state;
-    state = withChallenges(CK.settle(next));
+    state = withChallenges(withVacations(CK.settle(next)));
     if (!storage.save(state)) {
       state = before;
       return false;
@@ -373,14 +377,26 @@
   }
 
   /**
-   * Le sfide al passo fuori da commitState(): all'apertura, tornando nell'app, a un giorno nuovo, dopo un'importazione e
-   * con i dati cambiati in un'altra scheda. Quelle nate adesso si salvano subito, così riaprendo restano le stesse.
+   * Lo stato con le attività che si ripetono d'accordo con le vacanze (P-018, passo 18.3; Aura.vacation.settle): quelle che si
+   * fermano passano a dopo il ritorno, e se la vacanza cambia o finisce tornano. Se non cambia niente, è `next`.
    */
-  function keepChallenges() {
-    const next = withChallenges(state);
+  function withVacations(next) {
+    const tasks = V.settle(next.tasks, V.listOf(next.stats), utils.todayISO());
+    return tasks === next.tasks ? next : { ...next, tasks };
+  }
+
+  /**
+   * I dati al passo con oggi fuori da commitState(): all'apertura, tornando nell'app, a un giorno nuovo, dopo un'importazione e
+   * con i dati cambiati in un'altra scheda. Le sfide nate adesso si salvano subito, così riaprendo restano le stesse; e con una
+   * vacanza che comincia o che finisce cambiano le attività, e i loro promemoria.
+   */
+  function keepToday() {
+    const next = withChallenges(withVacations(state));
     if (next === state) return;
+    const moved = next.tasks !== state.tasks;
     state = next;
     storage.save(state); // se non riesce, lo dice il prossimo salvataggio di commitState()
+    if (moved) scheduleReminderSync();
     if (syncCtl) syncCtl.changed();
   }
 
@@ -571,6 +587,7 @@
     if (habitsCtl) habitsCtl.render(now);
     if (weeksCtl) weeksCtl.render(now); // il foglio «Le tue settimane», se è aperto
     if (yearCtl) yearCtl.render(now); // e «Il tuo anno»
+    if (vacationCtl) vacationCtl.render(now); // la riga «In vacanza fino a…» in cima a Focus, e quella in Motivazione
     if (rewardsCtl) rewardsCtl.render(now);
     if (challengesCtl) challengesCtl.render(now);
     if (shopCtl) shopCtl.render(now);
@@ -619,7 +636,7 @@
    */
   function syncMorning() {
     const on = MO.isOn(remote.reminders) && remindersWork();
-    const saved = on ? { texts: MO.texts(state.tasks, { now: Date.now(), time: remote.reminders.morning }) } : null;
+    const saved = on ? { texts: MO.texts(state.tasks, { now: Date.now(), time: remote.reminders.morning, vacations: V.listOf(state.stats) }) } : null;
     const key = JSON.stringify(saved);
     if (key === morningKey) return;
     morningKey = key;
@@ -660,9 +677,6 @@
 
   const daysLabel = count => (count === 1 ? '1 giorno' : count + ' giorni');
 
-  /** La serie in corso, con i giorni riparati nel negozio («Ripara la serie», js/shop.js). */
-  const streakOf = (stats, today) => P.currentStreak(stats.days, today, P.repairedDays(stats));
-
   /**
    * Quello che è in uso dal negozio: il colore dell'aurora va, come data-aurora, sui due elementi che lo usano, l'aurora del
    * focus a tutto schermo e il bagliore della scheda Focus (vedi css/style.css). Non su <html>: lì un cambio ricalcolerebbe
@@ -679,18 +693,19 @@
   /**
    * Serie (accesa se oggi c'è già un completamento) e punti: in piccolo nell'intestazione di Focus,
    * in grande in quella di Motivazione, con record, nota e barra del traguardo. Quando la serie si può riparare nel
-   * negozio, la nota lo dice.
+   * negozio, o aspetta perché si è in vacanza, la nota lo dice.
    */
   function renderRewards(today, todayTotals) {
     const { stats } = state;
-    const streak = streakOf(stats, today);
+    const streak = P.streakOf(stats, today);
     const lit = todayTotals.done > 0;
+    const vacation = V.current(V.listOf(stats), today);
     const next = P.nextMilestone(streak);
     const isRecord = streak >= 3 && streak >= stats.bestStreak;
 
     els.miniStreak.classList.toggle('is-lit', lit);
     els.miniStreakValue.textContent = daysLabel(streak);
-    els.miniRewards.setAttribute('aria-label', 'Serie: ' + daysLabel(streak) + '. Punti: ' + utils.formatNumber(stats.totalPoints) + '. Apri Motivazione');
+    els.miniRewards.setAttribute('aria-label', 'Serie: ' + daysLabel(streak) + (vacation ? ', in pausa' : '') + '. Punti: ' + utils.formatNumber(stats.totalPoints) + '. Apri Motivazione');
 
     els.statStreak.classList.toggle('is-lit', lit);
     els.streakValue.textContent = daysLabel(streak);
@@ -698,6 +713,7 @@
     els.streakRecordText.textContent = isRecord ? 'record!' : 'record ' + stats.bestStreak;
     els.streakProgress.style.transform = 'scaleX(' + (next ? streak / next : 1) + ')';
     if (SH.repairOffer(stats, today)) els.streakNote.textContent = 'Puoi ripararla nel negozio';
+    else if (!lit && vacation) els.streakNote.textContent = V.streakNote(vacation, today);
     else if (!lit) els.streakNote.textContent = streak > 0 ? 'Tienila accesa oggi' : 'Accendila oggi';
     else els.streakNote.textContent = next ? 'Traguardo: ' + daysLabel(next) : 'Tutti i traguardi!';
 
@@ -825,7 +841,7 @@
       return;
     }
     const allDone = completedCount > 0;
-    const streak = streakOf(state.stats, today);
+    const streak = P.streakOf(state.stats, today);
     const lit = P.dayTotals(state.stats, today).done > 0;
     const upcoming = agendaCount === 1 ? 'Hai 1 attività nei prossimi giorni.' : 'Hai ' + agendaCount + ' attività nei prossimi giorni.';
     els.emptyAgendaLink.hidden = agendaCount === 0;
@@ -837,6 +853,7 @@
     els.emptyTitle.textContent = allDone ? 'Hai fatto tutto! 🎉' : 'Tutto libero ✨';
     // La prima volta, da dove si comincia e che si può scrivere come si parla; poi, a lista vuota, solo un augurio
     if (!Mo.hasStarted(state.stats)) els.emptyText.textContent = 'Apri «Nuova attività» e scrivi come parli: «dentista domani alle 15».';
+    else if (V.current(V.listOf(state.stats), today)) els.emptyText.textContent = 'Goditi la vacanza.' + (agendaCount > 0 ? ' ' + upcoming : '');
     else if (lit && streak >= 2) els.emptyText.textContent = 'Serie di ' + daysLabel(streak) + ' 🔥: domani continuala.';
     else if (agendaCount > 0) els.emptyText.textContent = 'Goditi il momento. ' + upcoming;
     else els.emptyText.textContent = 'Goditi il momento, oppure aggiungi una nuova attività.';
@@ -973,14 +990,15 @@
     const { points, text, special } = praise(result, firstToday, challenge);
     let message = text || 'Completata · ' + points;
     if (focus) message += ' · ' + utils.formatDuration(focus.minutes) + ' di focus';
-    // Una ripetizione: l'avviso dice quando torna (P-005, passo 5.1).
-    if (result.next) message += ' · torna ' + RP.returnLabel(result.next.date, utils.todayISO());
+    // Una ripetizione: l'avviso dice quando torna (P-005, passo 5.1), anche dopo una vacanza che la ferma.
+    const next = asNow(result.next);
+    if (next) message += ' · torna ' + RP.returnLabel(next.date, utils.todayISO()) + (V.isHeld(next) ? ', dopo la vacanza' : '');
 
     showToast(message, {
       action: 'Annulla',
       duration: special ? 6500 : undefined,
       onAction: () => {
-        const undo = uncomplete(state, { id, next: result.next });
+        const undo = uncomplete(state, { id, next });
         commit(undo.tasks, focus ? F.removeMinutes(undo.stats, focus.id) : undo.stats);
       }
     });
@@ -1094,7 +1112,7 @@
     vibrate(12);
     commitUnder(host, result.tasks, challenge.stats);
     floatPoints(result.points, from, host);
-    return { id, points: result.points, next: result.next, praise: praise(result, firstToday, challenge, host).text };
+    return { id, points: result.points, next: asNow(result.next), praise: praise(result, firstToday, challenge, host).text };
   }
 
   /**
@@ -1284,7 +1302,7 @@
         const back = Later.undo(state.tasks, id, previous.date, date);
         if (!back.changed) return;
         editedId = id;
-        commit(back.tasks);
+        commit(V.withPauseOf(back.tasks, previous));
       }
     });
     return true;
@@ -1975,18 +1993,19 @@
     focusAfterEdit = saved ? id : null;
     closeSaved();
     if (!saved) return;
-    const previousDate = skipped.previous.date;
-    const where = nowIn(skipped.previous, state.tasks.find(t => t.id === id), today);
+    const { previous } = skipped;
+    const moved = asNow(previous); // con una vacanza che la ferma, dopo il ritorno
+    const where = nowIn(previous, moved, today);
     // «Annulla» rimette anche i passi di prima (P-009), se sono ancora tutti da fare come li ha lasciati il salto.
-    const stepsBefore = ST.of(skipped.previous);
+    const stepsBefore = ST.of(previous);
     const resetSteps = ST.reset(stepsBefore);
-    showToast('Spostata a ' + RP.dayLabel(skipped.date, today) + where, {
+    showToast('Spostata a ' + RP.dayLabel(moved.date, today) + (V.isHeld(moved) ? ', dopo la vacanza' : '') + where, {
       action: 'Annulla',
       onAction: () => {
         const task = state.tasks.find(t => t.id === id);
-        if (!task || task.done || task.date !== skipped.date) return;
+        if (!task || task.done || task.date !== moved.date) return;
         const back = ST.same(ST.of(task), resetSteps) ? ST.withSteps(task, stepsBefore) : task;
-        commit(state.tasks.map(t => (t.id === id ? { ...back, date: previousDate } : t)));
+        commit(V.withPauseOf(state.tasks.map(t => (t.id === id ? { ...back, date: previous.date } : t)), previous));
       }
     });
     revealTask(id);
@@ -2373,16 +2392,17 @@
     });
     const date = els.dateInput.value;
     const today = utils.todayISO();
+    const task = editingId ? state.tasks.find(t => t.id === editingId) : null;
+    const coming = day => (task ? V.afterRest(task, day, repeatRule) : day); // se una vacanza la ferma, dopo il ritorno
     const hint = repeatRule && utils.isISODate(date)
-      ? RP.label(repeatRule) + ' · dopo questa, ' + RP.dayLabel(RP.afterDone(repeatRule, date, today), today)
+      ? RP.label(repeatRule) + ' · dopo questa, ' + RP.dayLabel(coming(RP.afterDone(repeatRule, date, today)), today)
       : '';
     // Solo se cambia: la riga è una regione «live», e riscriverla uguale (a ogni lettera della frase) la ripeterebbe
     if (els.repeatHint.textContent !== hint) els.repeatHint.textContent = hint;
     repeatFold.show(repeatRule ? RP.label(repeatRule) : 'Mai', Boolean(repeatRule));
-    const task = editingId ? state.tasks.find(t => t.id === editingId) : null;
     els.skipFold.hidden = !(task && !task.done && repeatRule);
     if (!els.skipFold.hidden) {
-      els.repeatSkipDate.textContent = 'torna ' + utils.formatDateLabel(RP.afterSkip(repeatRule, date, today), today).toLowerCase();
+      els.repeatSkipDate.textContent = 'torna ' + utils.formatDateLabel(coming(RP.afterSkip(repeatRule, date, today)), today).toLowerCase();
     }
   }
 
@@ -2449,9 +2469,13 @@
     els.timeClear.hidden = !valid;
     // Il giorno messo dall'ora: «Oggi» si accende qui sopra e basta dirlo a chi non lo vede; «Domani» si spiega a tutti
     const tomorrow = dayFromTime && els.dateInput.value !== utils.todayISO();
-    const hint = !dayFromTime ? '' : tomorrow ? 'Oggi quest\'ora è già passata: l\'attività è per domani.' : 'L\'attività è per oggi.';
+    // In quel giorno ce l'ha portata una vacanza (P-018, passo 18.3), finché non se ne sceglie un altro
+    const task = editingId ? state.tasks.find(t => t.id === editingId) : null;
+    const held = Boolean(task) && V.isHeld(task) && els.dateInput.value === task.date;
+    const fromTime = tomorrow ? 'Oggi quest\'ora è già passata: l\'attività è per domani.' : 'L\'attività è per oggi.';
+    const hint = held ? 'Si è fermata per la vacanza: riparte da qui.' : dayFromTime ? fromTime : '';
     if (els.whenHint.textContent !== hint) els.whenHint.textContent = hint;
-    els.whenHint.classList.toggle('sr-only', !tomorrow);
+    els.whenHint.classList.toggle('sr-only', !tomorrow && !held);
     syncAlerts();
   }
 
@@ -2728,7 +2752,8 @@
         if (current && NT.of(current) === noteAfter) value.note = noteBefore;
         if (current && LS.idOf(current) === listAfter) value.list = listBefore;
         const undo = T.updateTask(state.tasks, id, value);
-        if (undo.changed) commitState({ tasks: undo.tasks, lists: LS.dropUnused(state.lists, created, undo.tasks.concat(state.items)) });
+        const tasks = V.withPauseOf(undo.tasks, result.previous);
+        if (undo.changed) commitState({ tasks, lists: LS.dropUnused(state.lists, created, tasks.concat(state.items)) });
       }
     });
     revealTask(id);
@@ -3090,7 +3115,7 @@
     if (morning) {
       els.morningTimeLabel.textContent = 'Alle ' + morning;
       if (document.activeElement !== els.morningTime) els.morningTime.value = morning;
-      els.morningHint.textContent = MO.hint(state.tasks, { now: Date.now(), time: morning, enabled });
+      els.morningHint.textContent = MO.hint(state.tasks, { now: Date.now(), time: morning, enabled, vacations: V.listOf(state.stats) });
     }
     els.siriThings.textContent = SP.siriText(state.lists); // con una spesa o una valigia da spuntare (P-016, passo 16.3)
     els.siriThings.hidden = !els.siriThings.textContent;
@@ -3676,7 +3701,7 @@
     const now = Date.now();
     const { lead, end, morning } = remote.reminders;
     const focus = focusCtl ? focusCtl.getSession() : null;
-    const mornings = morning ? MO.notices(state.tasks, { now, time: morning }) : [];
+    const mornings = morning ? MO.notices(state.tasks, { now, time: morning, vacations: V.listOf(state.stats) }) : [];
     return RM.planReminders(state.tasks, { lead, now, focus, end: end === true, mornings });
   }
 
@@ -4275,7 +4300,7 @@
       syncMorning();
       return;
     }
-    keepChallenges();
+    keepToday();
     render();
     refreshRemote();
     offerUpdate(); // una versione nuova già pronta, con l'avviso passato da almeno 15 minuti
@@ -4287,7 +4312,7 @@
     const now = new Date();
     // Giorno nuovo (con le sue sfide), oppure l'ora di un'attività di oggi è appena passata (diventa rossa): si ridisegna.
     const newDay = utils.toISODate(now) !== renderedDay;
-    if (newDay) keepChallenges();
+    if (newDay) keepToday();
     if (newDay || T.passedCount(state.tasks, now) !== renderedPassed) render();
     else {
       els.greeting.textContent = utils.greeting(now);
@@ -4305,7 +4330,7 @@
   window.addEventListener('storage', event => {
     if (event.key !== storage.KEY && event.key !== null) return;
     state = storage.load().state;
-    keepChallenges();
+    keepToday();
     render();
     if (focusCtl) focusCtl.sync();
     syncSteps();
@@ -4345,6 +4370,7 @@
       account: accountCtl ? accountCtl.state() : { signedIn: false },
       computer: computerCtl ? computerCtl.installInfo() : {},
       listsLabel: LS.summary(state.lists),
+      vacation: V.stateOf(V.listOf(state.stats), utils.todayISO()),
       dataLabel: dataLabel(state),
       news: guideCtl ? NW.fresh(guideCtl.news()).length : 0
     };
@@ -4595,6 +4621,7 @@
     openComputer: () => computerCtl.open(),
     openBackup: openBackupSheet,
     openLists: () => listsCtl.open(),
+    openVacation: () => vacationCtl.open(),
     disconnect: disconnectDevice
   });
   // La musica nel focus, senza account: l'avviso o il carosello in Focus, il foglio «Quando te lo ricordo?», la riga
@@ -4762,6 +4789,17 @@
     setupSheet,
     setAutofocus
   });
+  // «In vacanza» (P-018, passo 18.3): dalle Impostazioni, da «I tuoi numeri» e, in vacanza, dalla riga in cima a Focus
+  vacationCtl = VacationUI.init({
+    getState: () => state,
+    commitState,
+    showToast,
+    openSheet,
+    closeSheet,
+    setupSheet,
+    setAutofocus,
+    focusPage: () => els.main.focus({ preventScroll: true })
+  });
   // «Rimettiamoci in pari» (P-014, passo 14.2): «Sistemale» accanto a «In ritardo» e il foglio con un'attività alla volta. Lo
   // stesso foglio dà un giorno a quelle senza data (P-015, passo 15.2).
   const catchUpSheet = byId('catchup-sheet');
@@ -4815,7 +4853,7 @@
     vibrate,
     isActive: () => activeTab === 'motivation'
   });
-  // «Sfide di oggi»: la card in Motivazione. Le sfide nascono e cambiano qui (keepChallenges, commitState), la card le disegna.
+  // «Sfide di oggi»: la card in Motivazione. Le sfide nascono e cambiano qui (keepToday, commitState), la card le disegna.
   challengesCtl = ChallengesUI.init({
     getState: () => state,
     isActive: () => activeTab === 'motivation'
@@ -4938,6 +4976,7 @@
     siri: sheetOf(() => openRemoteSheet('siri')),
     share: sheetOf(() => openRemoteSheet('siri'), () => byId(byId('siri-details').hidden ? 'siri-share' : 'siri-share-steps')),
     lists: sheetOf(() => listsCtl.open()),
+    vacation: sheetOf(() => vacationCtl.open()),
     // Senza una lista da spuntare, il foglio di una lista nuova: i nomi pronti ci sono già, e «Spesa» accende «Da spuntare»
     shopping: () => {
       const list = tickList();
@@ -5001,7 +5040,7 @@
   if (!prefs.news) setPrefs({ news: NW.start(prefs.lastTabAt > 0 || state.tasks.length > 0, VERSION) });
 
   syncTabs(); // Focus, oppure l'ultima scheda se Aura è stata usata negli ultimi 30 minuti
-  keepChallenges(); // la prima apertura del giorno: nascono le sfide di oggi
+  keepToday(); // la prima apertura del giorno: nascono le sfide di oggi, e una vacanza può cominciare o finire
   render();
   // Dopo il primo disegno (due fotogrammi): «La tua giornata», sul computer
   requestAnimationFrame(() => requestAnimationFrame(() => {

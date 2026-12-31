@@ -26,6 +26,7 @@
    - se va tutto bene, `applyState()` ridisegna, la riga di stato dice "Backup importato: 3 attività e 340 punti." e compare il riquadro di ripristino.
 - **Sostituisce, non unisce**: unendo due archivi con la stessa storia, punti e giorni del registro si raddoppierebbero.
 - I backup di tutte le versioni si importano: quelli fatti prima delle liste arrivano senza liste, e così per le cose da spuntare; quelli di prima della v5 senza premi né riscatti. Premi e riscatti passano dagli stessi controlli dei dati salvati (nomi e prezzi riportati nei limiti, riscatti illeggibili scartati). Dalla v9 i premi oltre 30 restano tutti: il limite di 30 vale solo per aggiungerne.
+- **Le vacanze** (P-018, passo 18.3; vedi [vacanza.md](vacanza.md)) stanno nel file con i punti e le serie, e importandolo tornano com'erano: con una vacanza in corso le attività ferme restano ferme.
 - Un backup della v8 o di prima arriva alla v9 con gli stessi numeri: i completamenti delle attività del file diventano eventi, e quello che nessun evento spiega va nei numeri di prima (vedi «Dalla v8 alla v9» in `CLAUDE-GUIDE.md`).
 - Quelli di prima della v6 arrivano senza acquisti del negozio, con «Aurora» e «Classici» in uso. Gli acquisti passano dagli stessi controlli (oggetto scritto bene, prezzo da 1 a 100.000, istante valido; un colore comprato due volte conta una volta), e un colore o una forma in uso che non risulta comprato torna quello di partenza.
 - Non tocca mai `aura-tasks:remote`: codice, promemoria e casella restano. Con i promemoria attivi, l'elenco nuovo va al server.

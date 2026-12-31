@@ -22,6 +22,7 @@ Con questi temi i colori li sceglie chi usa il computer: il browser mette i suoi
 - **Che cosa è scelto** ha il colore della selezione del sistema: la scheda aperta, il giorno, i chip, le liste, le spunte, gli interruttori accesi, il tema.
 - **Dove finiscono le cose**: pulsanti, fogli e avvisi hanno un bordo, doppio per quelli principali; i pulsanti di solo testo sono sottolineati. «Nuova attività» e il focus a tutto schermo hanno un fondo pieno.
 - **Quanto manca**: barre e anelli hanno il giro intero come un filo e la parte che conta spessa.
+- **I giorni di vacanza** nel calendario ([vacanza.md](vacanza.md)) hanno la striscia con il bordo, e così la riga «In vacanza» in cima a Focus.
 - **Il fuoco della tastiera** ha sempre un contorno, anche dove di solito è un'ombra.
 - **Restano com'erano** le figure (i temi, i premi del negozio, il cielo della settimana e quello dell'anno, il volto di Aura) e i colori delle liste, con un filo intorno.
 

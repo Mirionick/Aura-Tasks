@@ -31,6 +31,7 @@
   <script src="js/steps.js" defer></script>
   <script src="js/note.js" defer></script>
   <script src="js/lists.js" defer></script>
+  <script src="js/vacation.js" defer></script>
   <script src="js/tasks.js" defer></script>
   <script src="js/checklist.js" defer></script>
   <script src="js/aisles.js" defer></script>
@@ -100,6 +101,7 @@
   <script src="js/ui-weeks.js" defer></script>
   <script src="js/ui-year.js" defer></script>
   <script src="js/ui-picture.js" defer></script>
+  <script src="js/ui-vacation.js" defer></script>
   <script src="js/ui-history.js" defer></script>
   <script src="js/ui-rewards.js" defer></script>
   <script src="js/ui-challenges.js" defer></script>
@@ -143,6 +145,7 @@
     <!-- Rimandare a un altro giorno (P-014): il calendario, e la freccia che va avanti -->
     <symbol id="i-later" viewBox="0 0 24 24"><path d="M20.5 11.5V8a3 3 0 0 0-3-3h-11a3 3 0 0 0-3 3v9.5a3 3 0 0 0 3 3h4M3.5 10h17M8 3v4M16 3v4"/><path d="M13.5 17h7.5M18 14l3 3-3 3"/></symbol>
     <symbol id="i-trash" viewBox="0 0 24 24"><path d="M4 7h16M10 11v6M14 11v6M6 7l1 12a2 2 0 0 0 2 2h6a2 2 0 0 0 2-2l1-12M9 7V4.5A1.5 1.5 0 0 1 10.5 3h3A1.5 1.5 0 0 1 15 4.5V7"/></symbol>
+    <symbol id="i-palm" viewBox="0 0 24 24"><path d="M11.2 20.5c1.6-3.6 2-7.4 1.2-11.4"/><path d="M12.4 9.1C10.9 6 7.6 4.9 4.4 6.6M12.4 9.1C9.3 8 6.2 9.6 5.2 12.8M12.4 9.1c.7-3.3 3.9-5 7.1-3.9M12.4 9.1c3.1-1 6.2.6 7.1 3.8"/><path d="M6.5 20.5h11"/></symbol>
     <symbol id="i-search" viewBox="0 0 24 24"><circle cx="10.8" cy="10.8" r="6.3"/><path d="M15.4 15.4L20 20"/></symbol>
     <symbol id="i-chevron" viewBox="0 0 24 24"><path d="M6 9l6 6 6-6"/></symbol>
     <symbol id="i-lock" viewBox="0 0 24 24"><rect x="5" y="10.5" width="14" height="10" rx="2.5"/><path d="M8 10.5V8a4 4 0 0 1 8 0v2.5"/></symbol>
@@ -388,6 +391,19 @@
           </span>
           <svg class="icon suggest-cta__go" aria-hidden="true" focusable="false"><use href="#i-arrow-right"></use></svg>
         </button>
+      </div>
+
+      <!-- In vacanza (P-018, passo 18.3; js/ui-vacation.js, specifica in docs/vacanza.md): fino a quando, per tutta la vacanza.
+           La riga apre il foglio, «Sono qui» la finisce. -->
+      <div class="vacation-bar" id="vacation-bar" data-flip="vacation-bar" hidden>
+        <button class="vacation-bar__main" id="vacation-bar-open" type="button" aria-haspopup="dialog">
+          <span class="vacation-bar__icon" aria-hidden="true">🌴</span>
+          <span class="vacation-bar__text">
+            <span class="vacation-bar__kicker">In vacanza</span>
+            <span class="vacation-bar__title" id="vacation-bar-title"></span>
+          </span>
+        </button>
+        <button class="vacation-bar__back" id="vacation-bar-back" type="button"><span>Sono qui</span></button>
       </div>
 
       <!-- Musica nel focus (P-004, passo 4.2; js/ui-music.js, specifica in docs/musica.md). Senza un servizio scelto,
@@ -769,6 +785,12 @@
           </svg>
           <span class="year-open__text"><span class="year-open__title" id="year-open-title"></span> <span class="year-open__info" id="year-open-info"></span></span>
           <svg class="icon year-open__chevron" aria-hidden="true" focusable="false"><use href="#i-chevron"></use></svg>
+        </button>
+        <!-- Apre «In vacanza» (P-018, passo 18.3), e dice da quando a quando -->
+        <button class="vacation-open" id="vacation-open" type="button" aria-haspopup="dialog">
+          <span class="vacation-open__icon" aria-hidden="true">🌴</span>
+          <span class="vacation-open__text"><span class="vacation-open__title">In vacanza</span> <span class="vacation-open__note" id="vacation-open-note"></span></span>
+          <svg class="icon vacation-open__chevron" aria-hidden="true" focusable="false"><use href="#i-chevron"></use></svg>
         </button>
       </section>
 
@@ -1827,6 +1849,17 @@
               <svg class="icon setting__go" aria-hidden="true" focusable="false"><use href="#i-arrow-right"></use></svg>
             </button>
           </li>
+          <li>
+            <!-- «In vacanza» (P-018, passo 18.3; js/ui-vacation.js) -->
+            <button class="setting" id="setting-vacation" type="button" aria-haspopup="dialog">
+              <svg class="icon setting__icon" aria-hidden="true" focusable="false"><use href="#i-palm"></use></svg>
+              <span class="setting__text">
+                <span class="setting__name">In vacanza</span>
+                <span class="setting__state" id="setting-vacation-state"></span>
+              </span>
+              <svg class="icon setting__go" aria-hidden="true" focusable="false"><use href="#i-arrow-right"></use></svg>
+            </button>
+          </li>
         </ul>
 
         <ul class="settings" aria-label="Assistente, promemoria, Siri e Claude" role="list">
@@ -2376,6 +2409,54 @@
           <svg class="icon" aria-hidden="true" focusable="false"><use href="#i-sparkle"></use></svg>
           <span id="organize-apply-text">Organizza</span>
         </button>
+      </footer>
+    </div>
+  </dialog>
+
+  <!-- «In vacanza» (P-018, passo 18.3; js/ui-vacation.js, specifica in docs/vacanza.md): da quando a quando, e quali attività che si
+       ripetono si fermano. Si apre dalle Impostazioni, da «I tuoi numeri» e, in vacanza, dalla riga in cima a Focus. -->
+  <dialog class="sheet sheet--small vacation-sheet" id="vacation-sheet" aria-labelledby="vacation-title">
+    <div class="sheet__panel">
+      <header class="sheet__header">
+        <h2 class="sheet__title" id="vacation-title" tabindex="-1">In vacanza</h2>
+        <button class="icon-btn" type="button" data-close aria-label="Chiudi">
+          <svg class="icon" aria-hidden="true" focusable="false"><use href="#i-close"></use></svg>
+        </button>
+      </header>
+      <div class="sheet__body">
+        <p class="vacation-intro">La serie ti aspetta e le attività che si ripetono si fermano. Quando torni riparte tutto da solo.</p>
+        <fieldset class="vacation-days">
+          <legend class="sr-only">Quando</legend>
+          <div class="date-picker">
+            <svg class="icon" aria-hidden="true" focusable="false"><use href="#i-calendar"></use></svg>
+            <span class="vacation-days__text" aria-hidden="true">
+              <span class="vacation-days__name">Da</span>
+              <span class="date-picker__label" id="vacation-from-label"></span>
+            </span>
+            <input class="date-picker__input" id="vacation-from" type="date" required aria-label="Da: primo giorno" aria-describedby="vacation-error">
+          </div>
+          <div class="date-picker">
+            <svg class="icon" aria-hidden="true" focusable="false"><use href="#i-calendar"></use></svg>
+            <span class="vacation-days__text" aria-hidden="true">
+              <span class="vacation-days__name">Fino a</span>
+              <span class="date-picker__label" id="vacation-to-label"></span>
+            </span>
+            <input class="date-picker__input" id="vacation-to" type="date" required aria-label="Fino a: ultimo giorno" aria-describedby="vacation-error">
+          </div>
+        </fieldset>
+        <p class="field__error" id="vacation-error" role="alert" hidden></p>
+        <p class="vacation-range" id="vacation-range" role="status" hidden></p>
+        <section class="vacation-stop" id="vacation-stop" aria-labelledby="vacation-stop-title" hidden>
+          <h3 class="organize-group__title" id="vacation-stop-title">Si fermano</h3>
+          <p class="vacation-stop__hint">Togli la spunta a quelle che fai anche in vacanza.</p>
+          <ul class="organize-list vacation-list" id="vacation-list" role="list"></ul>
+        </section>
+        <p class="organize-note" id="vacation-none" hidden></p>
+        <p class="organize-note" id="vacation-fixed" hidden></p>
+      </div>
+      <footer class="sheet__footer">
+        <button class="btn btn--soft btn--block" id="vacation-end" type="button" hidden></button>
+        <button class="btn btn--primary btn--block" id="vacation-save" type="button">Vado in vacanza</button>
       </footer>
     </div>
   </dialog>
@@ -3495,6 +3576,22 @@
           </span>
         </span>
         <span class="steps-check__text"></span>
+      </label>
+    </li>
+  </template>
+
+  <!-- Un'attività che si ripete nel foglio «In vacanza» (js/ui-vacation.js): con la spunta si ferma. Tutta la riga è la sua etichetta. -->
+  <template id="vacation-row-template">
+    <li>
+      <label class="organize-item vacation-row">
+        <input class="organize-item__input" type="checkbox">
+        <span class="organize-item__box" aria-hidden="true">
+          <svg class="icon" focusable="false"><use href="#i-check"></use></svg>
+        </span>
+        <span class="organize-item__text">
+          <span class="organize-item__title vacation-row__title"></span>
+          <span class="vacation-row__rule"></span>
+        </span>
       </label>
     </li>
   </template>

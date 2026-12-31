@@ -10,7 +10,7 @@
 (function (Aura) {
   'use strict';
 
-  const { utils, tasks: T, lists: L, repeat: R } = Aura;
+  const { utils, tasks: T, lists: L, repeat: R, vacation: V } = Aura;
 
   /**
    * Scelte e soglie dell'Agenda. `views`: viste del calendario, salvate in prefs.agendaView (la prima è quella di partenza);
@@ -100,7 +100,7 @@
    * 8 settimane da oggi, o fino al giorno `horizon` se lo si passa (il piano di «Organizza» chiede fino al suo giorno, anche
    * più avanti: P-008). Restituisce { 'YYYY-MM-DD': [la volta da fare di ogni serie che torna quel giorno, in ordine d'ora] }.
    * Con due volte da fare nella stessa serie (può succedere dopo una sincronizzazione) si parte dalla più avanti, e nessuna
-   * anteprima cade nel giorno di un'attività da fare della stessa serie.
+   * anteprima cade nel giorno di un'attività da fare della stessa serie, né in una vacanza che la ferma (P-018, passo 18.3).
    */
   function returnsByDay(tasks, today, horizon = utils.addDays(today, 7 * AGENDA.returnWeeks)) {
     const series = new Map(); // serie → { task: la volta da fare più avanti, taken: giorni con un'attività da fare della serie }
@@ -118,7 +118,7 @@
     series.forEach(({ task, taken }) => {
       if (!task) return;
       for (let day = R.afterDone(task.repeat, task.date, today); day && day <= horizon; day = R.nextAfter(task.repeat, day)) {
-        if (taken.has(day)) continue;
+        if (taken.has(day) || V.rests(task, day)) continue;
         if (!days[day]) days[day] = [];
         days[day].push(task);
       }
@@ -138,14 +138,16 @@
   /**
    * Il calendario da disegnare. `view`: { mode: 'month' | 'week', month: 'YYYY-MM', selected: giorno scelto }.
    * Restituisce { month, rows }: `month` è il mese del titolo; `rows` sono le settimane, ognuna di sette caselle:
-   * null (un giorno di un altro mese, vuoto) oppure { date, day, isToday, isSelected, isPast, count, dots, returns }.
+   * null (un giorno di un altro mese, vuoto) oppure { date, day, isToday, isSelected, isPast, count, dots, returns, rest }.
    * `returns`: quante attività che si ripetono tornano quel giorno (da returnsByDay(), che si può passare già fatto).
+   * `rest`: null, oppure { first, last } in un giorno di vacanza (dal Set `resting`, V.restDays()), che nella sua riga può
+   * essere il primo o l'ultimo di una striscia.
    * Nella vista settimana c'è una riga sola, la settimana del giorno scelto, con tutti e sette i giorni.
    */
-  function calendar(tasks, view, today, returns = returnsByDay(tasks, today)) {
+  function calendar(tasks, view, today, returns = returnsByDay(tasks, today), resting = new Set()) {
     const byDay = openByDay(tasks);
     const week = view.mode === 'week';
-    const cell = date => {
+    const cell = (date, index, row) => {
       if (!date) return null;
       const list = byDay[date] || [];
       const isPast = date < today;
@@ -157,7 +159,8 @@
         isPast,
         count: list.length,
         dots: dots(list, isPast),
-        returns: (returns[date] || []).length
+        returns: (returns[date] || []).length,
+        rest: resting.has(date) ? { first: !resting.has(row[index - 1]), last: !resting.has(row[index + 1]) } : null
       };
     };
     const rows = week ? [weekOf(view.selected)] : monthWeeks(view.month);
@@ -423,9 +426,12 @@
     return (monthOf(day) === monthOf(today) ? shortDay : shortDayWithMonth).format(utils.parseISODate(day));
   }
 
-  /** Riga accanto al titolo del giorno, da dayTasks(): "5 attività · 3 h 30 min" e, in un giorno passato, "2 completate". */
-  function dayInfo(day) {
-    const parts = [];
+  /**
+   * Riga accanto al titolo del giorno, da dayTasks(): "5 attività · 3 h 30 min" e, in un giorno passato, "2 completate". In un
+   * giorno di vacanza (`resting`) comincia da lì: "In vacanza · 1 attività · 30 min".
+   */
+  function dayInfo(day, resting = false) {
+    const parts = resting ? ['In vacanza'] : [];
     if (day.openCount) parts.push(day.openCount + ' attività · ' + utils.formatDuration(day.openMinutes));
     if (day.doneCount) parts.push(day.doneCount === 1 ? '1 completata' : day.doneCount + ' completate');
     return parts.join(' · ');
@@ -450,11 +456,12 @@
   /**
    * Quello che il lettore di schermo dice di un giorno del calendario: "Giovedì 19 novembre, oggi, 3 attività", e
    * "…, libero, torna un'attività che si ripete" nei giorni in cui ne torna qualcuna. Con una lista scelta (`list`) un giorno
-   * senza le sue attività non si dice libero.
+   * senza le sue attività non si dice libero. Un giorno di vacanza lo dice prima del resto.
    */
   function cellLabel(cell, today, list = null) {
     const parts = [utils.capitalize(dayLong(cell.date, today))];
     if (cell.isToday) parts.push('oggi');
+    if (cell.rest) parts.push('in vacanza');
     if (cell.count) parts.push(cell.count + ' attività' + (cell.isPast ? ' in ritardo' : ''));
     else parts.push(cell.isPast || list ? 'nessuna attività' : 'libero');
     if (cell.returns) parts.push(cell.returns === 1 ? 'torna un\'attività che si ripete' : 'tornano ' + cell.returns + ' attività che si ripetono');
@@ -547,17 +554,17 @@
   }
 
   /**
-   * Le parti di una riga corta, unite da « · », che nelle colonne strette vanno a capo solo dopo un «·»: mai un «·» a
+   * Le parti di una riga corta, unite da « · », che dove c'è poco posto vanno a capo solo dopo un «·»: mai un «·» a
    * inizio riga, mai «3 h» staccato da «25 min» (spazi unificatori, U+00A0, dentro le parti e prima di ogni «·»).
    */
   const joinTight = parts => parts.map(part => part.replace(/ /g, '\u00a0')).join('\u00a0· ');
 
   /**
    * La riga sotto il nome del giorno: i numeri del giorno (dayInfo()), oppure "Libero" ("Nessuna attività" se è passato, o se
-   * con una lista scelta sono solo le sue a mancare).
+   * con una lista scelta sono solo le sue a mancare). In un giorno di vacanza (`resting`), "In vacanza".
    */
-  function columnInfo(info, day, today, list = null) {
-    const text = dayInfo(info);
+  function columnInfo(info, day, today, list = null, resting = false) {
+    const text = dayInfo(info, resting);
     return text ? joinTight(text.split(' · ')) : day < today || list ? 'Nessuna attività' : 'Libero';
   }
 
@@ -667,6 +674,7 @@
     weekdayName,
     nextName,
     columnLabel,
+    joinTight,
     columnInfo,
     outside,
     addLabel,

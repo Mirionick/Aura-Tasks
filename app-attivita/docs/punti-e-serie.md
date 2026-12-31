@@ -15,7 +15,8 @@
 **Serie**
 - È il numero di giorni consecutivi con almeno un completamento, contati all'indietro da oggi. Un giorno riparato nel negozio conta come un giorno con completamenti (vedi «Negozio»).
 - Se oggi non c'è ancora nessun completamento si parte da ieri: la serie resta "viva", ma "da accendere", fino a mezzanotte.
-- Il record (`bestStreak`) è la serie più lunga del registro.
+- **In vacanza la serie aspetta** (P-018, passo 18.3; vedi [vacanza.md](vacanza.md)): un giorno di vacanza senza niente di completato non la rompe e non la allunga, e uno con qualcosa conta come sempre. Accanto si legge «In pausa fino a mer 6 gen», e in quei giorni non c'è niente da riparare.
+- Il record (`bestStreak`) è la serie più lunga del registro, con le stesse regole.
 
 **Traguardi**
 - A 3, 7, 14, 30 e 100 giorni partono coriandoli, un avviso festoso e, su Android, una vibrazione.

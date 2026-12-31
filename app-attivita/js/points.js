@@ -10,7 +10,7 @@
 (function (Aura) {
   'use strict';
 
-  const { utils, tasks: T, lists: LS } = Aura;
+  const { utils, vacation: V, tasks: T, lists: LS } = Aura;
 
   const POINTS = {
     base: 10,            // punti per ogni attività completata…
@@ -45,7 +45,8 @@
    * `spent` sono i riscatti dei premi (schema v5, vedi js/rewards.js) e `shop` gli acquisti del negozio (schema v6, vedi
    * js/shop.js): nessuno dei due toglie niente a totalPoints. `challenges` sono le sfide di ogni giorno (schema v8, vedi
    * js/challenges.js): i loro punti stanno già in totalPoints. `done`, `focusLog` e `legacy` sono gli eventi e i dati di
-   * prima (schema v9): da loro si ricavano days, focus, totalPoints e bestStreak (derive).
+   * prima (schema v9): da loro si ricavano days, focus, totalPoints e bestStreak (derive). Con almeno una vacanza c'è anche
+   * `vacations` (P-018, passo 18.3, vedi js/vacation.js): in quei giorni la serie aspetta.
    */
   function emptyStats() {
     return {
@@ -103,35 +104,57 @@
     return new Set(shop.filter(entry => entry && entry.item === 'repair' && utils.isISODate(entry.day)).map(entry => entry.day));
   }
 
+  /** I giorni di vacanza (P-018, passo 18.3): un Set. Senza niente di completato non rompono la serie e non la allungano. */
+  const restingDays = stats => V.restDays(V.listOf(stats));
+
   const hasDone = (days, day) => Boolean(days[day] && days[day].done > 0);
   /** Un giorno conta per la serie se ha almeno un completamento, oppure se è tra i giorni riparati (`repaired`, facoltativo). */
   const isActive = (days, day, repaired) => hasDone(days, day) || Boolean(repaired && repaired.has(day));
 
   /**
    * Serie in corso: giorni consecutivi con almeno un completamento (o riparati), contati all'indietro da oggi.
-   * Se oggi non c'è ancora niente si parte da ieri: la serie resta viva fino a mezzanotte.
+   * Se oggi non c'è ancora niente si parte da ieri: la serie resta viva fino a mezzanotte. I giorni di vacanza senza niente
+   * (`resting`, facoltativo) si saltano: non contano, e la serie va avanti da quelli prima.
    */
-  function currentStreak(days, today, repaired) {
+  function currentStreak(days, today, repaired, resting) {
     let day = isActive(days, today, repaired) ? today : utils.addDays(today, -1);
     let streak = 0;
-    while (isActive(days, day, repaired)) {
-      streak++;
-      day = utils.addDays(day, -1);
+    for (;; day = utils.addDays(day, -1)) {
+      if (isActive(days, day, repaired)) streak++;
+      else if (!(resting && resting.has(day))) return streak;
     }
-    return streak;
   }
 
-  /** La serie più lunga di tutto il registro, giorni riparati compresi (`repaired`, facoltativo): è il record. */
-  function longestStreak(days, repaired) {
+  /** Tra questi due giorni della serie non ne manca nessuno: sono di fila, o in mezzo c'è solo la vacanza. */
+  function joined(before, after, resting) {
+    let day = utils.addDays(before, 1);
+    while (day < after && resting && resting.has(day)) day = utils.addDays(day, 1);
+    return day === after;
+  }
+
+  /** La serie più lunga di tutto il registro, giorni riparati compresi (`repaired` e `resting`, facoltativi): è il record. */
+  function longestStreak(days, repaired, resting) {
     const done = Object.keys(days).filter(day => hasDone(days, day));
     const active = Array.from(new Set(repaired ? done.concat(Array.from(repaired)) : done)).sort();
     let best = 0;
     let run = 0;
     active.forEach((day, i) => {
-      run = i > 0 && utils.daysBetween(active[i - 1], day) === 1 ? run + 1 : 1;
+      run = i > 0 && joined(active[i - 1], day, resting) ? run + 1 : 1;
       best = Math.max(best, run);
     });
     return best;
+  }
+
+  /** La serie in corso di un registro intero, con i giorni riparati e quelli di vacanza. */
+  const streakOf = (stats, today) => currentStreak(stats.days, today, repairedDays(stats), restingDays(stats));
+  /** Il suo record. */
+  const recordOf = stats => longestStreak(stats.days, repairedDays(stats), restingDays(stats));
+
+  /** Il registro con queste vacanze: il record le attraversa. Senza nessuna il campo non c'è, come per chi non le usa. */
+  function withVacations(stats, vacations) {
+    const next = { ...stats, vacations };
+    if (!vacations.length) delete next.vacations;
+    return { ...next, bestStreak: recordOf(next) };
   }
 
   /**
@@ -220,7 +243,7 @@
 
   /**
    * Il registro con i numeri ricavati dagli eventi: giorni, minuti di focus per giorno, totale e record (con i giorni
-   * riparati), sempre da qui. I traguardi restano quelli già festeggiati. Le versioni di prima dell'app leggono questi
+   * riparati e le vacanze), sempre da qui. I traguardi restano quelli già festeggiati. Le versioni di prima dell'app leggono questi
    * numeri come sempre.
    */
   function derive(stats) {
@@ -231,7 +254,7 @@
       days,
       focus: deriveFocus(logOf(stats), legacy),
       totalPoints: deriveTotal(stats),
-      bestStreak: longestStreak(days, repairedDays(stats))
+      bestStreak: recordOf({ ...stats, days })
     };
   }
 
@@ -388,9 +411,8 @@
   function setDone(state, id, done, now) {
     const today = utils.todayISO(now);
     const task = state.tasks.find(t => t.id === id);
-    const repaired = repairedDays(state.stats);
     if (!task || task.done === done) {
-      return { tasks: state.tasks, stats: state.stats, points: 0, streak: currentStreak(state.stats.days, today, repaired), reached: [], next: null };
+      return { tasks: state.tasks, stats: state.stats, points: 0, streak: streakOf(state.stats, today), reached: [], next: null };
     }
     // Annullando esce il suo evento: esattamente quanto era stato dato, dal giorno in cui era stato dato.
     const points = done ? pointsFor(task) : task.pointsAwarded || 0;
@@ -400,7 +422,7 @@
     else delete events[id];
 
     const changed = derive({ ...state.stats, done: events });
-    const streak = currentStreak(changed.days, today, repaired);
+    const streak = streakOf(changed, today);
     const reached = done ? POINTS.milestones.filter(m => streak >= m && !changed.milestones.includes(m)) : [];
     const stats = { ...changed, milestones: changed.milestones.concat(reached) };
     return { tasks, stats, points, streak, reached, next };
@@ -410,8 +432,8 @@
    * Registro ricostruito dalle attività completate (migrazione alla v2, o registro illeggibile): un evento `done` per
    * ognuna, poi i numeri ricavati (derive). I traguardi già superati si segnano come raggiunti, senza festa. Da
    * `previous`, il registro di prima (facoltativo), conserva i riscatti dei premi (`spent`, P-003, passo 3.4), gli acquisti
-   * del negozio (`shop`, con i giorni riparati; P-004, passo 4.1) e le sfide (`challenges`, P-003, passo 3.5, con i loro
-   * punti nel totale): dalle attività non si possono ricostruire.
+   * del negozio (`shop`, con i giorni riparati; P-004, passo 4.1), le sfide (`challenges`, P-003, passo 3.5, con i loro
+   * punti nel totale) e le vacanze (`vacations`): dalle attività non si possono ricostruire.
    */
   function rebuildStats(tasks, previous) {
     const done = {};
@@ -424,7 +446,8 @@
     const shop = previous && Array.isArray(previous.shop) ? previous.shop : empty.shop;
     const kept = previous && previous.challenges;
     const challenges = isPlainObject(kept) ? kept : empty.challenges;
-    const stats = derive({ ...empty, spent, shop, challenges, done });
+    const vacations = V.listOf(previous);
+    const stats = derive({ ...empty, spent, shop, challenges, ...(vacations.length ? { vacations } : {}), done });
     return { ...stats, milestones: POINTS.milestones.filter(m => m <= stats.bestStreak) };
   }
 
@@ -450,8 +473,13 @@
     challengeTotal,
     pointsOn,
     repairedDays,
+    restingDays,
     currentStreak,
+    joined,
     longestStreak,
+    streakOf,
+    recordOf,
+    withVacations,
     nextMilestone,
     setDone,
     rebuildStats

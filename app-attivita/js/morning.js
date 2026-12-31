@@ -9,7 +9,7 @@
 (function (Aura) {
   'use strict';
 
-  const { utils, repeat: RP, note: NT, tasks: T, agenda: A, reminders: RM } = Aura;
+  const { utils, repeat: RP, note: NT, vacation: V, tasks: T, agenda: A, reminders: RM } = Aura;
 
   const MINUTE_MS = 60 * 1000;
   /**
@@ -69,10 +69,10 @@
    *   indietro di un'attività di ogni giorno è quella di oggi: completandola si passa a domani.
    * - `late`: le altre rimaste indietro. Solo fino al primo buongiorno che deve ancora arrivare: per i giorni dopo non si sa
    *   che cosa sarà stato fatto, e ripeterle ogni mattina a chi non apre Aura non serve. Con `lateBefore` (un giorno)
-   *   contano solo quelle di prima.
+   *   contano solo quelle di prima. Nei giorni di vacanza (`vacations`; P-018, passo 18.3) non se ne parla.
    * `now` (Date o ms) è un parametro, così i test non dipendono dall'orologio.
    */
-  function plan(tasks, { now, time = MORNING.time, lateBefore = null }) {
+  function plan(tasks, { now, time = MORNING.time, lateBefore = null, vacations = [] }) {
     const nowMs = typeof now === 'number' ? now : now.getTime();
     const today = utils.todayISO(nowMs);
     const own = A.openByDay(tasks);
@@ -85,7 +85,7 @@
       const here = (own[date] || []).concat(back[date] || []).sort(T.compareByTime);
       const series = new Set((back[date] || []).map(seriesOf));
       const limit = lateBefore && lateBefore < date ? lateBefore : date;
-      const late = waiting
+      const late = waiting && !V.current(vacations, date)
         ? tasks.filter(task => !task.done && task.date && task.date < limit && !series.has(seriesOf(task))).sort(T.compareByDate)
         : [];
       if (moment > nowMs) waiting = false;
@@ -106,9 +106,9 @@
    * («giorno-20261226»), il titolo è uguale per tutti, e nessuna attività è nominata. `at` dice fino a quando serve: con il
    * telefono spento la notifica può arrivare più tardi, ma nello stesso giorno.
    */
-  function notices(tasks, { now, time = MORNING.time }) {
+  function notices(tasks, { now, time = MORNING.time, vacations = [] }) {
     const nowMs = typeof now === 'number' ? now : now.getTime();
-    return plan(tasks, { now: nowMs, time }).filter(day => day.moment > nowMs).map(({ date, moment }) => ({
+    return plan(tasks, { now: nowMs, time, vacations }).filter(day => day.moment > nowMs).map(({ date, moment }) => ({
       id: RM.MORNING_PREFIX + date.replace(/-/g, ''),
       at: Math.max(moment, Math.min(moment + MORNING.late * MINUTE_MS, RM.taskMoment({ date, time: '23:59' }))),
       fireAt: moment,
@@ -122,11 +122,11 @@
    * ancora da fare non ci sono come «in ritardo»: oggi si possono ancora fare. Se domani ci sarebbero solo quelle, lo dice.
    * Con i promemoria spenti (`enabled` false) il buongiorno non può arrivare, e la riga dice anche questo.
    */
-  function hint(tasks, { now, time, enabled }) {
+  function hint(tasks, { now, time, enabled, vacations = [] }) {
     if (!enabled) return 'Arriva con i promemoria attivi, nei giorni con qualcosa da fare.';
     const nowMs = typeof now === 'number' ? now : now.getTime();
     const today = utils.todayISO(nowMs);
-    const nextOf = options => plan(tasks, { now: nowMs, time, ...options }).find(day => day.moment > nowMs);
+    const nextOf = options => plan(tasks, { now: nowMs, time, vacations, ...options }).find(day => day.moment > nowMs);
     const next = nextOf();
     if (!next) return 'Arriva solo nei giorni con qualcosa da fare: per ora non ce ne sono.';
     const seen = nextOf({ lateBefore: today });

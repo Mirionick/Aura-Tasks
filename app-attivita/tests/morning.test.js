@@ -95,6 +95,18 @@
     assertEqual(textOn([task('Spesa', TODAY)], TODAY, at(25, 7)), 'Oggi hai una cosa: Spesa.');
   });
 
+  test('Buongiorno: in vacanza non parla di quelle in ritardo, e di quello che c\'è sì', () => {
+    const list = [task('Bolletta', '2026-12-20'), task('Volo', '2026-12-28', '10:00')];
+    const vacations = [{ id: 'v1', from: '2026-12-26', to: '2027-01-02', stop: [], createdAt: 1 }];
+    assertEqual(MO.texts(list, { now: at(25, 7), time: '08:00', vacations }), {
+      '2026-12-25': 'Oggi niente in programma. In ritardo: Bolletta.',
+      '2026-12-28': 'Oggi hai una cosa: Volo alle 10:00.'
+    }, 'oggi non è ancora vacanza');
+    assertEqual(MO.texts(list, { now: at(26, 7), time: '08:00', vacations }), { '2026-12-28': 'Oggi hai una cosa: Volo alle 10:00.' });
+    assertEqual(MO.notices(list, { now: at(26, 7), time: '08:00', vacations }).map(item => item.id), ['giorno-20261228']);
+    assertEqual(MO.hint(list.slice(0, 1), { now: at(26, 7), time: '08:00', enabled: true, vacations }), 'Arriva solo nei giorni con qualcosa da fare: per ora non ce ne sono.');
+  });
+
   test('Buongiorno: un\'attività che si ripete torna nei suoi giorni, e una volta rimasta indietro è quella di oggi', () => {
     // Ogni giorno, con quella di oggi ancora da fare: da domani c'è ogni mattina, e non è mai «in ritardo»
     const pill = daily('Pastiglia', TODAY, '08:00');

@@ -48,7 +48,7 @@
    * - assistant: { enabled, autoAdd, autoEdit }; logCount: righe dell'elenco dell'assistente;
    * - reminders: { enabled, lead, end }; push: null se le notifiche si possono attivare, altrimenti il motivo;
    * - connected: il dispositivo ha un codice sul server; dataLabel: «12 attività · 340 punti»;
-   * - listsLabel: «Casa, Lavoro e altre 2» (Aura.lists.summary);
+   * - listsLabel: «Casa, Lavoro e altre 2» (Aura.lists.summary); vacation: { text, on } (Aura.vacation.stateOf);
    * - claude: { links, checking } — quanti collegamenti di Claude ci sono (null finché non si sa) e se lo si sta
    *   chiedendo al server adesso. Lo stato sta solo in memoria (js/ui-claude.js);
    * - account: { signedIn } — c'è l'accesso con Google su questo dispositivo (js/ui-account.js);
@@ -105,6 +105,7 @@
       guide: info.news ? { state: 'Novità: ' + NW.countText(info.news), tone: 'new' } : { state: 'Tutte le funzioni, con esempi da provare' },
       theme: { state: theme.label + ': ' + theme.hint },
       lists: { state: info.listsLabel },
+      vacation: { state: info.vacation.text, tone: info.vacation.on ? 'on' : 'off' },
       backup: { state: info.dataLabel },
       // `line` è la frase intera in cima al foglio «Privacy»; verde ('on') solo quando al server non arriva niente,
       // nemmeno l'account dell'accesso con Google.

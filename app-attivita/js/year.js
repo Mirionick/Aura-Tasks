@@ -186,19 +186,24 @@
     return Array.from(totals, ([day, done]) => ({ day, done }));
   }
 
-  /** La serie più lunga dentro l'anno, giorni riparati compresi: { length, from, to }. null se non c'è neanche un giorno. */
-  function longestRun(data, repaired) {
+  /**
+   * La serie più lunga dentro l'anno, giorni riparati compresi: { length, from, to }. Attraversa le vacanze senza contarle
+   * (`resting`). null se non c'è neanche un giorno.
+   */
+  function longestRun(data, repaired, resting) {
     const own = Array.from(repaired).filter(day => yearOf(day) === data.year);
     const days = Array.from(new Set(data.days.filter(entry => entry.done > 0).map(entry => entry.day).concat(own))).sort();
     let best = null;
-    let from = null;
+    let run = null;
     days.forEach((day, i) => {
-      if (i === 0 || utils.daysBetween(days[i - 1], day) !== 1) from = day;
-      const length = utils.daysBetween(from, day) + 1;
-      if (!best || length > best.length) best = { length, from, to: day };
+      const goesOn = i > 0 && P.joined(days[i - 1], day, resting);
+      run = goesOn ? { ...run, length: run.length + 1, to: day } : { length: 1, from: day, to: day };
+      if (!best || run.length > best.length) best = run;
     });
     return best;
   }
+
+  const runOf = (stats, data) => longestRun(data, P.repairedDays(stats), P.restingDays(stats));
 
   /* ---------- Il cielo ---------- */
 
@@ -385,7 +390,7 @@
   function picture(stats, year, today) {
     const data = gather(stats, year, today);
     const months = monthsOf(data, today);
-    const run = longestRun(data, P.repairedDays(stats));
+    const run = runOf(stats, data);
     const month = fullest(months);
     const numbers = [
       data.focus > 0 && { value: whole(utils.formatDuration(data.focus)), label: 'di focus' },
@@ -439,7 +444,7 @@
     const months = monthsOf(data, today);
     const years = yearsOf(stats, today);
     const first = Object.keys(stats.days).filter(day => stats.days[day].done > 0).sort()[0];
-    const numbers = tiles(data, longestRun(data, P.repairedDays(stats)), closing(year, today) || data.isCurrent ? Mo.levelOf(stats.totalPoints).name : '');
+    const numbers = tiles(data, runOf(stats, data), closing(year, today) || data.isCurrent ? Mo.levelOf(stats.totalPoints).name : '');
     return {
       title: title(year),
       hasBefore: years[0] < year,

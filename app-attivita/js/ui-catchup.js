@@ -11,7 +11,7 @@
 (function (Aura) {
   'use strict';
 
-  const { utils, repeat: RP, lists: LS, note: NT, agenda: A, organize: O, catchUp: C, planner: PL, agendaUI: AgendaUI, motion: M } = Aura;
+  const { utils, repeat: RP, lists: LS, note: NT, vacation: V, agenda: A, organize: O, catchUp: C, planner: PL, agendaUI: AgendaUI, motion: M } = Aura;
 
   const byId = id => document.getElementById(id);
   const SLIDE = 24;  // px da cui entra l'attività che segue
@@ -200,7 +200,8 @@
     if (els.month.textContent !== title) els.month.textContent = title; // annunciato (aria-live) solo quando cambia
     els.prev.setAttribute('aria-disabled', String(month <= A.monthOf(day)));
     const focused = els.grid.contains(document.activeElement) ? document.activeElement.dataset.date : null;
-    const cells = A.calendar(tasks, { mode: 'month', month, selected: null }, day).rows.flat();
+    const resting = V.restDays(V.listOf(ctx.getState().stats));
+    const cells = A.calendar(tasks, { mode: 'month', month, selected: null }, day, undefined, resting).rows.flat();
     els.grid.replaceChildren(...cells.map(cell => {
       if (!cell) return AgendaUI.blankCell();
       const node = AgendaUI.dayButton(cell, day);
@@ -299,6 +300,16 @@
     }
   }
 
+  /**
+   * La risposta con le attività come sono state salvate: una vacanza (Aura.vacation.settle) può averne portata una più avanti,
+   * e «Indietro» la riconosce solo così.
+   */
+  function asSaved(step) {
+    const { tasks } = ctx.getState();
+    const changes = step.changes.map(change => ({ ...change, after: change.after && (tasks.find(task => task.id === change.id) || change.after) }));
+    return { ...step, changes, date: step.kind === 'skip' ? changes[0].after.date : step.date };
+  }
+
   /** Una risposta all'attività che si vede. `act(tasks, id, now)` è una di quelle di js/catchup.js e js/planner.js: { tasks, step }. */
   function give(act) {
     const task = current();
@@ -307,7 +318,7 @@
     const { tasks, step } = act(before, task.id, clock());
     if (!step) return;
     if (tasks !== before) save(() => ctx.commit(tasks)); // lasciata senza data, non cambia niente
-    went(step, task.title);
+    went(asSaved(step), task.title);
   }
 
   /** «Già fatta»: completa come la spunta, con i punti (ctx.complete); `from` è il pulsante, da cui salgono i punti. */
