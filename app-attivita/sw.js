@@ -1,162 +1,221 @@
 /*
- * Aura Tasks — service worker: permette di aprire l'app anche senza connessione
- * e mostra le notifiche dei promemoria che arrivano dal server di Aura.
- * Strategia "prima la rete": online si vede sempre l'ultima versione pubblicata,
- * offline (o con una rete troppo lenta) si usa la copia salvata in cache.
+ * Aura Tasks — service worker: apre l'app dalla copia che sta sul dispositivo e mostra le notifiche dei promemoria che
+ * arrivano dal server di Aura.
+ * I file dell'app (APP_FILES) arrivano dalla copia completa di questa versione: Aura si apre subito, con qualunque rete e
+ * anche senza, e mai con file di due versioni insieme. La versione nuova la cercano il browser e js/app.js a ogni apertura.
+ * Tutto il resto, le pagine di prova e l'app sul computer di chi ci lavora (localhost) chiedono prima al sito, e usano la
+ * copia se non risponde. Specifica in docs/apertura.md (P-019, passo 19.2).
  */
 'use strict';
 
-// Quando aggiungi, togli o rinomini un file dell'app: aggiorna APP_FILES e aumenta la versione.
-// La stessa versione va in VERSION di js/update.js: la pagina la confronta con le cache (lo controlla la CI).
-const CACHE_VERSION = 'aura-tasks-v89';
-const APP_FILES = [
-  './',
-  './index.html',
-  './manifest.webmanifest',
-  './css/style.css',
-  './css/pc.css',
-  './css/contrast.css',
-  './js/theme.js',
-  './js/utils.js',
-  './js/repeat.js',
-  './js/steps.js',
-  './js/note.js',
-  './js/lists.js',
-  './js/vacation.js',
-  './js/tasks.js',
-  './js/checklist.js',
-  './js/aisles.js',
-  './js/nlp.js',
-  './js/away.js',
-  './js/usual.js',
-  './js/spoken.js',
-  './js/phrase.js',
-  './js/recall.js',
-  './js/many.js',
-  './js/draft.js',
-  './js/points.js',
-  './js/focus.js',
-  './js/challenges.js',
-  './js/suggest.js',
-  './js/assistant.js',
-  './js/voice.js',
-  './js/avatar.js',
-  './js/agenda.js',
-  './js/later.js',
-  './js/organize.js',
-  './js/catchup.js',
-  './js/planner.js',
-  './js/send.js',
-  './js/search.js',
-  './js/guide.js',
-  './js/ask.js',
-  './js/news.js',
-  './js/motivation.js',
-  './js/habits.js',
-  './js/weeks.js',
-  './js/year.js',
-  './js/picture.js',
-  './js/history.js',
-  './js/rewards.js',
-  './js/shop.js',
-  './js/music.js',
-  './js/sound.js',
-  './js/sound-worker.js',
-  './js/swipe.js',
-  './js/storage.js',
-  './js/reminders.js',
-  './js/morning.js',
-  './js/remote.js',
-  './js/account.js',
-  './js/sync.js',
-  './js/motion.js',
-  './js/awake.js',
-  './js/hold.js',
-  './js/computer.js',
-  './js/settings.js',
-  './js/claude.js',
-  './js/update.js',
-  './js/ui-focus.js',
-  './js/ui-voice.js',
-  './js/ui-assistant.js',
-  './js/ui-avatar.js',
-  './js/ui-settings.js',
-  './js/ui-claude.js',
-  './js/ui-account.js',
-  './js/ui-sync.js',
-  './js/ui-computer.js',
-  './js/ui-drag.js',
-  './js/ui-organize.js',
-  './js/ui-agenda.js',
-  './js/ui-catchup.js',
-  './js/ui-motivation.js',
-  './js/ui-habits.js',
-  './js/ui-weeks.js',
-  './js/ui-year.js',
-  './js/ui-picture.js',
-  './js/ui-vacation.js',
-  './js/ui-history.js',
-  './js/ui-rewards.js',
-  './js/ui-challenges.js',
-  './js/ui-shop.js',
-  './js/ui-music.js',
-  './js/ui-sound.js',
-  './js/ui-swipe.js',
-  './js/ui-note.js',
-  './js/ui-steps.js',
-  './js/ui-folds.js',
-  './js/ui-recall.js',
-  './js/ui-many.js',
-  './js/ui-draft.js',
-  './js/ui-send.js',
-  './js/ui-lists.js',
-  './js/ui-list-filter.js',
-  './js/ui-usual.js',
-  './js/ui-checklist.js',
-  './js/ui-search.js',
-  './js/ui-guide.js',
-  './js/app.js',
-  './images/empty-focus.webp',
-  './images/suggest-none.webp',
-  './images/level-1-spark.webp',
-  './images/level-2-flame.webp',
-  './images/level-3-glow.webp',
-  './images/level-5-comet.webp',
-  './images/level-6-constellation.webp',
-  './images/level-7-aurora.webp',
-  './icons/icon.svg',
-  './icons/icon-192.png',
-  './icons/icon-512.png',
-  './icons/icon-maskable-512.png',
-  './icons/apple-touch-icon.png',
-  './icons/shortcut-new.png',
-  './icons/shortcut-search.png',
-  './icons/shortcut-agenda.png'
-];
+// Se cambia un file dell'app: «node .github/scripts/versione.mjs 90» scrive il numero nuovo qui, in index.html e in
+// js/update.js (la pagina confronta il suo con le cache), e le impronte. Un file nuovo si aggiunge qui con '': l'impronta
+// la mette lui. Lo controlla la CI.
+const CACHE_VERSION = 'aura-tasks-v90';
+// Ogni file con la sua impronta: una copia che non corrisponde non si usa, e un aggiornamento scarica solo i file cambiati.
+const APP_FILES = {
+  './index.html': 'sha256-QrRDeG+fMVPwbZB5e4pcwLgycsV4wUwZYUnsLT7mNyc=',
+  './manifest.webmanifest': 'sha256-A7LX+IOFRrL9XhZMT+fTPdXsjEzY6Pmp9MbD7z1hWbA=',
+  './css/style.css': 'sha256-mMTdJ099uCkJuIKIOV9pqNPp80ZMSs5lbrKX9yIjl5s=',
+  './css/pc.css': 'sha256-3+Vo5XCKKRHTweXaIKLmOjxMu2aEVKM6jZmTLWdzkb4=',
+  './css/contrast.css': 'sha256-gMNTsy+GapaXEOfFpsEBeApPrLvf2XkDP0Xe1JTC5YQ=',
+  './js/theme.js': 'sha256-PzbxX3n+OfgBN3fxgKEqUfaRCKCtHKq2UXTNO6C7wJ0=',
+  './js/utils.js': 'sha256-Vg0F1WVxJCXnNKHMQkkGCxr9mdXFe6EqBsXrIYEV3nI=',
+  './js/repeat.js': 'sha256-vyLYneH/HlHywXpd+jb70bPot7UrFHJVWv9X2/KOdT0=',
+  './js/steps.js': 'sha256-Xb0QeoTnEYkwSVrecyN7YQWjw3vzdzy0HGzdfwCnwDQ=',
+  './js/note.js': 'sha256-nt10WTzaSXobCTztS/YeHn5YJosz0RM4ldHdts8aqBQ=',
+  './js/lists.js': 'sha256-6Z1hbx7sLUHWlnqp4rsZagHLTsjbcRc0Avj4DBs1pwM=',
+  './js/vacation.js': 'sha256-Yfxlwq7rJpiEnEHn/EgskMzZFypGp18Lhg9Nn14zn6s=',
+  './js/tasks.js': 'sha256-rMl/CUWqJ11EsEE54nHzzAvjcJBlKozHsnoKVko0SQM=',
+  './js/checklist.js': 'sha256-MehWM4Xij54VusvGEHzEGhXwm5Iys04ZSz5RIQ8uoOM=',
+  './js/aisles.js': 'sha256-r/l2vfnVt/3El+J+100RR+/J6zcHNw/mOsjH8vriNqM=',
+  './js/nlp.js': 'sha256-p6ug3r7C0CiYTlWMxZcCGDqQ5htmfg/Sr+rod0VZiIU=',
+  './js/away.js': 'sha256-GZfPG7qUJ2vYlIVnXdSDInbK0IvT3fbOhMCb2SUiMPE=',
+  './js/usual.js': 'sha256-QhZFq25UgxQCyO2BvKD6FEkPkXX86p2lJGHpysfbywc=',
+  './js/spoken.js': 'sha256-etqK0mHki+50e2rTI21vS5HkWsJZpud8feEhgHTWirc=',
+  './js/phrase.js': 'sha256-6qFBZlxQ4N2AH72KKv17IK6P4lPklhPJayTwAGvPr4I=',
+  './js/recall.js': 'sha256-kefMySzgHGrBx5uC66arTuVdjaDRrsNEnUyAxh6Wdpc=',
+  './js/many.js': 'sha256-nDdNyaMKlvR4Ka5AWR2Vwg9+hLoN1akyWlCScxgXC+A=',
+  './js/draft.js': 'sha256-P/DTc83tiHFfrly3mRyPIjutvgIwBXeKC0bgYIBne/o=',
+  './js/points.js': 'sha256-50vSp+FX0DY7em9dcuOrniQ+2mfxXYyqj+Wun8/jpJU=',
+  './js/focus.js': 'sha256-gudXKOMhHwkV2/2fUpkj1+Q3Kg+VEreVciVRKfxgiXg=',
+  './js/challenges.js': 'sha256-14FpF8PzBvrPTzwuHCx3VG/T/X4hJEsrxb/s/8Hb0QI=',
+  './js/suggest.js': 'sha256-lj2yZdgn41JpIFYTSIaLhjEEvQAqj9xhDqpyP66JVxA=',
+  './js/assistant.js': 'sha256-p1tztmxNtbn6DTLiK0V6dFBKuNx5GMXDf6vPhI2FR0Y=',
+  './js/voice.js': 'sha256-ov1Z9rCuHj0kdDv+tsVyK0AYnHboleE1c71TaFyO52A=',
+  './js/avatar.js': 'sha256-pRxfYj6Xb/vp+pBJ3ijZ7r108vvKIWSLPZXh5NEDmDk=',
+  './js/agenda.js': 'sha256-Eo9oSZIGk57FL0L8M2LWYow3+N+EXMm3tq+r9Gf6j6k=',
+  './js/later.js': 'sha256-rCHBlS6/sb7rvhpwNHerFSn50OOjJFbn85n1dOMF8tM=',
+  './js/organize.js': 'sha256-TyjqoG+Nys08aV+sJMopEmNJ/itmgzGj0VMrh5olbbU=',
+  './js/catchup.js': 'sha256-bWbm86z6VH5/U3Pr09kmJaD9ejQCCArck7J741It920=',
+  './js/planner.js': 'sha256-il85anjeBlV8Xrf4yUrNi0jQ5SKFTFkyINQg+2xR5vQ=',
+  './js/send.js': 'sha256-KUHVUW4zYAXiEkGeymAZVvn5p3xZnaVe7Y4iDeYPMsU=',
+  './js/search.js': 'sha256-4I1kGYuquAEJwNsMUOrI0ailr2FNC6/6MbvtFczv8/0=',
+  './js/guide.js': 'sha256-8wvhqub4nVNN3vB6WRxkDSyHTQdcaNzlOLYXoRGagco=',
+  './js/ask.js': 'sha256-pGkgjK4XJT3wvNt5xzv1SgTCXMWhmQ4pB/ikOEvO1ZM=',
+  './js/news.js': 'sha256-O/yrkh16SKQAfQWlMbpuWwMtU7yOe1gJAwRLGzXFSW0=',
+  './js/motivation.js': 'sha256-PNVm3gxBc7q7NQyWfo2Kx9ywdfPcCsENtTUDFN9zqow=',
+  './js/habits.js': 'sha256-UT3ti3xpxhxczfhdTOhzgf/UZTtOM4d2irEGwc0z/j4=',
+  './js/weeks.js': 'sha256-GMXbEcceTuOtruuI2JjazA7x4dsLrUUYwh5gVxMprtI=',
+  './js/year.js': 'sha256-5F/tcw7e/p3cutA9UpklBoFMpRg2sRqjVJ/ZndnlJK0=',
+  './js/picture.js': 'sha256-oK8h7Wz5mlfzwNFc0Mt0hGlKHYS1AYLiplrpL1ftrNA=',
+  './js/history.js': 'sha256-B8Zq83hwyGJateumr7Bq3phMyU2nLmf8IWLfaa0KWWg=',
+  './js/rewards.js': 'sha256-J+Iv2bmjfFnLTwthWma6okxpLbnWo8ivoVZX2zulhcA=',
+  './js/shop.js': 'sha256-Tb4JSFOYU2bCr7xFeLpoOMjXlsX/bzk/Xi6djwQbLsA=',
+  './js/music.js': 'sha256-usBJ7uTAtEXPEdQewHrq15dgS+fzNpYuIr5qqhGSnpA=',
+  './js/sound.js': 'sha256-kG0U7Lva+m6BaGXszF8R+PEw3cXyM7MH8vK80FLXTCc=',
+  './js/sound-worker.js': 'sha256-ufrvl+QMqmXf1O6xicsq8lzr4Op4rYoBoGfyFLOJnY0=',
+  './js/swipe.js': 'sha256-FFA+trEglt0RGYbpN1BwEETQ/FTxd0nfLtJ8yE7Cv/A=',
+  './js/storage.js': 'sha256-XZw1hIvH3y2PrUoricNiB+lTcysCMyh0hM970bvG8pM=',
+  './js/reminders.js': 'sha256-qUtUwlDi6rf6gmJaL2ZmraDNjMoKfoobByBCmRdQme4=',
+  './js/morning.js': 'sha256-qi0EgJ9s4SJ9w7vzVEqwYyeJMi8eyU6HzWhhRA/cfHQ=',
+  './js/remote.js': 'sha256-r5lnGKy0nmSymcowiaVAOLXBp2f1jkbA2mxZ60rooio=',
+  './js/account.js': 'sha256-jxGjbWFaNacsbtrFrSFDaf4KF3XB2u54Zdy0UL8OGMw=',
+  './js/sync.js': 'sha256-GeTUaa7jeaONP9JJxj4ZmB5gqyM5NHn9AH6fPWOfVno=',
+  './js/motion.js': 'sha256-WtwksYLoGPy/CNl6H6Q7YaMISPuECDasR13D0jUCAj0=',
+  './js/awake.js': 'sha256-GxwLZEC92GvH/FOiAKSKOqibW062ycoxeZNTf9sKkJs=',
+  './js/hold.js': 'sha256-jSAPga5i1nGPXO7fM/QfTRrJ5W34Av58M84g9uYFR3I=',
+  './js/computer.js': 'sha256-f3nmYxFsyBbJFGg+zCbAKndVUCfhgaQlkxxrJYQuAS0=',
+  './js/settings.js': 'sha256-fUHIAnFeyW0TR4wmd9/RiFiwb296AnQamuiZC8wtR2k=',
+  './js/claude.js': 'sha256-hRlL+4sKOpG7q6ZQIZxNnEnioicUZhpudbx6HizG1CE=',
+  './js/update.js': 'sha256-+NVZhcaM08TccgdgkMyhS+6v6NsL8Pw6nA5NlPFtXA8=',
+  './js/ui-focus.js': 'sha256-oOr9z8yw7Dog+ueWYdNCtL06nL4CGfPi3cdwOnAunt4=',
+  './js/ui-voice.js': 'sha256-SbURQbOKIUhBbGlAwyMStmpT5KKG5PNUGRhy2JkrwaU=',
+  './js/ui-assistant.js': 'sha256-yBU9D8YsCj4xTAJm9LBGU3k1BtWXuZBHK3ReOUrbSGI=',
+  './js/ui-avatar.js': 'sha256-xrc7RWfkTVM3JJnw9+/zU6CYCawjMyOFml9K6s82pLc=',
+  './js/ui-settings.js': 'sha256-hJIB4Ux9DyU80OGoLYYoVRbcZayA8WMRpM/k208pBhE=',
+  './js/ui-claude.js': 'sha256-AH9EiLAvJWbOuM3c6bWywfSEJnf6R5GsUA4yWvpAajc=',
+  './js/ui-account.js': 'sha256-Iu1NRSQbGkU2ZpPVYToRqP0s+aI/K1FQRx63N/z8IVo=',
+  './js/ui-sync.js': 'sha256-fs9hoEYlf5nKHQ8pu80vIrrQtpmhBplo3QRfh3t+Zlc=',
+  './js/ui-computer.js': 'sha256-/9+wcCVvQLCLPy09OlUA777kcR7ln2rnkHHmBLNdQxg=',
+  './js/ui-drag.js': 'sha256-NJN2pCBa9KfdhuFPgXciF6xU/7KALu4E+p1kvmyKK1I=',
+  './js/ui-organize.js': 'sha256-ibcCYGJwBl0xOoZ6r0x71B2XKO8tPwrPiDW3TLQbhLY=',
+  './js/ui-agenda.js': 'sha256-b7ZuMU4sKbm78Yj8IU/X+f6f9v6Gzkm6O0DzaibozLs=',
+  './js/ui-catchup.js': 'sha256-kzeLCyHrSqfIhZIRUoNGxdU814D1JBVJ3WwaECAYknE=',
+  './js/ui-motivation.js': 'sha256-OO1oAWBZKjLcN6QB8FuV8OuRu+TKdOu47QXqoUO3MyE=',
+  './js/ui-habits.js': 'sha256-irx9Ilh6z92bZb+GtD+nH04SFQLbQXgfYN3O4ulqpnU=',
+  './js/ui-weeks.js': 'sha256-SkHJqkxN+oVlqV+ybQAe1ycp57FQSXePy0hO4DXCoKo=',
+  './js/ui-year.js': 'sha256-G5fvLktArqD4e4cPkty7wfTHtjSGZzFYFCAZM8WcKFw=',
+  './js/ui-picture.js': 'sha256-HlGlX1aMwdt5T1XWxJP8+a27/+sHlO6z05L1l/wk2EA=',
+  './js/ui-vacation.js': 'sha256-6dwy6SNlUP9B833W4Al3g1pV4vr3Kw0n82Qg/LTMEfs=',
+  './js/ui-history.js': 'sha256-snvix0QPo3m9FN1n+6bsfXr336imHDLXiKy8AxRN+Mc=',
+  './js/ui-rewards.js': 'sha256-RMrnGqOL9nMGXqOtJHfQH7+sSFkwSF1ZMD5Zx8+pUhc=',
+  './js/ui-challenges.js': 'sha256-9x5UH/pyvQoZBUBf97xaj+1GLnY200Uu9d8Mdvu3QPI=',
+  './js/ui-shop.js': 'sha256-qvCSiUdCsXKTfPgWTlx78VYVILDfeCJNpjpVCg2+ki0=',
+  './js/ui-music.js': 'sha256-0QkzTs7hkghT7asdBd4Lg0fCZA3M+DQr/OIQZUiN1ac=',
+  './js/ui-sound.js': 'sha256-6RAHTMmLgD4dQEMflI9GRhPhEAqoQGaT1smo1mesd1M=',
+  './js/ui-swipe.js': 'sha256-evkgdHIFI/H2nXUEJfAQ3Rvpzs5Yy0wtRz2EN1X0fHQ=',
+  './js/ui-note.js': 'sha256-vcnUW8IxjgKVUnm7/DuczdBIHwZwYjD9NiFxRRWdB7I=',
+  './js/ui-steps.js': 'sha256-IrHAZ6ondmGtg0GtgV/7M8SOlq3SnYPBVQJ7/MS9HZg=',
+  './js/ui-folds.js': 'sha256-z0sqvDFFeX4xBiy3IwOtFUI8uygEFdQIOzAblw7X1X0=',
+  './js/ui-recall.js': 'sha256-k974uOKiSk1zs5TNCCwiVVbxNJD8YloxQULwY/CLa7M=',
+  './js/ui-many.js': 'sha256-BG+E2/fnC/9oJLWHTSKPJQeJkB1VEtrPcLB9AsrVnzQ=',
+  './js/ui-draft.js': 'sha256-MaXank4f2nOZVblfoRV2otlIED4oRQNen3CM6iz2qaA=',
+  './js/ui-send.js': 'sha256-aqRbYDiKUhoQdlWD+PDz75erSR7G/sjN2ZjHplABSew=',
+  './js/ui-lists.js': 'sha256-+o/oeuCzitMWW3SpcpDZOjFXxuItW6vefKGq2ylr6Ls=',
+  './js/ui-list-filter.js': 'sha256-qoRcxN+TU1Az4fV+7aajF2/YbxriqyTGj7LrTIdHUUg=',
+  './js/ui-usual.js': 'sha256-iBg2BLvUcM+AVldxk4lSK5zMU/8ZilUIb9fgb3EMPUI=',
+  './js/ui-checklist.js': 'sha256-Uxsb0rwqWDqQ3WOJ53bZtSQTnTQP+cFbX4+4UFMFiSw=',
+  './js/ui-search.js': 'sha256-qvqAU3ybQLl7b9nVDGwRdVq1z7JNPXivvoV2aqwjYXI=',
+  './js/ui-guide.js': 'sha256-PLb72NxiC8qLkC//eyCdbs0/w9SpcBAv0uofr33cbs4=',
+  './js/app.js': 'sha256-mjndUUcdH4xYApB+5rc0GSWCjF9aKm7UFYMrtpU1OEw=',
+  './images/empty-focus.webp': 'sha256-CGX6eKNqqJew/haF4tWLJBccN8/3NqF5dyw1g4xu3NE=',
+  './images/suggest-none.webp': 'sha256-x/v4ffrL6Qo29qy65GkT7MNKT5RYUSgB1NMwgG/+Ji0=',
+  './images/level-1-spark.webp': 'sha256-GPVuIPnJ2munnMHPHZefcfnCkGIcUe56Re9R+P28UVk=',
+  './images/level-2-flame.webp': 'sha256-2hc4QcROpMC0fWDjMWP2ZBjmtRzy9cMZdjaPZLLMBm4=',
+  './images/level-3-glow.webp': 'sha256-CKT30htg1S0gcBa4fZISWgNCeTo5DbRg34IHHy6vfmY=',
+  './images/level-5-comet.webp': 'sha256-U4+d6lEYio3OjFO4F7h4IcIU1r04oBvvkZZBrAGj7KM=',
+  './images/level-6-constellation.webp': 'sha256-AyoYlNK4QSpCxIlqk1xpYh6aPIIQAKrwyvmpYCp9Wlo=',
+  './images/level-7-aurora.webp': 'sha256-Ef0TveA18OEGALo3aUpLjCB5f0NSoXp/v4fLTI5q9as=',
+  './icons/icon.svg': 'sha256-BvR9MuZgTVQb01eeZPuxtlU7sCDn0g78bOeaDfggXJs=',
+  './icons/icon-192.png': 'sha256-BYfiHq/GIF4M9WxRhWmrIdOMsoDT0ChWOwBiWfrFrhU=',
+  './icons/icon-512.png': 'sha256-MQj+Z11242Z9wiGfTo+inBHfftYlE/eaP8GWAXyT2ac=',
+  './icons/icon-maskable-512.png': 'sha256-G+gflHCpKtWAFRBsAm6LpKfO+dscYaA6CuOyt52GaTs=',
+  './icons/apple-touch-icon.png': 'sha256-G1Fxx1hAI4jvbDr5JHDbdbJYWpoETTx3lwLMhTAzAEk=',
+  './icons/shortcut-new.png': 'sha256-PMGSJD08GqDlPu/fApbiBnc/DkIFoXN9DmlGJLmQ2TM=',
+  './icons/shortcut-search.png': 'sha256-FZEK1SY1TVmbmTEKC9ZKjMZxOb70Pw3ZI23s98N8kmw=',
+  './icons/shortcut-agenda.png': 'sha256-J1odRzaxBWfFiFYy0e9NqJM+u0jrtDgLzNyn0Z4nr8E='
+};
+const PAGE = './index.html';
 const NETWORK_TIMEOUT_MS = 3000;
 
+/* ---------- La copia sul dispositivo ---------- */
+
 self.addEventListener('install', event => {
-  event.waitUntil(
-    caches.open(CACHE_VERSION)
-      .then(cache => cache.addAll(APP_FILES.map(url => new Request(url, { cache: 'reload' }))))
-      .then(() => self.skipWaiting())
-  );
+  event.waitUntil(fillCopy().then(() => self.skipWaiting()));
 });
 
 self.addEventListener('activate', event => {
-  event.waitUntil(
-    caches.keys()
-      .then(keys => Promise.all(
-        keys.filter(key => key.startsWith('aura-tasks-') && key !== CACHE_VERSION).map(key => caches.delete(key))
-      ))
-      .then(() => self.clients.claim())
-  );
+  event.waitUntil(otherVersions()
+    .then(names => Promise.all(names.map(name => caches.delete(name))))
+    .then(() => self.clients.claim()));
 });
+
+// Ogni tanto Chromium perde lo skipWaiting() di sopra, e la versione nuova resterebbe in attesa: glielo ricorda la pagina
+// (remindWaiting in js/app.js).
+self.addEventListener('message', event => {
+  if (event.data && event.data.type === 'take-over') self.skipWaiting();
+});
+
+/** Le cache delle altre versioni di Aura. */
+const otherVersions = () => caches.keys().then(names => names.filter(name => name.startsWith('aura-tasks-') && name !== CACHE_VERSION));
+
+/** L'indirizzo di un file nella copia: con l'impronta, così in quella di un'altra versione si riconosce se è lo stesso file. */
+const copyOf = name => name + '?' + encodeURIComponent(APP_FILES[name]);
+
+/**
+ * La copia completa di questa versione. I file uguali a quelli della versione di prima si prendono da lei, gli altri si
+ * scaricano. Se ne manca anche uno solo questa versione non si installa e resta quella di prima; al controllo dopo si
+ * riparte da quelli già presi.
+ */
+async function fillCopy() {
+  const copies = await Promise.all([CACHE_VERSION].concat(await otherVersions()).map(name => caches.open(name)));
+  await Promise.all(Object.keys(APP_FILES).map(async name => {
+    for (const copy of copies) {
+      const kept = await copy.match(copyOf(name), { ignoreVary: true });
+      if (kept) return copy === copies[0] ? undefined : copies[0].put(copyOf(name), kept);
+    }
+    return copies[0].put(copyOf(name), await download(name));
+  }));
+}
+
+/**
+ * Un file dal sito, con l'impronta giusta: la controlla il browser (`integrity`). Subito dopo una pubblicazione un nodo della
+ * rete può avere ancora il file di prima: allora si chiede a un indirizzo mai usato, di cui nessuno ha una copia. Se
+ * l'impronta non torna neanche così, ma sul sito c'è ancora questa versione, il file si prende com'è: una rete che ritocca
+ * le pagine non deve fermare gli aggiornamenti per sempre.
+ */
+async function download(name) {
+  const get = (url, integrity) => fetch(new Request(url, { cache: 'reload', integrity }))
+    .then(response => (response.ok && !response.redirected ? response : null)).catch(() => null);
+  const response = await get(name, APP_FILES[name]) || await get(copyOf(name), APP_FILES[name]) ||
+    (await isPublished() ? await get(copyOf(name), '') : null);
+  if (!response) throw new Error('Non arriva ' + name);
+  return response;
+}
+
+/** Rifà la copia, una volta sola anche se mancano tanti file. Senza rete, o con un'altra versione sul sito, resta com'è. */
+let repairing = null;
+function repair() {
+  repairing = repairing || fillCopy().catch(() => {}).then(() => { repairing = null; });
+  return repairing;
+}
+
+/** true se sul sito c'è ancora questa versione, e non una uscita mentre si scaricava. */
+const isPublished = () => fetch('./sw.js?' + Date.now(), { cache: 'reload' })
+  .then(response => response.text()).then(text => text.includes('\'' + CACHE_VERSION + '\'')).catch(() => false);
 
 self.addEventListener('fetch', event => {
   const { request } = event;
-  if (request.method !== 'GET' || new URL(request.url).origin !== self.location.origin) return;
+  if (request.method !== 'GET' || !request.url.startsWith(new URL(self.registration.scope).origin + '/')) return;
 
+  const name = appFile(request);
+  if (name) {
+    const copy = fromCopy(name);
+    event.respondWith(copy.then(file => file || fetch(siteRequest(request))));
+    event.waitUntil(copy.then(file => (file ? undefined : repair()))); // la copia non c'è più: si rifà, per la prossima volta
+    return;
+  }
   const asked = siteRequest(request);
   // "no-cache" chiede conferma al server: dopo un aggiornamento non arrivano file vecchi dalla cache HTTP.
   const network = fetch(asked, { cache: 'no-cache' });
@@ -165,6 +224,24 @@ self.addEventListener('fetch', event => {
   // …poi si risponde: rete se arriva in tempo, altrimenti cache.
   event.respondWith(respond(request, network));
 });
+
+/**
+ * Il nome in APP_FILES di quello che chiede l'app, che arriva dalla copia; null per il resto, che si chiede prima al sito.
+ * Le pagine di prova (tests/ e prove/) usano gli stessi file, ma vogliono quelli pubblicati adesso; chi lavora all'app sul suo
+ * computer vuole quelli che ha appena scritto.
+ */
+function appFile(request) {
+  const scope = new URL(self.registration.scope);
+  if (['localhost', '127.0.0.1', '[::1]'].includes(scope.hostname)) return null;
+  if (isAppPage(request)) return PAGE;
+  if (['tests/', 'prove/'].some(folder => request.referrer.startsWith(scope.href + folder))) return null;
+  const { origin, pathname } = new URL(request.url);
+  const name = './' + (origin + pathname).slice(scope.href.length);
+  return Object.prototype.hasOwnProperty.call(APP_FILES, name) ? name : null;
+}
+
+/** Il file dalla copia di questa versione. undefined se non c'è, o se il browser non la fa leggere: allora si chiede al sito. */
+const fromCopy = name => caches.open(CACHE_VERSION).then(cache => cache.match(copyOf(name), { ignoreVary: true })).catch(() => undefined);
 
 /**
  * La richiesta da fare al sito, che è anche il nome della copia in cache. La pagina dell'app si chiede senza i parametri: lì
@@ -195,7 +272,7 @@ async function respond(request, network) {
   } catch (err) {
     const cache = await caches.open(CACHE_VERSION);
     const cached = await cache.match(request, { ignoreSearch: true }) ||
-      (isAppPage(request) ? await cache.match('./index.html') : undefined);
+      (isAppPage(request) ? await cache.match(PAGE, { ignoreSearch: true }) : undefined);
     return cached || network; // niente in cache: si aspetta comunque la rete
   }
 }

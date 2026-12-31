@@ -2,7 +2,7 @@
 """Test dei controlli che run-frontend-tests.py fa prima dei test dell'app: la versione uguale in sw.js e in
 js/update.js, le misure del testo dei fogli di stile (css/*.css) che seguono «Dimensione testo» dell'iPhone, la larghezza
 della disposizione per il computer uguale nel <link> di css/pc.css e in js/computer.js, i testi sulla privacy che
-nominano le note delle attività e quello che si condivide, e l'elenco dei file che servono per aprirsi senza rete.
+nominano le note delle attività e quello che si condivide, l'elenco dei file da cui l'app si apre e le loro impronte.
 
 Senza dipendenze. Dalla cartella del repository:
     python3 -B -m unittest discover -s .github/scripts -p "test_*.py"
@@ -10,7 +10,10 @@ Senza dipendenze. Dalla cartella del repository:
 from __future__ import annotations
 
 import importlib.util
+import os
 import pathlib
+import shutil
+import subprocess
 import tempfile
 import unittest
 
@@ -179,21 +182,27 @@ class FontSizes(FakeApp):
 
 
 class Versions(FakeApp):
-    def versions(self, cache: str, page: str) -> str | None:
+    def versions(self, cache: str, code: str, page: str) -> str | None:
         self.write("sw.js", f"// Service worker\nconst CACHE_VERSION = '{cache}';\nconst APP_FILES = [];\n")
-        self.write("js/update.js", f"(function (Aura) {{\n  const VERSION = '{page}';\n}})(window.Aura);\n")
+        self.write("js/update.js", f"(function (Aura) {{\n  const VERSION = '{code}';\n}})(window.Aura);\n")
+        self.write("index.html", f'<!doctype html>\n<html lang="it" data-version="{page}">\n')
         return runner.check_versions()
 
-    def test_accetta_due_versioni_uguali(self) -> None:
-        self.assertIsNone(self.versions("aura-tasks-v27", "aura-tasks-v27"))
+    def test_accetta_tre_versioni_uguali(self) -> None:
+        self.assertIsNone(self.versions("aura-tasks-v27", "aura-tasks-v27", "aura-tasks-v27"))
 
-    def test_ferma_due_versioni_diverse(self) -> None:
-        message = self.versions("aura-tasks-v28", "aura-tasks-v27")
-        self.assertIn("aura-tasks-v28", message)
-        self.assertIn("aura-tasks-v27", message)
+    def test_ferma_una_versione_diversa(self) -> None:
+        for which in range(3):
+            names = ["aura-tasks-v27"] * 3
+            names[which] = "aura-tasks-v28"
+            message = self.versions(*names) or ""
+            self.assertIn("aura-tasks-v28", message)
+            self.assertIn("aura-tasks-v27", message)
 
     def test_ferma_una_versione_che_manca(self) -> None:
-        self.write("sw.js", "const CACHE_VERSION = 'aura-tasks-v27';\n")
+        self.versions("aura-tasks-v27", "aura-tasks-v27", "aura-tasks-v27")
+        self.write("index.html", '<!doctype html>\n<html lang="it">\n')
+        self.assertEqual(runner.check_versions(), "Versione non trovata in index.html")
         self.write("js/update.js", "(function () {})();\n")
         self.assertEqual(runner.check_versions(), "Versione non trovata in js/update.js")
 
@@ -290,17 +299,17 @@ class PrivacyShared(FakeApp):
 
 
 class AppFiles(FakeApp):
-    """APP_FILES di sw.js: i file per aprirsi senza rete."""
+    """APP_FILES di sw.js: i file da cui l'app si apre."""
 
-    FILES = ["./", "./index.html", "./manifest.webmanifest", "./js/app.js", "./icons/icon.svg", "./icons/shortcut.png"]
+    FILES = ["./index.html", "./manifest.webmanifest", "./js/app.js", "./icons/icon.svg", "./icons/shortcut.png"]
 
     def check(self, files: list[str], page: str = "") -> str | None:
-        for name in self.FILES[1:]:
+        for name in self.FILES:
             self.write(name, "x")
         self.write("index.html", '<link rel="manifest" href="manifest.webmanifest"><script src="js/app.js" defer></script>' + page)
         self.write("manifest.webmanifest", '{"icons": [{"src": "icons/icon.svg"}], "shortcuts": [{"icons": [{"src": "icons/shortcut.png"}]}]}')
-        rows = "".join(f"  '{name}',\n" for name in files)
-        self.write("sw.js", f"const APP_FILES = [\n{rows}];\n")
+        rows = ",\n".join(f"  '{name}': ''" for name in files)
+        self.write("sw.js", f"const APP_FILES = {{\n{rows}\n}};\n")
         return runner.check_app_files()
 
     def test_accetta_un_elenco_completo(self) -> None:
@@ -316,11 +325,66 @@ class AppFiles(FakeApp):
     def test_ferma_un_file_che_non_esiste_o_ripetuto(self) -> None:
         self.assertIn("js/nuovo.js: non esiste", self.check(self.FILES + ["./js/nuovo.js"]) or "")
         self.assertIn("js/app.js: è ripetuto", self.check(self.FILES + ["./js/app.js"]) or "")
-        self.assertIn("./: è ripetuto", self.check(self.FILES + ["./"]) or "")
 
     def test_ferma_un_sw_js_senza_elenco(self) -> None:
         self.write("sw.js", "const FILES = [];")
         self.assertEqual(runner.check_app_files(), "APP_FILES non trovato in sw.js")
+
+
+class Prints(FakeApp):
+    """Le impronte dei file in sw.js, e il comando che le scrive."""
+
+    def setUp(self) -> None:
+        super().setUp()
+        self.write("sw.js", "const CACHE_VERSION = 'aura-tasks-v7';\nconst APP_FILES = {\n  './index.html': '',\n  './js/update.js': ''\n};\nconst DOPO = 1;\n")
+        self.write("index.html", self.page("perché"))
+        self.write("js/update.js", "(function () {\n  const VERSION = 'aura-tasks-v7';\n})();\n")
+
+    @staticmethod
+    def page(text: str, version: int = 7) -> str:
+        return f'<!doctype html>\n<html lang="it" data-version="aura-tasks-v{version}">\n<p>{text}</p>\n'
+
+    def command(self, *args: str) -> subprocess.CompletedProcess:
+        script = pathlib.Path(runner.__file__).with_name("versione.mjs")
+        return subprocess.run(["node", str(script), *args], capture_output=True, text=True, env={**os.environ, "AURA_APP": str(self.app)}, check=False)
+
+    def test_ferma_un_impronta_vecchia_e_dice_come_rifarla(self) -> None:
+        report = runner.check_prints() or ""
+        self.assertIn("node .github/scripts/versione.mjs", report)
+        self.assertIn("  index.html", report)
+
+    @unittest.skipUnless(shutil.which("node"), "serve Node.js")
+    def test_il_comando_scrive_le_impronte_e_la_versione(self) -> None:
+        result = self.command("8")
+        self.assertEqual((result.returncode, result.stdout.strip()), (0, "Versione 8, 2 file, 2 impronte cambiate"), result.stderr)
+        self.assertIsNone(runner.check_prints())
+        self.assertIsNone(runner.check_versions())
+        self.assertIn("'aura-tasks-v8'", (self.app / "js/update.js").read_text(encoding="utf-8"))
+        self.assertEqual((self.app / "index.html").read_text(encoding="utf-8"), self.page("perché", 8))
+        self.assertIn("\n};\nconst DOPO = 1;\n", (self.app / "sw.js").read_text(encoding="utf-8"))
+        self.assertIn("2 file, 0 impronte cambiate", self.command().stdout)
+        self.write("index.html", self.page("poi", 8))
+        self.assertIn("  index.html", runner.check_prints() or "")
+        self.assertIn("Versione 8, 2 file, 1 impronte cambiate", self.command().stdout)
+
+    @unittest.skipUnless(shutil.which("node"), "serve Node.js")
+    def test_gli_a_capo_di_windows_non_contano(self) -> None:
+        self.command()
+        before = runner.app_files()
+        (self.app / "index.html").write_bytes(self.page("perché").replace("\n", "\r\n").encode())
+        self.assertIsNone(runner.check_prints())
+        self.command()
+        self.assertEqual(runner.app_files(), before)
+
+    @unittest.skipUnless(shutil.which("node"), "serve Node.js")
+    def test_il_comando_si_ferma_su_un_file_che_non_esiste(self) -> None:
+        self.write("sw.js", (self.app / "sw.js").read_text(encoding="utf-8").replace("'',", "'',\n  './css/tolto.css': '',"))
+        result = self.command()
+        self.assertEqual(result.returncode, 1)
+        self.assertIn("Non esiste ./css/tolto.css, che è in APP_FILES", result.stderr)
+        (self.app / "index.html").unlink()
+        self.assertIn("Non esiste index.html", self.command().stderr)
+        self.assertEqual(self.command("otto").returncode, 1)
 
 
 class Guide(FakeApp):
@@ -441,6 +505,9 @@ class RealApp(unittest.TestCase):
 
     def test_il_testo_sulla_privacy_di_siri_nomina_quello_che_si_condivide(self) -> None:
         self.assertIsNone(runner.check_privacy_shared())
+
+    def test_le_impronte_dei_file_sono_quelle_giuste(self) -> None:
+        self.assertIsNone(runner.check_prints())
 
     def test_i_file_per_aprirsi_senza_rete_ci_sono_tutti(self) -> None:
         self.assertIsNone(runner.check_app_files())

@@ -2,7 +2,9 @@
 """Esegue app-attivita/tests/index.html in Chrome headless, senza dipendenze Python."""
 from __future__ import annotations
 
+import base64
 import functools
+import hashlib
 import html
 import json
 import pathlib
@@ -19,7 +21,7 @@ TEST_PAGE = "/tests/index.html"
 TIMEOUT_SECONDS = 60
 # Minimo di test frontend atteso: alzarlo quando vengono aggiunti nuovi test.
 # Se scende, probabilmente un file di test non è stato caricato o è stato rimosso.
-MIN_EXPECTED_TESTS = 1791
+MIN_EXPECTED_TESTS = 1803
 
 
 class QuietHandler(SimpleHTTPRequestHandler):
@@ -36,10 +38,11 @@ def find_chrome() -> str:
 
 
 def check_versions() -> str | None:
-    """La versione della pagina (js/update.js) e quella della cache (sw.js) devono essere la stessa."""
+    """La versione della cache (sw.js), del codice (js/update.js) e della pagina (index.html) devono essere la stessa."""
     patterns = {
         "sw.js": (APP_DIR / "sw.js", r"^const CACHE_VERSION = '([^']+)';"),
         "js/update.js": (APP_DIR / "js" / "update.js", r"^\s*const VERSION = '([^']+)';"),
+        "index.html": (APP_DIR / "index.html", r"^<html [^>]*data-version=\"([^\"]+)\""),
     }
     found = {}
     for name, (path, pattern) in patterns.items():
@@ -47,10 +50,10 @@ def check_versions() -> str | None:
         if not match:
             return f"Versione non trovata in {name}"
         found[name] = match.group(1)
-    if found["sw.js"] != found["js/update.js"]:
+    if len(set(found.values())) > 1:
         return (
-            f"CACHE_VERSION di sw.js ({found['sw.js']}) e VERSION di js/update.js ({found['js/update.js']}) "
-            "devono essere uguali: si cambiano insieme."
+            f"CACHE_VERSION di sw.js ({found['sw.js']}), VERSION di js/update.js ({found['js/update.js']}) e data-version di "
+            f"index.html ({found['index.html']}) devono essere uguali: le scrive «node .github/scripts/versione.mjs»."
         )
     return None
 
@@ -149,13 +152,18 @@ def check_privacy_shared() -> str | None:
     return None
 
 
-def check_app_files() -> str | None:
-    """I file che l'app tiene per aprirsi senza rete (APP_FILES di sw.js): ci sono tutti quelli che index.html e il manifest
-    caricano, esistono, e nessuno è ripetuto. Con un nome sbagliato o ripetuto la versione nuova non si installa, su nessun
-    dispositivo; con uno che manca, senza rete l'app si apre a metà."""
+def app_files() -> list[tuple[str, str]]:
+    """Le righe di APP_FILES in sw.js: il nome di ogni file, senza «./», e la sua impronta."""
     script = (APP_DIR / "sw.js").read_text(encoding="utf-8")
-    block = re.search(r"^const APP_FILES = \[(.*?)^\];", script, re.MULTILINE | re.DOTALL)
-    kept = re.findall(r"^\s*'\./([^']*)'", block.group(1), re.MULTILINE) if block else []
+    block = re.search(r"^const APP_FILES = \{(.*?)^\};", script, re.MULTILINE | re.DOTALL)
+    return re.findall(r"^\s*'\./([^']*)': '([^']*)'", block.group(1), re.MULTILINE) if block else []
+
+
+def check_app_files() -> str | None:
+    """I file che l'app tiene sul dispositivo (APP_FILES di sw.js): ci sono tutti quelli che index.html e il manifest
+    caricano, esistono, e nessuno è ripetuto. Con un nome sbagliato la versione nuova non si installa, su nessun
+    dispositivo; con uno che manca, senza rete l'app si apre a metà."""
+    kept = [name for name, _ in app_files()]
     if not kept:
         return "APP_FILES non trovato in sw.js"
     page = (APP_DIR / "index.html").read_text(encoding="utf-8")
@@ -165,10 +173,25 @@ def check_app_files() -> str | None:
         used += [icon["src"] for icon in owner.get("icons", [])]
     local = {name.removeprefix("./") for name in used if not re.match(r"[a-z]+:|//|#", name)}
     report = [f"  {name}: manca da APP_FILES" for name in sorted(local - set(kept))]
-    report += [f"  {name}: non esiste" for name in sorted(set(kept)) if name and not (APP_DIR / name).is_file()]
-    report += [f"  {name or './'}: è ripetuto" for name in sorted(set(kept)) if kept.count(name) > 1]
+    report += [f"  {name}: non esiste" for name in sorted(set(kept)) if not (APP_DIR / name).is_file()]
+    report += [f"  {name}: è ripetuto" for name in sorted(set(kept)) if kept.count(name) > 1]
     if report:
         return "APP_FILES di sw.js e i file dell'app non vanno d'accordo:\n" + "\n".join(report)
+    return None
+
+
+def check_prints() -> str | None:
+    """Le impronte in APP_FILES di sw.js sono quelle dei file. Con un'impronta vecchia un dispositivo non vedrebbe che il file
+    è cambiato, e terrebbe quello di prima: due versioni insieme."""
+    wrong = []
+    for name, found in app_files():
+        content = (APP_DIR / name).read_bytes()
+        if not name.endswith((".png", ".webp")):
+            content = content.replace(b"\r\n", b"\n")  # su Windows Git può dare ai testi i suoi a capo, che sul sito non ci sono
+        if found != "sha256-" + base64.b64encode(hashlib.sha256(content).digest()).decode():
+            wrong.append(f"  {name}")
+    if wrong:
+        return "Impronte da rifare in sw.js, con «node .github/scripts/versione.mjs»:\n" + "\n".join(wrong)
     return None
 
 
@@ -273,8 +296,8 @@ def main() -> int:
         print(f"Pagina di test non trovata: {APP_DIR / 'tests' / 'index.html'}", file=sys.stderr)
         return 1
 
-    for problem in (check_versions(), check_font_sizes(), check_wide_layout(), check_privacy_words(), check_privacy_shared(), check_app_files(), check_guide(), check_lists(), check_contrast(),
-                    check_more_contrast()):
+    for problem in (check_versions(), check_font_sizes(), check_wide_layout(), check_privacy_words(), check_privacy_shared(), check_app_files(),
+                    check_prints(), check_guide(), check_lists(), check_contrast(), check_more_contrast()):
         if problem:
             print(problem, file=sys.stderr)
             return 1

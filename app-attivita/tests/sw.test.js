@@ -1,9 +1,11 @@
 /*
  * Test di sw.js, che tests/index.html carica tenendo da parte i suoi gestori; qui rete, cache, registrazione e notifiche sono
  * finte.
- * - Le pagine che si aprono con dei parametri nell'indirizzo (P-010, passo 10.4; specifica in docs/condividi.md): il testo
- *   condiviso da un'altra app non arriva al sito e non resta nella cache. Da file:// un service worker non c'è, e queste
- *   prove non dicono niente: valgono da http.
+ * - L'app dalla copia sul dispositivo (P-019, passo 19.2; specifica in docs/apertura.md): sul sito arriva da lì, senza chiedere
+ *   niente; una versione nuova scarica solo i file cambiati, e senza tutti i suoi file non prende il posto di quella di prima.
+ * - Sul computer di chi ci lavora (localhost) prima il sito e poi la copia, e le pagine che si aprono con dei parametri
+ *   nell'indirizzo (P-010, passo 10.4; specifica in docs/condividi.md): il testo condiviso da un'altra app non arriva al sito
+ *   e non resta nella cache.
  * - La riga sotto il titolo delle notifiche (docs/promemoria-e-siri.md): il giorno di un avviso di più di un'ora prima
  *   (P-011, passo 11.3), gli avvisi dopo l'inizio, la fine del focus e il testo del buongiorno (passo 11.4), che sta sul
  *   dispositivo. Una notifica si mostra sempre: su iPhone un push senza notifica fa perdere la sottoscrizione.
@@ -15,13 +17,15 @@
   const { test, assert, assertEqual } = window.AuraTest;
   const handler = window.AuraWorker.fetch;
 
-  const SCOPE = new URL('../', location.href).href; // la cartella dell'app
+  const SCOPE = 'http://localhost/aura/'; // la cartella dell'app, sul computer di chi ci lavora
+  const SITE = 'https://aura.example/app/'; // e sul sito
   const PAGE = 'La pagina di Aura';
-  const served = new URL(SCOPE).origin === location.origin; // false da file://
 
   /** Una richiesta come quelle che riceve il service worker (new Request non permette di farne una con mode «navigate»). */
-  const page = (path, extra) => ({ method: 'GET', mode: 'navigate', url: new URL(path, SCOPE).href, headers: new Headers({ Accept: 'text/html' }), ...extra });
-  const file = (path, extra) => page(path, { mode: 'no-cors', ...extra });
+  const page = (path, { scope = SCOPE, ...extra } = {}) => ({
+    method: 'GET', mode: 'navigate', url: new URL(path, scope).href, referrer: '', headers: new Headers({ Accept: 'text/html' }), ...extra
+  });
+  const file = (path, extra = {}) => page(path, { mode: 'no-cors', referrer: extra.scope || SCOPE, ...extra });
 
   /**
    * Passa una richiesta al gestore di sw.js. `network`: la risposta del sito, o una funzione; `cached`: gli indirizzi già in
@@ -68,7 +72,6 @@
   const short = address => address.slice(SCOPE.length);
 
   test('Service worker: la pagina con un testo nell\'indirizzo si chiede al sito senza, e la copia è una sola', async () => {
-    if (!served) return;
     const pages = {
       './?add=chiamare%20Sara': '',
       './?title=Il%20presepe&text=https%3A%2F%2Filpost.it%2Fa%3Fb%3D1%26c&url=': '',
@@ -86,7 +89,6 @@
   });
 
   test('Service worker: la pagina senza parametri si chiede come prima, con la conferma del sito', async () => {
-    if (!served) return;
     const request = page('./');
     const seen = await open(request);
     assert(seen.asked[0] === request, 'la stessa richiesta');
@@ -96,7 +98,6 @@
   });
 
   test('Service worker: i file dell\'app e le altre pagine tengono il loro indirizzo', async () => {
-    if (!served) return;
     for (const request of [file('js/app.js?v=2'), file('./?add=x'), page('prove/pagina.html?a=1'), page('tests/?b=2')]) {
       const seen = await open(request);
       assert(seen.asked[0] === request, short(request.url));
@@ -109,7 +110,6 @@
   });
 
   test('Service worker: senza rete la pagina con un testo si apre dalla copia, e un errore del sito non la sostituisce', async () => {
-    if (!served) return;
     const offline = () => { throw new Error('senza rete'); };
     assertEqual((await open(page('./?text=segreto'), { network: offline, cached: ['./', './index.html'] })).text, 'copia di ');
     assertEqual((await open(page('./?text=segreto'), { network: offline, cached: ['./index.html'] })).text, 'copia di index.html');
@@ -117,6 +117,137 @@
     assertEqual([none.text, none.error, none.puts.length], [null, 'senza rete', 0], 'mai aperta prima: niente da mostrare');
     const broken = await open(page('./?text=segreto'), { network: () => new Response('errore', { status: 500 }) });
     assertEqual([broken.text, broken.puts.length], ['errore', 0]);
+  });
+
+  /* ---------- La copia sul dispositivo ---------- */
+
+  const { CACHE_VERSION: NOW_VERSION, APP_FILES: FILES } = window.AuraWorkerFiles;
+  const NAMES = Object.keys(FILES);
+  const OLD = 'aura-tasks-v1';
+  const copyOf = name => name + '?' + encodeURIComponent(FILES[name]);
+
+  /** Una copia completa, dove ogni file dice il suo nome; `change` cambia o toglie (null) qualche file. */
+  const copyWith = (from, change = {}) => Object.fromEntries(NAMES.map(name => [copyOf(name), change[name] === undefined ? from + ' ' + name : change[name]]).filter(([, text]) => text !== null));
+
+  /**
+   * Fa girare un gestore di sw.js con delle cache finte, `saved` ({ nome della cache: { indirizzo: testo } }), sul sito. `site`
+   * risponde a ogni richiesta: ({ name, query, cache, integrity }) → un testo, null se non risponde. Restituisce che cosa si è
+   * chiesto (`asked`), le cache alla fine (`caches`), la risposta (`text`), un errore, e se la versione ha preso il suo posto.
+   */
+  async function run(type, { request, data, saved = {}, site = ({ name }) => 'sito ' + name } = {}) {
+    const result = { asked: [], caches: JSON.parse(JSON.stringify(saved)), text: null, error: null, skipped: 0, claimed: 0 };
+    const nameOf = wanted => './' + (typeof wanted === 'string' ? wanted : wanted.url).replace(/^\.\//, '').replace(new URL('./', location.href).href, '').replace(SITE, '');
+    const area = files => ({
+      match: wanted => Promise.resolve(files[nameOf(wanted)] === undefined ? undefined : new Response(files[nameOf(wanted)])),
+      put: async (wanted, response) => { files[nameOf(wanted)] = await response.text(); }
+    });
+    const real = window.fetch;
+    window.fetch = async asked => {
+      const [name, query = ''] = nameOf(asked).split('?');
+      const seen = { name, query, cache: asked.cache, integrity: asked.integrity };
+      result.asked.push(seen);
+      const text = await site(seen);
+      if (text === null) throw new Error('niente rete');
+      return new Response(text);
+    };
+    Object.defineProperty(window, 'caches', {
+      configurable: true,
+      value: {
+        open: name => Promise.resolve(area(result.caches[name] = result.caches[name] || {})),
+        keys: () => Promise.resolve(Object.keys(result.caches)),
+        delete: name => Promise.resolve(delete result.caches[name])
+      }
+    });
+    window.registration = { scope: SITE };
+    window.skipWaiting = () => { result.skipped++; };
+    window.clients = { claim: () => { result.claimed++; } };
+    try {
+      const waits = [];
+      let answer = null;
+      window.AuraWorker[type]({ request, data, waitUntil: promise => waits.push(promise), respondWith: promise => { answer = promise; } });
+      if (answer) result.text = await answer.then(response => response.text());
+      await Promise.all(waits).catch(err => { result.error = err.message; });
+    } finally {
+      window.fetch = real;
+      ['caches', 'registration', 'skipWaiting', 'clients'].forEach(name => delete window[name]);
+    }
+    return result;
+  }
+
+  test('Service worker: sul sito Aura si apre dalla copia, senza chiedere niente', async () => {
+    const saved = { [NOW_VERSION]: copyWith('copia') };
+    const wanted = {
+      './': './index.html', './index.html': './index.html', './?add=chiamare%20Sara': './index.html', './?text=segreto&url=': './index.html',
+      'js/app.js': './js/app.js', 'css/style.css': './css/style.css', 'icons/icon.svg': './icons/icon.svg'
+    };
+    for (const path of Object.keys(wanted)) {
+      const request = /\.(?:js|css|svg)$/.test(path) ? file(path, { scope: SITE }) : page(path, { scope: SITE });
+      const seen = await run('fetch', { request, saved });
+      assertEqual([seen.text, seen.asked], ['copia ' + wanted[path], []], path);
+    }
+  });
+
+  test('Service worker: quello che nella copia non c\'è si chiede al sito, e la pagina senza il suo testo', async () => {
+    const page1 = await run('fetch', { request: page('./?text=segreto', { scope: SITE }) });
+    assertEqual([page1.text, page1.asked[0].name, page1.asked[0].query], ['sito ./', './', '']);
+    assert(page1.asked.every(({ query }) => !query.includes('segreto')));
+    assertEqual(Object.keys(page1.caches[NOW_VERSION]).length, NAMES.length, 'e la copia si rifà, per la prossima volta');
+    const lost = await run('fetch', { request: file('js/app.js', { scope: SITE }), saved: { [NOW_VERSION]: copyWith('copia', { './js/app.js': null }) } });
+    assertEqual([lost.text, lost.asked.length, lost.caches[NOW_VERSION][copyOf('./js/app.js')]], ['sito ./js/app.js', 2, 'sito ./js/app.js']);
+    const other = await run('fetch', { request: file('js/altro.js', { scope: SITE }), saved: { [NOW_VERSION]: copyWith('copia') } });
+    assertEqual([other.text, other.asked[0].name], ['sito ./js/altro.js', './js/altro.js'], 'un file che l\'app non ha');
+  });
+
+  test('Service worker: le pagine di prova hanno i file pubblicati adesso, anche se l\'app ne ha la copia', async () => {
+    const saved = { [NOW_VERSION]: copyWith('copia') };
+    for (const folder of ['tests/index.html', 'prove/pagina.html']) {
+      const seen = await run('fetch', { request: file('js/app.js', { scope: SITE, referrer: SITE + folder }), saved });
+      assertEqual(seen.text, 'sito ./js/app.js', folder);
+    }
+  });
+
+  test('Service worker: una versione nuova scarica solo i file cambiati, con la loro impronta, e poi prende il suo posto', async () => {
+    const changed = ['./index.html', './js/update.js'];
+    const before = copyWith('prima', { './index.html': null, './js/update.js': null });
+    const seen = await run('install', { saved: { [OLD]: before } });
+    assertEqual(seen.asked.map(({ name }) => name).sort(), changed);
+    assert(seen.asked.every(({ name, query, cache, integrity }) => cache === 'reload' && integrity === FILES[name] && !query), 'dal sito, non da copie lungo la strada');
+    assertEqual(Object.keys(seen.caches[NOW_VERSION]).length, NAMES.length);
+    assertEqual([seen.caches[NOW_VERSION][copyOf('./js/app.js')], seen.caches[NOW_VERSION][copyOf('./index.html')]], ['prima ./js/app.js', 'sito ./index.html']);
+    assertEqual([seen.error, seen.skipped, seen.caches[OLD]], [null, 1, before], 'quella di prima resta finché la nuova non comanda');
+    const first = await run('install');
+    assertEqual([first.asked.length, Object.keys(first.caches[NOW_VERSION]).length], [NAMES.length, NAMES.length], 'la prima volta tutti');
+  });
+
+  test('Service worker: senza tutti i suoi file una versione non prende il posto di quella di prima, e poi riparte da quelli presi', async () => {
+    const broken = await run('install', { saved: { [OLD]: {} }, site: ({ name }) => (name === './js/app.js' ? null : 'sito ' + name) });
+    assertEqual([broken.error, broken.skipped, Object.keys(broken.caches).sort()], ['Non arriva ./js/app.js', 0, [OLD, NOW_VERSION].sort()]);
+    const again = await run('install', { saved: { [NOW_VERSION]: copyWith('sito', { './js/app.js': null }) } });
+    assertEqual([again.error, again.skipped, again.asked.map(({ name }) => name)], [null, 1, ['./js/app.js']]);
+  });
+
+  test('Service worker: un file con l\'impronta sbagliata si richiede a un indirizzo nuovo; com\'è solo se la versione è ancora questa', async () => {
+    const saved = { [NOW_VERSION]: copyWith('copia', { './js/app.js': null }) };
+    // Un nodo della rete ha ancora il file di prima: il browser rifiuta la risposta, l'indirizzo con l'impronta la dà giusta
+    const late = await run('install', { saved, site: ({ query, integrity }) => (integrity && !query ? null : 'giusto') });
+    assertEqual([late.error, late.asked.map(({ query, integrity }) => [Boolean(query), Boolean(integrity)])], [null, [[false, true], [true, true]]]);
+    // Una rete che ritocca i file: sul sito c'è ancora questa versione, e si prende com'è
+    const touched = version => ({ name, integrity }) => (name === './sw.js' ? 'const CACHE_VERSION = \'' + version + '\';' : integrity ? null : 'ritoccato');
+    const kept = await run('install', { saved, site: touched(NOW_VERSION) });
+    assertEqual([kept.error, kept.skipped, kept.caches[NOW_VERSION][copyOf('./js/app.js')]], [null, 1, 'ritoccato']);
+    // Ne è uscita un'altra mentre si scaricava: questa non si installa, e il browser trova quella
+    const gone = await run('install', { saved, site: touched('aura-tasks-v9999') });
+    assertEqual([gone.error, gone.skipped], ['Non arriva ./js/app.js', 0]);
+  });
+
+  test('Service worker: quando comanda toglie le altre versioni, e solo quelle', async () => {
+    const seen = await run('activate', { saved: { [OLD]: {}, 'aura-tasks-v2': {}, [NOW_VERSION]: copyWith('copia'), 'aura-badge': { 'x': 'y' } } });
+    assertEqual([Object.keys(seen.caches).sort(), seen.claimed], [['aura-badge', NOW_VERSION], 1]);
+  });
+
+  test('Service worker: rimasto in attesa, prende il comando quando glielo ricorda la pagina', async () => {
+    assertEqual((await run('message', { data: { type: 'take-over' } })).skipped, 1);
+    for (const data of [null, 'take-over', { type: 'altro' }]) assertEqual((await run('message', { data })).skipped, 0);
   });
 
   /* ---------- Le notifiche ---------- */
