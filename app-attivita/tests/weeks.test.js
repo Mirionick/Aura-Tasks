@@ -75,7 +75,7 @@
   });
 
   test('weeks.entry: la riga dice la settimana scorsa, o che ce ne sono altre; la prima settimana non c\'è', () => {
-    assertEqual(W.entry(stats({ '2026-12-08': 2, '2026-12-10': 3 }), TODAY), { tag: 'Settimana scorsa', text: '5 attività · il giorno migliore è stato giovedì' });
+    assertEqual(W.entry(stats({ '2026-12-08': 2, '2026-12-10': 3 }), TODAY), { tag: 'Settimana scorsa', text: '5\u00a0attività\u00a0· il giorno migliore è stato giovedì' });
     assertEqual(W.entry(stats({ '2026-11-26': 2 }), TODAY), { tag: 'Le tue settimane', text: 'Riguarda quelle di prima' });
     assertEqual(W.entry(stats({ '2026-12-15': 2 }), TODAY), null);
   });

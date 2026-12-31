@@ -141,13 +141,15 @@
   /**
    * La riga sulla settimana scorsa, solo con le cose positive: «23 attività · 4 h 10 min di focus · il giorno migliore è
    * stato martedì». Il giorno migliore si dice solo se i giorni attivi sono almeno due. '' se non c'è niente da dire.
+   * Andando a capo un numero resta con la sua parola, e «·» non comincia mai una riga (spazi unificatori).
    */
   function lastWeekText(recap) {
-    const parts = [];
-    if (recap.done > 0) parts.push(tasksLabel(recap.done));
-    if (recap.focus > 0) parts.push(utils.formatDuration(recap.focus) + ' di focus');
+    const numbers = [];
+    if (recap.done > 0) numbers.push(tasksLabel(recap.done));
+    if (recap.focus > 0) numbers.push(utils.formatDuration(recap.focus) + ' di focus');
+    const parts = numbers.map(part => part.replace(/ /g, '\u00a0'));
     if (recap.best && recap.activeDays >= 2) parts.push('il giorno migliore è stato ' + dayName(recap.best));
-    return parts.join(' · ');
+    return parts.join('\u00a0· ');
   }
 
   /* ---------- Obiettivo ---------- */

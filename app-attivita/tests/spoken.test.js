@@ -784,7 +784,7 @@
     assertEqual(SP.hintText('Latte e pane', SPESA, { editing: true }), { text: 'Senza un giorno diventa una cosa da spuntare di «Spesa».', names: '' });
     assertEqual([SP.listsText([CASA]), SP.siriText([CASA, LIBRI])], ['In una frase, anche con Siri, basta dire «nella lista Casa».', '']);
     assertEqual(SP.listsText([CASA, SPESA]), 'In una frase, anche con Siri, basta dire «nella lista Casa». Per le cose da spuntare anche «latte e pane nella spesa» e «ho preso il latte».');
-    assertEqual(SP.siriText([VALIGIA]), 'Le cose da spuntare entrano da sole nella loro lista, o si spuntano: «calzini nella valigia» e «ho messo i calzini».');
+    assertEqual(SP.siriText([VALIGIA]), '«calzini nella valigia» e «ho messo i calzini». Entrano, o si spuntano, da sole.');
     // Gli esempi funzionano davvero
     assertEqual([say(read('latte e pane nella spesa')), say(read('ho preso il latte')), say(read('calzini nella valigia')), say(read('ho messo i calzini'))],
       ['aggiunge a Spesa: Latte | Pane', 'spunta: Latte', 'aggiunge a Valigia: Calzini', 'spunta: Calzini']);

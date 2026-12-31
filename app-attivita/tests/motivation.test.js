@@ -91,16 +91,17 @@
     data.days['2026-11-12'].points = 90; // stessi completamenti di martedì 10, più punti: vince giovedì
     const recap = Mo.lastWeek(data, TODAY);
     assertEqual([recap.start, recap.done, recap.focus, recap.activeDays, recap.best], ['2026-11-09', 15, 250, 4, '2026-11-12']);
-    assertEqual(Mo.lastWeekText(recap), '15 attività · 4 h 10 min di focus · il giorno migliore è stato giovedì');
+    // Andando a capo un numero resta con la sua parola, e «·» non comincia mai una riga (P-020, passo 20.1)
+    assertEqual(Mo.lastWeekText(recap), '15\u00a0attività\u00a0· 4\u00a0h\u00a010\u00a0min\u00a0di\u00a0focus\u00a0· il giorno migliore è stato giovedì');
     const tie = stats({ '2026-11-10': 3, '2026-11-13': 3 });
     assertEqual(Mo.lastWeek(tie, TODAY).best, '2026-11-10', 'a parità di tutto, il primo');
   });
 
   test('motivation.lastWeekText: solo le cose positive, e niente se la settimana è vuota', () => {
     assertEqual(Mo.lastWeekText(Mo.lastWeek(stats(), TODAY)), '', 'niente da dire');
-    assertEqual(Mo.lastWeekText(Mo.lastWeek(stats({}, { '2026-11-11': 45 }), TODAY)), '45 min di focus', 'solo il focus');
-    assertEqual(Mo.lastWeekText(Mo.lastWeek(stats({ '2026-11-11': 3 }), TODAY)), '3 attività', 'un giorno solo: nessun «giorno migliore»');
-    assertEqual(Mo.lastWeekText(Mo.lastWeek(stats({ '2026-11-11': 1, '2026-11-14': 2 }), TODAY)), '3 attività · il giorno migliore è stato sabato');
+    assertEqual(Mo.lastWeekText(Mo.lastWeek(stats({}, { '2026-11-11': 45 }), TODAY)), '45\u00a0min\u00a0di\u00a0focus', 'solo il focus');
+    assertEqual(Mo.lastWeekText(Mo.lastWeek(stats({ '2026-11-11': 3 }), TODAY)), '3\u00a0attività', 'un giorno solo: nessun «giorno migliore»');
+    assertEqual(Mo.lastWeekText(Mo.lastWeek(stats({ '2026-11-11': 1, '2026-11-14': 2 }), TODAY)), '3\u00a0attività\u00a0· il giorno migliore è stato sabato');
   });
 
   /* ---------- Obiettivo ---------- */

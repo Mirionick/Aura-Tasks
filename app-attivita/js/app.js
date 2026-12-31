@@ -191,6 +191,7 @@
     siriStatus: byId('siri-status'),
     siriText: byId('siri-text'),
     siriThings: byId('siri-things'),
+    siriThingsText: byId('siri-things-text'),
     siriAssistantNote: byId('siri-assistant-note'),
     siriSetup: byId('siri-setup'),
     siriDetails: byId('siri-details'),
@@ -223,6 +224,7 @@
     toastText: byId('toast-text'),
     toastAction: byId('toast-action'),
     taskTemplate: byId('task-template'),
+    overdueTemplate: byId('overdue-more-template'),
     // Dove va il colore dell'aurora in uso (applyLook): l'aurora del focus a tutto schermo e il bagliore della scheda Focus
     auroraTargets: [document.querySelector('.focus__aura'), document.querySelector('.hero__tint--focus')].filter(Boolean)
   };
@@ -280,6 +282,8 @@
   let musicCtl = null;      // musica nel focus: avviso o carosello, riga «Musica», «🎧» (js/ui-music.js), pronti all'avvio
   let soundCtl = null;      // suoni del focus: «Suono» nel focus e l'ascolto di prova nel negozio (js/ui-sound.js)
   let renderedDay = null;
+  let overdueOpen = false; // «Mostra le altre 5» in «In ritardo» (P-020, passo 20.1), toccato: vale finché Aura resta aperta, in quel giorno
+  let overdueFold = null; // il pulsante e le card oltre le prime: { button, extra }; null se si vedono tutte
   let renderedPassed = 0; // attività di oggi con l'ora già passata all'ultimo disegno: quando cambia si ridisegna
   let highlighted = new Set(); // attività appena aggiunte, da evidenziare al prossimo disegno
   let editedId = null; // attività appena modificata: solo il bagliore, senza l'entrata
@@ -584,7 +588,9 @@
     if (filterCtl) filterCtl.render(); // «Tutte» e le liste, sotto la striscia e sotto il calendario, o nella barra laterale
     if (checklistCtl) checklistCtl.render(); // la lista scelta, se è da spuntare; in «Tutte» una card per ognuna
     syncAddButton();
+    if (renderedDay !== today) overdueOpen = false;
     renderSections(els.sections, focusSections, now, list);
+    foldOverdue(focusSections);
     const catching = addCatchUpButton(focusSections);
     addOrganizeButton(focusSections, now, catching);
     const doneToday = T.completedOn(mine, today);
@@ -808,6 +814,47 @@
   }
 
   const headerOf = key => els.sections.querySelector('.section--' + key + ' .section__header');
+
+  /**
+   * Con tante attività in ritardo se ne vedono le prime due, e sotto «Mostra le altre 5»: così «Oggi» si vede subito (P-020,
+   * passo 20.1; Aura.tasks.overduePeek). Le altre card ci sono, nascoste: chi le cerca le trova (cardOf), e revealTask apre
+   * l'elenco. Si apre da sé se tra quelle ce n'è una appena aggiunta, cambiata, cercata o rimessa con «Annulla».
+   */
+  function foldOverdue(sections) {
+    overdueFold = null;
+    const section = sections.find(item => item.key === 'overdue');
+    const shown = section ? T.overduePeek(section.tasks.length, sections.length > 1) : 0;
+    if (!section || shown === section.tasks.length) return;
+    const el = headerOf('overdue').parentElement;
+    const extra = Array.from(el.querySelectorAll('.task')).slice(shown);
+    if (extra.some(card => highlighted.has(card.dataset.id) || card.dataset.id === editedId)) overdueOpen = true;
+    const button = els.overdueTemplate.content.firstElementChild.cloneNode(true);
+    button.addEventListener('click', toggleOverdue);
+    el.append(button);
+    overdueFold = { button, extra };
+    syncOverdue();
+  }
+
+  function syncOverdue() {
+    const { button, extra } = overdueFold;
+    const text = overdueOpen ? 'Mostra meno' : 'Mostra le altre ' + extra.length;
+    extra.forEach(card => { card.hidden = !overdueOpen; });
+    button.querySelector('.overdue-more__text').textContent = text;
+    button.setAttribute('aria-expanded', String(overdueOpen));
+    button.setAttribute('aria-label', text + (overdueOpen ? ' attività in ritardo' : ' in ritardo'));
+  }
+
+  /** Aprendo, il fuoco va sulla prima card comparsa, che sta al posto del pulsante; chiudendo, il pulsante resta sotto il dito. */
+  function toggleOverdue() {
+    const { button, extra } = overdueFold;
+    const before = M.snapshot(els.main);
+    const top = button.getBoundingClientRect().top;
+    overdueOpen = !overdueOpen;
+    syncOverdue();
+    if (overdueOpen) extra[0].querySelector('.task__edit').focus({ preventScroll: true });
+    else window.scrollBy(0, button.getBoundingClientRect().top - top);
+    M.play(els.main, before);
+  }
 
   /**
    * «Sistemale» (P-014, passo 14.2) nell'intestazione di «In ritardo», quando le attività sono almeno due (lo decide
@@ -2869,15 +2916,23 @@
     return (activeTab === 'agenda' && agendaCtl ? agendaCtl.weekCardOf(id) : null) || cardOf(id);
   }
 
+  /** Una card che c'è ma non si vede: apre la sua sezione («Completate oggi», «Completate») o l'elenco di «In ritardo». */
+  function uncover(card) {
+    const closed = card.closest('details:not([open])');
+    if (closed) closed.open = true;
+    if (!overdueFold || !overdueFold.extra.includes(card)) return;
+    overdueOpen = true;
+    syncOverdue();
+  }
+
   /**
    * Porta in vista la card appena aggiunta, modificata o cercata, dopo la chiusura del foglio. Se sta in una sezione
-   * chiusa («Completate oggi» in Focus, «Completate» in Motivazione), prima la apre.
+   * chiusa, prima la apre.
    */
   function revealTask(id) {
     const node = shownCard(id);
     if (!node) return;
-    const closed = node.closest('details:not([open])');
-    if (closed) closed.open = true;
+    uncover(node);
     later(M.ms('move'), () => node.scrollIntoView({ block: 'nearest', behavior: reducedMotion.matches ? 'auto' : 'smooth' }));
   }
 
@@ -2912,13 +2967,19 @@
   const purchasesLabel = count => (count === 1 ? '1 acquisto' : count + ' acquisti');
   const listsLabel = count => (count === 1 ? '1 lista' : count + ' liste');
   // «12 attività · 1240 punti», più « · 2 liste», « · 14 cose da spuntare» (P-016), « · 3 premi» e « · 2 acquisti» (nel
-  // negozio) se ce ne sono
-  const thingsLabel = items => (items.length ? ' · ' + CK.countText(items.length) + ' da spuntare' : '');
-  const dataLabel = data => tasksLabel(data.tasks.length) + ' · ' + pointsLabel(data.stats.totalPoints) +
-    (data.lists && data.lists.length ? ' · ' + listsLabel(data.lists.length) : '') +
-    thingsLabel(CK.visible(data.items || [])) +
-    (data.rewards && data.rewards.length ? ' · ' + prizesLabel(data.rewards.length) : '') +
-    (data.stats.shop && data.stats.shop.length ? ' · ' + purchasesLabel(data.stats.shop.length) : '');
+  // negozio) se ce ne sono. Andando a capo il numero resta con la sua parola, e «·» non comincia mai una riga.
+  function dataLabel(data) {
+    const { shop } = data.stats;
+    const things = CK.visible(data.items || []).length;
+    return [
+      tasksLabel(data.tasks.length),
+      pointsLabel(data.stats.totalPoints),
+      data.lists && data.lists.length && listsLabel(data.lists.length),
+      things && CK.countText(things) + ' da spuntare',
+      data.rewards && data.rewards.length && prizesLabel(data.rewards.length),
+      shop && shop.length && purchasesLabel(shop.length)
+    ].filter(Boolean).map(part => part.replace(/ /, '\u00a0')).join('\u00a0· ');
+  }
   const momentLabel = ms => (ms ? utils.formatMoment(ms, utils.todayISO()) : 'data sconosciuta');
 
   /** Il foglio riparte sempre dallo stato normale: una scelta lasciata a metà si perde (non si conta sull'evento close). */
@@ -3177,8 +3238,8 @@
       if (document.activeElement !== els.morningTime) els.morningTime.value = morning;
       els.morningHint.textContent = MO.hint(state.tasks, { now: Date.now(), time: morning, enabled, vacations: V.listOf(state.stats) });
     }
-    els.siriThings.textContent = SP.siriText(state.lists); // con una spesa o una valigia da spuntare (P-016, passo 16.3)
-    els.siriThings.hidden = !els.siriThings.textContent;
+    els.siriThingsText.textContent = SP.siriText(state.lists); // con una spesa o una valigia da spuntare (P-016, passo 16.3)
+    els.siriThings.hidden = !els.siriThingsText.textContent;
     // Il numero sull'icona si dice solo dove c'è (passo 4 di P-002)
     els.reminderBadgeNote.hidden = typeof navigator.setAppBadge !== 'function';
     // Avvisi rimasti fuori per i limiti del server: non si tolgono mai in silenzio
@@ -5113,6 +5174,12 @@
   const sheetOf = (open, target) => () => ({ open, target });
   const newTask = target => sheetOf(() => openAddSheet(), target);
 
+  /** `el`, dopo aver aperto la riga che lo contiene (P-020, passo 20.1): lì dentro, da chiusa, non si vede niente da segnare. */
+  const unfold = el => {
+    el.closest('details').open = true;
+    return el;
+  };
+
   const inSections = selector => els.sections.querySelector(selector);
 
   /** La prima attività di Focus: con il dito fa vedere il gesto (`side`), con il mouse segna il pulsante (`selector`). */
@@ -5144,7 +5211,7 @@
     reminders: sheetOf(() => openRemoteSheet()),
     morning: sheetOf(() => openRemoteSheet('morning')),
     siri: sheetOf(() => openRemoteSheet('siri')),
-    share: sheetOf(() => openRemoteSheet('siri'), () => byId(byId('siri-details').hidden ? 'siri-share' : 'siri-share-steps')),
+    share: sheetOf(() => openRemoteSheet('siri'), () => (byId('siri-details').hidden ? unfold(byId('siri-share')) : byId('siri-share-steps'))),
     lists: sheetOf(() => listsCtl.open()),
     vacation: sheetOf(() => vacationCtl.open()),
     bin: sheetOf(() => binCtl.open()),

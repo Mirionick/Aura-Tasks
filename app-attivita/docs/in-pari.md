@@ -34,6 +34,14 @@ Dopo l'ultima, Aura saluta e il foglio dice com'è andata: «6 per oggi, 1 per i
 ## Nell'intestazione di «In ritardo»
 Il titolo sta sopra i numeri e «Sistemale» a destra, a metà delle due righe; dove c'è posto (da 26 rem di larghezza) tutto torna su una riga; con il testo molto grande su uno schermo stretto il pulsante va sotto. Lo decide una query sul contenitore, senza misurare niente. Quando «Oggi» non c'è, accanto c'è anche «Organizza», come sola stellina. La pagina di chi non ha attività in ritardo, o ne ha una sola, è quella di prima.
 
+## Con tante in ritardo, «Oggi» si vede subito
+Dal passo 20.1 di [P-020](../../docs/proposte/P-020.md). Con otto attività in ritardo «Oggi» cominciava una schermata e mezza più giù. Adesso, da quattro in su, in Focus se ne vedono le **prime due** e sotto c'è «Mostra le altre 6»; un tocco le apre tutte, e «Mostra meno» le richiude.
+- **Quante** lo decide `T.overduePeek(count, below)`: fino a tre si vedono tutte, perché un pulsante per una card sola non fa risparmiare niente; se sotto non c'è altro da vedere (niente «Oggi» né «Senza data») si vedono tutte.
+- **I numeri non cambiano**: l'intestazione conta sempre tutte le attività in ritardo, e «Sistemale» le prende tutte.
+- **Si apre da sé** se tra quelle nascoste ce n'è una da far vedere: appena aggiunta, cambiata, rimessa con «Annulla», o cercata da «Cerca», da «Mostra» o da una notifica. Aperto, resta aperto finché Aura non si chiude o non cambia giorno.
+- **Il fuoco**: aprendo passa alla prima card comparsa, che sta al posto del pulsante; chiudendo la pagina scorre quanto serve, e il pulsante resta sotto il dito. Il pulsante si chiama «Mostra le altre 6 in ritardo» e dice se è aperto.
+- Le card nascoste sono nella pagina con `hidden`: chi cerca una card (`cardOf()` in `js/app.js`) la trova, e `revealTask()` apre l'elenco prima di portarla in vista. L'Agenda, la colonna del giorno e «Cerca» non cambiano.
+
 ## Accessibilità
 - Il pulsante si chiama «Sistemale: 8 attività in ritardo, una alla volta». È alto 30 px, con l'area di tocco di 44.
 - Dopo ogni risposta il lettore di schermo sente che cosa è successo e l'attività nuova: «Chiamare l'idraulico: per domani. 2 di 8: Rispondere a Rossi. Era per domenica 13 dicembre, 4 giorni fa, 30 min, lista Lavoro.». Il fuoco resta sulla risposta toccata; alla fine passa a «Sei in pari».

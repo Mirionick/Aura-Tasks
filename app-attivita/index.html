@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="it" data-version="aura-tasks-v91">
+<html lang="it" data-version="aura-tasks-v92">
 <head>
   <meta charset="utf-8">
   <!-- Content-Security-Policy: solo i file di questa app e il server di Aura; niente script né stili inline.
@@ -2237,8 +2237,15 @@
             <button class="btn btn--soft btn--small" id="claude-new-code" type="button">Nuovo codice</button>
             <p class="claude-code__note">Scrivilo solo nella pagina di Aura che si apre da Claude: vale una volta sola.</p>
           </div>
-          <p class="panel__note" data-privacy="claude">Da Claude arrivano solo le frasi che aggiunge, con il permesso che gli dai nella chat: restano sul server finché non apri Aura, al massimo 30 giorni. Con l'assistente acceso passano anche dall'IA del server di Aura, come quelle di Siri.</p>
-          <p class="panel__note" data-privacy="claude">Claude non vede le tue attività né i punti, e ad Aura non arriva niente di Claude: né l'account, né l'email, né le chat. Sul server restano solo le date del collegamento e dell'ultimo uso, e un'impronta dell'accesso che nemmeno chi leggesse il server potrebbe usare.</p>
+          <details class="steps steps--privacy">
+            <summary class="steps__summary">
+              <svg class="icon steps__lock" aria-hidden="true" focusable="false"><use href="#i-lock"></use></svg>
+              <span class="steps__say">Ad Aura arrivano solo le frasi che Claude aggiunge</span>
+              <svg class="icon" aria-hidden="true" focusable="false"><use href="#i-chevron"></use></svg>
+            </summary>
+            <p class="panel__note" data-privacy="claude">Da Claude arrivano solo le frasi che aggiunge, con il permesso che gli dai nella chat: restano sul server finché non apri Aura, al massimo 30 giorni. Con l'assistente acceso passano anche dall'IA del server di Aura, come quelle di Siri.</p>
+            <p class="panel__note" data-privacy="claude">Claude non vede le tue attività né i punti, e ad Aura non arriva niente di Claude: né l'account, né l'email, né le chat. Sul server restano solo le date del collegamento e dell'ultimo uso, e un'impronta dell'accesso che nemmeno chi leggesse il server potrebbe usare.</p>
+          </details>
         </section>
       </div>
     </div>
@@ -2255,7 +2262,7 @@
         </button>
       </header>
       <div class="sheet__body">
-        <p class="sheet-intro">L'accesso con Google è facoltativo: con l'accesso, attività, premi e punti restano uguali su tutti i tuoi dispositivi. Senza, Aura funziona come sempre, su questo dispositivo.</p>
+        <p class="sheet-intro">Con l'accesso attività, premi e punti restano uguali su tutti i tuoi dispositivi. È facoltativo.</p>
         <p class="status" id="account-status" data-tone="off" role="status">Non hai fatto l'accesso: Aura funziona come sempre, senza account.</p>
 
         <!-- Senza accesso -->
@@ -2302,9 +2309,16 @@
           </div>
         </section>
 
-        <p class="panel__note" data-privacy="account">Google dice ad Aura solo un numero che identifica il tuo account: Aura non chiede né l'email né il nome. Sul server resta un'impronta di quel numero, da cui non si risale a te, con la data in cui hai creato l'account e quella dell'ultimo uso.</p>
-        <p class="panel__note" data-privacy="account">Con l'accesso, il server conserva una copia di attività (con i passi e le note), liste, cose da spuntare (e quando le hai spuntate), premi, completamenti, minuti di focus, riscatti, acquisti, sfide e aspetto, legata all'account, per tenerli uguali sui tuoi dispositivi. Non conserva tema, preferenze e dati dell'assistente. La copia non è cifrata: chi gestisce il server potrebbe leggerla.</p>
-        <p class="panel__note" data-privacy="account">Si cancella con «Elimina l'account e i dati dal server», oppure da sola dopo un anno senza usare l'account. L'accesso resta su questo dispositivo e non finisce nel backup.</p>
+        <details class="steps steps--privacy">
+          <summary class="steps__summary">
+            <svg class="icon steps__lock" aria-hidden="true" focusable="false"><use href="#i-lock"></use></svg>
+            <span class="steps__say">Con l'accesso, una copia dei tuoi dati sta sul server di Aura, non cifrata</span>
+            <svg class="icon" aria-hidden="true" focusable="false"><use href="#i-chevron"></use></svg>
+          </summary>
+          <p class="panel__note" data-privacy="account">Google dice ad Aura solo un numero che identifica il tuo account: Aura non chiede né l'email né il nome. Sul server resta un'impronta di quel numero, da cui non si risale a te, con la data in cui hai creato l'account e quella dell'ultimo uso.</p>
+          <p class="panel__note" data-privacy="account">Con l'accesso, il server conserva una copia di attività (con i passi e le note), liste, cose da spuntare (e quando le hai spuntate), premi, completamenti, minuti di focus, riscatti, acquisti, sfide e aspetto, legata all'account, per tenerli uguali sui tuoi dispositivi. Non conserva tema, preferenze e dati dell'assistente. La copia non è cifrata: chi gestisce il server potrebbe leggerla.</p>
+          <p class="panel__note" data-privacy="account">Si cancella con «Elimina l'account e i dati dal server», oppure da sola dopo un anno senza usare l'account. L'accesso resta su questo dispositivo e non finisce nel backup.</p>
+        </details>
       </div>
     </div>
   </dialog>
@@ -2320,7 +2334,7 @@
         </button>
       </header>
       <div class="sheet__body">
-        <p class="sheet-intro">È la stessa Aura del telefono, allo stesso indirizzo. Installata dal browser diventa un'app, con la sua finestra e la sua icona nella barra delle applicazioni: niente da scaricare, niente store, gratis.</p>
+        <p class="sheet-intro">È la stessa Aura del telefono. Installata dal browser diventa un'app, con la sua finestra e la sua icona: gratis, senza niente da scaricare.</p>
         <p class="status" id="computer-status" data-tone="off" role="status" tabindex="-1">Si installa dal menu del browser: i passi sono qui sotto.</p>
 
         <section class="panel" aria-labelledby="computer-install-title">
@@ -2779,7 +2793,7 @@
             <svg class="icon" aria-hidden="true" focusable="false"><use href="#i-bell"></use></svg>
             Promemoria
           </h3>
-          <p class="panel__text">Un avviso prima delle attività con giorno e ora (fino a tre, se lo scegli nell'attività) e quando finisce il tempo del focus o una sua pausa, anche ad app chiusa.<span id="reminder-badge-note" hidden> Sull'icona di Aura, il numero delle attività di oggi.</span></p>
+          <p class="panel__text">Un avviso prima delle attività con un'ora e alla fine del focus e delle pause, anche ad app chiusa.<span id="reminder-badge-note" hidden> Sull'icona di Aura, il numero delle attività di oggi.</span></p>
           <p class="status" id="reminder-status" data-tone="off" role="status">Spenti</p>
           <fieldset class="field panel__field">
             <legend class="field__label">Quanto prima avvisarti</legend>
@@ -2791,7 +2805,7 @@
               <button class="chip" type="button" data-lead="30" aria-pressed="false" aria-label="30 minuti prima">30 min</button>
               <button class="chip" type="button" data-lead="60" aria-pressed="false" aria-label="1 ora prima">1 ora</button>
             </div>
-            <p class="field__hint">Vale per tutte: in un'attività puoi sceglierne un altro, fino a un giorno prima.</p>
+            <p class="field__hint">Vale per tutte: in un'attività puoi cambiarlo, fino a un giorno prima, e averne fino a tre.</p>
           </fieldset>
           <!-- Avviso alla fine del tempo previsto (P-002, passo 4), spento all'inizio -->
           <label class="switch-row panel__switch">
@@ -2827,7 +2841,14 @@
             <button class="btn btn--soft" id="reminder-test" type="button" hidden>Prova una notifica</button>
             <button class="btn btn--ghost" id="reminder-off" type="button" hidden>Disattiva</button>
           </div>
-          <p class="panel__note" data-privacy="reminders">Al server di Aura arrivano solo il titolo e l'ora delle attività con promemoria, l'ora dei loro avvisi (anche di quello alla fine, se lo scegli) e, durante un focus, il titolo dell'attività con l'ora in cui finisce il tempo o la pausa. Del buongiorno arriva solo l'ora: le cose del giorno le scrive Aura sul tuo dispositivo. Si cancellano quando l'ora è passata.</p>
+          <details class="steps steps--privacy">
+            <summary class="steps__summary">
+              <svg class="icon steps__lock" aria-hidden="true" focusable="false"><use href="#i-lock"></use></svg>
+              <span class="steps__say">Al server vanno solo il titolo e l'ora</span>
+              <svg class="icon" aria-hidden="true" focusable="false"><use href="#i-chevron"></use></svg>
+            </summary>
+            <p class="panel__note" data-privacy="reminders">Al server di Aura arrivano solo il titolo e l'ora delle attività con promemoria, l'ora dei loro avvisi (anche di quello alla fine, se lo scegli) e, durante un focus, il titolo dell'attività con l'ora in cui finisce il tempo o la pausa. Del buongiorno arriva solo l'ora: le cose del giorno le scrive Aura sul tuo dispositivo. Si cancellano quando l'ora è passata.</p>
+          </details>
         </section>
 
         <section class="panel" aria-labelledby="siri-title">
@@ -2836,9 +2857,20 @@
             Comando Rapido di Siri
           </h3>
           <p class="panel__text" id="siri-text">Di' «Ehi Siri, Aura» e detta l'impegno: quando apri Aura lo trovi già compilato, da confermare.</p>
-          <p class="panel__text" id="siri-things" hidden></p>
-          <p class="panel__text" id="siri-ask">Se non sai come si fa una cosa, chiedila a lei: «come faccio a rimandare un'attività?». Quando apri Aura, risponde la guida.</p>
-          <p class="panel__text" id="siri-share">Con lo stesso codice le mandi anche un link o un testo da un'altra app, con «Condividi».</p>
+          <!-- Quello che si può dirle, un esempio per ogni cosa (P-020, passo 20.1) -->
+          <details class="steps" id="siri-more">
+            <summary class="steps__summary">
+              Che cosa ci puoi fare
+              <svg class="icon" aria-hidden="true" focusable="false"><use href="#i-chevron"></use></svg>
+            </summary>
+            <ul class="steps__list" role="list">
+              <li><b>Aggiungere un'attività</b>: «domani alle 10 dentista», «ogni lunedì alle 19 palestra».</li>
+              <li id="siri-things" hidden><b>Mettere una cosa in lista, o spuntarla</b>: <span id="siri-things-text"></span></li>
+              <li><b>Dire che vai in vacanza</b>: «sono in vacanza fino al 6 gennaio».</li>
+              <li id="siri-ask"><b>Chiedere come si fa una cosa</b>: «come faccio a rimandare un'attività?». Quando apri Aura, risponde la guida.</li>
+              <li id="siri-share"><b>Mandarle un link o un testo</b> da un'altra app, con «Condividi» e lo stesso codice.</li>
+            </ul>
+          </details>
           <p class="status" id="siri-status" data-tone="warn" role="status" hidden></p>
           <button class="btn btn--primary btn--block" id="siri-setup" type="button">
             <svg class="icon" aria-hidden="true" focusable="false"><use href="#i-mic"></use></svg>
@@ -2886,9 +2918,16 @@
                 <li>Prova: apri una pagina in Safari, tocca <b>Condividi</b> e scegli <b>Aggiungi ad Aura</b>. Quando apri Aura il foglio è già compilato, con il link nella nota.</li>
               </ol>
             </details>
-            <p class="panel__note" data-privacy="siri">La frase che detti, e il link o il testo che condividi con il comando, restano sul server di Aura finché non apri l'app, al massimo 30 giorni. Il codice apre la tua casella: tienilo per te.</p>
+            <details class="steps steps--privacy">
+              <summary class="steps__summary">
+                <svg class="icon steps__lock" aria-hidden="true" focusable="false"><use href="#i-lock"></use></svg>
+                <span class="steps__say">Le frasi restano sul server finché non apri Aura</span>
+                <svg class="icon" aria-hidden="true" focusable="false"><use href="#i-chevron"></use></svg>
+              </summary>
+              <p class="panel__note" data-privacy="siri">La frase che detti, e il link o il testo che condividi con il comando, restano sul server di Aura finché non apri l'app, al massimo 30 giorni. Il codice apre la tua casella: tienilo per te.</p>
+            </details>
           </div>
-          <p class="panel__note" id="siri-assistant-note" hidden>Con l'assistente acceso, la frase passa dall'assistente, che la capisce con l'IA del server di Aura e segue i permessi del foglio «Assistente». Se l'IA non risponde, o se nella frase c'è un link, trovi il foglio già compilato.</p>
+          <p class="panel__note" id="siri-assistant-note" hidden>Con l'assistente acceso la frase passa dall'IA del server di Aura, con i permessi del foglio «Assistente». Se non risponde, o se c'è un link, trovi il foglio già compilato.</p>
         </section>
 
         <div class="remote-footer">
@@ -2912,20 +2951,27 @@
         <p class="status" id="backup-status" data-tone="warn" role="status" hidden></p>
 
         <div id="backup-main">
-          <p class="sheet__text">Attività, liste, cose da spuntare, punti, serie e premi restano solo su questo dispositivo. Con un backup ne tieni una copia in un file: ti serve se cambi telefono o se i dati del browser vengono cancellati.</p>
+          <p class="sheet__text">I tuoi dati restano solo su questo dispositivo. Con un backup ne tieni una copia in un file: ti serve se cambi telefono o se il browser li cancella.</p>
 
           <section class="panel" aria-labelledby="export-title">
             <h3 class="panel__title" id="export-title">
               <svg class="icon" aria-hidden="true" focusable="false"><use href="#i-download"></use></svg>
               Esporta
             </h3>
-            <p class="panel__text">Salva in un file tutte le attività, i punti e la serie.</p>
+            <p class="panel__text">Attività, liste, cose da spuntare, punti, serie e premi, in un file.</p>
             <button class="btn btn--primary btn--block" id="backup-export" type="button">
               <svg class="icon" aria-hidden="true" focusable="false"><use href="#i-download"></use></svg>
               Esporta il backup
             </button>
-            <p class="panel__note" data-privacy="backup">Il file contiene le tue attività, con le note e le liste, e le cose da spuntare, con le ultime volte in cui le hai spuntate, in chiaro: chi lo apre può leggerle. Tienilo in un posto tuo, per esempio il tuo iCloud Drive o Google Drive.</p>
-            <p class="panel__note" data-privacy="backup">Nel file non ci sono il codice segreto di Siri né le impostazioni dei promemoria.</p>
+            <details class="steps steps--privacy">
+              <summary class="steps__summary">
+                <svg class="icon steps__lock" aria-hidden="true" focusable="false"><use href="#i-lock"></use></svg>
+                <span class="steps__say">Chi apre il file legge le tue attività: tienilo in un posto tuo</span>
+                <svg class="icon" aria-hidden="true" focusable="false"><use href="#i-chevron"></use></svg>
+              </summary>
+              <p class="panel__note" data-privacy="backup">Il file contiene le tue attività, con le note e le liste, e le cose da spuntare, con le ultime volte in cui le hai spuntate, in chiaro: chi lo apre può leggerle. Tienilo in un posto tuo, per esempio il tuo iCloud Drive o Google Drive.</p>
+              <p class="panel__note" data-privacy="backup">Nel file non ci sono il codice segreto di Siri né le impostazioni dei promemoria.</p>
+            </details>
           </section>
 
           <section class="panel" aria-labelledby="import-title">
@@ -2933,7 +2979,7 @@
               <svg class="icon" aria-hidden="true" focusable="false"><use href="#i-upload"></use></svg>
               Importa
             </h3>
-            <p class="panel__text">Sostituisce attività, liste, cose da spuntare, punti, serie e premi di questo dispositivo con quelli del file. Prima ti mostro un riepilogo.</p>
+            <p class="panel__text">Mette i dati del file al posto di quelli di questo dispositivo. Prima ti mostro un riepilogo.</p>
             <button class="btn btn--soft btn--block" id="backup-import" type="button">
               <svg class="icon" aria-hidden="true" focusable="false"><use href="#i-upload"></use></svg>
               Scegli un file di backup
@@ -3258,7 +3304,7 @@
         </button>
       </header>
       <div class="sheet__body">
-        <p class="sheet__text">Scrivi ad Aura che cosa devi fare, quanto tempo hai o come ti senti: capisce la frase con l'IA del suo server, ti propone cosa fare e sistema le attività secondo i permessi qui sotto.</p>
+        <p class="sheet__text">Scrivi ad Aura che cosa devi fare, quanto tempo hai o come ti senti: ti propone cosa fare e sistema le attività, con i permessi qui sotto.</p>
 
         <section class="panel" aria-label="Interruttori e permessi">
           <label class="switch-row switch-row--main">
@@ -3315,9 +3361,16 @@
             <svg class="icon" aria-hidden="true" focusable="false"><use href="#i-lock"></use></svg>
             Che cosa viene inviato
           </h3>
-          <p class="panel__text" data-privacy="assistant">Quello che scrivi, o la registrazione di quello che dici (il microfono è aperto solo mentre parli); l'ora; le attività da fare (titolo, durata, energia, giorno, ora); gli ultimi scambi con l'assistente (anche i passi che ti ha proposto), al massimo 3 e solo degli ultimi 10 minuti. Con l'assistente acceso anche le frasi dette a Siri e i testi condivisi con il suo comando, tranne quelli con un link, e all'apertura di Aura una richiesta per la proposta. Toccando «Dividi in passi» partono solo il titolo, la durata e l'energia scritti nel foglio dell'attività.</p>
-          <p class="panel__note" data-privacy="assistant">Non partono mai le note, i passi e le liste delle attività, le cose da spuntare, le attività completate, i punti, la serie e i backup. Quando scrivi in quale delle tue liste va un'attività («nella lista Casa»), quelle parole restano sul telefono. Quello che viene inviato va al server di Aura, su Cloudflare, che lo passa ai modelli di Workers AI: non è detto che resti in Europa. Sul server non resta nessun contenuto, né i testi né le registrazioni: solo i conteggi del giorno; Cloudflare dichiara di non usarli per addestrare modelli. Non scrivere e non dire cose che non vuoi far uscire dal telefono.</p>
-          <p class="panel__note" data-privacy="assistant">Sul telefono restano gli ultimi scambi, per 10 minuti, e l'elenco «Cosa ha fatto l'assistente», per 30 giorni. La voce con cui Aura risponde è quella del telefono: per lei non parte niente.</p>
+          <p class="panel__text">Quello che scrivi o dici, l'ora e le attività da fare vanno al server di Aura, su Cloudflare. Le note, i punti e i backup mai.</p>
+          <details class="steps">
+            <summary class="steps__summary">
+              Tutti i dettagli
+              <svg class="icon" aria-hidden="true" focusable="false"><use href="#i-chevron"></use></svg>
+            </summary>
+            <p class="panel__text" data-privacy="assistant">Quello che scrivi, o la registrazione di quello che dici (il microfono è aperto solo mentre parli); l'ora; le attività da fare (titolo, durata, energia, giorno, ora); gli ultimi scambi con l'assistente (anche i passi che ti ha proposto), al massimo 3 e solo degli ultimi 10 minuti. Con l'assistente acceso anche le frasi dette a Siri e i testi condivisi con il suo comando, tranne quelli con un link, e all'apertura di Aura una richiesta per la proposta. Toccando «Dividi in passi» partono solo il titolo, la durata e l'energia scritti nel foglio dell'attività.</p>
+            <p class="panel__note" data-privacy="assistant">Non partono mai le note, i passi e le liste delle attività, le cose da spuntare, le attività completate, i punti, la serie e i backup. Quando scrivi in quale delle tue liste va un'attività («nella lista Casa»), quelle parole restano sul telefono. Quello che viene inviato va al server di Aura, su Cloudflare, che lo passa ai modelli di Workers AI: non è detto che resti in Europa. Sul server non resta nessun contenuto, né i testi né le registrazioni: solo i conteggi del giorno; Cloudflare dichiara di non usarli per addestrare modelli. Non scrivere e non dire cose che non vuoi far uscire dal telefono.</p>
+            <p class="panel__note" data-privacy="assistant">Sul telefono restano gli ultimi scambi, per 10 minuti, e l'elenco «Cosa ha fatto l'assistente», per 30 giorni. La voce con cui Aura risponde è quella del telefono: per lei non parte niente.</p>
+          </details>
           <p class="status" id="assistant-left" data-tone="busy" hidden></p>
           <!-- Il microfono (P-002, passo 3; js/ui-voice.js): quando si apre, che cosa chiede iOS, e il peso dell'ultima
                registrazione inviata (solo in memoria: dice che cosa è partito, e quanto pesano 30 secondi) -->
@@ -3519,6 +3572,14 @@
       <p class="guide-entry__when"></p>
       <button class="btn btn--soft btn--small guide-entry__show" type="button">Mostrami<span class="sr-only"></span></button>
     </li>
+  </template>
+
+  <!-- Sotto le prime due di «In ritardo», quando sono tante (P-020, passo 20.1; foldOverdue in js/app.js) -->
+  <template id="overdue-more-template">
+    <button class="btn btn--ghost overdue-more" type="button" data-flip="overdue-more" aria-expanded="false">
+      <span class="overdue-more__text"></span>
+      <svg class="icon" aria-hidden="true" focusable="false"><use href="#i-chevron"></use></svg>
+    </button>
   </template>
 
   <template id="task-template">

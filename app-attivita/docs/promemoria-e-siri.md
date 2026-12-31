@@ -43,7 +43,7 @@ Tutto è **facoltativo**. Finché l'utente non tocca "Attiva i promemoria" o "Cr
 - **Una frase con una lista** (P-013, passo 13.3): «chiamare Rossi domani nella lista lavoro» si apre in "Nuova attività" con la lista già scelta; con l'assistente acceso l'attività ci va da sola, e «che cosa ho nella lista lavoro?» ha la sua risposta, senza passare dall'IA ([assistente.md](assistente.md), «Liste»). Dalla casella la frase passa com'è stata detta, con il nome della lista.
 - "Scollega questo dispositivo" spegne anche l'assistente e ne cancella la memoria breve; "Annulla" lo riaccende com'era.
 - Le guide ai Comandi Rapidi stanno nel foglio, con i pulsanti "Copia", e in `server/README.md`: la prima fa quello di «Ehi Siri, Aura»; la seconda, dal passo 10.4 di P-010, una sua copia che compare in «Condividi» delle altre app e manda alla stessa casella un link o un testo ([condividi.md](condividi.md)). Il link `?add=` resta valido come alternativa senza server.
-- Il testo sulla privacy accanto alle guide (`data-privacy="siri"`) dice dove passa quello che si detta e quello che si condivide: la CI controlla che continui a farlo (`check_privacy_shared()`).
+- Il testo sulla privacy accanto alle guide (`data-privacy="siri"`) dice dove passa quello che si detta e quello che si condivide: la CI controlla che continui a farlo (`check_privacy_shared()`). Dal passo 20.1 di P-020 sta sotto una riga che si apre, come quello dei promemoria, e quello che si può dire a Siri è un elenco sotto «Che cosa ci puoi fare» ([impostazioni.md](impostazioni.md)).
 
 **Promemoria**
 - `Aura.reminders.planReminders(tasks, { lead, now, focus, end })` produce l'elenco per il server (`list`) e il numero degli avvisi rimasti fuori per i limiti (`cut`); `buildReminders()` dà solo l'elenco:

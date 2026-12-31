@@ -14,6 +14,7 @@ import subprocess
 import sys
 import tempfile
 import threading
+from html.parser import HTMLParser
 from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
 
 APP_DIR = pathlib.Path(__file__).resolve().parents[2] / "app-attivita"
@@ -21,7 +22,7 @@ TEST_PAGE = "/tests/index.html"
 TIMEOUT_SECONDS = 60
 # Minimo di test frontend atteso: alzarlo quando vengono aggiunti nuovi test.
 # Se scende, probabilmente un file di test non è stato caricato o è stato rimosso.
-MIN_EXPECTED_TESTS = 1823
+MIN_EXPECTED_TESTS = 1824
 
 
 class QuietHandler(SimpleHTTPRequestHandler):
@@ -149,6 +150,57 @@ def check_privacy_shared() -> str | None:
     text = re.sub(r"<[^>]+>", " ", " ".join(found))
     if not (re.search(r"\bcondividi\b", text) and re.search(r"\bserver\b", text)):
         return "In index.html il testo sulla privacy di Siri non dice che cosa succede a quello che si condivide (docs/condividi.md)."
+    return None
+
+
+class Folds(HTMLParser):
+    """Le righe che si aprono (<details>) di una pagina: quello che dice ognuna, e gli id di quello che c'è dentro."""
+
+    VOID = {"area", "base", "br", "col", "embed", "hr", "img", "input", "link", "meta", "source", "track", "use", "wbr"}
+
+    def __init__(self) -> None:
+        super().__init__()
+        self.open: list[str] = []  # gli elementi aperti, dal più esterno
+        self.rows: list[dict] = []  # una riga per <details>: { line, classes, text, ids }
+
+    def handle_starttag(self, tag: str, attrs: list[tuple[str, str | None]]) -> None:
+        values = dict(attrs)
+        if tag == "details":
+            self.rows.append({"line": self.getpos()[0], "classes": (values.get("class") or "").split(), "text": "", "ids": []})
+        elif "details" in self.open and values.get("id"):
+            self.rows[-1]["ids"].append(values["id"])
+        if tag not in self.VOID:
+            self.open.append(tag)
+
+    def handle_startendtag(self, tag: str, attrs: list[tuple[str, str | None]]) -> None:
+        pass  # le forme delle icone: <path …/>
+
+    def handle_endtag(self, tag: str) -> None:
+        if tag in self.open:
+            while self.open.pop() != tag:
+                pass
+
+    def handle_data(self, data: str) -> None:
+        if "summary" in self.open:
+            self.rows[-1]["text"] += data
+
+
+def check_folds() -> str | None:
+    """Nei fogli lunghi il resto si apre toccando una riga (P-020, passo 20.1): la riga dice sempre che cosa c'è dentro, e
+    quello che si accetta o si conferma (un consenso, una domanda prima di cancellare) non ci sta mai dentro."""
+    page = Folds()
+    page.feed((APP_DIR / "index.html").read_text(encoding="utf-8"))
+    for row in page.rows:
+        if "steps" not in row["classes"]:
+            continue  # «Completate» si apre da sempre, e la sua domanda arriva toccando un pulsante lì dentro
+        if len(row["text"].split()) < 2:
+            return f"index.html, riga {row['line']}: la riga da aprire non dice che cosa c'è dentro (docs/impostazioni.md)."
+        hidden = [name for name in row["ids"] if re.search(r"consent|confirm|question", name)]
+        if hidden:
+            return (
+                f"index.html, riga {row['line']}: quello che si accetta o si conferma non può stare in una riga da aprire: "
+                + ", ".join(hidden) + " (docs/impostazioni.md)."
+            )
     return None
 
 
@@ -296,8 +348,8 @@ def main() -> int:
         print(f"Pagina di test non trovata: {APP_DIR / 'tests' / 'index.html'}", file=sys.stderr)
         return 1
 
-    for problem in (check_versions(), check_font_sizes(), check_wide_layout(), check_privacy_words(), check_privacy_shared(), check_app_files(),
-                    check_prints(), check_guide(), check_lists(), check_contrast(), check_more_contrast()):
+    for problem in (check_versions(), check_font_sizes(), check_wide_layout(), check_privacy_words(), check_privacy_shared(), check_folds(),
+                    check_app_files(), check_prints(), check_guide(), check_lists(), check_contrast(), check_more_contrast()):
         if problem:
             print(problem, file=sys.stderr)
             return 1
