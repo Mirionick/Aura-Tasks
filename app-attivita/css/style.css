@@ -3327,6 +3327,11 @@ button {
 
 .btn:disabled { opacity: .55; cursor: not-allowed; transform: none; }
 
+/* «Mostra le altre 5» sotto le prime due di «In ritardo» (P-020, passo 20.1): largo come le card, e più vicino a loro che a «Oggi» */
+.btn.overdue-more { width: 100%; min-height: var(--tap); margin: 4px 0 -14px; font-size: calc(14.5 * var(--px)); }
+.overdue-more .icon { width: 18px; height: 18px; transition: transform var(--dur-quick) var(--ease-out); }
+.overdue-more[aria-expanded="true"] .icon { transform: rotate(180deg); }
+
 /* Pulsante che sembra un collegamento (per esempio "Mostra il codice") */
 .link-btn {
   display: inline-flex;
@@ -4847,8 +4852,15 @@ button.setting:not(:disabled):active { background: var(--hover); }
   list-style: none;
 }
 .steps__summary::-webkit-details-marker { display: none; }
-.steps__summary .icon { color: var(--text-3); transition: transform var(--dur-quick) var(--ease-out); }
-.steps[open] .steps__summary .icon { transform: rotate(180deg); }
+.steps__summary .icon { flex: none; color: var(--text-3); }
+.steps__summary .icon:last-child { transition: transform var(--dur-quick) var(--ease-out); }
+.steps[open] .steps__summary .icon:last-child { transform: rotate(180deg); }
+.steps[open] > :not(summary) { animation: fold-in var(--dur-move) var(--ease-out); }
+/* I testi sulla privacy (P-020, passo 20.1): accanto alla loro funzione una riga che dice già l'essenziale; toccandola, tutto */
+.steps--privacy > .steps__summary { justify-content: flex-start; color: var(--text-2); font-size: calc(14 * var(--px)); font-weight: 650; line-height: 1.35; }
+.steps__lock { width: 18px; height: 18px; }
+.steps__say { flex: 1; min-width: 0; text-wrap: pretty; }
+.steps > .panel__note:nth-child(2), .steps > .panel__text:nth-child(2) { margin-top: 2px; }
 .steps__list { margin: 4px 0 0; padding-left: 22px; font-size: calc(14.5 * var(--px)); color: var(--text-2); }
 .steps__list li + li { margin-top: 8px; }
 .steps__list b { color: var(--text); }

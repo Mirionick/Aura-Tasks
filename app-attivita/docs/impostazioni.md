@@ -66,6 +66,15 @@ In un posto solo, ciò che prima era scritto qua e là.
   - Per questo l'ultima nota del foglio «Assistente» dice «l'elenco «Cosa ha fatto l'assistente»» invece di «l'elenco qui sopra», che nel foglio «Privacy» non avrebbe senso.
 - In fondo: per cancellare dal server ciò che riguarda il dispositivo, «Scollega questo dispositivo» nelle Impostazioni; per l'account, «Account» e poi «Elimina l'account e i dati dal server».
 
+## Nei fogli lunghi, prima l'essenziale
+Dal passo 20.1 di [P-020](../../docs/proposte/P-020.md). I fogli «Promemoria e Siri», «Assistente», «Account», «Claude» e «Backup dei dati» erano pagine da leggere, «Assistente» con quasi quattrocento parole. Aprendoli se ne legge la metà. Adesso ognuno mostra una frase e quello che si tocca; il resto sta in una riga che si apre (`<details class="steps">`), ed è scritto **parola per parola** come prima.
+- **I testi sulla privacy** stanno accanto alla loro funzione, sotto una riga con il lucchetto che dice già l'essenziale: «Al server vanno solo il titolo e l'ora», «Le frasi restano sul server finché non apri Aura», «Ad Aura arrivano solo le frasi che Claude aggiunge», «Con l'accesso, una copia dei tuoi dati sta sul server di Aura, non cifrata», «Chi apre il file legge le tue attività: tienilo in un posto tuo». Nel foglio «Assistente» la frase resta fuori e la riga dice «Tutti i dettagli».
+- **La riga dice la cosa che conta di più, anche se non è comoda**: che la copia non è cifrata, che il file si legge.
+- **Quello che si accetta o si conferma non sta mai in una riga da aprire**: il consenso dell'assistente, le domande prima di cancellare. La CI lo controlla (`check_folds()` in `.github/scripts/run-frontend-tests.py`), insieme al fatto che ogni riga dica che cosa c'è dentro.
+- **Il foglio «Privacy» resta tutto aperto**: è il posto di chi vuole leggere tutto, e copia i testi da qui (`data-privacy`).
+- **«Che cosa ci puoi fare»**, per Siri: un elenco con un esempio per ogni cosa, al posto di quattro paragrafi. «Mostrami» della guida, per «Condividi ad Aura», apre la riga e segna quella voce.
+- Una riga si apre con un tocco, con Invio e con Spazio; il lettore di schermo dice se è aperta o chiusa. Con «Riduci movimento» il testo compare e basta.
+
 ## «Scollega questo dispositivo»
 - Sta in fondo al foglio, nella sezione «Server di Aura», solo dove il server c'è.
   - Dispositivo non collegato: una frase dice che si collega da solo quando si attivano i promemoria, si crea il codice per Siri, si collega Claude o si usa l'assistente.

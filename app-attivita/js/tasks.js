@@ -487,6 +487,15 @@
     return { sections, completed };
   }
 
+  // «In ritardo» in Focus (P-020, passo 20.1): da quante attività se ne vedono solo le prime, e quante. Con due, sullo
+  // schermo di un telefono sta anche l'inizio di «Oggi»
+  const PEEK = { from: 4, show: 2 };
+
+  /** Quante attività di «In ritardo» si vedono aprendo Focus: tutte se sono poche, o se sotto (`below`) non c'è altro da vedere. */
+  function overduePeek(count, below) {
+    return below && count >= PEEK.from ? PEEK.show : count;
+  }
+
   /**
    * «Per oggi» e «Tempo» in cima a Focus: le attività da fare di oggi e quelle in ritardo, con la loro durata totale.
    * Quelle dei prossimi giorni e quelle senza giorno non sono per oggi. Le fatte oggi vengono dal registro (points.js).
@@ -535,6 +544,7 @@
     passedCount,
     completedOn,
     groupTasks,
+    overduePeek,
     totalMinutes,
     summarize,
     compareByTime: byTime,

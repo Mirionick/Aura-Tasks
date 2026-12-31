@@ -419,6 +419,12 @@
     assertEqual(T.createTask({ title: 'A', duration: 30, energy: 'low', date: null, time: '10:00' }, 1).time, null);
   });
 
+  test('overduePeek: con tante in ritardo se ne vedono le prime due, solo se sotto c\'è altro', () => {
+    assertEqual([0, 1, 3].map(count => T.overduePeek(count, true)), [0, 1, 3], 'poche: tutte, e mai un pulsante per una card sola');
+    assertEqual([4, 8, 40].map(count => T.overduePeek(count, true)), [2, 2, 2]);
+    assertEqual([3, 4, 40].map(count => T.overduePeek(count, false)), [3, 4, 40], 'senza niente sotto si vedono tutte');
+  });
+
   test('groupTasks: nello stesso giorno prima le attività con orario, in ordine d\'ora', () => {
     const today = '2026-10-29';
     const list = [

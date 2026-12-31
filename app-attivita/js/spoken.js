@@ -1024,10 +1024,10 @@
     return 'In una frase, anche con Siri, basta dire «nella lista ' + lists[0].name + '».' + (examples ? ' Per le cose da spuntare anche ' + examples + '.' : '');
   }
 
-  /** Nel riquadro di Siri: quello che succede alle cose da spuntare. '' se non c'è una lista che si dica così. */
+  /** In «Che cosa ci puoi fare» di Siri: come si dicono le cose da spuntare. '' se non c'è una lista che si dica così. */
   function siriText(lists) {
     const examples = examplesText(lists);
-    return examples ? 'Le cose da spuntare entrano da sole nella loro lista, o si spuntano: ' + examples + '.' : '';
+    return examples ? examples + '. Entrano, o si spuntano, da sole.' : '';
   }
 
   Aura.spoken = { names, explicit, read, needsYes, isAdding, apply, lastOf, follow, takeBack, doneText, restText, whichText, tellText, noticeText, askText, noticeAskText, recallText, listText, hintText, listsText, siriText };

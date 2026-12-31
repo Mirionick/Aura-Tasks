@@ -298,6 +298,32 @@ class PrivacyShared(FakeApp):
         self.assertIn("docs/condividi.md", runner.check_privacy_shared() or "")
 
 
+class FoldsCheck(FakeApp):
+    """Le righe che si aprono nei fogli lunghi (P-020, passo 20.1)."""
+
+    ICON = '<svg class="icon"><use href="#i-chevron"></use></svg>'
+
+    def check(self, summary: str, inside: str, classes: str = "steps") -> str | None:
+        self.write("index.html", f'<p id="consent-note">Prima</p>\n<details class="{classes}">\n<summary>{summary}{self.ICON}</summary>\n'
+                   f'{inside}\n</details>\n<br><p id="assistant-consent-note">Dopo</p>')
+        return runner.check_folds()
+
+    def test_accetta_una_riga_che_dice_che_cosa_c_e_dentro(self) -> None:
+        self.assertIsNone(self.check("<span>Al server vanno solo il titolo e l'ora</span>", '<p id="note" data-privacy="reminders">Tutto</p>'))
+
+    def test_ferma_una_riga_che_non_dice_niente(self) -> None:
+        for summary in ("", "Altro", '<b aria-label="Che cosa c\'è dentro"></b>'):
+            self.assertIn("riga 2", self.check(summary, "<p>Tutto</p>") or "", summary)
+
+    def test_ferma_un_consenso_o_una_conferma_da_aprire(self) -> None:
+        for name in ("assistant-consent-note", "claude-confirm-text", "sync-question"):
+            message = self.check("Tutti i dettagli", f'<div><p>Tutto</p><p id="{name}">Accetti?</p></div>') or ""
+            self.assertIn(name, message)
+
+    def test_le_completate_restano_come_sono(self) -> None:
+        self.assertIsNone(self.check("Completate", '<p id="history-confirm">Svuotare?</p>', classes="completed"))
+
+
 class AppFiles(FakeApp):
     """APP_FILES di sw.js: i file da cui l'app si apre."""
 
@@ -505,6 +531,9 @@ class RealApp(unittest.TestCase):
 
     def test_il_testo_sulla_privacy_di_siri_nomina_quello_che_si_condivide(self) -> None:
         self.assertIsNone(runner.check_privacy_shared())
+
+    def test_nessun_consenso_sta_in_una_riga_da_aprire(self) -> None:
+        self.assertIsNone(runner.check_folds())
 
     def test_le_impronte_dei_file_sono_quelle_giuste(self) -> None:
         self.assertIsNone(runner.check_prints())
