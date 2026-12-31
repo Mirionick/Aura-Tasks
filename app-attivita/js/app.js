@@ -21,9 +21,9 @@
 (function (Aura) {
   'use strict';
 
-  const { utils, repeat: RP, steps: ST, note: NT, lists: LS, tasks: T, nlp, phrase: PH, recall: RC, many: MN, draft: DR, points: P, focus: F, motivation: Mo, rewards: RW, shop: SH, challenges: C, agenda: A, later: Later, send: SD, checklist: CK, usual: US, habits: HB, spoken: SP, storage, sync: S, theme,
+  const { utils, repeat: RP, steps: ST, note: NT, lists: LS, tasks: T, nlp, phrase: PH, recall: RC, many: MN, draft: DR, points: P, focus: F, motivation: Mo, rewards: RW, shop: SH, challenges: C, agenda: A, later: Later, send: SD, checklist: CK, usual: US, habits: HB, year: YR, spoken: SP, storage, sync: S, theme,
     reminders: RM, morning: MO, remote: R, motion: M, settings: Settings, focusUI: FocusUI, assistantUI: AssistantUI, avatarUI: AvatarUI, settingsUI: SettingsUI,
-    agendaUI: AgendaUI, motivationUI: MotivationUI, habitsUI: HabitsUI, weeksUI: WeeksUI, yearUI: YearUI, historyUI: HistoryUI, listsUI: ListsUI, listFilterUI: ListFilterUI, checklistUI: ChecklistUI, rewardsUI: RewardsUI, challengesUI: ChallengesUI, shopUI: ShopUI,
+    agendaUI: AgendaUI, motivationUI: MotivationUI, habitsUI: HabitsUI, weeksUI: WeeksUI, yearUI: YearUI, pictureUI: PictureUI, historyUI: HistoryUI, listsUI: ListsUI, listFilterUI: ListFilterUI, checklistUI: ChecklistUI, rewardsUI: RewardsUI, challengesUI: ChallengesUI, shopUI: ShopUI,
     musicUI: MusicUI, swipeUI: SwipeUI, soundUI: SoundUI, claudeUI: ClaudeUI, accountUI: AccountUI, syncUI: SyncUI,
     computerUI: ComputerUI, organizeUI: OrganizeUI, catchUpUI: CatchUpUI, stepsUI: StepsUI, foldsUI: FoldsUI, noteUI: NoteUI, recallUI: RecallUI, manyUI: ManyUI, draftUI: DraftUI, sendUI: SendUI, searchUI: SearchUI, guideUI: GuideUI, news: NW, update: U } = Aura;
 
@@ -1343,7 +1343,7 @@
     const text = message.replace(/ · /g, '\u00a0· '); // su due righe, la seconda non comincia con il puntino
     if (toastKind === 'update' && options.kind !== 'update' && els.toast.classList.contains('is-visible')) updateCovered();
     toastKind = options.kind || null;
-    hostToast(options.host);
+    hostToast(options.host || (yearCtl && yearCtl.host())); // da «Il tuo anno» si aggiunge un'idea, e il foglio resta aperto
     const action = options.action || null;
     const duration = options.duration || (action ? 5000 : 2600);
     clearTimeout(toastTimer);
@@ -1704,10 +1704,13 @@
     if (isList(params.text)) sharedList = params.text; // un elenco: «Più di una» parte da lì
   }
 
-  /** «Prova» nella guida (P-017, passo 17.1): il foglio con un esempio già scritto, da guardare, cambiare o aggiungere. */
-  function openExample(say) {
+  /**
+   * «Prova» nella guida (P-017, passo 17.1) o accanto a un'idea per l'anno nuovo (P-018, passo 18.2): il foglio con un esempio
+   * già scritto, da guardare, cambiare o aggiungere. `source` è la riga che dice da dove viene.
+   */
+  function openExample(say, source = GuideUI.TEXTS.source, icon = '#i-guide') {
     openAddSheet(say);
-    showSource(GuideUI.TEXTS.source, '#i-guide');
+    showSource(source, icon);
     exampleLook = JSON.stringify(lookOfSheet());
   }
 
@@ -2869,9 +2872,9 @@
     if (backupBusy) return;
     const file = storage.backupFile(state, Date.now());
     // Su iPhone, nell'app installata, un download apre una schermata senza via d'uscita: meglio condividere il file.
-    const shared = R.isIOS() ? shareableFile(file) : null;
+    const shared = R.isIOS() ? shareableFile({ name: file.name, content: file.text, types: ['application/json', 'text/plain'] }) : null;
     if (!shared) {
-      downloadFile(file);
+      downloadFile({ name: file.name, content: file.text, type: 'application/json' }, els.backupSheet);
       setBackupMessage('Backup scaricato (' + file.name + '): tienilo in un posto tuo.', 'on');
       return;
     }
@@ -2895,12 +2898,12 @@
     syncBackupUI();
   }
 
-  /** Il file da condividere, se il browser lo accetta: prima come JSON, poi come testo. Altrimenti null. */
-  function shareableFile({ name, text }) {
+  /** Il file da condividere, con il primo dei `types` che il browser accetta. null se non si può condividere. */
+  function shareableFile({ name, content, types }) {
     if (typeof navigator.share !== 'function' || typeof navigator.canShare !== 'function' || typeof File !== 'function') return null;
-    for (const type of ['application/json', 'text/plain']) {
+    for (const type of types) {
       try {
-        const file = new File([text], name, { type });
+        const file = new File([content], name, { type });
         if (navigator.canShare({ files: [file] })) return file;
       } catch (err) {
         // Tipo non accettato: si prova il prossimo.
@@ -2909,14 +2912,14 @@
     return null;
   }
 
-  /** Download classico. Il link sta dentro il foglio: fuori da un <dialog> modale la pagina è inerte. */
-  function downloadFile({ name, text }) {
-    const url = URL.createObjectURL(new Blob([text], { type: 'application/json' }));
+  /** Download classico. Il link sta dentro il foglio (`host`): fuori da un <dialog> modale la pagina è inerte. */
+  function downloadFile({ name, content, type }, host) {
+    const url = URL.createObjectURL(new Blob([content], { type }));
     const link = document.createElement('a');
     link.href = url;
     link.download = name;
     link.hidden = true;
-    els.backupSheet.appendChild(link);
+    host.appendChild(link);
     link.click();
     link.remove();
     setTimeout(() => URL.revokeObjectURL(url), 60 * 1000);
@@ -3790,6 +3793,7 @@
    * lista in cui non c'è, Focus e Agenda tornano a «Tutte».
    */
   function showTask(id) {
+    if (yearCtl.host()) closeAllSheets();
     const task = id ? state.tasks.find(item => item.id === id) : null;
     if (!task) {
       const thing = id ? CK.find(state.items, id) : null; // una cosa da spuntare: la sua lista in Focus, e la riga in vista
@@ -4739,7 +4743,25 @@
   // con attività senza data, il pulsante che le pianifica: tutte, anche con una lista scelta, perché il foglio le conta tutte.
   weeksCtl = WeeksUI.init({ getState: () => state, openPlan: () => catchUpCtl.plan(), openSheet, closeSheet, setupSheet, setAutofocus });
   // «Il tuo anno» (P-018, passo 18.1): dalla riga in fondo a «I tuoi numeri» e, quando l'anno finisce, dalla striscia di Focus.
-  yearCtl = YearUI.init({ getState: () => state, openSheet, closeSheet, setupSheet, setAutofocus });
+  // Da lì il cielo diventa un'immagine da mandare o da tenere, e un'idea per l'anno nuovo apre «Nuova attività» (passo 18.2)
+  const pictureCtl = PictureUI.init({
+    canShare: () => Boolean(shareableFile({ name: 'aura.png', content: '', types: ['image/png'] })),
+    share: (blob, name) => navigator.share({ files: [shareableFile({ name, content: blob, types: [blob.type] })] }),
+    download: (blob, name, host) => downloadFile({ name, content: blob, type: blob.type }, host),
+    isPhone: R.isIOS,
+    openSheet,
+    setupSheet,
+    setAutofocus
+  });
+  yearCtl = YearUI.init({
+    getState: () => state,
+    openPicture: pictureCtl.open,
+    tryIdea: (say, year) => openExample(say, 'Un\'idea per il ' + year + ': cambiala come vuoi.', '#i-sparkle'),
+    openSheet,
+    closeSheet,
+    setupSheet,
+    setAutofocus
+  });
   // «Rimettiamoci in pari» (P-014, passo 14.2): «Sistemale» accanto a «In ritardo» e il foglio con un'attività alla volta. Lo
   // stesso foglio dà un giorno a quelle senza data (P-015, passo 15.2).
   const catchUpSheet = byId('catchup-sheet');
@@ -4936,6 +4958,8 @@
       ? { enter: () => showTab('motivation', { animate: false }), target: () => byId('habits') } : null),
     weeks: () => inTab('motivation', () => byId('sky-recap')),
     year: () => inTab('motivation', () => byId('year-open')),
+    // Con meno di dieci completate non c'è un anno da raccontare, e il foglio non si apre
+    picture: () => (YR.entry(state.stats, utils.todayISO()) ? { open: () => yearCtl.open(), target: () => byId('year-picture') } : null),
     shop: () => inTab('motivation', () => byId('shop')),
     prizes: () => inTab('motivation', () => byId('prizes')),
     history: () => inTab('motivation', () => els.history),

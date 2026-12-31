@@ -274,6 +274,11 @@
           go: 'year', when: 'Compare dopo le prime dieci completate dell\'anno.', words: 'riepilogo rivedere rivedo statistiche bilancio annuale andato scorso passato mesi 2026 2027'
         },
         {
+          id: 'anno-immagine', title: 'Un\'immagine del tuo anno',
+          text: 'Il cielo e i tuoi numeri in un\'immagine da tenere o da mandare. Dentro non c\'è mai quello che hai scritto tu.',
+          go: 'picture', when: 'Compare dopo le prime dieci completate dell\'anno.', words: 'mandare condividere salvare amici cielo ricordo cartolina 2026 2027'
+        },
+        {
           id: 'negozio', title: 'Spendere i punti',
           text: 'Nel negozio ci sono colori, coriandoli e suoni, e «Ripara la serie» per quando salta un giorno.',
           go: 'shop', words: 'negozio comprare temi sfondi aspetto riparare saltato giorno colori coriandoli sbloccare stelline'

@@ -1,13 +1,14 @@
 /*
- * Test di «Il tuo anno» (js/year.js, P-018 passo 18.1; specifica in docs/anno.md): quali anni si raccontano, la riga che li
- * apre, quando Aura propone quello che finisce, il cielo, i riquadri, i momenti più pieni, quando si completa di più, le
- * abitudini, le liste e il saluto. In fondo, registri a caso: l'anno è la somma dei suoi giorni.
+ * Test di «Il tuo anno» (js/year.js, P-018 passi 18.1 e 18.2; specifica in docs/anno.md): quali anni si raccontano, la riga che
+ * li apre, quando Aura propone quello che finisce, il cielo, i riquadri, i momenti più pieni, quando si completa di più, le
+ * abitudini, le liste, il saluto, che cosa va nell'immagine e le idee per l'anno nuovo. In fondo, registri a caso: l'anno è la
+ * somma dei suoi giorni.
  */
 (function () {
   'use strict';
 
   const { test, assert, assertEqual } = window.AuraTest;
-  const { utils, points: P, motivation: Mo, habits: H, year: Y } = window.Aura;
+  const { utils, points: P, motivation: Mo, habits: H, phrase: PH, year: Y } = window.Aura;
 
   const TODAY = '2026-12-29'; // martedì
   const at = (day, hour = 9) => utils.parseISODate(day).getTime() + hour * 60 * 60 * 1000;
@@ -112,6 +113,9 @@
     const alone = Y.gather(stats({ '2026-12-01': 12 }), 2026, TODAY);
     const small = Y.sky(alone, Y.monthsOf(alone, TODAY));
     assertEqual([small.months, small.line, small.layers.flat().length > 0], [[], '', true], 'un mese solo: ci sono le stelle, ma nessuna grande');
+    const late = Y.gather({ ...stats({ '2026-12-20': 8, '2026-12-23': 8 }), focus: { '2026-12-02': 25 } }, 2026, TODAY);
+    const across = Y.sky(late, Y.monthsOf(late, TODAY)).layers.flat().map(({ x }) => x).sort((a, b) => a - b);
+    assert(across[0] < 6 + 324 / 4 && across[7] < 6 + 324 / 4 && across[8] > 6 + 324 * 3 / 4 && across[15] <= 330, 'un mese solo cominciato tardi riempie il cielo: ' + across);
     const largest = count => {
       const crowd = Y.gather(stats({ ...row('2026-10-01', 90, 1), '2026-12-30': count - 90 }), 2026, '2026-12-31');
       return Math.max(...Y.sky(crowd, Y.monthsOf(crowd, '2026-12-31')).layers.flat().map(({ r }) => r));
@@ -227,6 +231,59 @@
     assertEqual([on(2026, '2026-12-26'), on(2026, '2026-12-27')], [null, 'Buon 2027! Grazie di aver passato il 2026 con me.']);
     assertEqual([on(2026, '2027-01-31'), on(2026, '2027-02-01')], ['Buon 2027! Il 2026 resta qui, quando vuoi riguardarlo.', null]);
     assertEqual([on(2025, TODAY), on(2027, '2027-01-02')], [null, null]);
+  });
+
+  /* ---------- L'immagine e l'anno nuovo ---------- */
+
+  test('year.picture: nell\'immagine solo numeri, al massimo tre, e a parole per il lettore di schermo', () => {
+    const data = stats({ ...row('2026-10-01', 40, 30), '2026-12-29': 5 }, { '2026-10-02': 90, '2026-10-03': 200 });
+    const card = Y.picture(data, 2026, TODAY);
+    assertEqual([card.year, card.title, card.done, card.doneLabel, card.days], [2026, 'Il mio 2026', '1205', 'attività completate', 'in 41 giorni diversi']);
+    assertEqual(card.numbers, [{ value: '4\u00a0h\u00a050\u00a0min', label: 'di focus' }, { value: '40\u00a0giorni', label: 'di fila' }, { value: 'ottobre', label: 'il mese più pieno' }]);
+    assertEqual([card.months, card.sky.layers.flat().length], [['Ott', 'Nov', 'Dic'], 1205]);
+    assertEqual(card.label.replace(/\u00a0/g, ' '), 'Il mio 2026: 1205 attività completate in 41 giorni diversi; 4 h 50 min di focus; 40 giorni di fila; ottobre, il mese più pieno.');
+    const small = Y.picture(stats({ '2026-12-28': 12 }), 2026, TODAY);
+    assertEqual([small.numbers, small.label], [[], 'Il mio 2026: 12 attività completate in un giorno solo.'], 'senza focus, serie e mesi da confrontare restano le attività');
+    assertEqual([Y.picture(data, 2026, '2026-12-26').title, Y.picture(data, 2026, '2027-06-01').title], ['Il mio 2026, finora', 'Il mio 2026']);
+  });
+
+  test('year.picture: né i titoli delle attività né i nomi delle liste', () => {
+    const data = lived(...Array.from({ length: 12 }, (_, i) => ['2026-12-' + (10 + i), 9, 'casa']));
+    const text = JSON.stringify(Y.picture(data, 2026, TODAY));
+    assertEqual([text.includes('Attività '), text.includes('casa')], [false, false]);
+  });
+
+  const task = (title, fields = {}) => ({ title, repeat: { every: 'day' }, done: false, ...fields });
+  const says = (...args) => { const found = Y.ideas(...args); return found && found.items.map(({ say }) => say.split(' ')[0]).join(' '); };
+
+  test('year.ideas: qualche idea a fine anno e per tutto gennaio, tra quelle che non ci sono già', () => {
+    assertEqual([says([], 2026, '2026-12-26'), says([], 2026, '2027-02-01'), says([], 2025, TODAY)], [null, null, null], 'negli altri mesi no');
+    const { title, items } = Y.ideas([], 2026, TODAY);
+    assertEqual([title, items.length, items[0]],
+      ['E nel 2027?', 4, { say: 'Camminare mezz\'ora ogni giorno alle 18', phrase: 'Camminare mezz\'ora ogni giorno alle 18 dal 1 gennaio', isOwn: false }]);
+    assertEqual(Y.ideas([], 2026, '2027-01-10').items[0].phrase, 'Camminare mezz\'ora ogni giorno alle 18', 'a gennaio si comincia subito');
+    const own = [task('Fare una passeggiata'), task('LÉGGERE a letto'), task('Bere acqua', { repeat: null }), task('Chiamare la nonna', { done: true })];
+    assertEqual(says(own, 2026, TODAY), 'Bere Chiamare Stretching Mettere', 'conta solo quello che si ripete ed è da fare');
+    assertEqual(Y.ideas(Y.IDEAS.map(idea => task(idea.say)), 2026, TODAY), null, 'ci sono già tutte');
+  });
+
+  test('year.ideas: quelle già nella pagina restano al loro posto, anche aggiunte', () => {
+    const shown = Y.ideas([], 2026, TODAY).items.map(({ say }) => say);
+    const { items } = Y.ideas([task('Leggere')], 2026, TODAY, shown);
+    assertEqual(items.map(({ say, isOwn }) => [say === shown[1], isOwn]), [[false, false], [true, true], [false, false], [false, false]]);
+    assertEqual(items.map(({ say }) => say), shown);
+  });
+
+  test('year.ideas: ogni idea è una frase che «Nuova attività» capisce, con l\'ora, la ripetizione e il suo inizio', () => {
+    const parse = (phrase, now) => PH.parse(phrase, now, { lists: [] });
+    Y.IDEAS.forEach(({ say }) => {
+      const later = parse(say + ' dal 1 gennaio', new Date(2026, 11, 29, 23, 30));
+      const soon = parse(say, new Date(2027, 0, 10, 9));
+      assert(later.repeat && /^[0-9]{2}:[0-9]{2}$/.test(later.time) && later.date >= '2027-01-01' && later.date <= '2027-01-07', say + ': ' + JSON.stringify(later));
+      assert(soon.repeat && soon.time === later.time && soon.date >= '2027-01-10' && soon.date <= '2027-01-17', say);
+      assertEqual([soon.title, /ogni|alle|gennaio|[0-9]/.test(later.title)], [later.title, false], say);
+      assertEqual(says([task(later.title)], 2026, TODAY).includes(say.split(' ')[0]), false, 'aggiunta così com\'è, Aura la riconosce: ' + say);
+    });
   });
 
   /* ---------- Tutto insieme ---------- */

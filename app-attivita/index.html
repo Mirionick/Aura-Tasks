@@ -62,6 +62,7 @@
   <script src="js/habits.js" defer></script>
   <script src="js/weeks.js" defer></script>
   <script src="js/year.js" defer></script>
+  <script src="js/picture.js" defer></script>
   <script src="js/history.js" defer></script>
   <script src="js/rewards.js" defer></script>
   <script src="js/shop.js" defer></script>
@@ -98,6 +99,7 @@
   <script src="js/ui-habits.js" defer></script>
   <script src="js/ui-weeks.js" defer></script>
   <script src="js/ui-year.js" defer></script>
+  <script src="js/ui-picture.js" defer></script>
   <script src="js/ui-history.js" defer></script>
   <script src="js/ui-rewards.js" defer></script>
   <script src="js/ui-challenges.js" defer></script>
@@ -1620,6 +1622,10 @@
             </div>
             <p class="year-hero__months" id="year-months" aria-hidden="true"></p>
             <p class="year-hero__note" id="year-note"></p>
+            <button class="year-hero__picture" id="year-picture" type="button" aria-haspopup="dialog">
+              <svg class="icon" aria-hidden="true" focusable="false"><use href="#i-share"></use></svg>
+              Fanne un'immagine
+            </button>
           </div>
           <ul class="week-tiles year-tiles" id="year-tiles" role="list"></ul>
           <section class="week-part" id="year-moments" aria-labelledby="year-moments-title">
@@ -1635,6 +1641,11 @@
             <h3 class="week-part__title" id="year-lists-title">Per lista</h3>
             <ul class="week-lists" id="year-lists-list" role="list"></ul>
           </section>
+          <section class="week-part" id="year-ideas" aria-labelledby="year-ideas-title" hidden>
+            <h3 class="week-part__title" id="year-ideas-title"></h3>
+            <p class="year-ideas__note">Qualche idea già scritta: la apri, la cambi come vuoi e poi la aggiungi.</p>
+            <ul class="year-ideas" id="year-ideas-list" role="list"></ul>
+          </section>
           <section class="year-end" id="year-end" aria-labelledby="year-end-title" hidden>
             <span class="avatar avatar--tour" id="year-face" aria-hidden="true"></span>
             <h3 class="year-end__title" id="year-end-title"></h3>
@@ -1642,6 +1653,35 @@
           </section>
         </div>
       </div>
+    </div>
+  </dialog>
+
+  <!-- «La tua immagine» (P-018, passo 18.2; docs/anno.md): il cielo dell'anno con i suoi numeri, da condividere o da scaricare. La
+       disegna js/picture.js sul canvas; il foglio lo gestisce js/ui-picture.js, che decide anche quali pulsanti ci sono. -->
+  <dialog class="sheet sheet--small picture-sheet" id="picture-sheet" aria-labelledby="picture-title">
+    <div class="sheet__panel">
+      <header class="sheet__header">
+        <h2 class="sheet__title" id="picture-title" tabindex="-1">La tua immagine</h2>
+        <button class="icon-btn" type="button" data-close aria-label="Chiudi">
+          <svg class="icon" aria-hidden="true" focusable="false"><use href="#i-close"></use></svg>
+        </button>
+      </header>
+      <div class="sheet__body" id="picture-body" tabindex="0" role="region" aria-labelledby="picture-title">
+        <canvas class="picture" id="picture-canvas" role="img" aria-label="Il tuo anno"></canvas>
+        <p class="picture-hint">Dentro ci sono solo numeri: niente titoli delle attività, niente nomi delle liste.<span id="picture-keep"> Per tenerla, tocca «Condividi» e poi «Salva immagine».</span></p>
+        <p class="status" id="picture-status" data-tone="warn" role="status" hidden></p>
+      </div>
+      <!-- L'ordine lo decide js/ui-picture.js: a destra il pulsante principale -->
+      <footer class="sheet__footer send-actions" id="picture-actions">
+        <button class="btn btn--soft" id="picture-save" type="button">
+          <svg class="icon" aria-hidden="true" focusable="false"><use href="#i-download"></use></svg>
+          Scarica
+        </button>
+        <button class="btn btn--primary" id="picture-share" type="button">
+          <svg class="icon" aria-hidden="true" focusable="false"><use href="#i-share"></use></svg>
+          Condividi
+        </button>
+      </footer>
     </div>
   </dialog>
 
@@ -2031,7 +2071,7 @@
           <p class="panel__text">Attività, liste, cose da spuntare, punti, serie, premi, acquisti del negozio, minuti di focus e impostazioni restano nella memoria di questo browser, su questo dispositivo. Con l'accesso con Google una copia di tutto, tranne le impostazioni, sta anche sul server di Aura, per averli uguali sui tuoi dispositivi: lo dice «Account con Google», qui sotto.</p>
           <p class="panel__text">Le note delle attività sono testo semplice: non scriverci password o codici segreti. I promemoria e l'assistente non le mandano mai.</p>
           <p class="panel__text">Delle cose che spunti nelle liste Aura ricorda le ultime volte, anche quando le togli: così ti propone le solite. Se elimini la lista, le dimentica.</p>
-          <p class="panel__text">Con «Invia» scegli tu che cosa mandare e a chi: il messaggio lo vedi prima, e non passa dal server di Aura.</p>
+          <p class="panel__text">Con «Invia» scegli tu che cosa mandare e a chi: il messaggio lo vedi prima, e non passa dal server di Aura. Vale anche per l'immagine del tuo anno, dove ci sono solo numeri.</p>
           <p class="panel__text">Se i dati del browser vengono cancellati, si perdono: con un backup ne tieni una copia in un file, e con l'accesso con Google tornano quando rientri.</p>
         </section>
 
