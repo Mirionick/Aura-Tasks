@@ -3434,7 +3434,7 @@ button {
   box-shadow: var(--shadow-fab);
   font-size: calc(16 * var(--px));
   font-weight: 700;
-  transition: transform var(--dur-quick) var(--ease-out), filter var(--dur-color) var(--ease-out);
+  transition: transform var(--dur-quick) var(--ease-out), filter var(--dur-color) var(--ease-out), opacity var(--dur-exit) var(--ease-out);
 }
 .fab .icon { width: 22px; height: 22px; stroke-width: 2.4; }
 .fab:active { transform: scale(.95); }
@@ -4569,6 +4569,9 @@ button.setting:not(:disabled):active { background: var(--hover); }
 @media (hover: hover) {
   .send-btn:hover { background: var(--hover); color: var(--text); }
 }
+/* «Scegli più attività» e «Invia la lista» stanno vicini, e con poco posto uno sotto l'altro */
+.send-rows { display: flex; flex-wrap: wrap; justify-content: center; gap: 0 4px; margin-top: 10px; }
+.send-rows .send-row { margin-top: 0; }
 /* Accanto alla × di «Modifica attività»: vicini, perché il titolo grande resti su una riga */
 .sheet__title--wide { margin-right: auto; }
 .sheet__send { margin: 0 -8px 0 -10px; }
@@ -4650,6 +4653,94 @@ button.setting:not(:disabled):active { background: var(--hover); }
 .many-tips .icon { flex: none; width: 18px; height: calc(20 * var(--px)); color: var(--accent-text); }
 .many-tips span { min-width: 0; text-wrap: pretty; overflow-wrap: anywhere; }
 
+/* ---------- Più attività insieme (js/ui-pick.js; P-020, passo 20.2) ---------- */
+
+/* Mentre si sceglie la spunta è un quadretto, che si riempie; la card scelta ha il colore dell'accento sul fondo e sul bordo.
+   Tutta la card è un pulsante solo: i suoi altri pulsanti non rispondono (inert) */
+.is-picking .task:not(.is-done) .check__box { border-radius: 8px; }
+.task.is-picked,
+.wk-card.is-picked { border-color: var(--accent); background: var(--accent-soft); box-shadow: 0 0 0 1px var(--accent); }
+.task.is-picked .check__box { border-color: var(--accent); background: var(--accent); }
+.task.is-picked .check__box .icon { opacity: 1; transform: none; }
+.is-picking :is(.task__later, .task__delete, .plan-btn) { visibility: hidden; }
+/* Con la tastiera il bordo del fuoco è intorno a tutta la card, che è un pulsante solo */
+.is-picking .task:has(.task__edit:focus-visible) { outline: 2px solid var(--accent-text); outline-offset: 2px; }
+.is-picking .task:has(.task__edit:focus-visible) .task__edit::after { outline: none; }
+/* Il resto della pagina che parla delle attività: c'è, ma non si tocca (inert) */
+.is-picking #completed,
+.is-picking #day-side { opacity: .45; }
+@media (prefers-contrast: more) {
+  .is-picking #completed,
+  .is-picking #day-side { opacity: .8; } /* non si tocca, ma si legge */
+}
+.is-picking .overdue-more { display: none; } /* si vedono già tutte */
+/* «Tutte» sta al posto dei pulsanti che mettono a posto la sezione, e dei suoi numeri dove non ci sono: così niente si sposta */
+.is-picking :is(.organize-btn, .catchup-btn:not(.pick-all)) { display: none; }
+.has-pick-all:not(.has-catchup) .section__info { display: none; }
+.section__header.has-pick-all:not(.has-catchup) { row-gap: 8px; } /* a capo, con il testo grande, non sale sul titolo */
+.pick-all { margin-left: auto; }
+
+/* La barra. Il fondo è quello delle schede, e sale da sotto; quando non c'è, non si vede e non si raggiunge con Tab */
+.pick-bar {
+  position: fixed;
+  z-index: 36;
+  right: 0;
+  bottom: 0;
+  left: 0;
+  padding: 0 max(8px, env(safe-area-inset-right, 0px)) env(safe-area-inset-bottom, 0px) max(8px, env(safe-area-inset-left, 0px));
+  border-top: 1px solid var(--border);
+  background: var(--surface-raised);
+  box-shadow: var(--shadow-tabbar);
+  opacity: 0;
+  visibility: hidden;
+  transition: opacity var(--dur-exit) var(--ease-out), visibility 0s linear var(--dur-exit);
+}
+.is-picking .pick-bar { opacity: 1; visibility: visible; transition-delay: 0s; }
+.fab[inert] { opacity: 0; } /* sta sotto la barra, e più in alto si vedrebbe */
+.pick-bar__inner {
+  display: grid;
+  grid-template-columns: var(--tap) minmax(0, 1fr) var(--tap);
+  align-items: center;
+  max-width: var(--content-max);
+  margin: 0 auto;
+  padding: 4px 0;
+}
+.pick-bar__count { font-size: calc(15 * var(--px-ui)); font-weight: 700; font-variant-numeric: tabular-nums; text-align: center; }
+.pick-bar__tools { grid-column: 1 / -1; display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); }
+.pick-tool {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 3px;
+  min-width: 0;
+  min-height: 54px;
+  padding: 0 2px;
+  border: 0;
+  border-radius: 14px;
+  background: none;
+  color: var(--accent-text);
+  font-size: calc(13 * var(--px-ui));
+  font-weight: 700;
+  transition: transform var(--dur-tap) var(--ease-out), background-color var(--dur-color) var(--ease-out), opacity var(--dur-color) var(--ease-out);
+}
+.pick-tool .icon { width: 22px; height: 22px; }
+.pick-tool:not(:disabled):active { transform: scale(.95); }
+.pick-tool:disabled { opacity: .4; }
+.pick-tool--remove { color: var(--danger); }
+@media (hover: hover) {
+  .pick-tool:not(:disabled):hover { background: var(--hover); }
+}
+/* «Annulla» di prima, e gli altri avvisi, sopra la barra */
+.is-picking > .toast { bottom: calc(134px + env(safe-area-inset-bottom, 0px)); }
+
+/* Il foglio: sotto i giorni non c'è altro, quindi niente margini in più; una lista scelta da tutte ha la spunta */
+#pick-foot { padding-top: 4px; }
+.pick-list .setting__state:empty { display: none; }
+.pick-list:not([data-color]) .list-dot { border: 2px solid var(--border-strong); background: none; }
+.pick-list__here { flex: none; color: var(--accent-text); }
+.pick-list__here .icon { display: block; width: 20px; height: 20px; stroke-width: 2.6; }
+
 /* ---------- «Rimettiamoci in pari» e «Un giorno per ognuna» (js/ui-catchup.js; P-014, passo 14.2; P-015, passo 15.2) ---------- */
 
 .catchup { display: grid; gap: 12px; }
@@ -4729,7 +4820,7 @@ button.setting:not(:disabled):active { background: var(--hover); }
 [data-job="plan"] .catchup-answers { grid-template-columns: repeat(3, minmax(0, 1fr)); }
 @container (max-width: 15.5rem) {
   [data-job="plan"] .catchup-answers { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-  [data-job="plan"] #catchup-none { grid-column: 1 / -1; }
+  [data-job="plan"] :is(#catchup-none, #pick-none) { grid-column: 1 / -1; }
 }
 /* «Altro giorno»: il calendario dell'Agenda; i giorni passati si vedono spenti */
 .catchup-cal { margin: 0 -6px; }

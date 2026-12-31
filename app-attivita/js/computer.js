@@ -65,6 +65,15 @@
       ]
     },
     {
+      title: 'Scegliere più attività',
+      rows: [
+        { keys: [['mod', 'clic']], text: 'Sceglie una card; poi basta un clic sulle altre' },
+        { keys: [['Maiusc', 'clic']], text: 'Anche tutte quelle in mezzo' },
+        { keys: [['mod', 'A']], text: 'Tutte quelle che si vedono' },
+        { keys: [['Esc']], text: 'Smette di scegliere' }
+      ]
+    },
+    {
       title: 'Avvisi e fogli',
       rows: [
         { keys: [['mod', 'Z']], text: '«Annulla», finché si vede l\'avviso' },

@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="it" data-version="aura-tasks-v92">
+<html lang="it" data-version="aura-tasks-v93">
 <head>
   <meta charset="utf-8">
   <!-- Content-Security-Policy: solo i file di questa app e il server di Aura; niente script né stili inline.
@@ -55,6 +55,7 @@
   <script src="js/organize.js" defer></script>
   <script src="js/catchup.js" defer></script>
   <script src="js/planner.js" defer></script>
+  <script src="js/pick.js" defer></script>
   <script src="js/send.js" defer></script>
   <script src="js/search.js" defer></script>
   <script src="js/bin.js" defer></script>
@@ -97,7 +98,9 @@
   <script src="js/ui-drag.js" defer></script>
   <script src="js/ui-organize.js" defer></script>
   <script src="js/ui-agenda.js" defer></script>
+  <script src="js/ui-days.js" defer></script>
   <script src="js/ui-catchup.js" defer></script>
+  <script src="js/ui-pick.js" defer></script>
   <script src="js/ui-motivation.js" defer></script>
   <script src="js/ui-habits.js" defer></script>
   <script src="js/ui-weeks.js" defer></script>
@@ -133,6 +136,7 @@
     <symbol id="i-plus" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></symbol>
     <symbol id="i-minus" viewBox="0 0 24 24"><path d="M5 12h14"/></symbol>
     <symbol id="i-check" viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7.5"/></symbol>
+    <symbol id="i-pick" viewBox="0 0 24 24"><rect x="3.5" y="3.5" width="13" height="13" rx="3.5"/><path d="M7 10.2l2.2 2.2 3.9-4.2M8.5 20.5h8.5a3.5 3.5 0 0 0 3.5-3.5V8.5"/></symbol>
     <symbol id="i-close" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></symbol>
     <symbol id="i-clock" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5"/><path d="M12 7.5V12l3 2"/></symbol>
     <symbol id="i-repeat" viewBox="0 0 24 24"><path d="M17 2.5l3.5 3.5L17 9.5"/><path d="M3.5 11.5V10a4 4 0 0 1 4-4h13"/><path d="M7 21.5L3.5 18 7 14.5"/><path d="M20.5 12.5V14a4 4 0 0 1-4 4h-13"/></symbol>
@@ -515,12 +519,21 @@
         </div>
       </details>
 
-      <!-- Con una lista scelta: la manda come un messaggio (P-015, passo 15.3; js/ui-send.js) -->
-      <div class="send-row" id="focus-send" data-flip="focus-send" hidden>
-        <button class="send-btn" type="button">
-          <svg class="icon" aria-hidden="true" focusable="false"><use href="#i-share"></use></svg>
-          Invia la lista
-        </button>
+      <!-- In fondo alle attività: sceglierne più d'una, da due in su (P-020, passo 20.2; js/ui-pick.js, specifica in
+           docs/scegliere.md), e con una lista scelta mandarla come un messaggio (P-015, passo 15.3; js/ui-send.js) -->
+      <div class="send-rows">
+        <div class="send-row" id="focus-pick" data-flip="focus-pick" hidden>
+          <button class="send-btn" type="button">
+            <svg class="icon" aria-hidden="true" focusable="false"><use href="#i-pick"></use></svg>
+            Scegli più attività
+          </button>
+        </div>
+        <div class="send-row" id="focus-send" data-flip="focus-send" hidden>
+          <button class="send-btn" type="button">
+            <svg class="icon" aria-hidden="true" focusable="false"><use href="#i-share"></use></svg>
+            Invia la lista
+          </button>
+        </div>
       </div>
 
       <!-- Con una lista scelta: quante attività di oggi restano fuori -->
@@ -560,6 +573,11 @@
         <h2 class="agenda-bar__title" id="wk-title" aria-live="polite" hidden></h2>
         <!-- Con il mese, solo con il mouse o il trackpad (css/pc.css) -->
         <p class="agenda-bar__hint" id="month-hint">Trascina un'attività su un giorno del calendario.</p>
+        <!-- Con «Settimana», dove il giorno scelto non si vede: come #agenda-pick (js/ui-pick.js) -->
+        <button class="send-btn agenda-bar__pick" id="wide-pick" type="button" hidden>
+          <svg class="icon" aria-hidden="true" focusable="false"><use href="#i-pick"></use></svg>
+          Scegli più attività
+        </button>
         <div class="seg" role="group" aria-label="Vista dell'Agenda">
           <button class="seg__btn" id="view-month" type="button" aria-pressed="true">Mese</button>
           <button class="seg__btn" id="view-week" type="button" aria-pressed="false">Settimana</button>
@@ -609,12 +627,21 @@
           <span class="section__info" id="agenda-day-info"></span>
         </div>
         <div id="agenda-day-body"></div>
-        <!-- Il giorno come un messaggio (P-015, passo 15.3; js/ui-send.js), se c'è qualcosa -->
-        <div class="send-row" id="agenda-send" data-flip="agenda-send" hidden>
-          <button class="send-btn" type="button">
-            <svg class="icon" aria-hidden="true" focusable="false"><use href="#i-share"></use></svg>
-            Invia la giornata
-          </button>
+        <!-- Scegliere più attività, anche dei prossimi giorni e da pianificare (js/ui-pick.js), e il giorno
+             come un messaggio (P-015, passo 15.3; js/ui-send.js), se c'è qualcosa -->
+        <div class="send-rows">
+          <div class="send-row" id="agenda-pick" data-flip="agenda-pick" hidden>
+            <button class="send-btn" type="button">
+              <svg class="icon" aria-hidden="true" focusable="false"><use href="#i-pick"></use></svg>
+              Scegli più attività
+            </button>
+          </div>
+          <div class="send-row" id="agenda-send" data-flip="agenda-send" hidden>
+            <button class="send-btn" type="button">
+              <svg class="icon" aria-hidden="true" focusable="false"><use href="#i-share"></use></svg>
+              Invia la giornata
+            </button>
+          </div>
         </div>
       </section>
 
@@ -894,6 +921,31 @@
         <kbd class="key" id="side-keys-hint" aria-hidden="true">?</kbd>
         <span class="side-keys__off" id="side-keys-off" hidden>Spente</span>
       </button>
+    </div>
+  </div>
+
+  <!-- Più attività insieme (P-020, passo 20.2; js/ui-pick.js): mentre si scelgono, quante sono e che cosa farne. Sul telefono sta
+       al posto delle schede e di «Nuova attività», sul computer in basso, sopra le attività (css/pc.css) -->
+  <div class="pick-bar" id="pick-bar" role="region" aria-label="Con le attività scelte" aria-hidden="true">
+    <div class="pick-bar__inner" id="pick-inner">
+      <button class="icon-btn pick-bar__close" id="pick-close" type="button" aria-label="Smetti di scegliere">
+        <svg class="icon" aria-hidden="true" focusable="false"><use href="#i-close"></use></svg>
+      </button>
+      <p class="pick-bar__count" id="pick-count" role="status"></p>
+      <div class="pick-bar__tools">
+        <button class="pick-tool" id="pick-done" type="button">
+          <svg class="icon" aria-hidden="true" focusable="false"><use href="#i-check"></use></svg><span>Fatte</span>
+        </button>
+        <button class="pick-tool" id="pick-move" type="button" aria-haspopup="dialog">
+          <svg class="icon" aria-hidden="true" focusable="false"><use href="#i-calendar"></use></svg><span>Sposta</span>
+        </button>
+        <button class="pick-tool" id="pick-list" type="button" aria-haspopup="dialog">
+          <svg class="icon" aria-hidden="true" focusable="false"><use href="#i-tag"></use></svg><span>Lista</span>
+        </button>
+        <button class="pick-tool pick-tool--remove" id="pick-remove" type="button">
+          <svg class="icon" aria-hidden="true" focusable="false"><use href="#i-trash"></use></svg><span>Elimina</span>
+        </button>
+      </div>
     </div>
   </div>
 
@@ -2536,6 +2588,46 @@
     </div>
   </dialog>
 
+  <!-- Le attività scelte (P-020, passo 20.2; js/ui-pick.js): «Sposta 3 attività», con i sette giorni di «Un giorno per ognuna», un
+       altro giorno o nessuno, e «Metti 3 attività in…», con le liste. Un tocco basta, e il foglio si chiude -->
+  <dialog class="sheet sheet--small catchup-sheet" id="pick-sheet" data-job="plan" aria-labelledby="pick-title">
+    <div class="sheet__panel">
+      <header class="sheet__header">
+        <h2 class="sheet__title" id="pick-title" tabindex="-1"></h2>
+        <button class="icon-btn" type="button" data-close aria-label="Chiudi">
+          <svg class="icon" aria-hidden="true" focusable="false"><use href="#i-close"></use></svg>
+        </button>
+      </header>
+      <div class="sheet__body" id="pick-body">
+        <div id="pick-days">
+          <div class="catchup-answers" id="pick-answers" role="group" aria-labelledby="pick-title">
+            <!-- I sette giorni, con quanto sono già pieni: js/ui-pick.js ne fa sette da questo -->
+            <button class="catchup-answer" type="button" data-day><span class="catchup-answer__label"></span> <span class="catchup-answer__note"></span> <span class="day-load" aria-hidden="true"><span class="day-load__fill"></span></span></button>
+            <button class="catchup-answer" type="button" id="pick-other"><span class="catchup-answer__label">Altro giorno</span></button>
+            <button class="catchup-answer" type="button" id="pick-none"><span class="catchup-answer__label"></span> <span class="catchup-answer__note"></span></button>
+          </div>
+          <div class="catchup-cal" id="pick-cal" hidden>
+            <div class="cal__head">
+              <h3 class="cal__month" id="pick-month" aria-live="polite"></h3>
+              <button class="icon-btn" id="pick-prev" type="button" aria-label="Mese prima">
+                <svg class="icon cal__back" aria-hidden="true" focusable="false"><use href="#i-arrow-right"></use></svg>
+              </button>
+              <button class="icon-btn" id="pick-next" type="button" aria-label="Mese dopo">
+                <svg class="icon" aria-hidden="true" focusable="false"><use href="#i-arrow-right"></use></svg>
+              </button>
+            </div>
+            <div class="cal__week" aria-hidden="true"><span>L</span><span>M</span><span>M</span><span>G</span><span>V</span><span>S</span><span>D</span></div>
+            <div class="cal__grid" id="pick-grid" role="group" aria-labelledby="pick-month"></div>
+          </div>
+        </div>
+        <ul class="settings" id="pick-lists" aria-labelledby="pick-title" role="list" hidden></ul>
+      </div>
+      <footer class="sheet__footer" id="pick-foot" hidden>
+        <button class="btn btn--ghost btn--block" id="pick-back" type="button">Indietro</button>
+      </footer>
+    </div>
+  </dialog>
+
   <!-- «Rimettiamoci in pari» (P-014, passo 14.2; js/ui-catchup.js, specifica in docs/in-pari.md): le attività in ritardo, una
        alla volta. Si apre da «Sistemale», accanto a «In ritardo», e dalla striscia di Focus. Le risposte, il calendario di
        «Altro giorno» e la fine stanno nello stesso foglio e si danno il cambio. I giorni li scrive js/catchup.js.
@@ -3498,6 +3590,25 @@
         <svg class="icon setting__go" aria-hidden="true" focusable="false"><use href="#i-arrow-right"></use></svg>
       </button>
     </li>
+  </template>
+
+  <!-- Una lista in «Metti 3 attività in…» (js/ui-pick.js): con la spunta quella dove sono già tutte -->
+  <template id="pick-list-template">
+    <li>
+      <button class="setting pick-list" type="button">
+        <span class="list-dot" aria-hidden="true"></span>
+        <span class="setting__text"><span class="setting__name"></span> <span class="setting__state"></span></span>
+        <span class="pick-list__here" hidden>
+          <svg class="icon" aria-hidden="true" focusable="false"><use href="#i-check"></use></svg>
+          <span class="sr-only">Sono già qui</span>
+        </span>
+      </button>
+    </li>
+  </template>
+
+  <!-- La spunta su una card della settimana, sul computer, mentre si scelgono più attività (js/ui-pick.js) -->
+  <template id="pick-mark-template">
+    <span class="pick-mark" aria-hidden="true"><svg class="icon" focusable="false"><use href="#i-check"></use></svg></span>
   </template>
 
   <!-- In «Tutte», la card di una lista da spuntare: un tocco la apre (P-016, passo 16.1; js/ui-checklist.js) -->

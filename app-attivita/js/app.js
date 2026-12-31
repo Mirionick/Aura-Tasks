@@ -21,11 +21,11 @@
 (function (Aura) {
   'use strict';
 
-  const { utils, repeat: RP, steps: ST, note: NT, lists: LS, vacation: V, bin: BN, tasks: T, nlp, phrase: PH, recall: RC, many: MN, draft: DR, points: P, focus: F, motivation: Mo, rewards: RW, shop: SH, challenges: C, agenda: A, later: Later, send: SD, checklist: CK, usual: US, habits: HB, year: YR, spoken: SP, storage, sync: S, theme,
+  const { utils, repeat: RP, steps: ST, note: NT, lists: LS, vacation: V, bin: BN, tasks: T, nlp, phrase: PH, recall: RC, many: MN, draft: DR, pick: PK, points: P, focus: F, motivation: Mo, rewards: RW, shop: SH, challenges: C, agenda: A, later: Later, send: SD, checklist: CK, usual: US, habits: HB, year: YR, spoken: SP, storage, sync: S, theme,
     reminders: RM, morning: MO, remote: R, motion: M, settings: Settings, focusUI: FocusUI, assistantUI: AssistantUI, avatarUI: AvatarUI, settingsUI: SettingsUI,
     agendaUI: AgendaUI, motivationUI: MotivationUI, habitsUI: HabitsUI, weeksUI: WeeksUI, yearUI: YearUI, pictureUI: PictureUI, vacationUI: VacationUI, binUI: BinUI, historyUI: HistoryUI, listsUI: ListsUI, listFilterUI: ListFilterUI, checklistUI: ChecklistUI, rewardsUI: RewardsUI, challengesUI: ChallengesUI, shopUI: ShopUI,
     musicUI: MusicUI, swipeUI: SwipeUI, soundUI: SoundUI, claudeUI: ClaudeUI, accountUI: AccountUI, syncUI: SyncUI,
-    computerUI: ComputerUI, organizeUI: OrganizeUI, catchUpUI: CatchUpUI, stepsUI: StepsUI, foldsUI: FoldsUI, noteUI: NoteUI, recallUI: RecallUI, manyUI: ManyUI, draftUI: DraftUI, sendUI: SendUI, searchUI: SearchUI, guideUI: GuideUI, news: NW, update: U } = Aura;
+    computerUI: ComputerUI, organizeUI: OrganizeUI, catchUpUI: CatchUpUI, pickUI: PickUI, stepsUI: StepsUI, foldsUI: FoldsUI, noteUI: NoteUI, recallUI: RecallUI, manyUI: ManyUI, draftUI: DraftUI, sendUI: SendUI, searchUI: SearchUI, guideUI: GuideUI, news: NW, update: U } = Aura;
 
   /*
    * Una versione sola. Se il service worker nuovo prende il comando mentre la pagina si carica, i pezzi che mancano arrivano
@@ -259,6 +259,7 @@
   let agendaCtl = null;   // scheda Agenda a calendario (js/ui-agenda.js), pronta all'avvio
   let organizeCtl = null; // «Organizza» e il foglio «Organizza la giornata» (js/ui-organize.js, P-008), pronti all'avvio
   let catchUpCtl = null; // «Sistemale», «Rimettiamoci in pari» e «Un giorno per ognuna» (js/ui-catchup.js), pronti all'avvio
+  let pickCtl = null; // «Scegli più attività», la barra e il foglio «Sposta» (js/ui-pick.js, P-020 passo 20.2), pronti all'avvio
   let stepsCtl = null; // il foglio «Passi» (js/ui-steps.js, P-009 passo 9.2), pronto all'avvio
   let searchCtl = null; // la lente e il foglio «Cerca» (js/ui-search.js, P-010 passo 10.2), pronti all'avvio
   let manyCtl = null; // il foglio «Più attività» (js/ui-many.js, P-014 passo 14.4), pronto all'avvio
@@ -528,12 +529,14 @@
     if (!TABS[tab]) tab = 'focus';
     const previous = activeTab;
     if (tab === previous) return;
+    if (pickCtl) pickCtl.leave(); // si scelgono le attività di una scheda sola
     const heroBefore = els.hero.offsetHeight;
     tabScroll[previous] = window.scrollY;
     activeTab = tab;
     if (habitsCtl) habitsCtl.render(new Date()); // «Le tue abitudini» si disegna quando la scheda si vede
     syncTabs();
     if (filterCtl) filterCtl.enter(); // le liste nella barra laterale, e la riga del telefono sulla lista scelta
+    if (pickCtl) pickCtl.render(); // «Scegli più attività», se in questa scheda ce ne sono almeno due
     syncAddButton();
     fitStats(); // in Focus la riga dei numeri torna visibile: su due righe se serve, prima di misurare l'intestazione
     measureHero();
@@ -1076,10 +1079,7 @@
    * ripetersi (Aura.tasks.toggleDone): la serie ha sempre una sola volta da fare.
    */
   function uncomplete(from, { id, next }) {
-    const again = next && from.tasks.find(t => t.id === next.id && !t.done && T.sameFields(t, next));
-    const tasks = again ? T.removeTask(from.tasks, again.id).tasks : from.tasks;
-    const undo = P.setDone({ ...from, tasks }, id, false, Date.now());
-    return { tasks: undo.tasks, stats: undo.stats };
+    return P.uncomplete(from, [{ id, next }], Date.now());
   }
 
   /**
@@ -1178,6 +1178,25 @@
     commitUnder(host, result.tasks, challenge.stats);
     floatPoints(result.points, from, host);
     return { id, points: result.points, next: asNow(result.next), praise: praise(result, firstToday, challenge, host).text };
+  }
+
+  /**
+   * «Fatte» su più attività insieme (P-020, passo 20.2; js/ui-pick.js): si completano come con la spunta di ognuna, con gli stessi
+   * punti, ma la festa è una sola. `from`: il rettangolo del pulsante, da cui salgono i punti. Restituisce { step, praise,
+   * duration } per l'avviso, che lo dà il pulsante (con «Annulla»: Aura.pick.revert), o null se non c'era niente da completare.
+   */
+  function completeMany(ids, from) {
+    const firstToday = P.dayTotals(state.stats, utils.todayISO()).done === 0;
+    const result = PK.complete(state, ids, Date.now());
+    if (!result.step) return null;
+    const challenge = C.refresh(result.stats, result.tasks, Date.now());
+    vibrate(12);
+    if (!commit(result.tasks, challenge.stats)) return null;
+    floatPoints(result.points, from);
+    const { points, text, special } = praise(result, firstToday, challenge);
+    // Una ripetizione appena nata può essere già stata spostata da una vacanza: «Annulla» la cerca com'è adesso
+    const done = result.step.done.map(({ id, next }) => ({ id, next: asNow(next) }));
+    return { step: { ...result.step, done }, praise: text || points, duration: special ? 6500 : undefined };
   }
 
   /**
@@ -4965,6 +4984,8 @@
     getPrefs: () => prefs,
     setPrefs,
     setEdited: id => { editedId = id; },
+    drawn: () => { if (pickCtl) pickCtl.render(); }, // le card sono nuove: chi si può scegliere, e «Scegli più attività»
+    canDrag: () => !pickCtl.active(),
     isActive: () => activeTab === 'agenda',
     isWide: () => sideReady && computerCtl.isWide(), // sul computer, «La tua giornata» accanto alla lista di Focus
     // Sul computer, subito: con «Settimana» la settimana su sette colonne è l'Agenda, e si disegna già alla prima volta
@@ -5114,14 +5135,48 @@
     unlockAudio: () => focusCtl.unlockAudio()
   });
 
+  /** Un'attività da fare, che non si sta completando in questo momento: si può scorrere, e scegliere insieme ad altre. */
+  function canPick(id) {
+    const task = state.tasks.find(t => t.id === id);
+    return Boolean(task) && !task.done && !busy.has(id) && !pendingDone.has(id);
+  }
+
+  // Più attività insieme (P-020, passo 20.2): «Scegli più attività», la barra e il foglio «Sposta». Si ridisegna dopo le card
+  // dell'Agenda (agendaCtl), che vengono per ultime
+  pickCtl = PickUI.init({
+    root: els.main,
+    getState: () => state,
+    stateWith,
+    activeTab: () => activeTab,
+    isWide: () => computerCtl.isWide(),
+    canPick,
+    unfold: open => {
+      const before = overdueOpen;
+      overdueOpen = open;
+      return before;
+    },
+    cover: on => [els.tabbar, els.addButton].forEach(el => el.toggleAttribute('inert', on)),
+    redraw: () => {
+      const before = M.snapshot(els.main);
+      render();
+      M.play(els.main, before);
+    },
+    commit,
+    complete: completeMany,
+    highlight: ids => { highlighted = new Set(ids); },
+    toBin: removed => binCtl.add(removed),
+    showToast,
+    openSheet,
+    closeSheet,
+    setupSheet,
+    setAutofocus
+  });
+
   // Scorrimento sulle card da fare (P-005, passo 5.2; P-014, passo 14.1): verso destra come la spunta, verso sinistra a
   // domani e, fino in fondo, come «Elimina».
   const swipeCtl = SwipeUI.init({
     root: els.main,
-    canSwipe: id => {
-      const task = state.tasks.find(t => t.id === id);
-      return Boolean(task) && !task.done && !busy.has(id) && !pendingDone.has(id);
-    },
+    canSwipe: id => canPick(id) && !pickCtl.active(), // scegliendone più d'una, la card non si muove
     onDone: (id, node) => {
       const card = node.isConnected ? node : cardOf(id); // la lista può essersi ridisegnata mentre la card tornava
       if (!card) return;
@@ -5201,6 +5256,7 @@
     later: () => onCard('later', '.task__later'),
     card: () => inAnyList('focus', () => inSections('.task'), { focus: () => inSections('.task__edit') }),
     catchup: () => inAnyList('focus', () => inSections('.catchup-btn')),
+    pick: () => inAnyList('focus', () => byId('focus-pick').firstElementChild),
     // Sul computer sta in «La tua giornata», accanto all'elenco
     organize: () => inAnyList('focus', () => (computerCtl.isWide() ? byId('day-side').querySelector('.organize-btn') : inSections('.organize-btn'))),
     music: () => inSettings(byId('setting-music')),

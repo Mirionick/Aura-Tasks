@@ -120,6 +120,25 @@
     assertEqual(wrong, []);
   });
 
+  test('Guida: «più attività» dice che non è una sola, e serve anche che cosa farci', () => {
+    const sure = query => G.match(query, all()).map(hit => hit.entry.id)[0] || null;
+    const phrases = {
+      'spostare un\'attività a domani': 'rimandare',
+      'spostare più attività a domani': 'insieme',
+      'eliminare tante attività': 'insieme',
+      'completare diverse attività': 'insieme',
+      'aggiungere più attività': 'piu',
+      'mettere più attività in una lista': 'insieme',
+      'tante attività in un giorno': 'organizza',
+      'finire più attività': null,
+      'più attività': null,
+      'più attività fisica': null
+    };
+    const wrong = Object.keys(phrases).filter(query => sure(query) !== phrases[query]).map(query => query + ' → ' + sure(query));
+    assertEqual(wrong, []);
+    assertEqual(answers('selezionare più attività')[0], 'insieme');
+  });
+
   test('Guida: mentre si scrive bastano le prime lettere, e gli accenti non contano', () => {
     ['rim', 'riman', 'rimand'].forEach(start => assertEqual(answers(start)[0], 'rimandare', start));
     assert(answers('mus').includes('suoni') && answers('spo').includes('suoni'));

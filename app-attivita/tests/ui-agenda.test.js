@@ -159,7 +159,7 @@
    */
   function start({ visible = false, prefs = {} } = {}) {
     const { box, side } = fixture(visible);
-    const app = { tasks: [], lists: [], list: null, rest: null, wide: true, added: [], edited: [], planned: [], sent: [], toasts: [], commits: 0, saved: true, prefs: { agendaView: 'month', agendaWideView: 'month', ...prefs } };
+    const app = { tasks: [], lists: [], list: null, rest: null, wide: true, added: [], edited: [], planned: [], sent: [], toasts: [], commits: 0, drawn: 0, picking: false, saved: true, prefs: { agendaView: 'month', agendaWideView: 'month', ...prefs } };
     const ui = UI.init({
       getState: () => ({ tasks: app.tasks, lists: app.lists }),
       stateWith: () => ({ tasks: app.tasks.concat(app.things || []), lists: app.lists }), // anche quelle diventate cose da spuntare (P-016)
@@ -173,6 +173,8 @@
         return true;
       },
       buildTask,
+      drawn: () => { app.drawn += 1; }, // le card sono nuove (più attività insieme, P-020)
+      canDrag: () => !app.picking,
       showToast: (message, options = {}) => app.toasts.push({ message, ...options }),
       openAddSheet: (a, b, preset) => app.added.push(preset),
       openEdit: id => app.edited.push(id),
@@ -922,6 +924,20 @@
     assertEqual(app.commits, 0);
   }, { visible: true });
 
+  weekTest('scegliendone più d\'una le card non si trascinano (P-020, passo 20.2)', async page => {
+    const { app, el } = page;
+    const { monday, day } = nextWeek(page);
+    app.picking = true;
+    dragTo(cardOf(columnOf(el, monday), 'a'), columnOf(el, day(2)), {
+      clickOn: el('tab-agenda'),
+      during: () => assert(!document.documentElement.classList.contains('is-dragging'), 'nessuna card segue il mouse')
+    });
+    assertEqual([app.tasks.find(item => item.id === 'a').date, app.commits], [monday, 0]);
+    app.picking = false;
+    dragTo(cardOf(columnOf(el, monday), 'a'), columnOf(el, day(2)), { clickOn: el('tab-agenda') });
+    assertEqual(app.tasks.find(item => item.id === 'a').date, day(2), 'poi si trascina come prima');
+  }, { visible: true });
+
   weekTest('Esc riporta la card al suo posto, e il suo clic non conta; un clic senza spostarsi apre la modifica', async page => {
     const { app, el } = page;
     const { monday, day } = nextWeek(page);
@@ -1038,6 +1054,17 @@
     ui.tick(todayAt(11));
     assertEqual([before[0], kinds('agenda-day-body')], [['now', 'row'], ['row', 'now']], 'la linea dopo il bucato');
     assertEqual([before[1].indexOf('now'), kinds('day-side-body').indexOf('now')], [1, 2], 'e dopo la riunione e il bucato');
+  });
+
+  monthTest('ogni volta che le card sono nuove la scheda lo dice, anche quando le rifà il minuto che passa (P-020, passo 20.2)', true, async ({ ui, app }) => {
+    const now = todayAt(9, 30);
+    app.tasks = twoLists(utils.toISODate(now));
+    ui.render(now);
+    assertEqual(app.drawn, 1);
+    ui.tick(todayAt(9, 31));
+    assertEqual(app.drawn, 1, 'si muove solo la linea dell\'ora: le card sono quelle');
+    ui.tick(todayAt(11));
+    assertEqual(app.drawn, 2, 'la linea ha passato un\'attività, e le card sono rifatte');
   });
 
   weekTest('con una lista scelta le colonne hanno solo le sue attività, senza il nome, e un giorno senza non si dice libero', async ({ ui, app, el }) => {

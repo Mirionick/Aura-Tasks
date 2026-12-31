@@ -243,15 +243,15 @@
     el('side-keys').click();
     assertEqual(app.opened, ['keys-sheet', 'keys-sheet']);
     const titles = Array.from(el('keys-list').querySelectorAll('.keys__title')).map(title => title.textContent);
-    assertEqual(titles, ['Ovunque', 'In Agenda', 'Avvisi e fogli']);
+    assertEqual(titles, ['Ovunque', 'In Agenda', 'Scegliere più attività', 'Avvisi e fogli']);
     const rows = Array.from(el('keys-list').querySelectorAll('.keys__row'));
-    assertEqual(rows.length, 10);
+    assertEqual(rows.length, 14);
     assertEqual(rows.map(row => row.querySelector('.keys__what').textContent), C.SHORTCUTS.flatMap(group => group.rows.map(row => row.text)));
     // Ogni lista ha il nome del suo gruppo
     el('keys-list').querySelectorAll('.keys').forEach(list => assertEqual(document.getElementById(list.getAttribute('aria-labelledby')).className, 'keys__title'));
     // «1 2 3»: tre tasti; «Ctrl + Z» (o «⌘ + Z» sul Mac): due tasti con il «+» in mezzo
     assertEqual(rows[2].querySelectorAll('kbd').length, 3);
-    const undo = rows[7];
+    const undo = rows.find(row => row.textContent.includes('«Annulla»'));
     assertEqual(undo.querySelectorAll('kbd').length, 2);
     assertEqual(undo.querySelector('.keys__plus').textContent, '+');
     assert(['Ctrl', '⌘'].includes(undo.querySelector('kbd').textContent.replace('Comando', '')), 'Ctrl, o ⌘ sul Mac');
