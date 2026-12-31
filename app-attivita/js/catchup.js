@@ -7,7 +7,7 @@
 (function (Aura) {
   'use strict';
 
-  const { utils, repeat: RP, steps: ST, tasks: T, lists: LS, avatar: AV, agenda: A, organize: O } = Aura;
+  const { utils, repeat: RP, steps: ST, vacation: V, tasks: T, lists: LS, avatar: AV, agenda: A, organize: O } = Aura;
 
   const CATCHUP = {
     min: 2,             // «Sistemale» accanto a «In ritardo»: con una sola attività basta il gesto sulla card
@@ -155,7 +155,7 @@
   }
 
   /** Sotto «Salta questa volta»: "torna oggi", "torna lunedì", "torna lunedì 4 gennaio". */
-  const skipText = (task, today) => 'torna ' + RP.returnLabel(RP.afterSkip(task.repeat, task.date, today), today);
+  const skipText = (task, today) => 'torna ' + RP.returnLabel(V.afterRest(task, RP.afterSkip(task.repeat, task.date, today)), today);
 
   /** Che cosa è successo all'attività di prima: "per oggi, senza ora", "per sab 19", "saltata, torna lunedì", "già fatta, +20 punti". */
   function answerText(step, today) {

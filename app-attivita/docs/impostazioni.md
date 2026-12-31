@@ -12,7 +12,8 @@ Un indice a gruppi. Ogni riga ha icona, nome, **stato di adesso** e freccia, e a
 
 | Riga | Che cosa dice | Che cosa apre |
 |---|---|---|
-| Le tue liste (P-013, passo 13.1), da sola nel primo gruppo | quali ci sono: «Casa e Lavoro», «Casa, Lavoro e altre 2»; senza liste «Per dividere casa, lavoro, studio» | foglio «Le tue liste» ([liste.md](liste.md)) |
+| Le tue liste (P-013, passo 13.1), nel primo gruppo | quali ci sono: «Casa e Lavoro», «Casa, Lavoro e altre 2»; senza liste «Per dividere casa, lavoro, studio» | foglio «Le tue liste» ([liste.md](liste.md)) |
+| In vacanza (P-018, passo 18.3), sotto «Le tue liste» | «La serie ti aspetta e le ripetizioni si fermano»; con una vacanza segnata i suoi giorni, «Da lun 4 gen a dom 10 gen» o «Fino a mer 6 gen» (verde) | foglio «In vacanza» ([vacanza.md](vacanza.md)) |
 | Assistente e permessi | «Spento», oppure «Acceso · chiede sempre», «Acceso · aggiunge da solo», «Acceso · cambia da solo», «Acceso · aggiunge e cambia da solo» | foglio «Assistente», dall'inizio; lì c'è anche l'interruttore «La sera, chiedimi com'è andata» (P-002, passo 2; [aura-volto.md](aura-volto.md), «La sera») |
 | Cosa ha fatto l'assistente | «Ancora niente», «1 azione negli ultimi 30 giorni», «7 azioni negli ultimi 30 giorni» | foglio «Assistente», dall'elenco |
 | Promemoria | «Attivi · 10 minuti prima» (l'anticipo scelto; «Attivi · 10 minuti prima e alla fine» con l'avviso alla fine, P-002 passo 4; «Attivi · 10 minuti prima · buongiorno alle 08:00» con il buongiorno, P-011 passo 11.4), «Spenti», oppure perché non si possono attivare: «Spenti · serve Aura sulla schermata Home», «Non supportati da questo browser», «Spenti · notifiche bloccate» | foglio «Promemoria e Siri», dall'inizio |
@@ -36,7 +37,7 @@ Un indice a gruppi. Ogni riga ha icona, nome, **stato di adesso** e freccia, e a
   - le righe di assistente, elenco, promemoria, Siri, Claude e Account dicono «Solo nell'app pubblicata» (oppure «Server non configurato»);
   - le due righe dell'assistente e quelle di Claude e dell'Account sono spente ma leggibili (allo stesso modo, nel foglio «Aura» l'ingranaggio non compare);
   - la sezione «Server di Aura» in fondo non c'è;
-  - liste, tema, backup e privacy funzionano come sempre, e così la guida, senza le voci che hanno bisogno del server, e «Rivedi il tour», senza il consenso alla fine.
+  - liste, vacanza, tema, backup e privacy funzionano come sempre, e così la guida, senza le voci che hanno bisogno del server, e «Rivedi il tour», senza il consenso alla fine.
 
 ## Tema
 - Tre scelte affiancate, ognuna con la sua anteprima: Automatico, Chiaro, Scuro. Quella di adesso ha il bordo dell'accento e un bollino con la spunta.

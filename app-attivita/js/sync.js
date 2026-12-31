@@ -9,10 +9,10 @@
 (function (Aura) {
   'use strict';
 
-  const { utils, storage, steps: ST, note: NT, lists: LS, checklist: CK, points: P, rewards: RW, shop: SH } = Aura;
+  const { utils, storage, steps: ST, note: NT, lists: LS, checklist: CK, vacation: VC, points: P, rewards: RW, shop: SH } = Aura;
 
   const KEY = 'aura-tasks:sync';
-  const KINDS = ['task', 'list', 'item', 'reward', 'done', 'focus', 'spent', 'shop', 'challenge', 'milestone', 'look', 'legacy'];
+  const KINDS = ['task', 'list', 'item', 'reward', 'done', 'focus', 'spent', 'shop', 'vacation', 'challenge', 'milestone', 'look', 'legacy'];
   /**
    * - body: byte di un corpo, come sul server; spare: byte da lasciare liberi in un'attività (vedi fits); request: byte
    *   di un invio, sotto i 256 KB del server;
@@ -26,10 +26,12 @@
   // Tipi che non si cancellano mai («Che cosa si sincronizza»): un record che qui manca e che la base ha (dopo un backup
   // importato, per esempio) torna dalla base, e la sua cancellazione non parte. `legacy` tiene sempre il più alto.
   const KEPT = new Set(['focus', 'milestone', 'challenge', 'look', 'legacy']);
-  // Campi di un'attività che si uniscono come uno solo, e i campi dell'orario (vedi mergeTask).
+  // Campi di un'attività che si uniscono come uno solo, e i campi dell'orario (vedi mergeTask). Il giorno va con `pause`, che
+  // dice se lo ha scelto una vacanza (Aura.vacation.settle); di una vacanza vanno insieme il primo giorno e l'ultimo.
   const DONE_GROUP = ['done', 'completedAt', 'pointsAwarded'];
-  const TASK_GROUPS = [DONE_GROUP];
-  const SCHEDULE = ['date', 'time', 'repeat', 'alerts', 'lead', 'seriesId'];
+  const TASK_GROUPS = [DONE_GROUP, ['date', 'pause']];
+  const VACATION_GROUPS = [['from', 'to']];
+  const SCHEDULE = ['date', 'pause', 'time', 'repeat', 'alerts', 'lead', 'seriesId'];
 
   const encoder = new TextEncoder();
   const isObject = value => Boolean(value) && typeof value === 'object' && !Array.isArray(value);
@@ -113,6 +115,7 @@
     P.logOf(stats).forEach(entry => add('focus', recordId(entry.id), entry));
     (Array.isArray(stats.spent) ? stats.spent : []).forEach(entry => add('spent', recordId(entry.id), entry));
     (Array.isArray(stats.shop) ? stats.shop : []).forEach(entry => add('shop', recordId(entry.id), entry));
+    VC.listOf(stats).forEach(vacation => add('vacation', recordId(vacation.id), vacation));
     const challenges = isObject(stats.challenges) ? stats.challenges : {};
     Object.keys(challenges).forEach(day => add('challenge', day, challenges[day]));
     (Array.isArray(stats.milestones) ? stats.milestones : []).forEach(value => add('milestone', String(value), {}));
@@ -144,7 +147,7 @@
    * dai numeri salvati qui, che conterebbero ancora un completamento tolto su un altro dispositivo.
    */
   function fromRecords(state, records) {
-    const found = { task: [], list: [], item: [], reward: [], focus: [], spent: [], shop: [] };
+    const found = { task: [], list: [], item: [], reward: [], focus: [], spent: [], shop: [], vacation: [] };
     const done = {};
     const challenges = {};
     const milestones = [];
@@ -188,6 +191,7 @@
       focusLog: found.focus.sort((a, b) => compareText(a.day, b.day) || compareText(a.id, b.id)),
       spent: found.spent.sort(byMoment),
       shop: found.shop.sort(byMoment),
+      vacations: found.vacation,
       challenges,
       milestones: milestones.sort((a, b) => a - b),
       legacy,
@@ -331,8 +335,10 @@
       case 'list':
       case 'reward':
       case 'look':
+      case 'vacation':
         if (local === null || remote === null) return null; // cancellazione contro modifica: vince la cancellazione
-        return kind === 'task' ? mergeTask(base || {}, local, remote) : mergeFields(base || {}, local, remote);
+        if (kind === 'task') return mergeTask(base || {}, local, remote);
+        return mergeFields(base || {}, local, remote, kind === 'vacation' ? VACATION_GROUPS : []);
       case 'item':
         return mergeItem(base, local, remote);
       case 'done':
@@ -414,6 +420,7 @@
       case 'done': return utils.isISODate(body.day) && isCount(body.points);
       case 'spent': return RW.sanitizeSpent([body]).length === 1;
       case 'shop': return SH.sanitizeShop([body]).length === 1;
+      case 'vacation': return VC.sanitizeVacation(body) !== null;
       default: return true;
     }
   }

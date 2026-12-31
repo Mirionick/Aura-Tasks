@@ -77,6 +77,7 @@ Dal passo 13.5 di [P-013](../../docs/proposte/P-013.md). Alla prima apertura del
 ## Le attività in ritardo
 Dal passo 14.2 di [P-014](../../docs/proposte/P-014.md). Quando in ritardo ci sono almeno tre attività, la striscia dice «8 attività aspettano» e «Le sistemiamo?»; un tocco apre [«Rimettiamoci in pari»](in-pari.md).
 - **Al massimo una volta al giorno**, e mai dalle 18 in poi: la sera Aura non parla di quello che è rimasto. Vale anche senza l'assistente.
+- **In vacanza mai** (P-018, passo 18.3; [vacanza.md](vacanza.md)): di quelle in ritardo si riparla al ritorno.
 - **Vengono prima** la presentazione, un'attività al suo momento, l'anno che finisce e la settimana scorsa: allora la proposta aspetta l'apertura dopo.
 - **Se ne va da sola** dopo 10 minuti, come la settimana scorsa, a mezzanotte, toccandola, o quando in ritardo ne restano meno di tre. «Sistemale», accanto a «In ritardo», resta.
 

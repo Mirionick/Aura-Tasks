@@ -11,7 +11,7 @@
 (function (Aura) {
   'use strict';
 
-  const { utils, avatar: AV, suggest: SG, weeks: W, year: Y, catchUp: C, remote: R, motion: M } = Aura;
+  const { utils, vacation: V, avatar: AV, suggest: SG, weeks: W, year: Y, catchUp: C, remote: R, motion: M } = Aura;
 
   const byId = id => document.getElementById(id);
   const els = {};
@@ -99,8 +99,11 @@
   /** C'è un'attività al suo momento? Viene prima delle proposte: l'anno, la settimana scorsa e le attività in ritardo. */
   const busy = now => SG.hasOnTime(ctx.getState().tasks, utils.todayISO(now), now);
 
-  /** Quante attività sono in ritardo: tutte, anche con una lista scelta. */
-  const lateCount = now => C.overdue(ctx.getState().tasks, utils.todayISO(now)).length;
+  /** Oggi è un giorno di vacanza (P-018, passo 18.3): di quelle in ritardo non si parla. */
+  const isAway = today => V.current(V.listOf(ctx.getState().stats), today) !== null;
+
+  /** Quante attività in ritardo da proporre: tutte, anche con una lista scelta. */
+  const lateCount = now => (isAway(utils.todayISO(now)) ? 0 : C.overdue(ctx.getState().tasks, utils.todayISO(now)).length);
 
   /** Un'apertura (l'avvio, o il ritorno in Aura dopo 30 minuti): che cosa farà Aura quando la riga si vedrà. */
   function onOpening() {
@@ -115,7 +118,7 @@
       now,
       year: free && Y.isDue(stats, avatar.yearOn, today),
       week: free && W.isDue(stats, avatar.weekOn, today),
-      late: free && C.isDue(tasks, avatar.lateOn, now)
+      late: free && !isAway(today) && C.isDue(tasks, avatar.lateOn, now)
     });
     current = pending === 'greet' ? null : pending;
     quiet = pending === 'intro';

@@ -34,6 +34,8 @@
 .shop-repair__btn,
 .weeks-nav__btn,
 .year-open,
+.vacation-open,
+.vacation-bar__back span,
 .assist-form__send,
 .tick-add__face,
 .toast__action,
@@ -131,6 +133,9 @@
 
 /* Oggi ha un cerchio, o la colonna con il bordo doppio; i puntini delle attività hanno il colore del testo */
 .cal__day.is-today:not(.is-selected) .cal__num { border: 2px solid CanvasText; }
+.cal__day.is-rest::before { border: solid CanvasText; border-width: 1px 0; }
+.cal__day.is-rest.is-first::before { border-left-width: 1px; }
+.cal__day.is-rest.is-last::before { border-right-width: 1px; }
 .cal__dot { background: CanvasText; }
 .cal__dot--repeat { border: 1px solid CanvasText; background: Canvas; }
 .wk-col.is-today { outline: 2px solid CanvasText; }

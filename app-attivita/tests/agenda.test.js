@@ -107,10 +107,18 @@
     assertEqual(cal.rows.length, 6);
     const cells = [].concat(...cal.rows).filter(Boolean);
     const at = date => cells.find(cell => cell.date === date);
-    assertEqual(at(TODAY), { date: TODAY, day: 19, isToday: true, isSelected: false, isPast: false, count: 4, dots: ['low', 'medium', 'high'], returns: 0 }, 'oggi: in ordine d\'ora');
-    assertEqual(at('2026-11-17'), { date: '2026-11-17', day: 17, isToday: false, isSelected: true, isPast: true, count: 2, dots: ['late', 'late'], returns: 0 });
+    assertEqual(at(TODAY), { date: TODAY, day: 19, isToday: true, isSelected: false, isPast: false, count: 4, dots: ['low', 'medium', 'high'], returns: 0, rest: null }, 'oggi: in ordine d\'ora');
+    assertEqual(at('2026-11-17'), { date: '2026-11-17', day: 17, isToday: false, isSelected: true, isPast: true, count: 2, dots: ['late', 'late'], returns: 0, rest: null });
     assertEqual([at('2026-11-20').count, at('2026-11-20').dots], [0, []], 'le completate non hanno puntini');
     assertEqual(cal.rows[0].slice(0, 6), [null, null, null, null, null, null], 'i giorni di ottobre restano vuoti');
+  });
+
+  test('agenda.calendar: i giorni di vacanza, in ogni riga con il primo e l\'ultimo della striscia', () => {
+    const resting = new Set(['2026-11-20', '2026-11-21', '2026-11-22', '2026-11-23', '2026-11-30', '2026-12-01']);
+    const cal = A.calendar([], { mode: 'month', month: '2026-11', selected: TODAY }, TODAY, {}, resting);
+    const marks = row => row.map(cell => (!cell || !cell.rest ? '-' : cell.rest.first && cell.rest.last ? 'o' : cell.rest.first ? '(' : cell.rest.last ? ')' : '='));
+    assertEqual(cal.rows.slice(3).map(row => marks(row).join('')), ['----(=)', 'o------', 'o------'], 'da venerdì a lunedì, e l\'ultimo giorno del mese');
+    assertEqual(marks(A.calendar([], { mode: 'week', month: '2026-11', selected: '2026-12-01' }, TODAY, {}, resting).rows[0]).join(''), '()-----');
   });
 
   test('agenda.calendar: la vista settimana è la settimana del giorno scelto, con tutti e sette i giorni', () => {
@@ -419,6 +427,7 @@
     assertEqual(A.dayInfo({ openCount: 1, openMinutes: 30, doneCount: 2 }), '1 attività · 30 min · 2 completate');
     assertEqual(A.dayInfo({ openCount: 0, openMinutes: 0, doneCount: 1 }), '1 completata');
     assertEqual(A.dayInfo({ openCount: 0, openMinutes: 0, doneCount: 0 }), '');
+    assertEqual([0, 1].map(openCount => A.dayInfo({ openCount, openMinutes: 30, doneCount: 0 }, true)), ['In vacanza', 'In vacanza · 1 attività · 30 min']);
     assertEqual(A.freeLabel(570, 690), 'Libero dalle 09:30 alle 11:30 · 2 h');
     assertEqual(A.freeParts(570, 690), { hours: '09:30–11:30', length: '2 h' });
     assertEqual(A.freeParts(720, 1110), { hours: '12:00–18:30', length: '6 h 30 min' }, 'due pezzi corti, per una riga sola');
@@ -430,6 +439,7 @@
     assertEqual(A.cellLabel(cell('2026-11-21', 0), TODAY), 'Sabato 21 novembre, libero');
     assertEqual(A.cellLabel(cell('2026-11-17', 2), TODAY), 'Martedì 17 novembre, 2 attività in ritardo');
     assertEqual(A.cellLabel(cell('2026-11-16', 0), TODAY), 'Lunedì 16 novembre, nessuna attività');
+    assertEqual(A.cellLabel({ ...cell(TODAY, 3), rest: { first: true, last: false } }, TODAY), 'Giovedì 19 novembre, oggi, in vacanza, 3 attività');
     assertEqual([A.toMinutes('00:00'), A.toMinutes('23:59'), A.formatMinutes(0), A.formatMinutes(1439), A.formatMinutes(1440)], [0, 1439, '00:00', '23:59', '00:00']);
   });
 
@@ -576,6 +586,8 @@
     assertEqual(A.columnInfo(info(0, 0, 0), '2026-11-20', TODAY), 'Libero');
     assertEqual(A.columnInfo(info(0, 0, 0), TODAY, TODAY), 'Libero');
     assertEqual(A.columnInfo(info(0, 0, 0), '2026-11-18', TODAY), 'Nessuna attività');
+    assertEqual(A.columnInfo(info(0, 0, 0), '2026-11-20', TODAY, null, true), 'In\u00a0vacanza');
+    assertEqual(A.columnInfo(info(2, 30, 0), '2026-11-20', TODAY, null, true), nb('In vacanza · 2 attività · 30 min'));
     assertEqual(A.columnInfo(info(0, 0, 2), '2026-11-18', TODAY), '2\u00a0completate');
     assertEqual(A.addLabel('2026-11-20', TODAY), 'Aggiungi un\'attività per domani');
     assertEqual(A.addLabel('2026-11-21', TODAY), 'Aggiungi un\'attività per sabato 21 novembre');

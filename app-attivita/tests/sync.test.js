@@ -69,6 +69,7 @@
         ],
         challenges: { [TODAY]: challengeDay(NOW - 2 * HOUR, true), [utils.todayISO(yesterday)]: challengeDay(yesterday - HOUR, false) },
         milestones: [3, 7],
+        vacations: [{ id: 'v 1', from: '2026-08-01', to: '2026-08-14', stop: ['t-2'], createdAt: NOW - 90 * DAY }],
         legacy: {
           days: { '2026-10-05': { done: 2, points: 40 }, '2026-11-20': { done: 1, points: 15 } },
           focus: { '2026-11-20': 30 },
@@ -231,7 +232,7 @@
     const records = S.toRecords(richState());
     const kinds = {};
     records.forEach(record => { kinds[record.kind] = (kinds[record.kind] || 0) + 1; });
-    assertEqual(kinds, { task: 5, reward: 2, done: 3, focus: 2, spent: 1, shop: 2, challenge: 2, milestone: 2, look: 1, legacy: 4 });
+    assertEqual(kinds, { task: 5, reward: 2, done: 3, focus: 2, spent: 1, shop: 2, vacation: 1, challenge: 2, milestone: 2, look: 1, legacy: 4 });
     ['legacy:days:2026-10', 'legacy:days:2026-11', 'legacy:focus:2026-11', 'legacy:points', 'look:look', 'milestone:3', 'task:t-1']
       .forEach(key => assert(records.has(key), key));
     const odd = S.recordId('con spazi e più di cento caratteri? no, solo spazi');
@@ -314,6 +315,28 @@
     const plain = task('b', 'Corsa', { date: TODAY });
     const both = S.merge('task', 'b', plain, { ...plain, date: null }, { ...plain, repeat: { every: 'day' }, seriesId: 'b' });
     assertEqual([both.date, both.repeat, both.seriesId], [null, null, null]);
+  });
+
+  test('sync: il giorno di una ripetizione va con la vacanza che lo ha scelto (P-018)', () => {
+    const pause = { id: 'v', from: '2026-12-28', to: '2027-01-06', now: '2027-01-07', was: '2026-12-28' };
+    const base = task('a', 'Palestra', { date: '2027-01-07', repeat: { every: 'day' }, seriesId: 'a', pause });
+    // qui è stata messa a mano il 2 gennaio, altrove la vacanza si è allungata: vale tutto quello di qui, non metà e metà
+    const local = { ...base, date: '2027-01-02', pause: { ...pause, now: '2027-01-02', free: true, was: undefined } };
+    const remote = { ...base, date: '2027-01-10', title: 'Palestra nuova', pause: { ...pause, to: '2027-01-09', now: '2027-01-10' } };
+    const merged = S.merge('task', 'a', base, local, remote);
+    assertEqual([merged.date, merged.pause.now, merged.pause.to, merged.title], ['2027-01-02', '2027-01-02', '2027-01-06', 'Palestra nuova']);
+    // qui solo il titolo: giorno e vacanza dell'altro
+    const other = S.merge('task', 'a', base, { ...base, title: 'Qui' }, remote);
+    assertEqual([other.date, other.pause.to, other.title], ['2027-01-10', '2027-01-09', 'Qui']);
+  });
+
+  test('sync: una vacanza, i due giorni vanno insieme, il resto campo per campo; tolta altrove sparisce', () => {
+    const base = { id: 'v', from: '2026-12-28', to: '2027-01-06', stop: ['a'], createdAt: 1 };
+    const local = { ...base, to: '2027-01-02' };
+    const remote = { ...base, from: '2027-01-04', to: '2027-01-08', stop: ['a', 'b'] };
+    assertEqual(S.merge('vacation', 'v', base, local, remote), { ...base, to: '2027-01-02', stop: ['a', 'b'] }, 'mai dal 4 al 2');
+    assertEqual(S.merge('vacation', 'v', base, local, null), null);
+    assertEqual(S.merge('vacation', 'v', base, base, remote), remote);
   });
 
   test('sync: completamenti, vince l\'ultimo arrivato anche contro una cancellazione', () => {
@@ -601,6 +624,31 @@
     await two.run(); // conflitto: unisce e rimanda, arriva dopo
     await one.run();
     assertEqual([byId(one.state, 'a').title, byId(two.state, 'a').title], ['Dal secondo', 'Dal secondo']);
+  });
+
+  test('sync: una vacanza segnata su un dispositivo arriva all\'altro, e chi torna prima la finisce per tutti e due', async () => {
+    const server = fakeServer();
+    const V = window.Aura.vacation;
+    const today = TODAY;
+    const run = task('corsa', 'Corsa', { date: today, repeat: { every: 'day' }, seriesId: 'corsa' });
+    const settle = (state, day, stats = state.stats) => ({ ...state, stats, tasks: V.settle(state.tasks, V.listOf(stats), day) });
+    const phone = device(make({ tasks: [run] }), server);
+    const computer = device(make({ tasks: [run] }), server);
+    await phone.run();
+    await computer.run();
+    const { vacations, vacation } = V.save([], { from: today, to: utils.addDays(today, 9), stop: ['corsa'] }, NOW);
+    phone.state = settle(phone.state, today, { ...phone.state.stats, vacations });
+    await phone.run();
+    await computer.run();
+    assertEqual(V.listOf(computer.state.stats), [vacation]);
+    assertEqual(byId(computer.state, 'corsa').date, utils.addDays(today, 10));
+    assert(V.settle(computer.state.tasks, vacations, today) === computer.state.tasks, 'sul secondo dispositivo non c\'è altro da spostare');
+    const back = utils.addDays(today, 4);
+    computer.state = settle(computer.state, back, { ...computer.state.stats, vacations: V.end(vacations, vacation.id, back) });
+    await computer.run();
+    await phone.run();
+    assertEqual([V.listOf(phone.state.stats)[0].to, byId(phone.state, 'corsa').date], [utils.addDays(today, 3), back]);
+    assertEqual('pause' in byId(phone.state, 'corsa'), false);
   });
 
   test('sync: un\'attività cancellata su uno e cambiata sull\'altro sparisce da tutti e due', async () => {

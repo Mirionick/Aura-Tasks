@@ -54,6 +54,7 @@ Logica pura in `js/repeat.js` (`Aura.repeat`): le regole, il giorno della prossi
 ## Saltare, mancare, modificare, eliminare
 - **«Salta questa volta»**: questa volta non si fa e non dà punti. Va al primo giorno della regola dopo il suo, ma **non prima di oggi** (oggi compreso, perché quella di oggi è ancora da fare). Prima salva le modifiche del foglio, se ce ne sono. Avviso «Spostata a giovedì 26 novembre» o «Spostata a oggi», con «· ora in Agenda» se finisce in un'altra scheda, e «Annulla», che la rimette nel suo giorno se è ancora lì. Se la card esce dalla scheda, il focus resta nella pagina (`#main`).
 - **Una volta mancata** resta «In ritardo», come ogni attività di un giorno passato, finché non la completi o la salti. Non se ne accumulano altre.
+- **In vacanza** (P-018, passo 18.3; vedi [vacanza.md](vacanza.md)) quelle scelte si fermano: passano alla prima volta della loro regola dopo il ritorno, senza essere in ritardo, e in Agenda i «Torna: …» saltano quei giorni. «Salta questa volta» e l'avviso del completamento dicono il giorno del ritorno: «torna giovedì 7 gennaio, dopo la vacanza».
 - **Modificare** la ripetizione da fare cambia lei e le prossime: la regola vive in quella da fare. Le volte completate non cambiano.
 - **Eliminare** la ripetizione da fare ferma la serie, e l'avviso lo dice: «Eliminata: non si ripete più», con «Annulla». Per fermarla senza eliminarla: «Si ripete: Mai».
 

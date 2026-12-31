@@ -22,6 +22,7 @@ Una ripetizione eliminata, o a cui si toglie la regola, esce dall'elenco. I suoi
 - **Fatta in anticipo**: vale per il suo giorno.
 - **Da fare**: quella di oggi, o una rimasta indietro finché non arriva la prossima. È al più una, sempre l'ultima, e non interrompe niente.
 - **Saltata** («Salta questa volta») o **spostata a mano**: il giorno da cui se ne va non ha nessun pallino, né pieno né vuoto. L'ha deciso chi la usa. Conta il giorno nuovo.
+- **In vacanza** ([vacanza.md](vacanza.md)): i giorni in cui la serie si è fermata non hanno nessun pallino, come una volta saltata.
 - **Mancata**: tutte le altre. Le volte prima della prima non ci sono.
 - **Cambiando ogni quanto**, i pallini fatti restano. I mancati si ricavano dalla regola di adesso, e solo se torna con il giorno in cui è nata la volta dopo: se non torna, la regola di allora era un'altra, e Aura non inventa mancanze. Nel dubbio una volta non è mancata.
 

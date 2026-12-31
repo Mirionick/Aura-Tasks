@@ -18,7 +18,7 @@
 (function (Aura) {
   'use strict';
 
-  const { utils, tasks: T, lists: L, agenda: A, planner: PL, motion: M, repeat: R, dragUI: D } = Aura;
+  const { utils, vacation: V, tasks: T, lists: L, agenda: A, planner: PL, motion: M, repeat: R, dragUI: D } = Aura;
 
   const byId = id => document.getElementById(id);
   const SVG = 'http://www.w3.org/2000/svg';
@@ -103,8 +103,11 @@
     ctx.showRest(L.restText(A.outside(tasks, days, today, list), list, when));
   }
 
+  /** I giorni di vacanza (P-018, passo 18.3), per la striscia nel calendario e le righe dei giorni. */
+  const restDays = () => V.restDays(V.listOf(ctx.getState().stats));
+
   function renderCalendar(tasks, today, returns, list) {
-    const cal = A.calendar(tasks, { ...view, mode: calMode() }, today, returns);
+    const cal = A.calendar(tasks, { ...view, mode: calMode() }, today, returns, restDays());
     const title = A.monthTitle(cal.month);
     if (els.month.textContent !== title) els.month.textContent = title; // annunciato (aria-live) solo quando cambia
     const focused = els.grid.contains(document.activeElement) ? document.activeElement.dataset.date : null;
@@ -135,6 +138,7 @@
     const button = document.createElement('button');
     button.type = 'button';
     button.className = 'cal__day' + (cell.isToday ? ' is-today' : '') + (cell.isSelected ? ' is-selected' : '') + (cell.isPast ? ' is-past' : '');
+    if (cell.rest) button.className += ' is-rest' + (cell.rest.first ? ' is-first' : '') + (cell.rest.last ? ' is-last' : '');
     button.dataset.date = cell.date;
     button.tabIndex = -1;
     button.setAttribute('aria-pressed', String(cell.isSelected));
@@ -225,7 +229,7 @@
     const day = view.selected;
     const { info, blocks, rows } = dayBlocks(tasks, day, now, today, returns, list);
     els.dayTitle.textContent = A.dayTitle(day, today);
-    els.dayInfo.textContent = A.dayInfo(info);
+    els.dayInfo.textContent = A.joinTight(A.dayInfo(info, restDays().has(day)).split(' · ')); // con il testo grande può andare a capo
     els.dayBody.replaceChildren(...blocks);
     els.send.hidden = info.openCount + info.doneCount + (returns[day] || []).length === 0; // «Invia la giornata», se c'è qualcosa
     shownSchedule = scheduleKey(rows);
@@ -342,7 +346,9 @@
   /** I sette giorni della settimana del giorno scelto, uno accanto all'altro. */
   function renderWeek(tasks, now, today, returns, list) {
     const spot = focusSpot(els.week);
-    els.week.replaceChildren(...A.weekColumns(tasks, view.selected, today, returns).map(column => weekColumn(column, now, today, list)));
+    const resting = restDays();
+    const column = day => weekColumn(day, now, today, list, resting.has(day.date));
+    els.week.replaceChildren(...A.weekColumns(tasks, view.selected, today, returns).map(column));
     restoreFocus(els.week, spot);
   }
 
@@ -350,7 +356,7 @@
    * Una colonna: il giorno («Gio 10», per il lettore di schermo «Giovedì 10 dicembre, oggi»), i suoi numeri, le card delle
    * attività, le righe «Torna: …» e, da oggi in poi, «Aggiungi». Ci si lascia una card trascinata (data-drop-day).
    */
-  function weekColumn(column, now, today, list) {
+  function weekColumn(column, now, today, list, resting) {
     const col = document.createElement('section');
     col.className = 'wk-col' + (column.isToday ? ' is-today' : '') + (column.isPast ? ' is-past' : '');
     col.dataset.dropDay = column.date;
@@ -372,7 +378,7 @@
     head.append(seen, spoken);
     const info = document.createElement('p');
     info.className = 'wk-col__info';
-    info.textContent = A.columnInfo(column.info, column.date, today, list);
+    info.textContent = A.columnInfo(column.info, column.date, today, list, resting);
     col.append(head, info);
     if (column.tasks.length || column.returns.length) {
       const items = document.createElement('ul');
@@ -934,7 +940,7 @@
       action: 'Annulla',
       onAction: () => {
         const undo = T.updateTask(ctx.stateWith([id]).tasks, id, T.editableFields(result.previous));
-        if (undo.changed) ctx.commit(undo.tasks);
+        if (undo.changed) ctx.commit(V.withPauseOf(undo.tasks, result.previous));
       }
     });
     return true;

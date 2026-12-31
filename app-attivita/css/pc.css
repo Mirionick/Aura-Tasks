@@ -414,7 +414,7 @@ dialog .toast { left: 50%; max-width: calc(100vw - 32px); }
 .wk-col__name { color: var(--text-2); font-weight: 700; }
 .wk-col__num { font-weight: 800; font-variant-numeric: tabular-nums; }
 .wk-col.is-today .wk-col__num { padding: 0 8px; border-radius: 999px; background: var(--accent); color: var(--on-accent); }
-.wk-col__info { margin: 0; padding: 0 3px; color: var(--text-3); font-size: calc(12.5 * var(--px)); line-height: 1.35; text-wrap: balance; }
+.wk-col__info { margin: 0; padding: 0 3px; color: var(--text-3); font-size: calc(12.5 * var(--px)); line-height: 1.35; overflow-wrap: anywhere; text-wrap: balance; }
 .wk-list { display: grid; gap: 8px; margin: 0; padding: 0; list-style: none; }
 .wk-col__foot { margin-top: auto; }
 .wk-add {

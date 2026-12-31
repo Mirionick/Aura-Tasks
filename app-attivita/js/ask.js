@@ -50,7 +50,7 @@
   ]);
 
   // Come comincia una domanda su come si fa una cosa; quello che resta è la cosa. Le eccezioni sono domande d'altro genere:
-  // «come va?», «come hai dormito?», «posso riposarmi?», «non riesco a concentrarmi»
+  // «come va?», «come hai dormito?», «dove andiamo in vacanza?», «posso riposarmi?», «non riesco a concentrarmi»
   const HOW = starts([
     '(?:in che|in quale|quale|qual e il) modo ',
     'come (?!' + [
@@ -60,14 +60,19 @@
       '(?:la |lo |mi |ci )?vedi(?: |$)',
       'mai |mi sento |si chiama |ti (?:chiami|senti|trovi)(?: |$)'
     ].join('|') + ')',
-    'dove ',
+    'come (?=vado in (?:vacanza|ferie)(?: |$))',
+    'dove (?!(?:.* )?(?:vado|vai|andare|andiamo|andro|andremo|passo|passare|passiamo) (?:.* )?(?:vacanz[ae]|ferie|viaggio)(?: |$))',
     'che fine (?:fanno|fa|hanno fatto|ha fatto) ',
+    '(?:che cosa|cosa|che) succede (?:a|ad|al|allo|alla|all|ai|agli|alle|se|quando) ',
+    'se (?=.* (?:perdo|si perde|riparte|si ferma|si fermano|succede)(?: |$))',
+    '(?=(?:perdo|si perde) .* (?:se|quando) )',
     '(?:a )?(?:che cosa|cosa|che) serv(?:e|ono) ',
     '(?:che cosa|cosa|che) (?:ci|ne|me ne) (?:faccio|posso fare|si fa) (?:con )?',
     '(?:che cosa|cosa|che) (?:e|sono|significa|significano|vuol dire|fa|fanno) '
       + '(?=(?:il|lo|la|l|i|gli|le|un|uno|una|quest[oaie]|quell[ae]|quel|quei|quegli) )',
     '(?:che )?cos e (?!in )',
-    'posso (?!.*(?:pausa|riposar|fermar|smetter))',
+    'posso (?!.*(?:pausa|riposar|fermar(?:mi|ci)|smetter))',
+    '(?:c e|esiste) (?=(?:la |una |qualche )?modalita )',
     '(?:si puo|si possono|e possibile|c e un modo|c e modo|esiste un modo|esiste il modo|c e la possibilita) ',
     'non (?:riesco|riesco piu) (?:a|ad) (?!\\S+rmi\\b)',
     'non (?:mi )?(?=(?:trovo|vedo|arrivano|arriva|ricevo|sento|funziona|funzionano) )',

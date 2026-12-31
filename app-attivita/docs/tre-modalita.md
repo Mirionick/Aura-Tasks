@@ -524,7 +524,7 @@ Da [P-003](../../docs/proposte/P-003.md), passo 3.2 (v16): un calendario, con il
   - in alto il mese e l'anno, «Oggi» e le frecce. «Oggi» compare quando il giorno scelto non è oggi o si guarda un altro mese, e riporta a oggi;
   - le frecce portano al mese prima e dopo; anche scorrendo di lato con il dito (almeno 40 px, e più di lato che in verticale). Nel mese nuovo il giorno scelto è oggi, se è il mese di oggi, altrimenti il primo del mese;
   - settimane da lunedì; i giorni degli altri mesi restano vuoti; un mese ha da 4 a 6 righe;
-  - oggi ha l'anello; il giorno scelto è pieno, del colore dell'accento; i giorni passati hanno il numero più tenue;
+  - oggi ha l'anello; il giorno scelto è pieno, del colore dell'accento; i giorni passati hanno il numero più tenue; dal passo 18.3 di P-018 i giorni di vacanza hanno una striscia dietro i numeri, e il giorno scelto comincia da «In vacanza» ([vacanza.md](vacanza.md));
   - sotto ogni giorno fino a tre puntini, uno per attività da fare, del colore della sua energia; nei giorni passati sono rossi (in ritardo);
   - dal passo 5.3 di P-005, dopo i puntini un cerchietto vuoto nei giorni in cui torna un'attività che si ripete, fino a 8 settimane da oggi; nel giorno scelto, sotto le attività, la riga «Torna: Palestra · 18:00», che apre quella da fare (vedi [ripetizioni.md](ripetizioni.md), «In Agenda»).
 - **Maniglia** in fondo al calendario: «Solo la settimana» lo riduce alla settimana del giorno scelto, e allora frecce e dito spostano il giorno scelto di 7 giorni; «Tutto il mese» lo riapre. All'inizio si vede il mese; la scelta si ricorda. Sul computer la maniglia non c'è: al suo posto «Mese | Settimana», con una scelta a parte (vedi [computer.md](computer.md), «Agenda»).

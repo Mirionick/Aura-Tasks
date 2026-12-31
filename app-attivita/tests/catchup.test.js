@@ -229,6 +229,9 @@
       ['per oggi, senza ora', 'per domani', 'per sab 19', 'per lun 4 gen', 'senza data']);
     assertEqual([C.skipText(gym, TODAY), say(C.skip([gym], gym.id, NOW))], ['torna lunedì', 'saltata, torna lunedì']);
     assertEqual([C.skipText(pill, TODAY), say(C.skip([pill], pill.id, NOW))], ['torna oggi', 'saltata, torna oggi']);
+    // Una serie che si ferma per una vacanza che comincia domani: saltandola, torna dopo il ritorno
+    const away = { ...gym, pause: { id: 'v1', from: '2026-12-18', to: '2027-01-06', now: gym.date } };
+    assertEqual(C.skipText(away, TODAY), 'torna lunedì 11 gennaio 2027');
     assertEqual(say(C.remove([task], task.id)), 'eliminata');
     assertEqual(say(C.moveAll([task, gym], [task.id, gym.id], NOW)), '2 per oggi');
     assertEqual(C.answerText({ kind: 'done', points: 20, changes: [] }, TODAY), 'già fatta, +20 punti');

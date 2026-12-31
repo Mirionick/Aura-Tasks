@@ -42,6 +42,13 @@
     completedAt: null, pointsAwarded: null, repeat: null, seriesId: null, ...fields
   });
 
+  /** La riga dei numeri del giorno. Se serve va a capo, ma solo dopo un «·»: gli altri spazi tengono insieme le parole. */
+  function dayInfo() {
+    const text = document.getElementById('agenda-day-info').textContent;
+    assert(!/[^·] /.test(text), 'a capo solo dopo un «·»: ' + text);
+    return text.replace(/\u00a0/g, ' ');
+  }
+
   /**
    * La scheda Agenda e «La tua giornata» con gli stessi id di quelle vere, dentro un «main» finto: fuori dallo schermo,
    * oppure (`visible`) sopra la pagina dei test, larga 760 px, per trascinare con il mouse finto.
@@ -240,7 +247,7 @@
     const hours = shape(el('agenda-day-body').querySelector('.sched'));
     assert(hours.length > 10, 'il giorno dell\'Agenda ha «Con orario»');
     assertEqual(shape(el('day-side-body').querySelector('.sched'), 'side:'), hours, 'stesse righe, card e testi');
-    assertEqual([el('agenda-day-info').textContent, el('day-side-info').textContent], ['4 attività · 3 h', '3 con l\'ora · 2 h 15 min']);
+    assertEqual([dayInfo(), el('day-side-info').textContent], ['4 attività · 3 h', '3 con l\'ora · 2 h 15 min']);
     // Ogni chiave di «La tua giornata» comincia con «side:»: la stessa attività è anche nella lista di Focus
     const keys = Array.from(el('day-side-body').querySelectorAll('[data-flip]'), node => node.dataset.flip);
     assert(keys.length > 5 && keys.every(key => key.startsWith('side:')), keys.join(', '));
@@ -993,12 +1000,12 @@
     app.tasks = twoLists(today);
     ui.render(now);
     assertEqual(seen(), [['s', 'r', 'b', 'p'], ['c', 'v'], ['l', 'o']]);
-    assertEqual([app.rest, el('agenda-day-info').textContent], ['', '4 attività · 3 h 30 min']);
+    assertEqual([app.rest, dayInfo()], ['', '4 attività · 3 h 30 min']);
     assert(el('agenda-day-body').querySelector('.sched__free') && el('agenda-day-body').querySelector('.task').dataset.named === 'true');
     app.list = CASA;
     ui.render(now);
     assertEqual(seen(), [['b'], ['c'], ['l']]);
-    assertEqual([app.rest, el('agenda-day-info').textContent], ['Altre 3 attività di oggi non sono in «Casa»', '1 attività · 30 min']);
+    assertEqual([app.rest, dayInfo()], ['Altre 3 attività di oggi non sono in «Casa»', '1 attività · 30 min']);
     assert(dayLabel().endsWith('oggi, 1 attività'), dayLabel());
     assert(!el('agenda-day-body').querySelector('.sched__free'), 'un\'ora occupata da un\'altra lista non è libera: nessuno spazio libero');
     assertEqual(el('agenda-day-body').querySelector('.task__note').textContent, 'Si sovrappone a «Riunione»', 'che qui non si vede');

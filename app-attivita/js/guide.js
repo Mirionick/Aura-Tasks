@@ -109,7 +109,7 @@
           id: 'focus', title: 'Concentrarti su una sola',
           text: 'Aprila e scegli «Inizia focus»: il tempo scorre a tutto schermo, e anche la pausa finisce da sola.',
           go: 'card', at: 'Aprila: è in fondo', when: 'Serve almeno un\'attività in Focus.',
-          words: 'focus timer pomodoro concentrazione cronometro contare minuti pausa fermare'
+          words: 'focus timer pomodoro concentrazione cronometro contare minuti mettere pausa fermare'
         },
         {
           id: 'suoni', title: 'Musica e suoni mentre lavori',
@@ -247,6 +247,11 @@
           id: 'serie', title: 'Punti e serie',
           text: 'Ogni attività completata vale punti. La serie cresce ogni giorno in cui ne completi almeno una.',
           go: 'stats', words: 'fiamma fila record livello motivazione consecutivi guadagnare progressi'
+        },
+        {
+          id: 'vacanza', title: 'Andare in vacanza',
+          text: 'Scegli da quando a quando: la serie ti aspetta, e le attività che si ripetono si fermano fino al ritorno.',
+          go: 'vacation', words: 'ferie vacanze vado modalità attivare mettere segnare tolgo pausa sospendere fermare serie ripetizioni succede viaggio malattia'
         },
         {
           id: 'sfide', title: 'Le sfide del giorno',
@@ -490,7 +495,7 @@
     'anno lunedi martedi mercoledi giovedi venerdi sabato domenica').split(' '));
   const EVERYDAY = new Set(('casa lavoro telefono computer schermo finestra icona poco libero grande lunga vecchia indietro spazi numero testo ' +
     'parola messaggio domanda aiuto sito pagina video articolo mail viaggio vacanza regalo gioco cibo frigo sveglia ascoltare leggere finire ' +
-    'decidere cominciare comprare impegno evento progetto pezzi file').split(' ').flatMap(roots));
+    'decidere cominciare comprare impegno evento progetto pezzi file vado').split(' ').flatMap(roots));
   const OF_APP = new Set('attivita aura app promemoria lista liste'.split(' '));
   /**
    * Come find(), ma solo le voci che rispondono di sicuro: per «Cerca» e per le domande (js/ask.js), dove quasi sempre si

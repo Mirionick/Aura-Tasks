@@ -363,8 +363,11 @@
     const task = tasks.find(t => t.id === id);
     if (!task || task.done || !task.repeat || !task.date) return { tasks, previous: null, date: null };
     const date = RP.afterSkip(task.repeat, task.date, today);
-    // I passi ripartono da capo, tutti da fare (P-009, passo 9.1)
-    return { tasks: tasks.map(t => (t.id === id ? ST.withSteps({ ...t, date }, ST.reset(t.steps)) : t)), previous: task, date };
+    // I passi ripartono da capo, tutti da fare (P-009, passo 9.1), e una vacanza la guarda di nuovo (Aura.vacation.settle): quel
+    // giorno viene dalla regola, non l'ha scelto chi usa Aura
+    const next = ST.withSteps({ ...task, date }, ST.reset(task.steps));
+    delete next.pause;
+    return { tasks: tasks.map(t => (t.id === id ? next : t)), previous: task, date };
   }
 
   /** Toglie un'attività. Restituisce anche l'attività tolta e la sua posizione, per poterla ripristinare. */

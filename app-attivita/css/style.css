@@ -2341,6 +2341,112 @@ button {
   .week-tile__value { font-size: calc(19 * var(--px)); } /* «4 h 10 min» su una riga */
 }
 
+/* ---------- «In vacanza» (P-018, passo 18.3; js/ui-vacation.js) ---------- */
+
+/* In cima a Focus per tutta la vacanza: come l'avviso della musica, una riga che si tocca e, a destra, «Sono qui». Con il
+   testo grande, se accanto alle parole non c'è abbastanza posto, il pulsante va sotto */
+.vacation-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  margin: 0 0 14px;
+  border: 1px solid var(--card-border);
+  border-radius: var(--radius);
+  background: var(--surface);
+  box-shadow: var(--shadow-card);
+}
+.vacation-bar__main {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex: 1 1 calc(150 * var(--px));
+  min-width: 0;
+  min-height: 54px;
+  padding: 6px 4px 6px 8px;
+  border: 0;
+  border-radius: var(--radius) 0 0 var(--radius);
+  background: none;
+  color: var(--text);
+  text-align: left;
+  transition: transform var(--dur-tap) var(--ease-out);
+}
+.vacation-bar__main:active { transform: scale(.985); }
+.vacation-bar__main:focus-visible { outline: 2px solid var(--accent-text); outline-offset: -2px; }
+.vacation-bar__icon,
+.vacation-open__icon {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 36px;
+  height: 36px;
+  border-radius: 50%;
+  background: var(--accent-soft);
+  font-size: 19px; /* px fisso: emoji nel cerchio da 36 px */
+  line-height: 1;
+}
+.vacation-bar__text { display: grid; flex: 1; min-width: 0; }
+.vacation-bar__kicker { color: var(--accent-text); font-size: calc(12.5 * var(--px)); font-weight: 700; line-height: calc(15 * var(--px)); }
+.vacation-bar__title { font-size: calc(15 * var(--px)); font-weight: 800; line-height: calc(19 * var(--px)); letter-spacing: -.01em; text-wrap: balance; }
+/* L'area del tocco è alta 44 px, con dentro la pillola */
+.vacation-bar__back {
+  flex: none;
+  min-height: var(--tap);
+  margin: 5px 6px 5px auto;
+  padding: 0 4px;
+  border: 0;
+  background: none;
+  color: var(--accent-text);
+  font-size: calc(14 * var(--px));
+  font-weight: 750;
+}
+.vacation-bar__back span { display: block; padding: 7px 14px; border-radius: 999px; background: var(--accent-soft); line-height: 1.3; white-space: nowrap; }
+.vacation-bar__back:active span { transform: scale(.97); }
+
+/* La riga in fondo a «I tuoi numeri», sotto quella dell'anno */
+.vacation-open {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  min-height: 60px;
+  margin-top: 8px;
+  padding: 10px 14px;
+  border: 1px solid var(--card-border);
+  border-radius: 14px;
+  background: var(--surface);
+  color: var(--text);
+  text-align: left;
+  transition: transform var(--dur-tap) var(--ease-out);
+}
+.vacation-open:active { transform: scale(.98); }
+.vacation-open__text { display: grid; flex: 1 1 auto; gap: 2px; min-width: 0; }
+.vacation-open__title { font-size: calc(16 * var(--px)); font-weight: 750; line-height: 1.25; }
+.vacation-open__note { color: var(--text-2); font-size: calc(13 * var(--px)); font-weight: 600; line-height: 1.35; text-wrap: pretty; }
+.vacation-open.is-on .vacation-open__note { color: var(--accent-text); font-weight: 700; }
+.vacation-open__chevron { flex: none; color: var(--text-3); transform: rotate(-90deg); }
+@media (hover: hover) {
+  .vacation-bar__main:hover .vacation-bar__title,
+  .vacation-open:hover .vacation-open__title { color: var(--accent-text); }
+  .vacation-bar__back:hover span { filter: brightness(.97); }
+}
+
+/* Il foglio: i due giorni affiancati come «Dalle» e «Alle» di «Organizza», le righe con la stessa spunta */
+.vacation-intro { margin: 0 2px; color: var(--text-2); font-size: calc(15 * var(--px)); line-height: 1.45; text-wrap: pretty; }
+.vacation-days { display: flex; flex-wrap: wrap; gap: 10px; min-width: 0; margin: 14px 0 0; padding: 0; border: 0; }
+.vacation-days .date-picker { flex: 1 1 0; min-width: max-content; min-height: 58px; margin-top: 0; padding: 6px 12px; }
+.vacation-days .icon { flex: none; }
+.vacation-days__text { display: grid; }
+.vacation-days__name { font-size: calc(12.5 * var(--px)); font-weight: 600; line-height: 1.3; }
+.vacation-days .date-picker__label { color: var(--text); font-weight: 650; font-variant-numeric: tabular-nums; line-height: 1.3; white-space: nowrap; }
+.vacation-days .date-picker:has([aria-invalid="true"]) { border-color: var(--danger); }
+.vacation-range { margin: 12px 2px 0; font-size: calc(15 * var(--px)); font-weight: 700; line-height: 1.45; }
+.vacation-stop { margin-top: 20px; }
+.vacation-stop__hint { margin: 4px 2px 0; color: var(--text-2); font-size: calc(13.5 * var(--px)); line-height: 1.45; text-wrap: pretty; }
+.vacation-list { margin-top: 10px; }
+.vacation-row__rule { display: block; margin-top: 2px; color: var(--text-2); font-size: calc(13 * var(--px)); line-height: 1.35; }
+.vacation-sheet .sheet__footer { display: grid; gap: 8px; } /* «Sono qui» può essere nascosto: niente margine in più */
+.vacation-sheet .sheet__footer .btn + .btn { margin-top: 0; }
+
 /* «Il tuo anno» (P-018, passo 18.1; js/ui-year.js). La riga che lo apre, in fondo a «I tuoi numeri», è un pezzo di cielo;
    il foglio comincia con il cielo intero, largo quanto lui, e la testata ne ha il colore. Le parti sotto hanno gli stili di
    «Le tue settimane» */
@@ -2796,6 +2902,21 @@ button {
   transition: background-color var(--dur-color) var(--ease-out), color var(--dur-color) var(--ease-out);
 }
 .cal__day.is-past .cal__num { color: var(--text-3); }
+/* I giorni di vacanza (P-018, passo 18.3): una striscia dietro i numeri, tonda dove comincia e dove finisce nella sua riga */
+.cal__day.is-rest { position: relative; isolation: isolate; }
+.cal__day.is-rest::before {
+  content: '';
+  position: absolute;
+  z-index: -1;
+  top: 3px;
+  right: 0;
+  left: 0;
+  height: 32px;
+  background: var(--accent-soft);
+}
+.cal__day.is-rest.is-first::before { left: calc(50% - 16px); border-top-left-radius: 16px; border-bottom-left-radius: 16px; }
+.cal__day.is-rest.is-last::before { right: calc(50% - 16px); border-top-right-radius: 16px; border-bottom-right-radius: 16px; }
+.cal__day.is-rest.is-past:not(.is-selected) .cal__num { color: var(--text-2); }
 .cal__day.is-today .cal__num { box-shadow: inset 0 0 0 2px var(--accent); color: var(--accent-text); font-weight: 800; }
 .cal__day.is-selected .cal__num { background: var(--accent); box-shadow: none; color: var(--on-accent); font-weight: 800; }
 .cal__day:focus-visible { outline: none; }
@@ -2831,6 +2952,7 @@ button {
 
 /* Il giorno scelto: titolo e numeri vanno a capo insieme sugli schermi stretti */
 .day .section__header { flex-wrap: wrap; row-gap: 2px; }
+.day .section__info { white-space: normal; } /* «In vacanza · 3 attività · 2 h»: con il testo grande può servire una seconda riga */
 .day__title { color: var(--text); font-size: calc(16 * var(--px)); font-weight: 800; letter-spacing: 0; text-transform: none; }
 .day__block + .day__block { margin-top: 16px; }
 .day__group {

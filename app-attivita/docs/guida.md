@@ -16,7 +16,7 @@ Otto, chiusi: un tocco ne apre uno, e se ne possono tenere aperti più di uno. S
 | Pianificare | il calendario, «Organizza», «Pianificale», gli avvisi, il buongiorno, «Invia» |
 | Liste e spesa | le liste, la spesa, «Le solite», «Rimettile tutte» |
 | Parlare con Aura | la chat, chiedere come si fa una cosa, la voce, i permessi, «Dividi in passi», Siri, i link condivisi, Claude |
-| Restare in moto | punti e serie, le sfide, l'obiettivo, le abitudini, le settimane, l'anno e la sua immagine, il negozio, i premi |
+| Restare in moto | punti e serie, la vacanza, le sfide, l'obiettivo, le abitudini, le settimane, l'anno e la sua immagine, il negozio, i premi |
 | Trovare e non perdere niente | «Cerca», la cronologia, «Annulla», le bozze, il backup, la privacy |
 | Telefono e computer | installarla, il computer, l'account, l'ultima versione, il tema, trascinare, le scorciatoie |
 
