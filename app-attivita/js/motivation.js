@@ -195,18 +195,24 @@
   }
 
   /**
-   * Dove sta la stella numero `order` (da 0) del giorno `day`, nella colonna `column` (0 = lunedì): { x, y, r }.
-   * Dipende solo dal giorno e dal numero d'ordine. Le stelle di uno stesso giorno salgono e scendono a passi d'oro,
-   * quindi non si ammucchiano.
+   * Il posto della stella numero `order` (da 0) del giorno `day` nel suo pezzo di cielo: { across, down, size }, tre numeri
+   * tra 0 e 1. Dipende solo dal giorno e dal numero d'ordine: la stessa stella c'è nella settimana e nell'anno (js/year.js).
+   * Le stelle di uno stesso giorno salgono e scendono a passi d'oro, quindi non si ammucchiano.
    */
+  function scatter(day, order) {
+    const [a, b, c] = daySeeds(day);
+    return { across: frac(b + order * SIDE), down: frac(a + order * GOLDEN), size: frac(c + order * SIZE) };
+  }
+
+  /** Dove sta la stella numero `order` (da 0) del giorno `day`, nella colonna `column` (0 = lunedì): { x, y, r }. */
   function starAt(day, column, order) {
     const { width, height, top, bottom, spread } = MOTIVATION.sky;
     const col = width / 7;
-    const [a, b, c] = daySeeds(day);
+    const { across, down, size } = scatter(day, order);
     return {
-      x: round1(column * col + col / 2 + (frac(b + order * SIDE) - 0.5) * col * spread),
-      y: round1(top + frac(a + order * GOLDEN) * (height - top - bottom)),
-      r: round1(2 + frac(c + order * SIZE) * 1.8)
+      x: round1(column * col + col / 2 + (across - 0.5) * col * spread),
+      y: round1(top + down * (height - top - bottom)),
+      r: round1(2 + size * 1.8)
     };
   }
 
@@ -377,6 +383,7 @@
     sanitizeGoal,
     nextGoal,
     isReached,
+    scatter,
     starAt,
     constellation,
     sky,

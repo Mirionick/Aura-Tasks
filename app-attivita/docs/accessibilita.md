@@ -15,7 +15,7 @@ Chi lo accende vuole leggere tutto e vedere dove finiscono le cose. Cambiano sol
 - **L'intestazione** perde i bagliori colorati e resta viola; la pillola della serie ha il suo bordo. Nel focus a tutto schermo l'aurora si vede meno, e il vetro dentro l'anello è più scuro.
 - **Nel tema scuro l'accento diventa chiaro**, con la scritta scura sopra: «Nuova attività», le spunte, il giorno scelto, gli interruttori accesi. Un viola abbastanza scuro da reggere il testo bianco a 7:1 si perderebbe sullo sfondo.
 
-**Com'è fatto**: un blocco `@media (prefers-contrast: more)` in `css/style.css`, dopo il tema scuro, che cambia solo variabili (e tre regole in fondo). Un colore nuovo per una scritta o per un bordo va aggiunto anche lì, **nei due temi**: la CI si ferma se una variabile c'è in un tema solo o ha un nome che non esiste (`check_more_contrast()`). `--hero-top` non cambia, perché la barra di stato del telefono ha lo stesso colore (`BAR_COLORS` di `js/theme.js`).
+**Com'è fatto**: un blocco `@media (prefers-contrast: more)` in `css/style.css`, dopo il tema scuro, che cambia solo variabili (e tre regole in fondo). Dove non basta una variabile la regola sta accanto agli stili della sua cosa, come per le stelle più tenui di «Il tuo anno». Un colore nuovo per una scritta o per un bordo va aggiunto anche lì, **nei due temi**: la CI si ferma se una variabile c'è in un tema solo o ha un nome che non esiste (`check_more_contrast()`). `--hero-top` non cambia, perché la barra di stato del telefono ha lo stesso colore (`BAR_COLORS` di `js/theme.js`).
 
 ## I temi a contrasto elevato di Windows
 Con questi temi i colori li sceglie chi usa il computer: il browser mette i suoi al posto di quelli dell'app, e toglie sfumature e ombre. In Aura uno sfondo dice che cosa è scelto, dove finisce un pulsante, a che punto è una barra: prima, con un tema così, non si capiva più quale scheda fosse aperta, se un interruttore fosse acceso, quale giorno fosse scelto, e dietro il focus a tutto schermo si vedeva l'app. Adesso:
@@ -23,7 +23,7 @@ Con questi temi i colori li sceglie chi usa il computer: il browser mette i suoi
 - **Dove finiscono le cose**: pulsanti, fogli e avvisi hanno un bordo, doppio per quelli principali; i pulsanti di solo testo sono sottolineati. «Nuova attività» e il focus a tutto schermo hanno un fondo pieno.
 - **Quanto manca**: barre e anelli hanno il giro intero come un filo e la parte che conta spessa.
 - **Il fuoco della tastiera** ha sempre un contorno, anche dove di solito è un'ombra.
-- **Restano com'erano** le figure (i temi, i premi del negozio, il cielo della settimana, il volto di Aura) e i colori delle liste, con un filo intorno.
+- **Restano com'erano** le figure (i temi, i premi del negozio, il cielo della settimana e quello dell'anno, il volto di Aura) e i colori delle liste, con un filo intorno.
 
 **Com'è fatto**: un foglio a parte, `css/contrast.css`, che `index.html` carica con `media="(forced-colors: active)"`: senza un tema a contrasto elevato non vale niente. Usa solo i colori di sistema (`CanvasText`, `ButtonText`, `Highlight`…); la CI controlla l'una e l'altra cosa (`check_contrast()`). Tre cose da sapere: in Chrome `Highlight` lascia vedere un po' quello che c'è sotto; agli SVG il browser lascia il colore dell'app, quindi le icone prendono quello del testo intorno; il verde degli esempi nei campi e il giallo delle righe che si aprono li decide il tema.
 

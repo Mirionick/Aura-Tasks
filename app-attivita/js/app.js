@@ -23,7 +23,7 @@
 
   const { utils, repeat: RP, steps: ST, note: NT, lists: LS, tasks: T, nlp, phrase: PH, recall: RC, many: MN, draft: DR, points: P, focus: F, motivation: Mo, rewards: RW, shop: SH, challenges: C, agenda: A, later: Later, send: SD, checklist: CK, usual: US, habits: HB, spoken: SP, storage, sync: S, theme,
     reminders: RM, morning: MO, remote: R, motion: M, settings: Settings, focusUI: FocusUI, assistantUI: AssistantUI, avatarUI: AvatarUI, settingsUI: SettingsUI,
-    agendaUI: AgendaUI, motivationUI: MotivationUI, habitsUI: HabitsUI, weeksUI: WeeksUI, historyUI: HistoryUI, listsUI: ListsUI, listFilterUI: ListFilterUI, checklistUI: ChecklistUI, rewardsUI: RewardsUI, challengesUI: ChallengesUI, shopUI: ShopUI,
+    agendaUI: AgendaUI, motivationUI: MotivationUI, habitsUI: HabitsUI, weeksUI: WeeksUI, yearUI: YearUI, historyUI: HistoryUI, listsUI: ListsUI, listFilterUI: ListFilterUI, checklistUI: ChecklistUI, rewardsUI: RewardsUI, challengesUI: ChallengesUI, shopUI: ShopUI,
     musicUI: MusicUI, swipeUI: SwipeUI, soundUI: SoundUI, claudeUI: ClaudeUI, accountUI: AccountUI, syncUI: SyncUI,
     computerUI: ComputerUI, organizeUI: OrganizeUI, catchUpUI: CatchUpUI, stepsUI: StepsUI, foldsUI: FoldsUI, noteUI: NoteUI, recallUI: RecallUI, manyUI: ManyUI, draftUI: DraftUI, sendUI: SendUI, searchUI: SearchUI, guideUI: GuideUI, news: NW, update: U } = Aura;
 
@@ -254,6 +254,7 @@
   let motivationCtl = null; // livello, «La tua settimana» e «I tuoi numeri» (js/ui-motivation.js), pronti all'avvio
   let habitsCtl = null;     // «Le tue abitudini», la card in Motivazione (js/ui-habits.js, P-011 passo 11.5), pronta all'avvio
   let weeksCtl = null;      // il foglio «Le tue settimane» (js/ui-weeks.js, P-013 passo 13.5), pronto all'avvio
+  let yearCtl = null;       // il foglio «Il tuo anno» (js/ui-year.js, P-018 passo 18.1), pronto all'avvio
   let historyCtl = null;    // «Completate», in fondo a Motivazione (js/ui-history.js, P-012 passo 12.1), pronta all'avvio
   let listsCtl = null;      // le liste: la riga «Lista», «Le tue liste» e il foglio di una lista (js/ui-lists.js), pronte all'avvio
   let filterCtl = null;     // una lista alla volta: i pulsanti in Focus, nell'Agenda e nella barra laterale (js/ui-list-filter.js)
@@ -569,6 +570,7 @@
     if (motivationCtl) motivationCtl.render(now);
     if (habitsCtl) habitsCtl.render(now);
     if (weeksCtl) weeksCtl.render(now); // il foglio «Le tue settimane», se è aperto
+    if (yearCtl) yearCtl.render(now); // e «Il tuo anno»
     if (rewardsCtl) rewardsCtl.render(now);
     if (challengesCtl) challengesCtl.render(now);
     if (shopCtl) shopCtl.render(now);
@@ -4457,14 +4459,16 @@
     openOrganize: date => { if (organizeCtl) organizeCtl.open(date); }
   });
   // Il volto di Aura accanto alla striscia (P-002, passo 2): «Cosa devo ricordarti?», la presentazione con il tour e il
-  // consenso, la domanda della sera, la settimana scorsa proposta a inizio settimana (P-013, passo 13.5) e le attività in
-  // ritardo da sistemare (P-014, passo 14.2). Le preferenze stanno in prefs.avatar, fuori dal backup; al server non va niente.
+  // consenso, la domanda della sera, l'anno che finisce (P-018, passo 18.1), la settimana scorsa proposta a inizio settimana
+  // (P-013, passo 13.5) e le attività in ritardo da sistemare (P-014, passo 14.2). Le preferenze stanno in prefs.avatar, fuori
+  // dal backup; al server non va niente.
   avatarCtl = AvatarUI.init({
     assistant: () => assistantCtl,
     getState: () => state,
     getPrefs: () => prefs,
     setPrefs,
     openAddSheet,
+    openYear: () => yearCtl.open(),
     openWeeks: () => weeksCtl.open(),
     openCatchUp: () => catchUpCtl.open(), // tutte, anche con una lista scelta: la proposta le conta tutte
     openSheet,
@@ -4728,11 +4732,14 @@
     getPrefs: () => prefs,
     setPrefs,
     isActive: () => activeTab === 'motivation',
-    openWeeks: () => weeksCtl.open()
+    openWeeks: () => weeksCtl.open(),
+    openYear: () => yearCtl.open()
   });
   // «Le tue settimane» (P-013, passo 13.5): il foglio che si apre da lì e dalla striscia di Focus. Si guarda e basta; in fondo,
   // con attività senza data, il pulsante che le pianifica: tutte, anche con una lista scelta, perché il foglio le conta tutte.
   weeksCtl = WeeksUI.init({ getState: () => state, openPlan: () => catchUpCtl.plan(), openSheet, closeSheet, setupSheet, setAutofocus });
+  // «Il tuo anno» (P-018, passo 18.1): dalla riga in fondo a «I tuoi numeri» e, quando l'anno finisce, dalla striscia di Focus.
+  yearCtl = YearUI.init({ getState: () => state, openSheet, closeSheet, setupSheet, setAutofocus });
   // «Rimettiamoci in pari» (P-014, passo 14.2): «Sistemale» accanto a «In ritardo» e il foglio con un'attività alla volta. Lo
   // stesso foglio dà un giorno a quelle senza data (P-015, passo 15.2).
   const catchUpSheet = byId('catchup-sheet');
@@ -4928,6 +4935,7 @@
     habits: () => (HB.list(state.tasks, state.stats, utils.todayISO()).length
       ? { enter: () => showTab('motivation', { animate: false }), target: () => byId('habits') } : null),
     weeks: () => inTab('motivation', () => byId('sky-recap')),
+    year: () => inTab('motivation', () => byId('year-open')),
     shop: () => inTab('motivation', () => byId('shop')),
     prizes: () => inTab('motivation', () => byId('prizes')),
     history: () => inTab('motivation', () => els.history),

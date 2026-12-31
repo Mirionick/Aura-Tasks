@@ -2,14 +2,15 @@
  * Aura Tasks — scheda Motivazione (P-003, passo 3.3; vedi docs/tre-modalita.md, «Motivazione»).
  * Nell'intestazione il livello: distintivo, nome, barra e quanto manca (serie e punti, sotto, restano di app.js).
  * Nella scheda «La tua settimana», con il cielo, l'obiettivo e la riga della settimana scorsa, che apre «Le tue settimane»
- * (js/ui-weeks.js), e «I tuoi numeri». «Completate» la disegna app.js, come «Completate oggi» in Focus.
+ * (js/ui-weeks.js), e «I tuoi numeri», con in fondo quella che apre «Il tuo anno» (js/ui-year.js). «Completate» la disegna
+ * app.js, come «Completate oggi» in Focus.
  * Tocca la pagina come app.js, che con init() gli passa quello che serve: stato e preferenze. La logica sta in
  * js/motivation.js; qui solo disegno, il pulsante dell'obiettivo e i movimenti (Aura.motion, solo transform e opacity).
  */
 (function (Aura) {
   'use strict';
 
-  const { utils, motivation: Mo, weeks: W, motion: M } = Aura;
+  const { utils, motivation: Mo, weeks: W, year: Y, motion: M } = Aura;
 
   const byId = id => document.getElementById(id);
   const SVG = 'http://www.w3.org/2000/svg';
@@ -136,7 +137,7 @@
     if (appeared && lines && ctx.isActive()) M.flash(lines, 'is-appearing');
   }
 
-  /** «I tuoi numeri»: i riquadri che hanno qualcosa da dire; per gli altri, una riga dice da dove arrivano. */
+  /** «I tuoi numeri»: i riquadri che hanno qualcosa da dire; per gli altri, una riga dice da dove arrivano. In fondo, l'anno. */
   function renderNumbers(stats, today) {
     const values = Mo.numbers(stats, today);
     const rows = Mo.numberRows(values);
@@ -154,6 +155,12 @@
     const note = Mo.numbersNote(values);
     els.numsHint.hidden = !note;
     els.numsHint.textContent = note;
+    const year = Y.entry(stats, today);
+    els.year.hidden = !year;
+    if (year) {
+      els.yearTitle.textContent = year.tag;
+      els.yearInfo.textContent = year.text;
+    }
   }
 
   /* ---------- Gesti ed effetti ---------- */
@@ -233,7 +240,10 @@
       recapTag: byId('sky-recap-tag'),
       recapText: byId('sky-recap-text'),
       numsGrid: byId('nums-grid'),
-      numsHint: byId('nums-hint')
+      numsHint: byId('nums-hint'),
+      year: byId('year-open'),
+      yearTitle: byId('year-open-title'),
+      yearInfo: byId('year-open-info')
     });
     // L'illustrazione del livello: decorativa (il nome è scritto accanto). Se non si carica, resta il distintivo disegnato.
     const img = document.createElement('img');
@@ -252,6 +262,7 @@
 
     els.goalButton.addEventListener('click', onGoal);
     els.recap.addEventListener('click', () => ctx.openWeeks());
+    els.year.addEventListener('click', () => ctx.openYear());
     return { render, enter, celebrate };
   }
 

@@ -69,6 +69,7 @@
     obiettivo: ['come scelgo l\'obiettivo della settimana?', 'a che cosa servono le stelle?'],
     abitudini: ['dove vedo le abitudini?', 'come funzionano le abitudini?'],
     settimane: ['dove vedo com\'è andata la settimana?', 'dove trovo le statistiche?', 'dove vedo il grafico'],
+    anno: ['dove vedo il riepilogo dell\'anno?', 'come rivedo il mio 2026?', 'come vedo com\'è andato l\'anno?', 'posso vedere l\'anno scorso?'],
     negozio: ['dove trovo il negozio?', 'come spendo i punti?', 'come riparo la serie?', 'come compro un tema?'],
     premi: ['cosa sono i premi?', 'come aggiungo un premio?', 'come riscatto un premio?'],
     cercare: ['come cerco un\'attività?', 'si può cercare?', 'come cerco nelle note'],
