@@ -27,6 +27,18 @@
     musicUI: MusicUI, swipeUI: SwipeUI, soundUI: SoundUI, claudeUI: ClaudeUI, accountUI: AccountUI, syncUI: SyncUI,
     computerUI: ComputerUI, organizeUI: OrganizeUI, catchUpUI: CatchUpUI, stepsUI: StepsUI, foldsUI: FoldsUI, noteUI: NoteUI, recallUI: RecallUI, manyUI: ManyUI, draftUI: DraftUI, sendUI: SendUI, searchUI: SearchUI, guideUI: GuideUI, news: NW, update: U } = Aura;
 
+  /*
+   * Una versione sola. Se il service worker nuovo prende il comando mentre la pagina si carica, i pezzi che mancano arrivano
+   * dalla versione nuova: può venirne un misto, e allora la pagina si riapre subito, con quello che le chiedeva l'indirizzo.
+   * Sta prima di tutto perché in un misto il resto potrebbe non partire. `version` è quella di index.html, il primo pezzo:
+   * gli altri sono suoi o più nuovi. Fino alla 89 non c'era scritta.
+   */
+  const page = { version: document.documentElement.dataset.version || 'aura-tasks-v89', query: location.search };
+  const REOPENED_KEY = 'aura-tasks:reopened'; // in sessionStorage: quando si è ricaricata da sola
+  window.addEventListener('load', () => {
+    isOld().then(old => { if (old) reopen(page.query); });
+  });
+
   const byId = id => document.getElementById(id);
   const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
   const finePointer = window.matchMedia('(pointer: fine)');
@@ -1340,8 +1352,9 @@
   let announceTimer = null; // riscrittura del testo per i lettori di schermo
   let toastHandler = null;
   let toastKind = null;     // l'avviso che si vede, se conta quale: 'update' (offerUpdate), 'news' (offerNews), 'steps' (checkStep) o 'guide' (js/ui-guide.js)
-  // La versione nuova con l'app rimasta aperta (vedi «Service worker», più sotto): sta qui perché la usano anche avvisi e fogli
-  const updates = { checkedAt: 0, ready: false, offeredAt: 0, retry: null };
+  // La versione nuova (vedi «Service worker», più sotto): sta qui perché la usano anche avvisi e fogli
+  // Aperta da una notifica, da un link o da una scorciatoia (i parametri) mostra quello che si è chiesto: vale come un tocco
+  const updates = { checkedAt: 0, ready: false, offeredAt: 0, retry: null, openedAt: Date.now(), touchedAt: location.search ? Date.now() : 0 };
 
   /**
    * L'avviso sta nella pagina oppure dentro `host`, un foglio aperto: un foglio copre la pagina e la rende inerte, quindi
@@ -4016,27 +4029,44 @@
         // Senza service worker l'app funziona lo stesso, solo non offline.
       });
     });
-    navigator.serviceWorker.addEventListener('controllerchange', whenActivated);
+    navigator.serviceWorker.addEventListener('controllerchange', checkStale);
   }
 
   /*
-   * Versione nuova con l'app rimasta aperta (su iPhone, tornando nell'app, la pagina non si ricarica). Tornando
-   * nell'app, al massimo una volta al minuto, si chiede al browser se sw.js è cambiato. Il service worker nuovo scarica
-   * i file e prende il posto del vecchio da solo. Quando comanda e i suoi file sono più nuovi della pagina
-   * (U.isStale), l'avviso propone «Aggiorna», che ricarica la pagina. Mai sopra un foglio aperto (si perderebbe quello
-   * che c'è scritto) né sopra un altro avviso (il suo «Annulla»). Lo stato sta in `updates`, dichiarato con gli avvisi.
+   * La versione nuova. La pagina arriva dalla copia sul dispositivo, e su iPhone tornando nell'app non si ricarica: può
+   * essere di prima. All'apertura e tornando nell'app, al massimo una volta al minuto, si chiede al browser se sw.js è
+   * cambiato. Il service worker nuovo scarica i file e prende il posto del vecchio da solo. Quando comanda e i suoi file
+   * sono più nuovi della pagina (isOld), Aura si ricarica da sola se nessuno la sta usando (U.canReload); altrimenti
+   * l'avviso propone «Aggiorna». Mai sopra un foglio aperto (si perderebbe quello che c'è scritto) né sopra un altro avviso
+   * (il suo «Annulla»). Lo stato sta in `updates`, dichiarato con gli avvisi. Quello che succede se arriva mentre la pagina
+   * si carica è all'inizio di questo file («Una versione sola»).
    */
 
   /**
    * All'apertura si chiede subito al browser se sw.js è cambiato: il browser lo chiederebbe da solo aprendo la pagina,
-   * ma non sempre (Chromium non lo fa a ogni apertura). Se la pagina è arrivata dalla rete è già nuova, e l'avviso non
-   * c'è; se con la rete lenta è arrivata dalla cache, quando il nuovo comanda c'è (checkStale). Il prossimo controllo,
-   * tornando nell'app, tra almeno un minuto.
+   * ma non sempre (Chromium non lo fa a ogni apertura). Il prossimo controllo, tornando nell'app, tra almeno un minuto;
+   * se resta aperta e non se ne esce mai, tra un'ora.
    */
   function checkAtStart(registration) {
     updates.checkedAt = Date.now();
+    remindWaiting(registration);
     if (registration && registration.active) registration.update().catch(() => {});
     checkStale();
+  }
+
+  /**
+   * Un service worker nuovo, appena installato, prende il comando da solo (skipWaiting in sw.js). Ogni tanto Chromium lo lascia in
+   * attesa, e la versione nuova arriverebbe solo all'apertura dopo: allora glielo si ricorda.
+   */
+  function remindWaiting(registration) {
+    const remind = () => {
+      if (registration.waiting) registration.waiting.postMessage({ type: 'take-over' });
+    };
+    remind(); // rimasto lì da un'altra volta
+    registration.addEventListener('updatefound', () => {
+      const worker = registration.installing;
+      if (worker) worker.addEventListener('statechange', () => { if (worker.state === 'installed') setTimeout(remind, 1000); });
+    });
   }
 
   async function checkForUpdate() {
@@ -4053,33 +4083,73 @@
     checkStale(); // anche senza rete: il service worker nuovo può essere arrivato prima
   }
 
+  /** Se i file del service worker che comanda sono più nuovi della pagina, la versione nuova è pronta. */
+  async function checkStale() {
+    if (updates.ready || !(await isOld()) || updates.ready) return;
+    updateReady();
+  }
+
+  /** true se il service worker che comanda ha i file di una versione più nuova della pagina. */
+  async function isOld() {
+    if (!('caches' in window) || !('serviceWorker' in navigator)) return false;
+    try {
+      await whenActivated();
+      return U.isStale(page.version, await caches.keys());
+    } catch (err) {
+      return false; // senza accesso alle cache, per esempio in navigazione privata
+    }
+  }
+
   /**
-   * Un service worker nuovo comanda la pagina. Comanda già mentre si attiva: le cache vecchie le cancella subito dopo
-   * (sw.js, «activate»). Quando ha finito, se i suoi file sono più nuovi della pagina c'è l'avviso (checkStale).
+   * Un service worker nuovo comanda la pagina già mentre si attiva, e le cache vecchie le cancella subito dopo (sw.js,
+   * «activate»): prima di guardarle si aspetta che abbia finito.
    */
   function whenActivated() {
     const worker = navigator.serviceWorker.controller;
-    if (!worker || worker.state === 'activated') { checkStale(); return; }
-    worker.addEventListener('statechange', function onState() {
-      if (worker.state !== 'activated' && worker.state !== 'redundant') return;
-      worker.removeEventListener('statechange', onState);
-      checkStale();
+    if (!worker || worker.state === 'activated') return Promise.resolve();
+    return new Promise(resolve => {
+      worker.addEventListener('statechange', function onState() {
+        if (worker.state !== 'activated' && worker.state !== 'redundant') return;
+        worker.removeEventListener('statechange', onState);
+        resolve();
+      });
     });
   }
 
-  /** Se i file del service worker che comanda sono più nuovi della pagina, la versione nuova è pronta. */
-  async function checkStale() {
-    if (updates.ready || !('caches' in window)) return;
+  /**
+   * Ricarica la pagina, con i parametri `query` nell'indirizzo; la scheda la ricorda rememberTab(), uscendo. Mai due volte in un
+   * minuto: allora restituisce false, e resta l'avviso con «Aggiorna».
+   */
+  function reopen(query = location.search) {
+    const now = Date.now();
     try {
-      if (U.isStale(U.VERSION, await caches.keys())) updateReady();
+      if (!U.canReopen(now, Number(sessionStorage.getItem(REOPENED_KEY)))) return false;
+      sessionStorage.setItem(REOPENED_KEY, String(now));
+      if (query !== location.search) history.replaceState(history.state, '', location.pathname + query + location.hash);
     } catch (err) {
-      // Senza accesso alle cache (per esempio in navigazione privata): nessun avviso.
+      return false; // senza sessionStorage non si sa se è già successo
     }
+    location.reload();
+    return true;
   }
 
   function updateReady() {
     updates.ready = true;
-    offerUpdate();
+    if (!updateAlone()) offerUpdate();
+  }
+
+  /** Passa da sola alla versione nuova, se è pronta e nessuno sta usando Aura (U.canReload). Restituisce true se lo fa. */
+  function updateAlone() {
+    if (!updates.ready) return false;
+    const alone = U.canReload({
+      openedAt: updates.openedAt,
+      touchedAt: updates.touchedAt,
+      now: Date.now(),
+      // Un foglio aperto, una cosa scritta a metà, o un focus in corso, che può avere il suo suono
+      busy: Boolean(document.querySelector('dialog[open]') || byId('tick-field').value.trim() || (focusCtl && focusCtl.getSession())),
+      toastShown: els.toast.classList.contains('is-visible')
+    });
+    return alone && reopen();
   }
 
   /** L'avviso con «Aggiorna», se si può adesso (U.canOffer). Dietro un altro avviso aspetta che sparisca. */
@@ -4329,6 +4399,7 @@
   if ('serviceWorker' in navigator) {
     navigator.serviceWorker.addEventListener('message', event => {
       const data = event.data || {};
+      updates.touchedAt = Date.now(); // vale come un tocco: Aura non si ricarica da sola su quello che si è chiesto
       if (data.type === 'open-task') showReminder(data.id);
       if (data.type === 'open-day') showDay();
     });
@@ -4364,11 +4435,14 @@
     keepToday();
     render();
     refreshRemote();
+    if (updateAlone()) return;
     offerUpdate(); // una versione nuova già pronta, con l'avviso passato da almeno 15 minuti
     setTimeout(offerNews, NEWS_AFTER_MS);
     checkForUpdate();
   });
   window.addEventListener('pagehide', rememberTab);
+  // Chi tocca, scorre o scrive la sta usando: la versione nuova si propone, e non si prende da sola
+  ['pointerdown', 'wheel', 'keydown'].forEach(type => window.addEventListener(type, () => { updates.touchedAt = Date.now(); }, { capture: true, passive: true }));
   setInterval(() => {
     const now = new Date();
     // Giorno nuovo (con le sue sfide), oppure l'ora di un'attività di oggi è appena passata (diventa rossa): si ridisegna.
@@ -4385,6 +4459,7 @@
       if (organizeCtl) organizeCtl.tick(); // a foglio aperto, il piano di oggi parte sempre dopo adesso
       if (avatarCtl && activeTab === 'focus') avatarCtl.shown(); // alle 18 la domanda della sera, anche senza un disegno
     }
+    if (!updateAlone() && U.shouldCheck(now.getTime(), updates.checkedAt, { check: U.LIMITS.hourly })) checkForUpdate();
   }, 60 * 1000);
 
   // Dati modificati in un'altra scheda. Se là le sfide non sono al passo (una versione di prima), le porta al passo questa.

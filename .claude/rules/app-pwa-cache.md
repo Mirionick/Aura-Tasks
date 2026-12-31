@@ -9,7 +9,7 @@ paths:
 
 Le regole non sono scritte qui: stanno in `app-attivita/docs/CLAUDE-GUIDE.md`. Prima di modificare questi file leggi:
 
-- la voce «Service worker» della sezione «Convenzioni» (`APP_FILES`, `CACHE_VERSION`, pagina di riserva);
+- la voce «Service worker» della sezione «Convenzioni» (`APP_FILES`, il comando che scrive versione e impronte) e la specifica `docs/apertura.md`;
 - la sezione «Struttura dei file», per i tre punti in cui va aggiunto un modulo nuovo e per le pagine di `prove/`;
 - nella sezione «Test», le note sui service worker.
 

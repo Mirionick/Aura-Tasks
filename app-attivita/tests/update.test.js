@@ -1,7 +1,7 @@
 /*
- * Test della versione nuova con l'app rimasta aperta: le regole pure di js/update.js. Al massimo un controllo al minuto,
- * la pagina vecchia riconosciuta dalle cache del service worker (anche quando, all'apertura con la rete lenta, è
- * arrivata dalla cache) e quando l'avviso «C'è una versione nuova di Aura» si può mostrare.
+ * Test di come arriva una versione nuova: le regole pure di js/update.js. Al massimo un controllo al minuto, la pagina
+ * vecchia riconosciuta dalle cache del service worker, anche quando ha preso pezzi di due versioni, quando Aura può
+ * ricaricarsi da sola e quando l'avviso «C'è una versione nuova di Aura» si può mostrare.
  */
 (function () {
   'use strict';
@@ -44,16 +44,52 @@
     assert(!U.isStale(page, null), 'senza la lista delle cache');
   });
 
-  test('update.isStale: apertura con la rete lenta, la pagina dalla cache e il service worker nuovo subito dopo', () => {
-    // Allo scadere dei 3 secondi sw.js (v26) risponde con la sua copia: la pagina è la v26 anche se è uscita la v27.
+  test('update.isStale: la pagina dalla copia sul dispositivo, e il service worker nuovo subito dopo', () => {
+    // sw.js (v26) risponde con la sua copia: la pagina è la v26 anche se è uscita la v27.
     // Il controllo dell'apertura trova la v27: mentre si installa le cache sono due, poi resta solo la sua.
     const page = 'aura-tasks-v26';
     assert(!U.isStale(page, ['aura-tasks-v26']), 'all\'apertura');
     assert(!U.isStale(page, ['aura-tasks-v26', 'aura-tasks-v27']), 'la v27 si installa');
     assert(U.isStale(page, ['aura-tasks-v27']), 'la v27 comanda: c\'è l\'avviso');
-    // Con la rete buona la pagina arriva dalla rete, già nuova: nessun avviso, anche se sw.js cambia dopo.
+    // Senza la copia la pagina arriva dalla rete, già nuova: nessun avviso, anche se sw.js cambia dopo.
     assert(!U.isStale('aura-tasks-v27', ['aura-tasks-v26', 'aura-tasks-v27']), 'pagina nuova, la v27 si installa');
     assert(!U.isStale('aura-tasks-v27', ['aura-tasks-v27']), 'pagina nuova, la v27 comanda');
+  });
+
+  test('update.isStale: una pagina cominciata prima e finita dopo, di due versioni, si riconosce', () => {
+    // index.html arriva dalla v26; poi la v27 prende il comando, e gli altri file arrivano dalla sua copia, js/update.js
+    // compreso. Conta la versione di index.html, che è il primo pezzo: quella del codice direbbe che va tutto bene.
+    assert(U.isStale('aura-tasks-v26', ['aura-tasks-v27']), 'index.html è della v26');
+    assert(!U.isStale('aura-tasks-v27', ['aura-tasks-v27']), 'guardando il codice non si vedrebbe');
+  });
+
+  test('update.canReopen: da sola mai due volte nello stesso minuto', () => {
+    assert(U.canReopen(NOW, 0), 'mai successo');
+    assert(!U.canReopen(NOW, NOW - 500), 'appena successo: se è di nuovo vecchia resta l\'avviso, e non gira in tondo');
+    assert(!U.canReopen(NOW, NOW - MIN + 1), 'un millisecondo prima del minuto');
+    assert(U.canReopen(NOW, NOW - MIN), 'dopo un minuto');
+    assertEqual(U.LIMITS.again, MIN);
+  });
+
+  test('update.canReload: da sola appena aperta, senza aver toccato niente', () => {
+    const base = { openedAt: NOW, touchedAt: 0, now: NOW + 2000, busy: false, toastShown: false };
+    assert(U.canReload(base), 'due secondi dopo l\'apertura');
+    assert(U.canReload({ ...base, now: NOW + U.LIMITS.fresh - 1 }), 'fino a dieci secondi');
+    assert(!U.canReload({ ...base, now: NOW + U.LIMITS.fresh }), 'poi c\'è l\'avviso');
+    assert(!U.canReload({ ...base, touchedAt: NOW + 1000 }), 'si è già toccato qualcosa');
+    assert(!U.canReload({ ...base, now: NOW - 1000 }), 'un orologio andato indietro');
+    ['busy', 'toastShown'].forEach(name => assert(!U.canReload({ ...base, [name]: true }), name));
+    assertEqual(U.LIMITS.fresh, 10 * 1000);
+  });
+
+  test('update.canReload: o se nessuno la tocca da mezz\'ora, anche tornandoci', () => {
+    const later = { openedAt: NOW, touchedAt: NOW + 5 * MIN, now: NOW + 35 * MIN, busy: false, toastShown: false };
+    assert(U.canReload(later), 'mezz\'ora dopo l\'ultimo tocco');
+    assert(!U.canReload({ ...later, now: later.now - 1 }), 'un millisecondo prima');
+    assert(U.canReload({ ...later, touchedAt: 0, now: NOW + 30 * MIN }), 'mai toccata');
+    assert(!U.canReload({ ...later, touchedAt: 0, now: NOW + 30 * MIN - 1 }));
+    ['busy', 'toastShown'].forEach(name => assert(!U.canReload({ ...later, [name]: true }), name));
+    assertEqual([U.LIMITS.idle, U.LIMITS.hourly], [30 * MIN, 60 * MIN]);
   });
 
   test('update.canOffer: solo con la versione pronta, l\'app che si vede, senza fogli né altri avvisi', () => {
