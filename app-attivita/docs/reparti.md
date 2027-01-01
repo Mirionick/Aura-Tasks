@@ -58,7 +58,7 @@ L'elenco ha circa 1.300 voci, di una parola o di più parole: «mele», «carta 
 - Con «Riduci movimento» i reparti arrivano e se ne vanno senza scivolare.
 
 ## Codice
-- `js/aisles.js`: `AISLES` (chiave e nome, nell'ordine in cui si gira), `WORDS` (le voci di ogni reparto), `guess(nome)`, `of(cosa)`, `chosen(nome, chiave)` (quello da salvare, o `null` se è lo stesso di Aura), `group(cose)`, `inOrder(lista, cose)` e le frasi.
+- `js/aisles.js`: `AISLES` (chiave e nome, nell'ordine in cui si gira), `WORDS` (le voci di ogni reparto), `guess(nome)`, `of(cosa)`, `chosen(nome, chiave)` (quello da salvare, o `null` se è lo stesso di Aura), `group(cose)`, `inOrder(lista, cose)` e le frasi. L'elenco si prepara alla prima cosa da mettere in un reparto, e non all'apertura di Aura ([velocita.md](velocita.md)).
 - **Per aggiungere una parola**: una voce in `WORDS`, nel suo reparto, e un esempio in `tests/aisles.test.js`. Un test controlla che nessuna voce stia in due reparti.
 - `js/checklist.js`: `byAisle` e `looksMarket` (quali liste), `remove` (toglie, e lascia il ricordo), `drop` (toglie del tutto, per «Annulla» e per i passaggi tra attività e cose), `visible` (senza i ricordi).
 - `index.html`: le icone (`#i-aisle-` e la chiave) e il modello di un reparto (`#tick-aisle-template`).

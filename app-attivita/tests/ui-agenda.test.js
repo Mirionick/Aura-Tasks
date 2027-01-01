@@ -1186,6 +1186,17 @@
     assertEqual(app.drawn, 2, 'la linea ha passato un\'attività, e le card sono rifatte');
   });
 
+  monthTest('l\'Agenda che non si vede aspetta il suo disegno, ma le card nuove di Focus si dicono subito (P-021, passo 21.3)', true, async ({ ui, app, el }) => {
+    const now = todayAt(9, 30);
+    app.tasks = twoLists(utils.toISODate(now));
+    ui.render(now);
+    app.tasks = app.tasks.filter(task => task.id !== 'b');
+    ui.redrawn();
+    assertEqual([app.drawn, cards(el, 'agenda-day-body').includes('b')], [2, true], 'chi si può scegliere si rivede; l\'Agenda è ancora quella di prima');
+    ui.draw(now);
+    assertEqual([app.drawn, cards(el, 'agenda-day-body').includes('b')], [2, false], 'poi si disegna, e non lo ridice');
+  });
+
   weekTest('con una lista scelta le colonne hanno solo le sue attività, senza il nome, e un giorno senza non si dice libero', async ({ ui, app, el }) => {
     const now = todayAt(8);
     const today = utils.toISODate(now);

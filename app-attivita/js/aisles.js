@@ -205,20 +205,27 @@
     return map;
   }
 
-  const strong = table(WORDS);
-  const weak = table(WEAK);
-  // Le voci dette con una parola piccola in mezzo: «frutti di bosco», «sapone per i piatti»
-  const linked = new Set([].concat(...Object.values(WORDS).map(text => text.split(',')))
-    .filter(entry => /\S\s+(?:d[aei]l?|al(?:la)?|per|in|a)\s|\sd'/.test(entry)).map(entry => wordsOf(CK.keyOf(entry)).join(' ')));
-  const longest = Math.max(...Array.from(strong.keys(), entry => entry.split(' ').length));
-  // Le voci di una parola lunga, senza l'ultima lettera: riconoscono «biscottini», «pomodoroni», «formaggetta»
-  const stems = new Map();
-  strong.forEach((aisle, entry) => {
-    if (!entry.includes(' ') && entry.length > STEM_MIN && !stems.has(entry.slice(0, -1))) stems.set(entry.slice(0, -1), aisle);
-  });
+  /** Gli elenchi come servono per cercarci. */
+  function prepare() {
+    const strong = table(WORDS);
+    // Le voci dette con una parola piccola in mezzo: «frutti di bosco», «sapone per i piatti»
+    const linked = new Set([].concat(...Object.values(WORDS).map(text => text.split(',')))
+      .filter(entry => /\S\s+(?:d[aei]l?|al(?:la)?|per|in|a)\s|\sd'/.test(entry)).map(entry => wordsOf(CK.keyOf(entry)).join(' ')));
+    // Le voci di una parola lunga, senza l'ultima lettera: riconoscono «biscottini», «pomodoroni», «formaggetta»
+    const stems = new Map();
+    strong.forEach((aisle, entry) => {
+      if (!entry.includes(' ') && entry.length > STEM_MIN && !stems.has(entry.slice(0, -1))) stems.set(entry.slice(0, -1), aisle);
+    });
+    return { strong, weak: table(WEAK), linked, stems, longest: Math.max(...Array.from(strong.keys(), entry => entry.split(' ').length)) };
+  }
+
+  let prepared = null;
+  /** Si preparano la prima volta che servono, e non aprendo Aura: sono più di mille voci (P-021, passo 21.3). */
+  const book = () => prepared || (prepared = prepare());
 
   /** La voce con più parole tra quelle del nome, e tra quelle uguali la prima; undefined se non ce n'è. */
   function match(map, words) {
+    const { longest } = book();
     for (let size = Math.min(longest, words.length); size > 0; size--) {
       for (let from = 0; from + size <= words.length; from++) {
         const aisle = map.get(words.slice(from, from + size).join(' '));
@@ -230,6 +237,7 @@
 
   /** Una parola che comincia come una dell'elenco: vince l'inizio più lungo. */
   function byStem(word) {
+    const { stems } = book();
     for (let end = word.length; end >= Math.max(STEM_MIN, word.length - ENDING_MAX); end--) {
       const aisle = stems.get(word.slice(0, end));
       if (aisle) return aisle;
@@ -242,6 +250,7 @@
    * se tra la parola `i` e quella dopo non ce n'è una piccola: «latte riso» sono due cose, «latte di riso» una.
    */
   function entryAt(words, from, near = () => false) {
+    const { strong, linked, longest } = book();
     for (let size = Math.min(longest, words.length - from); size > 0; size--) {
       const entry = words.slice(from, from + size).join(' ');
       if (strong.has(entry) && !(size > 1 && linked.has(entry) && near(from))) return size;
@@ -255,6 +264,7 @@
     const always = ALWAYS.find(([, pattern]) => pattern.test(text));
     if (always) return always[0];
     const words = wordsOf(text);
+    const { strong, weak } = book();
     return match(strong, words) || match(weak, words) || words.map(byStem).find(Boolean) || OTHER;
   }
 
@@ -306,5 +316,5 @@
   /** L'avviso dopo che una cosa ha cambiato reparto, che può non vedersi più. */
   const movedText = key => 'Adesso è in «' + nameOf(key) + '»';
 
-  Aura.aisles = { AISLES, OTHER, WORDS, SMALL, wordsOf, entryAt, isWeak: word => weak.has(word), guess, isKnown, nameOf, of, chosen, group, inOrder, placedText, otherHint, movedText };
+  Aura.aisles = { AISLES, OTHER, WORDS, SMALL, wordsOf, entryAt, isWeak: word => book().weak.has(word), guess, isKnown, nameOf, of, chosen, group, inOrder, placedText, otherHint, movedText };
 })(window.Aura = window.Aura || {});

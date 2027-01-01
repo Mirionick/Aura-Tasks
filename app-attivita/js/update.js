@@ -15,7 +15,7 @@
 
   // La versione di questi file, uguale a CACHE_VERSION in sw.js e a data-version in index.html: le scrive
   // .github/scripts/versione.mjs, e le controlla la CI
-  const VERSION = 'aura-tasks-v96';
+  const VERSION = 'aura-tasks-v97';
 
   const LIMITS = Object.freeze({
     check: 60 * 1000,       // al massimo un controllo al minuto, anche passando spesso da un'app all'altra

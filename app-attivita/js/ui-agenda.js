@@ -56,6 +56,21 @@
 
   /** Tutta la scheda, adesso `now` (Date). La chiama render() di app.js, dentro commit() (così le card scivolano). */
   function render(now) {
+    draw(now);
+    redrawn();
+  }
+
+  /**
+   * Dopo ogni disegno delle card, anche quando l'Agenda aspetta il suo (renderAgenda() di app.js): quella che si sta spostando
+   * ritrova il suo posto, e si rivede chi si può scegliere.
+   */
+  function redrawn() {
+    if (dragCtl) dragCtl.refresh();
+    ctx.drawn();
+  }
+
+  /** Il disegno e basta. */
+  function draw(now) {
     const today = utils.toISODate(now);
     if (view.today !== today) {
       // Primo disegno, oppure è cambiato il giorno (mezzanotte, ritorno nell'app): chi guardava oggi resta su oggi.
@@ -93,8 +108,6 @@
     renderRest(tasks, today, week, list);
     renderSide(tasks, now, today, allReturns);
     landedId = null;
-    if (dragCtl) dragCtl.refresh();
-    ctx.drawn();
   }
 
   /** In fondo al giorno, o alla settimana: quante delle sue attività non sono nella lista scelta. */
@@ -1314,7 +1327,8 @@
 
     // step e goToday: ←, → e T della tastiera sul computer (js/ui-computer.js, passo 7.3)
     // weekCardOf e aimAt: arrivare a un'attività (showTask in app.js) con la settimana sul computer
-    return { render, tick, isVisible, addPreset, refreshSide, isDragging: () => dragCtl.active(), cancelDrag: () => dragCtl.cancel(), step, goToday, weekCardOf, aimAt };
+    // draw e redrawn: le due parti di render(), per quando l'Agenda non si vede (renderAgenda in app.js)
+    return { render, draw, redrawn, tick, isVisible, addPreset, refreshSide, isDragging: () => dragCtl.active(), cancelDrag: () => dragCtl.cancel(), step, goToday, weekCardOf, aimAt };
   }
 
   Aura.agendaUI = { init, dayButton, blankCell };

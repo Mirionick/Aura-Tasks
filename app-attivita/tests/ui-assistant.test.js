@@ -13,6 +13,9 @@
   const { test, assert, assertEqual } = window.AuraTest;
   const { utils } = window.Aura;
 
+  /** Le parole di un elemento, con gli spazi che non vanno a capo scritti come gli altri. */
+  const words = node => node.textContent.replace(/\u00a0/g, ' ');
+
   /** Gli elementi che js/ui-assistant.js cerca per id, con il tipo che serve; gli altri sono <div>. */
   const IDS = {
     'suggest-button': 'button', 'strip-text': 'span', 'strip-kicker': 'span', 'strip-title': 'span', 'suggest-sheet': 'dialog',
@@ -226,7 +229,7 @@
   const asks = el => Array.from(el('assist-asks').children);
   const labels = li => Array.from(li.querySelectorAll('button')).map(button => button.textContent);
   const press = (li, label) => Array.from(li.querySelectorAll('button')).find(button => button.textContent === label).click();
-  const listed = li => Array.from(li.querySelectorAll('.ask__steps li')).map(item => item.textContent);
+  const listed = li => Array.from(li.querySelectorAll('.ask__steps li')).map(words);
 
   assistantTest('«dividi in passi»: i passi aspettano «Aggiungi i passi», anche con tutti i permessi; «Annulla» li toglie', async ({ app, prefs, el }) => {
     Object.assign(prefs.assistant, { autoAdd: true, autoEdit: true });
@@ -236,7 +239,7 @@
     assertEqual(app.commits, 0, 'niente si salva prima del tocco');
     const [li] = asks(el);
     assertEqual(asks(el).length, 1);
-    assertEqual(li.querySelector('.ask__text').textContent, 'Ecco i passi per «Preparare la presentazione»:');
+    assertEqual(words(li.querySelector('.ask__text')), 'Ecco i passi per «Preparare la presentazione»:');
     assertEqual([listed(li), li.querySelector('.ask__steps').start], [STEPS, 1]);
     assertEqual(labels(li), ['Aggiungi i passi', 'No']);
     press(li, 'Aggiungi i passi');
@@ -256,7 +259,7 @@
     app.answer = stepsAnswer();
     await send(el, 'spezza la presentazione in passi');
     const [li] = asks(el);
-    assertEqual(li.querySelector('.ask__text').textContent, 'Ecco i passi per «Preparare la presentazione», dopo quelli che ha già:');
+    assertEqual(words(li.querySelector('.ask__text')), 'Ecco i passi per «Preparare la presentazione», dopo quelli che ha già:');
     assertEqual([listed(li), li.querySelector('.ask__steps').start], [['Scrivere la scaletta'], 10], 'solo quello che ci sta, come decimo');
     press(li, 'No');
     assertEqual([app.commits, li.querySelector('.ask__done').textContent], [0, 'Va bene, lascio com\'è.']);
@@ -348,10 +351,10 @@
     await send(el, 'avvisami un\'ora prima del dentista');
     assertEqual([app.chats, lead(app), el('assist-input').value, el('assist-say').textContent], [[], 60, '', '']);
     const [li] = asks(el);
-    assertEqual([li.querySelector('.ask__text').textContent, labels(li)], ['Cambiata: Dentista · avviso un\'ora prima', ['Annulla']]);
+    assertEqual([words(li.querySelector('.ask__text')), labels(li)], ['Cambiata: Dentista · avviso un\'ora prima', ['Annulla']]);
     await send(el, 'anzi, avvisami mezz\'ora prima');
     assertEqual([app.chats, lead(app)], [[], 30], 'senza nome: quella di prima');
-    assertEqual(asks(el)[0].querySelector('.ask__text').textContent, 'Cambiata: Dentista · avviso 30 minuti prima');
+    assertEqual(words(asks(el)[0].querySelector('.ask__text')), 'Cambiata: Dentista · avviso 30 minuti prima');
     press(asks(el)[0], 'Annulla');
     assertEqual(lead(app), 60);
     await send(el, 'avvisami un\'ora prima della palestra');
@@ -363,7 +366,7 @@
     app.tasks = [dentist()];
     await send(el, 'avvisami la sera prima del dentista');
     const [li] = asks(el);
-    assertEqual([app.commits, li.querySelector('.ask__text').textContent, labels(li)], [0, 'Cambio «Dentista»: avviso 19 ore prima?', ['Cambia', 'No']]);
+    assertEqual([app.commits, words(li.querySelector('.ask__text')), labels(li)], [0, 'Cambio «Dentista»: avviso 19 ore prima?', ['Cambia', 'No']]);
     assertEqual(el('assist-say').textContent, OFF);
     press(li, 'Cambia');
     assertEqual([app.commits, lead(app)], [1, 1140]);
@@ -385,7 +388,7 @@
     await send(el, 'togli l\'avviso al dentista');
     assertEqual([app.chats, lead(app), el('assist-say').textContent], [[], Aura.tasks.NO_ALERT, '']);
     const [li] = asks(el);
-    assertEqual([li.querySelector('.ask__text').textContent, labels(li)], ['Cambiata: Dentista · senza avviso', ['Annulla']]);
+    assertEqual([words(li.querySelector('.ask__text')), labels(li)], ['Cambiata: Dentista · senza avviso', ['Annulla']]);
     press(li, 'Annulla');
     assertEqual(lead(app), 60);
     // Da Siri, e senza il permesso di cambiare da sola
@@ -394,7 +397,7 @@
     app.toasts[0].onAction();
     prefs.assistant.autoEdit = false;
     await send(el, 'togli l\'avviso al dentista');
-    assertEqual([asks(el)[0].querySelector('.ask__text').textContent, labels(asks(el)[0]), lead(app)], ['Cambio «Dentista»: senza avviso?', ['Cambia', 'No'], 60]);
+    assertEqual([words(asks(el)[0].querySelector('.ask__text')), labels(asks(el)[0]), lead(app)], ['Cambio «Dentista»: senza avviso?', ['Cambia', 'No'], 60]);
     // Un'attività nuova: l'avviso lo toglie quello che si è scritto, e il titolo resta pulito
     app.answer = () => ({ say: 'Fatto.', context: null, actions: [{ type: 'add', title: 'Yoga', duration: 60, energy: 'low', date: utils.addDays(today(), 2), time: '18:00' }], dropped: 0, left: 40 });
     await send(el, 'yoga dopodomani alle 18 senza avviso');
@@ -432,11 +435,11 @@
       return send(el, 'comprare il latte');
     };
     await again();
-    const plain = asks(el)[0].querySelector('.ask__text').textContent;
+    const plain = words(asks(el)[0].querySelector('.ask__text'));
     assert(!plain.includes('fuori'), plain);
     app.list = LAVORO;
     await again();
-    assertEqual(asks(el)[0].querySelector('.ask__text').textContent, plain + ', fuori da «Lavoro»');
+    assertEqual(words(asks(el)[0].querySelector('.ask__text')), plain + ', fuori da «Lavoro»');
     // Con il tocco, e da Siri
     prefs.assistant.autoAdd = false;
     await again();
@@ -450,7 +453,7 @@
     prefs.assistant.autoEdit = true;
     app.tasks = [dentist()];
     await send(el, 'avvisami un\'ora prima del dentista');
-    assertEqual(asks(el)[0].querySelector('.ask__text').textContent, 'Cambiata: Dentista · avviso un\'ora prima');
+    assertEqual(words(asks(el)[0].querySelector('.ask__text')), 'Cambiata: Dentista · avviso un\'ora prima');
   });
 
   assistantTest('i nomi delle liste non vanno al server', async ({ app, el }) => {
@@ -464,8 +467,8 @@
   /* ---------- Le liste nelle frasi (P-013, passo 13.3) ---------- */
 
   const CASA = { id: 'casa', name: 'Casa', color: 'orange', createdAt: 2 };
-  const first = el => asks(el)[0].querySelector('.ask__text').textContent;
-  const texts = el => asks(el).map(li => li.querySelector('.ask__text').textContent);
+  const first = el => words(asks(el)[0].querySelector('.ask__text'));
+  const texts = el => asks(el).map(li => words(li.querySelector('.ask__text')));
   const todo = (title, list, date = null) => ({ ...Aura.tasks.createTask({ title, duration: 30, energy: 'low', date, time: null, repeat: null }, Date.now()), ...(list ? { list } : {}) });
 
   assistantTest('«comprare il latte nella lista Lavoro»: la lista la mette l\'app, e al server il nome non arriva mai', async ({ app, prefs, el }) => {
@@ -499,6 +502,8 @@
     const [li] = asks(el);
     assertEqual([listed(li), labels(li)], [[0, 1, 2, 3, 4].map(n => 'Cosa ' + n + ' · Senza data').concat('e altre 2'), ['Mostra in Focus']]);
     assert(app.spoken[0].startsWith('In «Lavoro» hai 7 attività da fare: Cosa 0; Cosa 1;'), app.spoken[0]);
+    // Su due righe nessuna comincia con il puntino: lo spazio prima non va a capo
+    assertEqual(li.querySelector('.ask__steps li').textContent, 'Cosa 0\u00a0· Senza data');
     press(li, 'Mostra in Focus');
     assertEqual(app.shown, ['lavoro']);
     await send(el, 'mostrami la lista casa');

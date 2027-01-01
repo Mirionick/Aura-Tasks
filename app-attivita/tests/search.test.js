@@ -181,6 +181,7 @@
   test('Cerca: una nota corta si vede intera, su una riga', () => {
     const item = task('Spesa', { note: 'Latte\nUova\n\nPane integrale' });
     assertEqual(pieces(item, 'uova'), ['note: Latte · [Uova] · Pane integrale']);
+    assertEqual(S.pieces(item, ['uova'])[0].parts[0].text, 'Latte\u00a0· ', 'su due righe nessuna comincia con il puntino');
     assertEqual(pieces(task('Visita', { note: 'Portare gli esami.\nChiedere del parcheggio' }), 'esami'),
       ['note: Portare gli [esami]. Chiedere del parcheggio'], 'dopo un punto, uno spazio');
   });

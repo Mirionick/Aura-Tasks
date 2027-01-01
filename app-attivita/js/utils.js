@@ -109,6 +109,11 @@
     return text ? text.charAt(0).toUpperCase() + text.slice(1) : text;
   }
 
+  /** Su più righe nessuna comincia con il puntino di « · »: si va a capo dopo. */
+  function glueDots(text) {
+    return text.replace(/ · /g, '\u00a0· ');
+  }
+
   /** "Giovedì 29 ottobre". */
   function formatLongDate(date) {
     return capitalize(longDate.format(date));
@@ -165,6 +170,7 @@
     formatLongDate,
     formatNumber,
     capitalize,
+    glueDots,
     greeting,
     uid,
     fnv1a,

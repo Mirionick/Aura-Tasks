@@ -8,8 +8,8 @@ Regole pure in `js/draft.js` (`Aura.draft`), con i test in `tests/draft.test.js`
 - **Un avviso con «Riprendi»**, per sette secondi: «Attività non aggiunta». Un tocco, e il foglio è com'era: la frase, che continua a valere mentre la si cambia, il titolo, la nota, i passi, il giorno, l'ora, la scadenza, la ripetizione, gli avvisi e la lista. Quello che si era scelto a mano resta scelto a mano.
 - **In «Modifica attività»**: «Modifiche non salvate». Si riprende solo quello che era cambiato; il resto è com'è adesso, anche se intanto è arrivato altro da un altro dispositivo.
 - **In «Più attività»**: «Elenco non aggiunto», e «Riprendi» riapre l'elenco ([piu-attivita.md](piu-attivita.md)).
-- Vale anche per una frase di Siri, un testo condiviso da un'altra app e «Fai di nuovo».
-- **Un esempio della guida** ([guida.md](guida.md)) chiuso com'era non si tiene, perché nessuno l'ha scritto. Se si è cambiato qualcosa, sì.
+- Vale anche per una frase di Siri, un testo condiviso da un'altra app, «Fai di nuovo» e «Duplica» ([si-ricorda.md](si-ricorda.md)).
+- **Un esempio della guida** ([guida.md](guida.md)) chiuso com'era non si tiene, perché nessuno l'ha scritto. Se si è cambiato qualcosa, sì. Lo stesso la copia di un'attività.
 - **Senza niente di scritto non c'è nessun avviso.** Un giorno o una durata scelti, da soli, non sono qualcosa da riprendere, e neanche una lettera sola. In una modifica non conta un titolo svuotato.
 
 ## La volta dopo

@@ -113,6 +113,12 @@
     assertEqual(utils.formatMoment(at(2025, 12, 31, 18, 0), today), 'mer 31 dic 2025 alle 18:00');
   });
 
+  test('glueDots: il puntino tra due parti resta con quella prima, così nessuna riga comincia con il puntino', () => {
+    assertEqual(utils.glueDots('Domani · alle 15:00 · 30 min'), 'Domani\u00a0· alle 15:00\u00a0· 30 min');
+    assertEqual(utils.glueDots(utils.glueDots('Domani · alle 15:00')), 'Domani\u00a0· alle 15:00', 'due volte è come una');
+    assertEqual(['Pane', '', 'a·b', '· Latte'].map(text => utils.glueDots(text)), ['Pane', '', 'a·b', '· Latte']);
+  });
+
   test('formatLongDate e greeting', () => {
     assertEqual(utils.formatLongDate(new Date(2026, 9, 29)), 'Giovedì 29 ottobre');
     assertEqual(utils.greeting(new Date(2026, 9, 29, 8)), 'Buongiorno');
