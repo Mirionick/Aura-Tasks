@@ -181,9 +181,9 @@
 
   /* ---------- Il pezzo di nota, il passo, o la lista ---------- */
 
-  /** La nota su una riga sola: un a capo diventa uno spazio dopo un segno di punteggiatura, altrimenti « · ». */
+  /** La nota su una riga: un a capo diventa uno spazio dopo la punteggiatura, altrimenti « · », con il puntino attaccato alla parola prima. */
   function flat(note) {
-    return note.replace(/\s*\n\s*/g, (line, at) => (/[.,;:!?…]/.test(note.charAt(at - 1)) ? ' ' : ' · '));
+    return note.replace(/\s*\n\s*/g, (line, at) => (/[.,;:!?…]/.test(note.charAt(at - 1)) ? ' ' : '\u00a0· '));
   }
 
   /** L'inizio del carattere che si vede in cui cade `index`: un taglio lì non ne divide nessuno. */

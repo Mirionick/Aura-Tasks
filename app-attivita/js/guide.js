@@ -77,7 +77,13 @@
           id: 'ricorda', title: 'Riscriverne una già fatta',
           text: 'Basta il titolo: durata, energia e lista tornano quelle dell\'ultima volta. Se ne apri una completata, '
             + '«Fai di nuovo» ne prepara una uguale.',
-          words: 'ricordare duplicare copio copiare rifare ripetere'
+          words: 'ricordare rifare ripetere'
+        },
+        {
+          id: 'duplica', title: 'Farne una copia',
+          text: 'Apri quella che c\'è già e scegli «Duplica», in fondo: cambi quello che serve, per esempio il giorno, e la aggiungi.',
+          go: 'card', at: 'Aprila, poi in fondo', when: 'Serve almeno un\'attività in Focus.',
+          words: 'duplicare duplico duplicarla copiare copio uguale doppia identica stessa altra'
         }
       ]
     },

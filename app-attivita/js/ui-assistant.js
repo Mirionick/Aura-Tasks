@@ -820,7 +820,7 @@
     li.className = 'ask';
     const text = document.createElement('p');
     text.className = 'ask__text';
-    text.textContent = message;
+    text.textContent = utils.glueDots(message);
     const actions = document.createElement('div');
     actions.className = 'ask__actions';
     actions.append(...buttons(outcome => settle(actions, outcome)));
@@ -837,7 +837,7 @@
     done.className = 'ask__actions';
     const note = document.createElement('p');
     note.className = 'ask__done';
-    note.textContent = message;
+    note.textContent = utils.glueDots(message);
     done.appendChild(note);
     if (back) {
       done.appendChild(button('Annulla', 'btn--ghost', () => {
@@ -877,7 +877,7 @@
     list.className = 'ask__steps';
     texts.forEach(text => {
       const item = document.createElement('li');
-      item.textContent = text;
+      item.textContent = utils.glueDots(text);
       list.appendChild(item);
     });
     li.querySelector('.ask__text').after(list);
@@ -1120,10 +1120,10 @@
       li.className = 'log__item' + (entry.undone ? ' is-undone' : '');
       const what = document.createElement('p');
       what.className = 'log__what';
-      what.textContent = A.describeDone(entry, today, lists) + (entry.undone ? ' (annullata)' : '');
+      what.textContent = utils.glueDots(A.describeDone(entry, today, lists)) + (entry.undone ? ' (annullata)' : '');
       const meta = document.createElement('p');
       meta.className = 'log__meta';
-      meta.textContent = utils.formatMoment(entry.at, today) + ' · ' + ORIGIN_LABELS[entry.origin] + (entry.said ? ': «' + entry.said + '»' : '');
+      meta.textContent = utils.formatMoment(entry.at, today) + '\u00a0· ' + ORIGIN_LABELS[entry.origin] + (entry.said ? ': «' + entry.said + '»' : '');
       li.append(what, meta);
       const exists = tasks.some(task => task.id === entry.taskId);
       const undoable = A.canUndo(tasks, entry);

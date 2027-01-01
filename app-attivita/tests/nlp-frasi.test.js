@@ -462,6 +462,19 @@ table('gli avvisi, gli esempi di P-011 per il passo 11.3', [
     ['riunione alle 15 avvisami almeno 12 ore prima', 'Riunione', '29/10 15:00', '12 ore prima'],
   ]);
 
+  // Senza nessuna di queste parole gli schemi degli avvisi non si provano nemmeno: sono i più lunghi (P-021, passo 21.3)
+  table('gli avvisi, con ognuna delle parole con cui si chiedono, e senza', [
+    ['riunione domani alle 15, avvertimi un\'ora prima', 'Riunione', '30/10 15:00', 'un\'ora prima'],
+    ['riunione domani alle 15, notificami un\'ora prima', 'Riunione', '30/10 15:00', 'un\'ora prima'],
+    ['riunione domani alle 15, promemoria un\'ora prima', 'Riunione', '30/10 15:00', 'un\'ora prima'],
+    ['riunione domani alle 15, AVVISAMI un\'ora prima', 'Riunione', '30/10 15:00', 'un\'ora prima'],
+    ['RICORDAMELO un\'ora prima: riunione domani alle 15', 'Riunione', '30/10 15:00', 'un\'ora prima'],
+    ['non dimenticare la riunione domani alle 15, un\'ora prima', 'Non dimenticare la riunione', '30/10 15:00', 'un\'ora prima'],
+    ['non scordare la riunione domani alle 15, un\'ora prima', 'Non scordare la riunione', '30/10 15:00', 'un\'ora prima'],
+    ['riunione domani alle 15, un\'ora prima', 'Riunione, un\'ora prima', '30/10 15:00'],
+    ['preparare la borsa la sera prima', 'Preparare la borsa la sera prima', '']
+  ]);
+
   table('gli avvisi, detti prima dell\'attività', [
     ['avvisami un\'ora prima dentista domani alle 10', 'Dentista', '30/10 10:00', 'un\'ora prima'],
     ['avvisami un\'ora prima del dentista domani alle 15', 'Dentista', '30/10 15:00', 'un\'ora prima'],

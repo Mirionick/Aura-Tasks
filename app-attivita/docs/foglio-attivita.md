@@ -24,6 +24,7 @@ Il giorno e l'ora stanno insieme, al posto di «Data» e «Ora»: «Senza data»
 - Un errore nella ripetizione apre la sua riga.
 
 ## In fondo al foglio
+- **«Duplica»** è l'ultima cosa del foglio, sotto «Passi», in un'attività da fare: ne prepara un'altra uguale ([si-ricorda.md](si-ricorda.md)). È una scritta con il suo disegno e non un pulsante pieno, perché serve ogni tanto, e si trova scorrendo fino in fondo.
 - **«Elimina»** e «Inizia focus» stanno in una riga, sopra «Salva modifiche»; in un'attività completata, al posto di «Inizia focus», c'è «Fai di nuovo» ([si-ricorda.md](si-ricorda.md)). «Elimina» fa quello che fa lo scorrimento verso sinistra fino in fondo: il foglio si chiude, poi la card se ne va, e l'avviso ha «Annulla». Per una ripetizione dice «Eliminata: non si ripete più». Quello che si era scritto nel foglio e non salvato non resta da nessuna parte.
 - In un'attività completata «Elimina» è da solo.
 - Il fuoco passa alla card dopo, o a quella prima se era l'ultima.

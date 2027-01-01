@@ -1,13 +1,14 @@
 /*
  * Aura Tasks — Aura si ricorda (P-014, passo 14.3; specifica in docs/si-ricorda.md): un titolo già usato riporta la durata,
  * l'energia e la lista dell'ultima volta; mentre si scrive, i titoli già usati che cominciano così; «Fai di nuovo» rifà
- * un'attività completata. Tutto si legge dalle attività che ci sono già: niente dati nuovi, e niente esce dal dispositivo.
- * Il foglio sta in js/ui-recall.js. Solo funzioni pure, niente DOM.
+ * un'attività completata, e «Duplica» (P-021, passo 21.3) ne fa un'altra uguale a una da fare. Tutto si legge dalle attività
+ * che ci sono già: niente dati nuovi, e niente esce dal dispositivo. Il foglio sta in js/ui-recall.js. Solo funzioni pure,
+ * niente DOM.
  */
 (function (Aura) {
   'use strict';
 
-  const { utils, tasks: T, steps: ST, note: NT, lists: LS } = Aura;
+  const { utils, tasks: T, steps: ST, note: NT, lists: LS, repeat: RP } = Aura;
 
   /** `min`: lettere da scrivere prima di proporre un titolo; `inside`: per cercarle anche dentro il titolo; `shown`: quanti. */
   const RECALL = { min: 2, inside: 3, shown: 3 };
@@ -116,7 +117,29 @@
     return { title, duration, energy, alerts, lead, list: list ? list.id : null, steps: ST.reset(ST.of(task)), note: NT.of(task) };
   }
 
+  /* ---------- «Duplica» ---------- */
+
+  /**
+   * I campi del foglio di un'attività da fare, per farne un'altra uguale. I passi sono tutti da fare, e una ripetizione
+   * ricomincia dalla prima volta. Un giorno già passato diventa oggi o, se si ripete, il prossimo della sua regola; una fine e una
+   * scadenza già passate non ci sono più.
+   */
+  function copy(fields, today) {
+    const { date, repeat, deadline } = fields;
+    const late = Boolean(date) && date < today;
+    const day = !late ? date : repeat && !repeat.from ? RP.onOrAfter(repeat, today) : today;
+    return {
+      ...fields,
+      date: day,
+      repeat: repeat ? RP.withEnd(repeat, repeat.until && repeat.until < day ? {} : { ...repeat, nth: 1 }) : null,
+      deadline: deadline && deadline < today ? '' : deadline,
+      steps: ST.reset(ST.fromSheet(fields.steps))
+    };
+  }
+
   /* ---------- Le frasi ---------- */
+
+  const COPY = 'Copia: l\'originale resta com\'è'; // in cima al foglio di «Duplica»
 
   const lowerFirst = text => text.charAt(0).toLowerCase() + text.slice(1);
 
@@ -157,5 +180,5 @@
     return 'Di nuovo' + (day ? '\u00a0· fatta ' + lowerFirst(utils.formatDateLabel(day, today)) : '');
   }
 
-  Aura.recall = { RECALL, key, find, details, suggest, again, line, spoken, extraText, againText };
+  Aura.recall = { RECALL, key, find, details, suggest, again, copy, COPY, line, spoken, extraText, againText };
 })(window.Aura = window.Aura || {});

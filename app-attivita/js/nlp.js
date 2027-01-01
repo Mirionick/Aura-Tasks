@@ -1132,6 +1132,10 @@
     'non ricordarmi(?: piu)?(?= (?:il|lo|la|i|gli|le|l|di|del|dell[aeo]?|dei|degli)(?![a-z]))'
   ];
 
+  // Una richiesta di avviso ha sempre una di queste parole, anche «non dimenticare la riunione, un'ora prima». Senza, gli schemi
+  // qui sopra non si provano: sono i più lunghi di tutti, e la prima volta pesano più del resto della frase insieme
+  const ALERT_WORDS = /avvis|avvert|notific|promemoria|ricord|dimentic|scord/;
+
   /** «Telefonare se non arriva nessun avviso»: il «non» di prima vuole il suo «nessuno», e Aura non c'entra. */
   function isDouble(piece, scan) {
     return /^(?:(?:e|ed|poi|con)\s+)*(?:nessun|niente|no\s)/.test(piece.text) &&
@@ -1168,6 +1172,7 @@
    * l'avviso»). Va cercato per primo: «un'ora prima» non è una durata.
    */
   function findAlert(scan, now, chat = false) {
+    if (!ALERT_WORDS.test(scan.right({ end: 0 }))) return null;
     const none = NO_ALERTS.concat(chat ? DROP_ALERTS : [])
       .reduce((found, pattern) => found || scan.find(pattern, piece => !isDouble(piece, scan)), null);
     if (none) {

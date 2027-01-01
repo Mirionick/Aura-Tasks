@@ -102,6 +102,7 @@
     editAgain: byId('edit-again'),
     editFocus: byId('edit-focus'),
     editSend: byId('edit-send'),
+    editCopy: byId('edit-copy'),
     focusSend: byId('focus-send'),
     editNote: byId('edit-note'),
     editNoteText: byId('edit-note-text'),
@@ -308,6 +309,7 @@
   let renderedPassed = 0; // attività di oggi con l'ora già passata all'ultimo disegno: quando cambia si ridisegna
   let highlighted = new Set(); // attività appena aggiunte, da evidenziare al prossimo disegno
   let editedId = null; // attività appena modificata: solo il bagliore, senza l'entrata
+  let agendaLate = null; // l'Agenda che non si vede, ancora da ridisegnare (renderAgenda): { timer, highlighted, editedId }
   const busy = new Set(); // attività in animazione: i doppi tocchi vengono ignorati
   const pendingDone = new Set(); // spuntate, in attesa di essere completate alla fine dell'animazione della spunta
   let remote = R.load(); // collegamento al server: codice del dispositivo, promemoria, frasi di Siri in coda
@@ -557,6 +559,7 @@
     tabScroll[previous] = window.scrollY;
     activeTab = tab;
     if (habitsCtl) habitsCtl.render(new Date()); // «Le tue abitudini» si disegna quando la scheda si vede
+    if (tab === 'agenda') drawAgenda(); // e l'Agenda, se stava aspettando
     syncTabs();
     if (filterCtl) filterCtl.enter(); // le liste nella barra laterale, e la riga del telefono sulla lista scelta
     if (pickCtl) pickCtl.render(); // «Scegli più attività», se in questa scheda ce ne sono almeno due
@@ -630,7 +633,7 @@
     // «Invia la lista» (P-015, passo 15.3): c'è con qualcosa da fare o da spuntare
     els.focusSend.hidden = !list || !(mine.some(task => !task.done) || CK.openCount(state.items, list.id));
     // Agenda: calendario, giorno scelto, Prossimi giorni e Da pianificare (js/ui-agenda.js)
-    if (agendaCtl) agendaCtl.render(now);
+    if (agendaCtl) renderAgenda(now);
     // Motivazione: livello, «La tua settimana» e «I tuoi numeri» (js/ui-motivation.js), «Le tue abitudini» (js/ui-habits.js),
     // «I tuoi premi» (js/ui-rewards.js), «Sfide di oggi» (js/ui-challenges.js), «Negozio» (js/ui-shop.js), poi «Completate»
     if (motivationCtl) motivationCtl.render(now);
@@ -660,6 +663,38 @@
     editedId = null;
     syncBadge();
     syncMorning();
+  }
+
+  /**
+   * L'Agenda: subito se si vede, e sul computer anche da Focus, dove c'è «La tua giornata». Se no poco dopo, a movimenti
+   * finiti, o aprendola: completare un'attività in Focus, o aprire Aura, non aspetta anche lei (P-021, passo 21.3).
+   */
+  function renderAgenda(now) {
+    const late = agendaLate;
+    if (late) clearTimeout(late.timer);
+    agendaLate = null;
+    if (activeTab === 'agenda' || computerCtl.isWide()) {
+      agendaCtl.render(now);
+      return;
+    }
+    agendaLate = {
+      timer: setTimeout(drawAgenda, M.ms('move') + 80),
+      highlighted: new Set([...(late ? late.highlighted : []), ...highlighted]), // il bagliore si vede quando la si apre
+      editedId: editedId || (late && late.editedId)
+    };
+    agendaCtl.redrawn(); // le card di Focus intanto sono nuove
+  }
+
+  /** Il disegno dell'Agenda rimasto in attesa. */
+  function drawAgenda() {
+    if (!agendaLate) return;
+    const marks = agendaLate;
+    const kept = { highlighted, editedId };
+    clearTimeout(marks.timer);
+    agendaLate = null;
+    ({ highlighted, editedId } = marks);
+    agendaCtl.draw(new Date());
+    ({ highlighted, editedId } = kept);
   }
 
   /* ---------- Numero sull'icona (passo 4 di P-002, seconda parte) e testi del buongiorno (P-011, passo 11.4) ---------- */
@@ -1481,7 +1516,7 @@
    */
   function showToast(message, options = {}) {
     // Su due righe la seconda non comincia con il puntino, e «+34 punti» resta tutto insieme
-    const text = message.replace(/ · /g, '\u00a0· ').replace(/(\d) (?=punt[io])/g, '$1\u00a0');
+    const text = utils.glueDots(message).replace(/(\d) (?=punt[io])/g, '$1\u00a0');
     if (toastKind === 'update' && options.kind !== 'update' && els.toast.classList.contains('is-visible')) updateCovered();
     toastKind = options.kind || null;
     hostToast(options.host || (yearCtl && yearCtl.host())); // da «Il tuo anno» si aggiunge un'idea, e il foglio resta aperto
@@ -1806,6 +1841,7 @@
     stepsSplit.reset(); // niente nota, e una risposta chiesta prima non tocca il foglio nuovo
     els.editAgain.hidden = true;
     els.editSend.hidden = true;
+    els.editCopy.hidden = true;
     recall.reset(!editing);
     sharedList = '';
     exampleLook = '';
@@ -1865,6 +1901,19 @@
     noteField.fit(); // l'altezza della nota si misura con il foglio aperto
     showPart(els.addSheet, null);
     draftCtl.opened({ propose: !phrase && !shared }); // vuoto: la riga dice quello che si stava scrivendo l'ultima volta
+    warmUp();
+  }
+
+  let warm = false; // gli schemi delle frasi sono già pronti
+  /**
+   * Il browser prepara gli schemi di una frase la prima volta che li prova, e su un telefono lento si sente: lo fa appena il
+   * foglio si è aperto, a pezzi, e non sotto la prima lettera (P-021, passo 21.3). Due volte: alla seconda li rende più veloci.
+   */
+  function warmUp() {
+    if (warm) return;
+    warm = true;
+    const read = () => PH.parse('a', new Date(), { lists: state.lists });
+    [read, () => vacationCtl.offer('a', Date.now()), read].forEach((step, i) => setTimeout(step, M.ms('move') + 80 * (i + 1)));
   }
 
   /**
@@ -1929,6 +1978,7 @@
     els.editFocus.hidden = task.done; // «Inizia focus» solo per le attività da fare, «Fai di nuovo» solo per le altre
     els.editAgain.hidden = !task.done;
     els.editSend.hidden = task.done;
+    els.editCopy.hidden = task.done;
     syncFolds();
     // «Modifica passi» nel foglio «Passi» (P-009, passo 9.2): il foglio si apre su «Passi», già aperta, con il fuoco sulla riga
     const onSteps = part === 'steps' && !task.done;
@@ -1945,7 +1995,7 @@
   /* ---------- Quello che si stava scrivendo (P-015, passo 15.1; js/draft.js, js/ui-draft.js) ---------- */
 
   let sheetBefore = null; // «Modifica attività» com'era all'apertura: si riprende solo quello che è cambiato
-  let exampleLook = ''; // un esempio della guida com'era all'apertura (lookOfSheet): chiuso così, non c'è niente da riprendere
+  let exampleLook = ''; // un esempio della guida, o una copia, com'era all'inizio (lookOfSheet): chiuso così, non c'è niente da riprendere
 
   /** Il foglio com'è scritto adesso. */
   function lookOfSheet() {
@@ -2204,15 +2254,38 @@
     }
     const { title, duration, energy } = readFields();
     const fields = RC.again(task, state.lists);
+    startNew({
+      fields: { ...fields, title, duration, energy, date: '', time: '', repeat: null },
+      list: { chosen: fields.list, fresh: null },
+      note: { text: fields.note, left: '' },
+      steps: fields.steps
+    }, RC.againText(task, utils.todayISO()), '#i-again');
+  }
+
+  /**
+   * «Duplica», in fondo al foglio di un'attività da fare (P-021, passo 21.3): lo stesso foglio diventa «Nuova attività», con
+   * quello che c'è scritto adesso. Si cambia quello che serve e si aggiunge; l'originale resta com'era salvata. Richiudendolo
+   * senza aver cambiato niente, né prima né dopo, non c'è niente da riprendere.
+   */
+  function onCopyFromEdit() {
+    const written = readDraft(Date.now());
+    const look = lookOfSheet();
+    const fields = RC.copy(look.fields, utils.todayISO());
+    startNew({ ...look, fields, steps: fields.steps }, RC.COPY, '#i-copy');
+    if (!written) exampleLook = JSON.stringify(lookOfSheet());
+  }
+
+  /** Il foglio di un'attività diventa «Nuova attività», già scritta. `source` e `icon`: la riga in cima, che dice da dove viene. */
+  function startNew({ fields, list, note, steps }, source, icon) {
     resetAddSheet(false);
     recall.reset(false); // c'è già tutto
     editingId = null;
     els.phraseField.hidden = true;
-    writeFields({ ...fields, title, duration, energy, date: '', time: '', repeat: null });
-    listsCtl.picker.load(null, LS.find(state.lists, fields.list));
-    noteField.write(fields.note);
-    stepsEditor.load(fields.steps, { checks: false });
-    showSource(RC.againText(task, utils.todayISO()), '#i-again');
+    writeFields(fields);
+    listsCtl.picker.say(null, { ...list, touched: Boolean(list.chosen) }); // una nuova non ha una lista di prima: se ce n'è una, è scelta
+    noteField.write(note.text, note.left);
+    stepsEditor.load(steps, { checks: false });
+    showSource(source, icon);
     syncFolds();
     noteField.fit();
     showPart(els.addSheet, null);
@@ -2490,7 +2563,7 @@
   function showPhrase(said) {
     const offer = said && vacationCtl ? vacationCtl.offer(els.phrase.value, phraseAt || Date.now()) : null;
     const summary = said ? phraseSummary(said) : phraseHint();
-    els.phraseSummary.textContent = offer ? summary.replace(/\.?$/, '. ') + offer.ask : summary;
+    els.phraseSummary.textContent = utils.glueDots(offer ? summary.replace(/\.?$/, '. ') + offer.ask : summary);
     if (offer) els.phraseVacation.textContent = offer.action;
     els.phraseVacation.hidden = !offer;
   }
@@ -2771,7 +2844,7 @@
       };
       const options = { lead, end: end === true, now, saved };
       hint = enabled || silent ? RM.alertsHint(task, options) : RM.OFF_HINT;
-      alertsFold.show(RM.alertsLabel(task, { ...options, enabled }), RM.hasOwnAlerts(task));
+      alertsFold.show(utils.glueDots(RM.alertsLabel(task, { ...options, enabled })), RM.hasOwnAlerts(task));
     }
     // Solo se cambia: la riga è una regione «live», e riscriverla uguale (a ogni lettera della frase) la ripeterebbe
     if (els.alertsHint.textContent !== hint) els.alertsHint.textContent = hint;
@@ -4443,6 +4516,7 @@
   els.editDelete.addEventListener('click', onDeleteFromEdit);
   els.editAgain.addEventListener('click', onAgainFromEdit);
   els.editSend.addEventListener('click', onSendFromEdit);
+  els.editCopy.firstElementChild.addEventListener('click', onCopyFromEdit);
   els.focusSend.firstElementChild.addEventListener('click', sendList);
   els.repeatSkip.addEventListener('click', onSkipFromEdit);
   els.repeatChips.addEventListener('click', event => {

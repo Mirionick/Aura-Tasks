@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="it" data-version="aura-tasks-v96">
+<html lang="it" data-version="aura-tasks-v97">
 <head>
   <meta charset="utf-8">
   <!-- Content-Security-Policy: solo i file di questa app e il server di Aura; niente script né stili inline.
@@ -1366,6 +1366,13 @@
         <!-- Con una lista da spuntare e senza un giorno (P-016, passo 16.1): va tra le sue cose, e non tra le attività -->
         <p class="field__hint tick-hint" id="tick-hint" aria-live="polite"></p>
         <p class="field__hint tick-hint tick-hint--names" id="tick-names"></p>
+        <!-- Solo modificando un'attività da fare (P-021, passo 21.3): quello che c'è scritto diventa una «Nuova attività» -->
+        <div class="send-row" id="edit-copy" hidden>
+          <button class="send-btn" type="button">
+            <svg class="icon" aria-hidden="true" focusable="false"><use href="#i-copy"></use></svg>
+            Duplica
+          </button>
+        </div>
       </div>
 
       <footer class="sheet__footer">

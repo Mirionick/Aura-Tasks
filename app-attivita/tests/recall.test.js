@@ -1,6 +1,6 @@
 /*
  * Test di «Aura si ricorda» (js/recall.js, P-014 passo 14.3; specifica in docs/si-ricorda.md): quando due titoli sono lo
- * stesso, che cosa riporta l'ultima volta, i titoli già usati mentre si scrive, «Fai di nuovo» e le frasi.
+ * stesso, che cosa riporta l'ultima volta, i titoli già usati mentre si scrive, «Fai di nuovo», «Duplica» e le frasi.
  */
 (function () {
   'use strict';
@@ -131,6 +131,50 @@
     const plain = { title: 'Correre', duration: 30, energy: 'medium', alerts: 1, lead: null, list: null, steps: [], note: '' };
     assertEqual(R.again(make('Correre', { daysAgo: 1 }), LISTS), plain);
     assertEqual(R.again(make('Correre', { daysAgo: 1, list: 'l-vecchia' }), LISTS), plain);
+  });
+
+  /* ---------- «Duplica» (P-021, passo 21.3) ---------- */
+
+  /** I campi del foglio, come li dà readFields() in js/app.js. */
+  const sheet = more => ({ title: 'Dentista', duration: '45', energy: 'low', date: '2026-12-18', time: '15:00', repeat: null, deadline: '', alerts: 2, lead: 60, steps: [], note: undefined, list: undefined, ...more });
+
+  test('recall.copy: gli stessi campi, e i passi tutti da fare', () => {
+    const steps = [{ id: 'abcdefg1', title: 'Impegnativa', done: true }, { id: 'abcdefg2', title: '  Referto ', done: false }, { id: null, title: ' ' }];
+    const fields = sheet({ deadline: '2026-12-20', steps });
+    const before = JSON.stringify(fields);
+    const copy = R.copy(fields, TODAY);
+    assertEqual({ ...copy, steps: copy.steps.map(step => [step.title, step.done]) },
+      { ...fields, steps: [['Impegnativa', false], ['Referto', false]] }, 'una riga vuota non conta');
+    assertEqual(JSON.stringify(fields), before, 'il foglio dell\'originale non cambia');
+    const { value, errors } = T.validateInput(copy);
+    assertEqual([errors, value.date, value.time, value.alerts, value.lead, value.deadline], [{}, '2026-12-18', '15:00', 2, 60, '2026-12-20'], 'si può salvare così');
+  });
+
+  test('recall.copy: senza un giorno resta senza; di uno già passato si fa per oggi', () => {
+    assertEqual([R.copy(sheet({ date: '', time: '' }), TODAY).date, R.copy(sheet({ date: '2026-12-15' }), TODAY).date, R.copy(sheet({ date: TODAY }), TODAY).date], ['', TODAY, TODAY]);
+    assertEqual(R.copy(sheet({ date: '2026-12-15' }), TODAY).time, '15:00', 'l\'ora resta');
+  });
+
+  test('recall.copy: una scadenza già passata non c\'è più', () => {
+    const deadline = day => R.copy(sheet({ date: '', time: '', deadline: day }), TODAY).deadline;
+    assertEqual(['2026-12-16', TODAY, '2026-12-20', ''].map(deadline), ['', TODAY, '2026-12-20', '']);
+  });
+
+  test('recall.copy: una ripetizione tiene la sua regola, e ricomincia dalla prima volta', () => {
+    const copy = (date, repeat) => { const made = R.copy(sheet({ date, repeat }), TODAY); return [made.date, made.repeat]; };
+    const monday = { every: 'week', days: [1] };
+    assertEqual(copy('2026-12-21', monday), ['2026-12-21', monday]);
+    assertEqual(copy('2026-12-14', monday), ['2026-12-21', monday], 'rimasta indietro: il prossimo lunedì');
+    assertEqual(copy('2026-12-21', { ...monday, times: 10, nth: 3 }), ['2026-12-21', { ...monday, times: 10 }], '«3ª di 10»: dieci da capo');
+    assertEqual(copy('2026-12-16', { every: 'day', step: 10, from: 'done' }), [TODAY, { every: 'day', step: 10, from: 'done' }], 'contata da quando la si fa: oggi');
+    assertEqual(copy('2026-12-10', { every: 'month', day: 10 }), ['2027-01-10', { every: 'month', day: 10 }]);
+  });
+
+  test('recall.copy: una fine che deve ancora venire resta, una già passata no', () => {
+    const until = (date, last) => R.copy(sheet({ date, repeat: { every: 'day', until: last } }), TODAY).repeat;
+    assertEqual(until('2026-12-16', '2026-12-20'), { every: 'day', until: '2026-12-20' });
+    assertEqual(until('2026-12-16', TODAY), { every: 'day', until: TODAY });
+    assertEqual(until('2026-12-16', '2026-12-16'), { every: 'day' }, 'era l\'ultima, rimasta indietro');
   });
 
   /* ---------- Le frasi ---------- */
