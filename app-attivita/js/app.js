@@ -25,7 +25,7 @@
     reminders: RM, morning: MO, dueNotice: DN, remote: R, motion: M, settings: Settings, focusUI: FocusUI, assistantUI: AssistantUI, avatarUI: AvatarUI, settingsUI: SettingsUI,
     agendaUI: AgendaUI, motivationUI: MotivationUI, habitsUI: HabitsUI, weeksUI: WeeksUI, yearUI: YearUI, pictureUI: PictureUI, vacationUI: VacationUI, binUI: BinUI, historyUI: HistoryUI, listsUI: ListsUI, listFilterUI: ListFilterUI, checklistUI: ChecklistUI, rewardsUI: RewardsUI, challengesUI: ChallengesUI, shopUI: ShopUI,
     musicUI: MusicUI, swipeUI: SwipeUI, soundUI: SoundUI, claudeUI: ClaudeUI, accountUI: AccountUI, syncUI: SyncUI,
-    computerUI: ComputerUI, organizeUI: OrganizeUI, catchUpUI: CatchUpUI, orderUI: OrderUI, pickUI: PickUI, stepsUI: StepsUI, foldsUI: FoldsUI, deadlineUI: DeadlineUI, noteUI: NoteUI, recallUI: RecallUI, manyUI: ManyUI, draftUI: DraftUI, sendUI: SendUI, searchUI: SearchUI, guideUI: GuideUI, news: NW, update: U } = Aura;
+    computerUI: ComputerUI, organizeUI: OrganizeUI, catchUpUI: CatchUpUI, orderUI: OrderUI, pickUI: PickUI, stepsUI: StepsUI, foldsUI: FoldsUI, deadlineUI: DeadlineUI, repeatEndUI: RepeatEndUI, noteUI: NoteUI, recallUI: RecallUI, manyUI: ManyUI, draftUI: DraftUI, sendUI: SendUI, searchUI: SearchUI, guideUI: GuideUI, news: NW, update: U } = Aura;
 
   /*
    * Una versione sola. Se il service worker nuovo prende il comando mentre la pagina si carica, i pezzi che mancano arrivano
@@ -155,6 +155,15 @@
     repeatPaceText: byId('repeat-pace-text'),
     repeatDays: byId('repeat-days'),
     repeatHint: byId('repeat-hint'),
+    repeatSince: byId('repeat-since'),
+    repeatSinceOn: byId('repeat-since-on'),
+    repeatEnd: byId('repeat-end'),
+    endChips: byId('end-chips'),
+    endPicker: byId('end-picker'),
+    endLabel: byId('end-label'),
+    endInput: byId('repeat-until'),
+    endTimes: byId('end-times'),
+    endCount: byId('end-count'),
     skipFold: byId('skip-fold'),
     repeatSkip: byId('repeat-skip'),
     repeatSkipDate: byId('repeat-skip-date'),
@@ -980,8 +989,12 @@
     }
     // ↻ accanto all'ora, solo sulla ripetizione da fare: il lettore di schermo legge la regola (P-005, passo 5.1).
     const repeatMeta = node.querySelector('.meta--repeat');
-    if (!task.done && task.repeat) repeatMeta.querySelector('.sr-only').textContent = RP.spokenLabel(task.repeat);
-    else repeatMeta.remove();
+    if (!task.done && task.repeat) {
+      repeatMeta.querySelector('.sr-only').textContent = RP.spokenLabel(task.repeat, today, task.date);
+      repeatMeta.querySelector('.meta__turn').textContent = RP.cardText(task.repeat, task.date, today); // «3ª di 10» (P-021), se finisce
+    } else {
+      repeatMeta.remove();
+    }
     DeadlineUI.fillCard(node.querySelector('.meta--due'), task, today, showTime); // «Entro venerdì» (P-021), solo se c'è
     node.querySelector('.meta__time').textContent = utils.formatDuration(task.duration);
 
@@ -1078,10 +1091,13 @@
     // Una ripetizione: l'avviso dice quando torna (P-005, passo 5.1), anche dopo una vacanza che la ferma.
     const next = asNow(result.next);
     if (next) message += ' · torna ' + RP.returnLabel(next.date, utils.todayISO()) + (V.isHeld(next) ? ', dopo la vacanza' : '');
+    // Se finiva lì (P-021, passo 21.2) lo dice: «fatte tutte e 10!»
+    const last = result.ended ? result.tasks.find(task => task.id === id).repeat : null;
+    if (last) message += ' · ' + RP.endedText(last);
 
     showToast(message, {
       action: 'Annulla',
-      duration: special ? 6500 : undefined,
+      duration: special || last ? 6500 : undefined,
       onAction: () => {
         const undo = uncomplete(state, { id, next });
         commit(undo.tasks, focus ? F.removeMinutes(undo.stats, focus.id) : undo.stats);
@@ -1183,7 +1199,8 @@
   /**
    * «Già fatta» nel foglio «Rimettiamoci in pari» (P-014, passo 14.2): completa come la spunta, con gli stessi punti e la stessa
    * festa, ma senza avviso, perché lo dice il foglio e «Indietro» la annulla. `from`: il rettangolo del pulsante, da cui
-   * salgono i punti; `host`: il foglio. Restituisce { id, points, next, praise } (js/catchup.js), o null se non si può.
+   * salgono i punti; `host`: il foglio. Restituisce { id, points, next, ended, praise } (js/catchup.js), o null se non si può;
+   * `ended` è la regola di una ripetizione che finiva lì, se no null.
    */
   function completeLate(id, from, host) {
     const task = state.tasks.find(t => t.id === id);
@@ -1194,7 +1211,8 @@
     vibrate(12);
     commitUnder(host, result.tasks, challenge.stats);
     floatPoints(result.points, from, host);
-    return { id, points: result.points, next: asNow(result.next), praise: praise(result, firstToday, challenge, host).text };
+    const ended = result.ended ? task.repeat : null;
+    return { id, points: result.points, next: asNow(result.next), ended, praise: praise(result, firstToday, challenge, host).text };
   }
 
   /**
@@ -1462,7 +1480,8 @@
    * solo per l'avviso della versione nuova: se un altro lo copre prima del suo tempo, torna dopo (updateCovered).
    */
   function showToast(message, options = {}) {
-    const text = message.replace(/ · /g, '\u00a0· '); // su due righe, la seconda non comincia con il puntino
+    // Su due righe la seconda non comincia con il puntino, e «+34 punti» resta tutto insieme
+    const text = message.replace(/ · /g, '\u00a0· ').replace(/(\d) (?=punt[io])/g, '$1\u00a0');
     if (toastKind === 'update' && options.kind !== 'update' && els.toast.classList.contains('is-visible')) updateCovered();
     toastKind = options.kind || null;
     hostToast(options.host || (yearCtl && yearCtl.host())); // da «Il tuo anno» si aggiunge un'idea, e il foglio resta aperto
@@ -1646,6 +1665,7 @@
   let focusAfterEdit = null; // card che riceve il focus quando il foglio si è chiuso dopo una modifica
   let repeatRule = null;    // «Si ripete»: la regola scelta nel foglio, oppure null («Mai»)
   let repeatFollows = true; // true se la regola prende il giorno dalla data: cambiando data, cambia anche lei
+  let repeatSpan = null;    // «per 10 giorni», detto nella frase: i giorni dal primo all'ultimo, che si spostano insieme (P-021)
   let repeatKept = false;   // una volta completata: il campo non si vede e la regola resta quella salvata
   let alertsCount = 1;      // «Quante volte avvisarti» (P-002, passo 4): 1, 2 o 3
   let alertsLead = null;    // «Quanto prima avvisarti» (P-011, passo 11.3): minuti; null «Come sempre», T.NO_ALERT «Nessuno»
@@ -1660,6 +1680,11 @@
   const listFold = FoldsUI.createFold(els.listFold);
   const alertsFold = FoldsUI.createFold(els.alertsFold);
   const repeatFold = FoldsUI.createFold(els.repeatFold);
+  // «Conta da quando la fai» e «Finisce» (P-021, passo 21.2; js/ui-repeat-end.js)
+  const repeatEnd = RepeatEndUI.createField({
+    since: els.repeatSince, sinceInput: els.repeatSinceOn, box: els.repeatEnd, chips: els.endChips, picker: els.endPicker,
+    label: els.endLabel, input: els.endInput, stepper: els.endTimes, count: els.endCount
+  }, { onChange: onRepeatEnd });
   const stepsFold = FoldsUI.createFold(els.stepsFold);
   // «Nota» (P-010, passo 10.1): il campo sotto il titolo, chiuso finché non serve, con i suoi link (js/ui-note.js)
   const noteField = NoteUI.createField({
@@ -1765,6 +1790,7 @@
     repeatRule = null;
     repeatFollows = true;
     repeatKept = false;
+    repeatEnd.reset();
     els.repeatFold.hidden = false;
     alertsCount = 1;
     alertsLead = null;
@@ -2104,7 +2130,8 @@
 
   /**
    * «Salta questa volta» nel foglio di modifica (P-005, passo 5.1): salva le modifiche fatte (se sono valide), poi la
-   * ripetizione passa al giorno di Aura.repeat.afterSkip(), senza punti. «Annulla» la rimette nel suo giorno.
+   * ripetizione passa al giorno di Aura.repeat.afterSkip(), senza punti. «Annulla» la rimette nel suo giorno. Se era l'ultima
+   * volta (P-021, passo 21.2) l'attività esce, come con «Elimina».
    */
   function onSkipFromEdit() {
     const id = editingId;
@@ -2124,6 +2151,15 @@
     closeSaved();
     if (!saved) return;
     const { previous } = skipped;
+    if (!skipped.date) {
+      const gone = { task: previous, index: skipped.index };
+      binCtl.add([gone]);
+      showToast('Saltata: era l\'ultima volta', {
+        action: 'Annulla',
+        onAction: () => commit(T.restoreTask(state.tasks, gone.task, gone.index))
+      });
+      return;
+    }
     const moved = asNow(previous); // con una vacanza che la ferma, dopo il ritorno
     const where = nowIn(previous, moved, today);
     // «Annulla» rimette anche i passi di prima (P-009), se sono ancora tutti da fare come li ha lasciati il salto.
@@ -2380,6 +2416,7 @@
     otherLead = alertsLead === null || els.leadChips.querySelector('[data-lead="' + alertsLead + '"]:not(#lead-other)') ? null : alertsLead;
     repeatRule = values.repeat || null;
     repeatFollows = followsDate(repeatRule, values.date);
+    repeatSpan = null;
     deadlineField.write(values.deadline);
     syncDuration();
     syncEnergyHint();
@@ -2405,6 +2442,7 @@
     const { fields, note, list } = phraseBase;
     const said = PH.parse(els.phrase.value, new Date(phraseAt || Date.now()), phraseOptions());
     writeFields(PH.over(fields, said));
+    repeatSpan = said.lasting ? utils.daysBetween(said.date, said.repeat.until) : null;
     listsCtl.picker.say(said.list, list);
     noteField.write(said.note, said.left || note.left);
     phraseNote = said.added;
@@ -2514,9 +2552,10 @@
       // niente da cambiare
     } else if (!valid) {
       repeatRule = null;
-    } else if (repeatRule && repeatFollows) {
-      const derived = RP.fromKind(RP.kindOf(repeatRule), value, RP.countOf(repeatRule));
-      if (!RP.same(derived, repeatRule)) repeatRule = derived; // uguale: resta quella di prima, con i suoi campi
+    } else if (repeatRule) {
+      if (repeatFollows) repeatRule = RP.moved(repeatRule, value);
+      // «Per 10 giorni»: spostando il primo si sposta anche l'ultimo (P-021, passo 21.2)
+      if (repeatSpan !== null) repeatRule = RP.withEnd(repeatRule, { until: utils.addDays(value, repeatSpan) });
     }
     syncRepeat();
   }
@@ -2524,10 +2563,7 @@
   /* ---------- «Si ripete» (P-005, passo 5.1) ---------- */
 
   /** true se la regola è quella che la data darebbe da sola (un solo giorno della settimana, o il giorno del mese o dell'anno). */
-  function followsDate(rule, date) {
-    if (!rule || !utils.isISODate(date)) return true;
-    return RP.same(rule, RP.fromKind(RP.kindOf(rule), date, RP.countOf(rule)));
-  }
+  const followsDate = (rule, date) => !rule || !utils.isISODate(date) || RP.samePace(rule, RP.moved(rule, date));
 
   function syncRepeat() {
     const kind = RP.kindOf(repeatRule);
@@ -2536,7 +2572,7 @@
     });
     syncPace();
     // Anche con «Lun–ven»: togliendo o aggiungendo un giorno la fila resta sotto il dito, e si accende «Ogni settimana»
-    const weekly = Boolean(repeatRule) && repeatRule.every === 'week';
+    const weekly = Boolean(repeatRule) && repeatRule.every === 'week' && !repeatRule.from; // contando da quando la fai, il giorno viene da lì
     els.repeatDays.hidden = !weekly;
     els.repeatDays.querySelectorAll('[data-day]').forEach(button => {
       button.setAttribute('aria-pressed', String(weekly && repeatRule.days.includes(Number(button.dataset.day))));
@@ -2545,15 +2581,15 @@
     const today = utils.todayISO();
     const task = editingId ? state.tasks.find(t => t.id === editingId) : null;
     const coming = day => (task ? V.afterRest(task, day, repeatRule) : day); // se una vacanza la ferma, dopo il ritorno
-    const hint = repeatRule && utils.isISODate(date)
-      ? RP.label(repeatRule) + ' · dopo questa, ' + RP.dayLabel(coming(RP.afterDone(repeatRule, date, today)), today)
-      : '';
+    repeatEnd.draw(repeatRule, date);
+    const hint = repeatRule && utils.isISODate(date) ? RP.hintText(repeatRule, date, today, coming) : '';
     // Solo se cambia: la riga è una regione «live», e riscriverla uguale (a ogni lettera della frase) la ripeterebbe
     if (els.repeatHint.textContent !== hint) els.repeatHint.textContent = hint;
-    repeatFold.show(repeatRule ? RP.label(repeatRule) : 'Mai', Boolean(repeatRule));
+    repeatFold.show(repeatRule ? RP.label(repeatRule, today) : 'Mai', Boolean(repeatRule));
     els.skipFold.hidden = !(task && !task.done && repeatRule);
     if (!els.skipFold.hidden) {
-      els.repeatSkipDate.textContent = 'torna ' + utils.formatDateLabel(coming(RP.afterSkip(repeatRule, date, today)), today).toLowerCase();
+      const skipped = RP.afterSkip(repeatRule, date, today);
+      els.repeatSkipDate.textContent = skipped ? 'torna ' + utils.formatDateLabel(coming(skipped), today).toLowerCase() : 'è l\'ultima volta';
     }
     syncDeadline();
   }
@@ -2614,13 +2650,22 @@
   function stepPace(direction) {
     if (!repeatRule) return;
     phraseBase = null;
-    repeatRule = RP.withCount(repeatRule, RP.countOf(repeatRule) + direction);
+    repeatRule = RP.clean(RP.withCount(repeatRule, RP.countOf(repeatRule) + direction)); // «ogni giorno» non conta da quando la fai
+    syncRepeat();
+  }
+
+  /** «Conta da quando la fai» e «Finisce», scelti a mano. */
+  function onRepeatEnd(rule) {
+    phraseBase = null;
+    repeatSpan = null; // l'ultimo giorno adesso è questo, anche spostando il primo
+    repeatRule = rule;
+    repeatFollows = followsDate(rule, els.dateInput.value);
     syncRepeat();
   }
 
   /**
    * Una chip di «Si ripete». Senza un giorno, la data diventa il primo giorno giusto da oggi (oggi compreso); con «Lun–ven»
-   * e un sabato o una domenica, il lunedì dopo.
+   * e un sabato o una domenica, il lunedì dopo. La fine resta quella scelta.
    */
   function pickRepeat(kind) {
     phraseBase = null; // una scelta fatta a mano: la frase non la riporta indietro
@@ -2633,7 +2678,7 @@
     if (RP.kindOf(repeatRule) === kind) return;
     const date = els.dateInput.value;
     const from = utils.isISODate(date) ? date : utils.todayISO();
-    repeatRule = RP.fromKind(kind, from);
+    repeatRule = RP.withKind(repeatRule, kind, from);
     if (from !== date || kind === 'workdays') els.dateInput.value = RP.onOrAfter(repeatRule, from);
     dayFromTime = false; // adesso il giorno è della ripetizione
     repeatFollows = true;

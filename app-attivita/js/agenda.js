@@ -101,6 +101,7 @@
    * più avanti: P-008). Restituisce { 'YYYY-MM-DD': [la volta da fare di ogni serie che torna quel giorno, in ordine d'ora] }.
    * Con due volte da fare nella stessa serie (può succedere dopo una sincronizzazione) si parte dalla più avanti, e nessuna
    * anteprima cade nel giorno di un'attività da fare della stessa serie, né in una vacanza che la ferma (P-018, passo 18.3).
+   * Una regola che finisce si ferma alla sua ultima volta (P-021, passo 21.2; Aura.repeat.comingDays).
    */
   function returnsByDay(tasks, today, horizon = utils.addDays(today, 7 * AGENDA.returnWeeks)) {
     const series = new Map(); // serie → { task: la volta da fare più avanti, taken: giorni con un'attività da fare della serie }
@@ -117,11 +118,11 @@
     const days = Object.create(null);
     series.forEach(({ task, taken }) => {
       if (!task) return;
-      for (let day = R.afterDone(task.repeat, task.date, today); day && day <= horizon; day = R.nextAfter(task.repeat, day)) {
-        if (taken.has(day) || V.rests(task, day)) continue;
+      R.comingDays(task.repeat, task.date, today, horizon).forEach(day => {
+        if (taken.has(day) || V.rests(task, day)) return;
         if (!days[day]) days[day] = [];
         days[day].push(task);
-      }
+      });
     });
     Object.keys(days).forEach(day => days[day].sort(T.compareByTime));
     return days;
@@ -483,8 +484,8 @@
   }
 
   /** La stessa riga per il lettore di schermo, con la regola e che cosa fa: "Torna: Palestra alle 18:00, ogni giovedì. Apri quella da fare". */
-  function returnSpoken(task) {
-    const rule = R.label(task.repeat);
+  function returnSpoken(task, today = null) {
+    const rule = R.label(task.repeat, today);
     return 'Torna: ' + task.title + (task.time ? ' alle ' + task.time : '') + ', ' + rule.charAt(0).toLowerCase() + rule.slice(1) +
       '. Apri quella da fare';
   }
@@ -614,7 +615,7 @@
     if (!task.done) spoken.push('energia ' + energy.toLowerCase());
     const repeat = !task.done && Boolean(task.repeat);
     if (repeat) {
-      const rule = R.spokenLabel(task.repeat);
+      const rule = R.spokenLabel(task.repeat, today);
       spoken.push(rule.charAt(0).toLowerCase() + rule.slice(1));
     }
     const due = DL.chip(task, today);

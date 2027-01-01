@@ -82,11 +82,14 @@
     return { tasks: result.tasks, step: { kind: 'move', date, timeless, changes: [{ id, before, after: find(result.tasks, id) }] } };
   }
 
-  /** «Salta questa volta», per un'attività che si ripete: torna nel suo prossimo giorno, con i passi da rifare. */
+  /**
+   * «Salta questa volta», per un'attività che si ripete: torna nel suo prossimo giorno, con i passi da rifare. Se era l'ultima
+   * (P-021, passo 21.2) esce, come con «Elimina»: `date` è null.
+   */
   function skip(tasks, id, now) {
-    const { tasks: next, previous, date } = T.skipOccurrence(tasks, id, utils.todayISO(now));
+    const { tasks: next, previous, date, index } = T.skipOccurrence(tasks, id, utils.todayISO(now));
     if (!previous) return { tasks, step: null };
-    return { tasks: next, step: { kind: 'skip', date, changes: [{ id, before: previous, after: find(next, id) }] } };
+    return { tasks: next, step: { kind: 'skip', date, changes: [{ id, before: previous, after: find(next, id), index }] } };
   }
 
   /** «Elimina». */
@@ -157,14 +160,20 @@
     return parts.filter(Boolean).join(' · ');
   }
 
-  /** Sotto «Salta questa volta»: "torna oggi", "torna lunedì", "torna lunedì 4 gennaio". */
-  const skipText = (task, today) => 'torna ' + RP.returnLabel(V.afterRest(task, RP.afterSkip(task.repeat, task.date, today)), today);
+  /** Sotto «Salta questa volta»: "torna oggi", "torna lunedì", "torna lunedì 4 gennaio"; "è l'ultima volta" se non torna più. */
+  function skipText(task, today) {
+    const day = V.afterRest(task, RP.afterSkip(task.repeat, task.date, today));
+    return day ? 'torna ' + RP.returnLabel(day, today) : 'è l\'ultima volta';
+  }
 
-  /** Che cosa è successo all'attività di prima: "per oggi, senza ora", "per sab 19 · scade venerdì", "saltata, torna lunedì", "già fatta, +20 punti". */
+  /**
+   * Che cosa è successo all'attività di prima: "per oggi, senza ora", "per sab 19 · scade venerdì", "saltata, torna lunedì",
+   * "già fatta, +20 punti"; di una ripetizione che finiva lì anche "era l'ultima volta" (step.ended).
+   */
   function answerText(step, today) {
-    if (step.kind === 'done') return 'già fatta, +' + step.points + ' punti';
+    if (step.kind === 'done') return 'già fatta, +' + step.points + ' punti' + (step.ended ? ' · ' + RP.endedText(step.ended) : '');
     if (step.kind === 'remove') return 'eliminata';
-    if (step.kind === 'skip') return 'saltata, torna ' + RP.returnLabel(step.date, today);
+    if (step.kind === 'skip') return 'saltata, ' + (step.date ? 'torna ' + RP.returnLabel(step.date, today) : 'era l\'ultima volta');
     if (step.kind === 'all') return step.changes.length + ' per oggi';
     const due = DL.moveNote(step.changes[0].before, step.date, today);
     if (step.date === null) return 'senza data' + due;
@@ -189,7 +198,7 @@
     const total = { today: 0, later: 0, someday: 0, done: 0, removed: 0 };
     steps.forEach(step => {
       if (step.kind === 'done') total.done += 1;
-      else if (step.kind === 'remove') total.removed += 1;
+      else if (step.kind === 'remove' || (step.kind === 'skip' && !step.date)) total.removed += 1;
       else total[step.date === null ? 'someday' : step.date > today ? 'later' : 'today'] += step.changes.length;
     });
     return total;

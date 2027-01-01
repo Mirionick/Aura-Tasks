@@ -144,7 +144,7 @@
     show(els.when, glued(job.rules.whenText(task, day)));
     els.duration.textContent = utils.formatDuration(task.duration);
     els.repeat.hidden = !task.repeat;
-    els.repeatText.textContent = task.repeat ? RP.label(task.repeat) : '';
+    els.repeatText.textContent = task.repeat ? RP.label(task.repeat, day) : '';
     const mine = LS.ofTask(lists, task);
     els.list.hidden = !mine;
     els.listName.textContent = mine ? mine.name : '';
@@ -257,7 +257,7 @@
   function asSaved(step) {
     const { tasks } = ctx.getState();
     const changes = step.changes.map(change => ({ ...change, after: change.after && (tasks.find(task => task.id === change.id) || change.after) }));
-    return { ...step, changes, date: step.kind === 'skip' ? changes[0].after.date : step.date };
+    return { ...step, changes, date: step.kind === 'skip' && step.date ? changes[0].after.date : step.date };
   }
 
   /** Una risposta all'attività che si vede. `act(tasks, id, now)` è una di quelle di js/catchup.js e js/planner.js: { tasks, step }. */
@@ -268,7 +268,10 @@
     const { tasks, step } = act(before, task.id, clock());
     if (!step) return;
     if (tasks !== before) save(() => ctx.commit(tasks)); // lasciata senza data, non cambia niente
-    if (step.kind === 'remove') ctx.removed(step.changes.map(change => ({ task: change.before, index: change.index })));
+    // Eliminata, o saltata quando era l'ultima volta: resta trenta giorni in «Eliminate di recente»
+    if (step.kind === 'remove' || (step.kind === 'skip' && !step.date)) {
+      ctx.removed(step.changes.map(change => ({ task: change.before, index: change.index })));
+    }
     went(asSaved(step), task.title);
   }
 

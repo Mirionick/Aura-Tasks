@@ -3986,6 +3986,12 @@ html.is-dragging.is-refused * { cursor: no-drop !important; }
 .repeat-pace [aria-disabled="true"] { opacity: .4; cursor: default; }
 .repeat-pace [aria-disabled="true"]:active { transform: none; }
 .repeat-hint:empty { margin: 0; } /* vuota quando non si ripete: resta nella pagina, senza occupare spazio */
+/* Da quando si conta, e la fine (P-021, passo 21.2): le tre scelte su una riga, larghe quanto le loro parole */
+.repeat-since { margin-top: 12px; }
+.repeat-end { margin-top: 14px; }
+.chips--end .chip { flex: 1 1 auto; padding: 0 10px; font-size: calc(15 * var(--px-ui)); }
+.meta__turn { font-weight: 650; }
+.meta__turn:empty { display: none; }
 
 /* «Passi» nel foglio dell'attività (P-009, passo 9.1; js/ui-steps.js): una riga per passo, con la spunta (solo modificando
    un'attività da fare), il testo e «Togli», tutti da 44 × 44 px; sotto, «Aggiungi un passo». */

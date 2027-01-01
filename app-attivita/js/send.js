@@ -29,7 +29,7 @@
     const last = due && due >= today ? 'entro ' + A.dayLong(due, today) : '';
     if (inDay) return [hour, last && due !== date ? last : ''].filter(Boolean).join(', ');
     if (!repeat && (!date || date < today)) return last;
-    const day = repeat ? lower(RP.label(repeat).replace(/ \([^)]*\)$/, '')) : A.dayLong(date, today); // senza «(a febbraio l'ultimo)»
+    const day = repeat ? lower(RP.label(repeat, today).replace(/ \([^)]*\)/, '')) : A.dayLong(date, today); // senza «(a febbraio l'ultimo)»
     if (last && due === date) return [last, hour].filter(Boolean).join(' ');
     return [[day, hour].filter(Boolean).join(' '), last].filter(Boolean).join(', ');
   }

@@ -254,7 +254,7 @@
     assertEqual(rules.map(RP.label), ['Ogni giorno', 'Ogni lunedì e giovedì', 'Ogni lunedì', 'Ogni lunedì, mercoledì e venerdì',
       'Dal lunedì al venerdì', 'Ogni giorno', 'Ogni sabato e domenica', 'Ogni mese, il giorno 1',
       'Ogni mese, il giorno 30 (a febbraio l\'ultimo)', 'Ogni mese, l\'ultimo giorno']);
-    assertEqual([MON_THU, { every: 'week', days: [1, 2, 3, 4, 5] }].map(RP.spokenLabel),
+    assertEqual([MON_THU, { every: 'week', days: [1, 2, 3, 4, 5] }].map(rule => RP.spokenLabel(rule)),
       ['Si ripete ogni lunedì e giovedì', 'Si ripete dal lunedì al venerdì']);
   });
 
@@ -271,7 +271,7 @@
     assertEqual([DAY, DAYS_3, MONDAY, MONDAYS_2, { every: 'month', day: 1 }, LAST_3, YEARLY, { ...YEARLY, step: 120 }].map(RP.paceLabel),
       ['Ogni giorno', 'Ogni 3 giorni', 'Ogni settimana', 'Ogni 2 settimane', 'Ogni mese', 'Ogni 3 mesi', 'Ogni anno', 'Ogni 10 anni']);
     assertEqual([DAY, MONDAYS_2, LAST_3, YEARLY].map(RP.unitLabel), ['un giorno', 'una settimana', 'un mese', 'un anno']);
-    assertEqual([MONDAYS_2, YEARLY].map(RP.spokenLabel), ['Si ripete ogni 2 settimane, il lunedì', 'Si ripete ogni anno, il 12 marzo']);
+    assertEqual([MONDAYS_2, YEARLY].map(rule => RP.spokenLabel(rule)), ['Si ripete ogni 2 settimane, il lunedì', 'Si ripete ogni anno, il 12 marzo']);
   });
 
   test('repeat.dayLabel e returnLabel: i giorni negli avvisi', () => {

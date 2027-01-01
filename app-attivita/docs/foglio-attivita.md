@@ -19,6 +19,7 @@ Il giorno e l'ora stanno insieme, al posto di «Data» e «Ora»: «Senza data»
 - **«Salta questa volta»** è in vista, sotto «Si ripete», quando si modifica una ripetizione da fare: è una riga che fa qualcosa invece di aprirsi, e dice quando torna («torna lun 21 dic»). Chi vuole saltare un giorno la trova prima di «Elimina», che invece ferma la serie.
 - **Un'attività completata** ha solo «Avviso», se ha l'ora.
 - **«Scadenza»** è la prima, appena sotto «Quando»: «Nessuna», «Domani», «Ven 15 gen». Non c'è in un'attività che si ripete, che ha già i suoi giorni: scegliendo una ripetizione se ne va, e con «Mai» torna com'era.
+- **Dentro «Si ripete»**, dal passo 21.2 di P-021, ci sono anche «Conta da quando la fai» e «Finisce» ([ripetizioni.md](ripetizioni.md)). Chiusa, la riga dice tutto: «Ogni lunedì, per 8 volte».
 - **«Lista»** viene subito dopo, e il suo valore ha anche il puntino del suo colore. In un'attività nuova è già quella scelta in Focus o nell'Agenda, se ce n'è una, o quella dell'ultima volta con lo stesso titolo ([si-ricorda.md](si-ricorda.md)). Se è da spuntare e l'attività non ha un giorno, sotto le righe si legge «Senza un giorno va tra le cose da spuntare di «Spesa».» (P-016, passo 16.1; [da-spuntare.md](da-spuntare.md)).
 - Un errore nella ripetizione apre la sua riga.
 

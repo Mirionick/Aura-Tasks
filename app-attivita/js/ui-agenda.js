@@ -221,7 +221,7 @@
     const due = A.dueOn(list ? L.only(tasks, list) : tasks, day);
     if (due.length) blocks.push(dueBlock(due, today));
     const back = returns[day] || [];
-    if (back.length) blocks.push(returnBlock(back));
+    if (back.length) blocks.push(returnBlock(back, today));
     return { info, blocks, rows };
   }
 
@@ -298,7 +298,7 @@
       blocks.push(empty);
     }
     const back = returns[today] || [];
-    if (back.length) blocks.push(returnBlock(back));
+    if (back.length) blocks.push(returnBlock(back, today));
     blocks.forEach(block => [block].concat(Array.from(block.querySelectorAll('[data-flip]'))).forEach(el => {
       if (el.dataset.flip) el.dataset.flip = SIDE + el.dataset.flip;
     }));
@@ -398,7 +398,7 @@
       items.className = 'wk-list';
       column.tasks.forEach(task => items.appendChild(weekItem(task, now)));
       column.due.forEach(task => items.appendChild(weekDue(task, column.date, today)));
-      column.returns.forEach(task => items.appendChild(weekReturn(task, column.date)));
+      column.returns.forEach(task => items.appendChild(weekReturn(task, column.date, today)));
       col.appendChild(items);
     }
     if (!column.isPast) {
@@ -478,7 +478,8 @@
   }
 
   /** Una riga «Torna: …» nella settimana (P-005, passo 5.3): apre la modifica della volta da fare; non si trascina. */
-  const weekReturn = (task, day) => weekRow(task, 'returns:' + day, A.returnText(task), R.label(task.repeat), A.returnSpoken(task));
+  const weekReturn = (task, day, today) =>
+    weekRow(task, 'returns:' + day, A.returnText(task), R.label(task.repeat, today), A.returnSpoken(task, today));
 
   /** Una riga «Scade: …» (P-021, passo 21.1): l'attività si fa in un altro giorno, e un tocco la apre. */
   function weekDue(task, day, today) {
@@ -548,8 +549,8 @@
    * Le attività che si ripetono e tornano nel giorno scelto (P-005, passo 5.3): una riga per serie, «Torna: Palestra · 18:00»
    * con la regola sotto. Sono anteprime, non attività: niente spunta né promemoria; un tocco apre la modifica di quella da fare.
    */
-  const returnBlock = list => rowBlock('returns', 'Attività che si ripetono e tornano in questo giorno', list.map(task => (
-    { task, symbol: 'i-repeat', title: A.returnText(task), note: R.label(task.repeat), spoken: A.returnSpoken(task) })));
+  const returnBlock = (list, today) => rowBlock('returns', 'Attività che si ripetono e tornano in questo giorno', list.map(task => (
+    { task, symbol: 'i-repeat', title: A.returnText(task), note: R.label(task.repeat, today), spoken: A.returnSpoken(task, today) })));
 
   /** Le attività che scadono nel giorno scelto e si fanno in un altro, o non ne hanno ancora uno (P-021, passo 21.1): un tocco le apre. */
   const dueBlock = (list, today) => rowBlock('due', 'Attività che scadono in questo giorno', list.map(task => {

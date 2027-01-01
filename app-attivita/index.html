@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="it" data-version="aura-tasks-v95">
+<html lang="it" data-version="aura-tasks-v96">
 <head>
   <meta charset="utf-8">
   <!-- Content-Security-Policy: solo i file di questa app e il server di Aura; niente script né stili inline.
@@ -123,6 +123,7 @@
   <script src="js/ui-steps.js" defer></script>
   <script src="js/ui-folds.js" defer></script>
   <script src="js/ui-deadline.js" defer></script>
+  <script src="js/ui-repeat-end.js" defer></script>
   <script src="js/ui-recall.js" defer></script>
   <script src="js/ui-many.js" defer></script>
   <script src="js/ui-draft.js" defer></script>
@@ -1285,6 +1286,36 @@
                   <button class="weekday" type="button" data-day="5" aria-pressed="false" aria-label="Venerdì">V</button>
                   <button class="weekday" type="button" data-day="6" aria-pressed="false" aria-label="Sabato">S</button>
                   <button class="weekday" type="button" data-day="7" aria-pressed="false" aria-label="Domenica">D</button>
+                </div>
+                <!-- Da quando si conta, e la fine (P-021, passo 21.2; js/ui-repeat-end.js) -->
+                <label class="switch-row repeat-since" id="repeat-since" hidden>
+                  <span class="switch-row__text">
+                    <span id="repeat-since-name">Conta da quando la fai</span>
+                    <span class="switch-row__hint" id="repeat-since-hint">Se la fai tardi, slitta la prossima</span>
+                  </span>
+                  <input class="switch-row__input" id="repeat-since-on" type="checkbox" role="switch" aria-labelledby="repeat-since-name" aria-describedby="repeat-since-hint"><span class="switch" aria-hidden="true"></span>
+                </label>
+                <div class="repeat-end" id="repeat-end" role="group" aria-labelledby="repeat-end-name" hidden>
+                  <p class="field__label" id="repeat-end-name">Finisce</p>
+                  <div class="chips chips--end" id="end-chips">
+                    <button class="chip" type="button" data-end="never" aria-pressed="true">Mai</button>
+                    <button class="chip" type="button" data-end="day" aria-pressed="false">Un giorno</button>
+                    <button class="chip" type="button" data-end="times" aria-pressed="false">Dopo 10 volte</button>
+                  </div>
+                  <div class="date-picker is-custom" id="end-picker" hidden>
+                    <svg class="icon" aria-hidden="true" focusable="false"><use href="#i-calendar"></use></svg>
+                    <span class="date-picker__label" id="end-label" aria-hidden="true"></span>
+                    <input class="date-picker__input" id="repeat-until" type="date" aria-label="Scegli l'ultimo giorno" aria-describedby="repeat-hint">
+                  </div>
+                  <div class="stepper repeat-pace" id="end-times" role="group" aria-label="Quante volte" hidden>
+                    <button class="stepper__btn" type="button" data-times="-1" aria-label="Togli una volta" aria-disabled="false">
+                      <svg class="icon" aria-hidden="true" focusable="false"><use href="#i-minus"></use></svg>
+                    </button>
+                    <span class="stepper__value" id="end-count"></span>
+                    <button class="stepper__btn" type="button" data-times="1" aria-label="Aggiungi una volta" aria-disabled="false">
+                      <svg class="icon" aria-hidden="true" focusable="false"><use href="#i-plus"></use></svg>
+                    </button>
+                  </div>
                 </div>
                 <!-- Sempre presente e vuota quando non si ripete: così il lettore di schermo annuncia anche il primo testo -->
                 <p class="field__hint repeat-hint" id="repeat-hint" aria-live="polite"></p>
@@ -3774,6 +3805,7 @@
           <span class="meta meta--repeat">
             <svg class="icon" aria-hidden="true" focusable="false"><use href="#i-repeat"></use></svg>
             <span class="sr-only"></span>
+            <span class="meta__turn" aria-hidden="true"></span>
           </span>
           <!-- La scadenza (P-021): «Entro venerdì»; senza, non c'è (js/ui-deadline.js) -->
           <span class="meta meta--due">

@@ -179,7 +179,7 @@
     const parts = [];
     const timed = Boolean(said.deadline && said.time) && said.date === said.deadline; // «entro venerdì alle 12»: l'ora è della scadenza
     if (said.date && !timed) parts.push(utils.formatDateLabel(said.date, today));
-    if (said.repeat) parts.push(RP.label(said.repeat).toLowerCase());
+    if (said.repeat) parts.push(RP.label(said.repeat, today).toLowerCase());
     if (said.time && !timed) parts.push('alle ' + said.time);
     if (said.deadline) parts.push(DL.dayText(said.deadline, today) + (timed ? ' alle ' + said.time : ''));
     if (said.duration) parts.push(utils.formatDuration(said.duration));

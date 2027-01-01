@@ -27,9 +27,12 @@
   const QUESTIONS = {
     frase: ['come aggiungo un\'attività?', 'come si aggiunge un\'attività?', 'posso dettare le attività?'],
     ripete: ['come creo un\'attività che si ripete?', 'come faccio a ripetere un\'attività ogni settimana?', 'come metto un compleanno?',
-      'c\'è un modo per ripetere un\'attività?', 'come smetto di ripetere un\'attività?', 'come fermo un\'attività che si ripete?', 'come faccio a far ripetere una cosa tutti i giorni'],
+      'c\'è un modo per ripetere un\'attività?', 'come faccio a far ripetere una cosa tutti i giorni'],
     avviso: ['come scelgo quando avvisarmi?', 'come faccio ad avere un avviso il giorno prima?', 'come tolgo l\'avviso da un\'attività?',
       'come faccio a farmi avvisare un\'ora prima', 'come silenzio un\'attività?'],
+    finisce: ['come faccio a far finire una ripetizione?', 'come ripeto un\'attività solo per dieci volte?', 'come la ripeto fino a giugno?', 'come metto la fine a una ripetizione?',
+      'posso far finire una ripetizione?', 'come dico quante volte ripetere una cosa?', 'come conto le volte di una cura?',
+      'come smetto di ripetere un\'attività?', 'come fermo un\'attività che si ripete?', 'come interrompo una ripetizione?'],
     scadenza: ['come metto una scadenza?', 'come aggiungo una scadenza a un\'attività?', 'cos\'è la scadenza?', 'dove vedo le attività che scadono?',
       'come dico entro quando fare una cosa?', 'come cambio la scadenza?', 'come scrivo l\'ultimo giorno utile?', 'come tolgo la scadenza?', 'posso mettere un termine?'],
     piu: ['come scrivo tante attività insieme?', 'posso incollare un elenco?', 'si possono aggiungere più attività insieme?'],
