@@ -94,6 +94,14 @@ Le frasi come si dicono sono dei passi 11.1, 11.2 e 11.3 di [P-011](../../docs/p
 - **Ogni anno**: "ogni anno il 12 marzo", "ogni 12 marzo", "il 12 marzo di ogni anno", "una volta all'anno", "ogni due anni", "ogni Natale". Pasqua cambia giorno ogni anno, e "ogni Pasqua" resta nel titolo.
 - Il giorno diventa il primo della regola da quello della frase in poi (oggi, o domani se l'orario è già passato), compreso.
 
+**Una ripetizione che finisce** (P-021, passo 21.2; vedi [ripetizioni.md](ripetizioni.md))
+- **Quanto dura**: "ogni giorno per 10 giorni", "ogni sera per una settimana", "ogni lunedì per due mesi", "per le prossime due settimane". Si conta dalla prima volta, compresa: dieci giorni dal 30 ottobre finiscono l'8 novembre.
+- **Fino a quando**: "fino al 30 giugno", "fino a venerdì", "fino a Natale", "fino a fine mese", "dal 3 al 10 febbraio", "da ottobre a maggio", "ogni lunedì di gennaio", "per tutto gennaio". L'ultimo giorno è compreso, a meno di dire "escluso", e di un giorno detto largo vale l'ultimo: "fino a giugno" → il 30 giugno.
+- **Quante volte**: "per 8 volte", "per 10 sedute", "per 24 rate", "30 rate in tutto"; accanto alla ripetizione anche "per 12 lezioni", "per i prossimi tre sabati", "palestra per 4 lunedì". "Flessioni ogni giorno per 3 volte" può voler dire tre volte al giorno, e resta nel titolo.
+- **Le medicine si prendono ogni giorno**, anche se non lo si dice: "antibiotico per 7 giorni", "sciroppo fino a venerdì", "gocce per 10 giorni prima di dormire". Per il resto serve dirlo: "crema per 10 giorni" resta com'è.
+- **Da quando la si fa**: "ogni 3 giorni da quando lo faccio", "ogni due mesi dall'ultima volta", "ogni mese dopo averla lavata". Non con "ogni giorno", né con un giorno scelto ("ogni lunedì da quando lo faccio").
+- **Quello che Aura non sa datare resta nel titolo**: "ogni giorno fino all'esame", "ogni lunedì fino alle 18", e una fine già passata.
+
 **Avviso** (P-011, passo 11.3; vedi [promemoria-e-siri.md](promemoria-e-siri.md), «Quanto prima, attività per attività»)
 - **Quanto prima**: "avvisami un'ora prima", "ricordamelo mezz'ora prima", "avvisami il giorno prima", "con 10 minuti di anticipo", "quando mancano 20 minuti", "un promemoria all'ora esatta". Da qualche minuto a un giorno.
 - **La sera prima** è alle 20:00; "il giorno prima alle 18", "la sera prima alle 9" all'ora detta.
@@ -120,7 +128,7 @@ Le frasi come si dicono sono dei passi 11.1, 11.2 e 11.3 di [P-011](../../docs/p
 
 **Resta nel titolo, intero**
 - Una lista che non c'è: "comprare il pane nella lista vacanze".
-- Quello che Aura non sa ancora tenere: "ogni 2 ore", "ogni primo lunedì del mese", "ogni 2 giorni e mezzo", "due volte a settimana", "per due settimane", "fino alle 18", "mezz'ora prima di cena".
+- Quello che Aura non sa ancora tenere: "ogni 2 ore", "ogni primo lunedì del mese", "ogni 2 giorni e mezzo", "due volte a settimana", "in trasferta per due settimane", "fino alle 18", "mezz'ora prima di cena".
 - Un avviso che Aura non sa dare: "avvisami due giorni prima", "ricordamelo una settimana prima", "avvisami 5 minuti dopo". E quando l'avviso è la cosa da fare: "mandare un avviso ai condomini", "dire a Marco di avvisarmi", "avvisare la scuola il giorno prima".
 - Quando manca un altro avviso, non quello di Aura: "raccomandata senza avviso di ricevimento", "telefonare se non arriva nessun avviso". E "studiare senza notifiche", che può voler dire quelle del telefono: un avviso di troppo dà meno fastidio di uno che non arriva.
 - Quello che tiene solo in parte, e allora il titolo dice tutto: "ferie da lunedì a venerdì" e "dal 15 al 20 gennaio" (il primo giorno), "tutto il weekend al mare" (sabato), "pastiglia alle 8 e alle 20" (le 8), "dalle 8 alle 20 mercatino" (le 8).

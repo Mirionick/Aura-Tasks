@@ -430,23 +430,24 @@
   /**
    * Completa (done = true) o rimette da fare (done = false) un'attività, aggiornando punti e registro: completare crea il
    * suo evento in stats.done (eventOf), rimetterla da fare lo toglie; poi i numeri si ricavano (derive).
-   * Restituisce { tasks, stats, points, streak, reached, next }:
+   * Restituisce { tasks, stats, points, streak, reached, next, ended }:
    * - points: i punti dati, o tolti, in questo passaggio;
    * - streak: la serie in corso dopo la modifica;
    * - reached: i traguardi raggiunti adesso per la prima volta (da festeggiare);
-   * - next: completando una ripetizione, la sua prossima volta (Aura.tasks.toggleDone, P-005), altrimenti null.
+   * - next: completando una ripetizione, la sua prossima volta (Aura.tasks.toggleDone, P-005), altrimenti null;
+   * - ended: era l'ultima volta di una ripetizione che finisce (P-021, passo 21.2).
    * Se non c'è niente da cambiare, `tasks` e `stats` sono gli stessi oggetti ricevuti.
    */
   function setDone(state, id, done, now) {
     const today = utils.todayISO(now);
     const task = state.tasks.find(t => t.id === id);
     if (!task || task.done === done) {
-      return { tasks: state.tasks, stats: state.stats, points: 0, streak: streakOf(state.stats, today), reached: [], next: null };
+      return { tasks: state.tasks, stats: state.stats, points: 0, streak: streakOf(state.stats, today), reached: [], next: null, ended: false };
     }
     // Annullando esce il suo evento: esattamente quanto era stato dato, dal giorno in cui era stato dato.
     const points = done ? pointsFor(task) : task.pointsAwarded || 0;
     const events = { ...doneOf(state.stats) };
-    const { tasks, next } = T.toggleDone(state.tasks, id, done, now, done ? points : null, events);
+    const { tasks, next, ended } = T.toggleDone(state.tasks, id, done, now, done ? points : null, events);
     if (done) put(events, id, eventOf(task, today, points, now));
     else delete events[id];
 
@@ -454,7 +455,7 @@
     const streak = streakOf(changed, today);
     const reached = done ? POINTS.milestones.filter(m => streak >= m && !changed.milestones.includes(m)) : [];
     const stats = { ...changed, milestones: changed.milestones.concat(reached) };
-    return { tasks, stats, points, streak, reached, next };
+    return { tasks, stats, points, streak, reached, next, ended };
   }
 
   /**

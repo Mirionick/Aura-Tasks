@@ -78,8 +78,8 @@
       habits.forEach(habit => {
         const seriesId = seriesOf(habit);
         found.get(seriesId).forEach(({ id, due, day }) => {
-          const date = RP.afterDone(habit.repeat, due, day);
-          add(seriesId, T.secondId(seriesId, date, id), date, null);
+          const date = RP.afterDone(ruleOf(habit), due, day);
+          if (date) add(seriesId, T.secondId(seriesId, date, id), date, null);
         });
       });
     }
@@ -90,14 +90,22 @@
   /* ---------- La storia ---------- */
 
   /**
+   * La regola che serve alla storia: senza «Dopo 10 volte», che conta quelle fatte e non i giorni passati (P-021, passo 21.2). La
+   * data in cui finisce invece resta: dopo quella nessuna volta è mancata.
+   */
+  const ruleOf = habit => (habit.repeat.times ? RP.withEnd(habit.repeat) : habit.repeat);
+
+  /**
    * I giorni della regola da `from` a `until` compresi, per una volta da fare il giorno `from`: vale l'ultimo, quelli prima
-   * sono passati senza che fosse fatta. Si parte al più da REACH giorni prima di `until`.
+   * sono passati senza che fosse fatta. Si parte al più da REACH giorni prima di `until`. Chi conta da quando la fa ne ha uno
+   * solo: finché non è fatta, la volta dopo non comincia.
    */
   function turnsBetween(rule, from, until) {
+    if (rule.from) return from <= until ? [from] : [];
     const near = utils.addDays(until, -REACH);
     const turns = [];
-    let day = from < near ? RP.afterDone(rule, from, near) : from;
-    while (day <= until) {
+    let day = (from < near && RP.afterDone(rule, from, near)) || from;
+    while (day && day <= until) {
       turns.push(day);
       day = RP.nextAfter(rule, day);
     }
@@ -115,7 +123,7 @@
    * Si ferma quando ci sono HABITS.dots pallini e si sa quante sono di fila; con `whole` la legge tutta («Le tue settimane»).
    */
   function historyOf(habit, times, today, whole = false) {
-    const rule = habit.repeat;
+    const rule = ruleOf(habit);
     const history = []; // dall'ultima alla prima
     let broken = false; // trovata una volta mancata: quelle di prima non sono più di fila
     const missed = (turns, after) => turns.reverse().forEach(day => {
@@ -191,8 +199,8 @@
 
   /**
    * Le abitudini per la card, nell'ordine di histories(): [{ id, series, title, rule, streak, streakText, dots, text }].
-   * `id` è la volta da fare, `rule` ogni quanto e a che ora, `dots` le ultime HABITS.dots volte [{ day, state }], `text`
-   * quello che dicono; senza ancora niente da mostrare, quando si comincia.
+   * `id` è la volta da fare, `rule` ogni quanto, a che ora e a che punto è («Ogni lunedì · 18:00 · 3ª di 10»), `dots` le ultime
+   * HABITS.dots volte [{ day, state }], `text` quello che dicono; senza ancora niente da mostrare, quando si comincia.
    */
   function list(tasks, stats, today) {
     return histories(tasks, stats, today).map(({ habit, series, history }) => {
@@ -202,7 +210,7 @@
         id: habit.id,
         series,
         title: habit.title,
-        rule: RP.label(habit.repeat) + (habit.time ? '\u00a0· ' + habit.time : ''), // il puntino non comincia mai una riga
+        rule: [RP.label(ruleOf(habit), today), habit.time, RP.turnText(habit.repeat)].filter(Boolean).join('\u00a0· '), // il puntino non comincia mai una riga
         streak,
         streakText: streakText(streak),
         dots,

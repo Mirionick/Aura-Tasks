@@ -206,11 +206,11 @@
       // Cade in vacanza, oppure era rimasta indietro quando la vacanza è cominciata
       const found = own.find(one => counts(one) && day <= one.to && (day >= one.from || one.from <= today));
       if (!found) break;
-      day = RP.afterSkip(task.repeat, day, returnDay(found));
+      day = RP.resume(task.repeat, day, returnDay(found));
       last = found;
     }
     // La vacanza non c'è più: torna nel suo giorno, o se è passato alla prima volta da oggi in poi
-    if (!last && held && held.was && day < today) day = RP.afterSkip(task.repeat, day, today);
+    if (!last && held && held.was && day < today) day = RP.resume(task.repeat, day, today);
     const holding = last !== null && last.to >= today;
     const rest = holding ? last : own.find(({ to }) => to >= today);
     const pause = rest ? { id: rest.id, from: rest.from, to: rest.to, now: day } : null;
@@ -223,8 +223,9 @@
   /**
    * Mette d'accordo le attività che si ripetono con le vacanze, a ogni modifica, ogni giorno nuovo e dopo una
    * sincronizzazione: quelle che si fermano e cadono in vacanza, o erano rimaste indietro quando è cominciata, passano al
-   * primo giorno della loro regola dopo il ritorno. Se la vacanza cambia, finisce prima o non c'è più, si riparte dal giorno in
-   * cui erano. `fresh` è l'id di una vacanza segnata adesso: vale anche se è già finita.
+   * primo giorno della loro regola dopo il ritorno, o al giorno del ritorno se la regola intanto finisce (P-021, passo 21.2):
+   * l'ultima volta non si perde. Se la vacanza cambia, finisce prima o non c'è più, si riparte dal giorno in cui erano.
+   * `fresh` è l'id di una vacanza segnata adesso: vale anche se è già finita.
    * Rifatto, non cambia più niente: allora restituisce lo stesso elenco.
    */
   function settle(tasks, vacations, today, fresh = null) {
@@ -264,29 +265,25 @@
   /** Questa volta è stata portata a dopo la vacanza, e lì sta: l'app lo dice accanto al giorno. */
   const isHeld = task => isObject(task.pause) && Boolean(task.pause.was) && task.date === task.pause.now;
 
-  /** Il giorno `day` della sua regola oppure, se la serie quel giorno riposa, il primo dopo il ritorno. */
+  /** Il giorno `day` della sua regola (o null, se è finita) oppure, se la serie quel giorno riposa, il primo dopo il ritorno. */
   function afterRest(task, day, rule = task.repeat) {
-    return rests(task, day) ? RP.afterSkip(rule, day, returnDay(task.pause)) : day;
+    return day && rests(task, day) ? RP.resume(rule, day, returnDay(task.pause)) : day;
   }
 
   /* ---------- Il foglio ---------- */
-
-  // Quello che di solito non va in vacanza: le medicine
-  const CARE = new RegExp('(?:^|[^a-zà-ù])(?:' + [
-    'pastigli', 'pillol', 'pasticc[ah]', 'medicin', 'medicazion', 'farmac', 'antibiotic', 'compress', 'terapi', 'insulin', 'gocce', 'goccia', 'vitamin',
-    'integrator', 'iniezion', 'puntur', 'cerott', 'aerosol', 'inalator', 'colliri', 'pomat', 'sciropp', 'fermenti', 'glicemi', 'misura(?:re)? la pressione'
-  ].join('|') + ')', 'i');
 
   /**
    * Di solito si ferma? Quelle di ogni giorno e di ogni settimana sì; quelle di ogni mese o di ogni anno no, perché sono quasi
    * sempre scadenze («Affitto»), e nemmeno le medicine.
    */
-  const stopsByDefault = task => task.repeat.every !== 'month' && !CARE.test(task.title);
+  const stopsByDefault = task => task.repeat.every !== 'month' && !RP.isCare(task.title);
 
   /** Una volta di `task` cade tra `from` e `to`? Conta il giorno in cui era, se una vacanza l'ha già spostata. */
   function fallsIn(task, from, to) {
     const own = isObject(task.pause) && task.pause.was ? task.pause.was : task.date;
-    return within(own, { from, to }) || (own <= to && RP.afterSkip(task.repeat, own, from) <= to);
+    if (within(own, { from, to })) return true;
+    const next = own <= to ? RP.afterSkip(task.repeat, own, from) : null;
+    return next !== null && next <= to;
   }
 
   const PACE = { day: 0, week: 1, month: 2 };
@@ -308,7 +305,7 @@
         return {
           series: seriesOf(task),
           title: task.title,
-          rule: RP.label(task.repeat) + (task.time ? '\u00a0· ' + task.time : ''), // il puntino non comincia mai una riga
+          rule: RP.label(task.repeat, from) + (task.time ? '\u00a0· ' + task.time : ''), // il puntino non comincia mai una riga
           stops: known ? vacation.stop.includes(seriesOf(task)) : stopsByDefault(task)
         };
       });

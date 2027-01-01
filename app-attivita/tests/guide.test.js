@@ -52,13 +52,15 @@
     assertEqual([plain.title, plain.date, plain.time, plain.alert.lead, plain.left], ['Dentista', '2026-12-18', '15:00', 60, '']);
     const often = said('ripete');
     assertEqual([often.title, often.time, often.repeat], ['Palestra', '19:00', { every: 'week', days: [1, 4] }]);
+    const awhile = said('finisce');
+    assertEqual([awhile.title, awhile.time, awhile.repeat, awhile.left], ['Antibiotico', '08:00', { every: 'day', until: '2026-12-24' }, '']);
     const before = said('avviso');
     assertEqual([before.title, before.date, before.time], ['Volo', '2026-12-19', '09:00']);
     assert(before.alert.lead > 600 && before.alert.lead < 1000, 'la sera prima, minuti: ' + before.alert.lead);
     const limit = said('scadenza');
     assertEqual([limit.title, limit.date, limit.deadline, limit.left], ['Bolletta della luce', null, '2026-12-18', '']);
     const examples = entriesOf(G.TOPICS).filter(each => each.say).map(each => each.id);
-    assertEqual(examples, ['frase', 'ripete', 'avviso', 'scadenza'], 'un esempio nuovo va provato qui');
+    assertEqual(examples, ['frase', 'ripete', 'finisce', 'avviso', 'scadenza'], 'un esempio nuovo va provato qui');
   });
 
   /* ---------- Quello che serve su questo dispositivo ---------- */

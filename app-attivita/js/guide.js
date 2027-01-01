@@ -36,9 +36,15 @@
         },
         {
           id: 'ripete', title: 'Farla tornare da sola',
-          text: 'Ogni giorno, ogni due settimane, ogni anno. Quando la completi, Aura prepara la prossima.',
+          text: 'Ogni giorno, ogni due settimane, ogni anno, anche contando da quando la fai. Completata una, Aura prepara la prossima.',
           say: 'ogni lunedì e giovedì alle 19 palestra',
-          words: 'ripetere ripetizione ricorrente periodica settimana settimanale mese mensile annuale compleanno smettere'
+          words: 'ripetere ripetizione ricorrente periodica settimana settimanale mese mensile annuale compleanno'
+        },
+        {
+          id: 'finisce', title: 'Farla tornare solo per un po\'',
+          text: 'Fino a giugno, per otto volte, per due settimane: poi smette da sola. Per fermarla prima, in «Si ripete» scegli «Mai».',
+          say: 'antibiotico ogni giorno alle 8 per 7 giorni',
+          words: 'ripetere ripetizione finire finisce fine smettere fermare interrompere cura contare'
         },
         {
           id: 'avviso', title: 'Scegliere quando avvisarti',
@@ -528,8 +534,10 @@
     'ricevere collegare recuperare preparare guadagnare vincere ottenere aumentare salire salgo comprare perdere perso scrivere segnare ' +
     'avere dire dico dare finire finisco finito uscire esco venire vengo viene impostare configurare gestire prendere preso rifare ' +
     'rifaccio trovare vedere mettere usare leggere rendere diventare fermare arrivare tenere tengo fatto').split(' ').flatMap(roots)
-    .concat(('usa uso do passo passare modalita due tre nuovo nuova nuovi nuove stessa stesso altra altro far farmi stavo senza ' +
+    .concat(('usa uso do passo passare modalita nuovo nuova nuovi nuove stessa stesso altra altro far farmi stavo senza ' +
       'telefono iphone android').split(' ')));
+  // «Come la ripeto per 10 giorni?»: quanti sono non dice di che cosa si parla
+  const COUNT = /^(?:\d+|due|tre|quattro|cinque|sei|sette|otto|nove|dieci|quindici|venti|trenta)$/;
   // Queste stanno anche nella guida, ma da sole non dicono che si parla dell'app: «dove trovo lavoro?», «che faccio domani?»
   const TIME = new Set(('oggi stasera sera domani ieri prima dopo ora ore minuti mattina mattino pomeriggio notte giorno giorni giornata mese ' +
     'anno lunedi martedi mercoledi giovedi venerdi sabato domenica').split(' '));
@@ -550,7 +558,7 @@
     const said = words.map(word => {
       const own = prepare(word);
       const time = TIME.has(word);
-      const general = GENERAL.has(word) || own.roots.some(root => GENERAL.has(root));
+      const general = COUNT.test(word) || GENERAL.has(word) || own.roots.some(root => GENERAL.has(root));
       const everyday = time || (!ofApp && own.roots.some(root => EVERYDAY.has(root)));
       // «Come finisco più attività?» non è «più attività insieme»: con tante serve anche il verbo
       return Object.assign(own, { time, general, everyday, optional: (general && !many) || (ofApp && time) });

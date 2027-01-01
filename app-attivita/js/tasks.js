@@ -311,11 +311,13 @@
    * giorno (nextId). `tasks` è l'elenco in cui arriva e `events` i completamenti (stats.done), per non ripetere un id che
    * c'è già. I passi (P-009) sono gli stessi, con gli stessi id, tutti da fare: così due dispositivi che creano la stessa
    * volta dopo hanno gli stessi passi.
-   * Anche la nota (P-010), quanto prima avvisare (P-011), la lista (P-013) e il posto (P-020) sono gli stessi.
+   * Anche la nota (P-010), quanto prima avvisare (P-011), la lista (P-013) e il posto (P-020) sono gli stessi. Con «Dopo 10
+   * volte» la regola sale di una (Aura.repeat.turned). null se questa era l'ultima (P-021, passo 21.2).
    */
   function nextOccurrence(task, now, tasks = [], events = {}) {
     const seriesId = task.seriesId || task.id;
     const date = RP.afterDone(task.repeat, task.date, utils.todayISO(now));
+    if (!date) return null;
     let next = withAlerts({
       id: nextId(seriesId, date, task.id, tasks, events),
       title: task.title,
@@ -327,7 +329,7 @@
       createdAt: now,
       completedAt: null,
       pointsAwarded: null,
-      repeat: task.repeat,
+      repeat: RP.turned(task.repeat, date),
       seriesId
     }, alertsOf(task));
     if (hasLead(task)) next = { ...next, lead: leadOf(task) };
@@ -338,9 +340,10 @@
   }
 
   /**
-   * setDone() con le ripetizioni (P-005, passo 5.1). Restituisce { tasks, next }.
+   * setDone() con le ripetizioni (P-005, passo 5.1). Restituisce { tasks, next, ended }.
    * - Completando una ripetizione da fare, in fondo all'elenco arriva la prossima volta (`next`). Se nella serie ce n'è
-   *   già una da fare, non se ne crea un'altra: ce n'è sempre una sola da fare per volta.
+   *   già una da fare, non se ne crea un'altra: ce n'è sempre una sola da fare per volta. `ended`: era l'ultima (P-021,
+   *   passo 21.2), e la serie finisce qui.
    * - Togliendo la spunta a una volta completata con la sua regola: se la serie ha già la sua prossima da fare, questa
    *   torna da fare come attività normale, senza regola; altrimenti torna con la regola e la serie riparte da lei.
    *   «Annulla» subito dopo un completamento toglie prima la prossima (vedi js/app.js), così torna tutto com'era.
@@ -348,32 +351,47 @@
    */
   function toggleDone(tasks, id, done, now, pointsAwarded = null, events = {}) {
     const task = tasks.find(t => t.id === id);
-    if (!task || task.done === done) return { tasks, next: null };
+    if (!task || task.done === done) return { tasks, next: null, ended: false };
     const list = setDone(tasks, id, done, now, pointsAwarded);
-    if (!task.repeat || !task.date) return { tasks: list, next: null };
+    if (!task.repeat || !task.date) return { tasks: list, next: null, ended: false };
     const seriesId = task.seriesId || task.id;
     const other = openInSeries(list, seriesId, id);
     if (done) {
-      if (other) return { tasks: list, next: null };
+      if (other) return { tasks: countedToo(list, other), next: null, ended: false };
       const next = nextOccurrence({ ...task, seriesId }, now, list, events);
-      return { tasks: list.concat(next), next };
+      return { tasks: next ? list.concat(next) : list, next, ended: !next };
     }
-    return { tasks: other ? list.map(t => (t.id === id ? { ...t, repeat: null } : t)) : list, next: null };
+    return { tasks: other ? list.map(t => (t.id === id ? { ...t, repeat: null } : t)) : list, next: null, ended: false };
+  }
+
+  /**
+   * Due volte da fare nella stessa serie, nate su due dispositivi (P-021, passo 21.2): completandone una, con «Dopo 10 volte»
+   * l'altra (`other`) sale di uno, perché il suo numero non la contava. Se era già l'ultima, di volte ce ne sono abbastanza: esce.
+   */
+  function countedToo(tasks, other) {
+    if (!other.repeat.times) return tasks;
+    if (RP.turnOf(other.repeat) >= other.repeat.times) return tasks.filter(task => task.id !== other.id);
+    return tasks.map(task => (task.id === other.id ? { ...task, repeat: RP.turned(task.repeat, task.date) } : task));
   }
 
   /**
    * «Salta questa volta» (P-005, passo 5.1): la ripetizione da fare passa al giorno di Aura.repeat.afterSkip(), senza
    * punti, con i passi tutti da fare (P-009) e la stessa nota (P-010). Restituisce { tasks, previous, date }: `previous` è
-   * l'attività di prima (per «Annulla»), `date` il giorno nuovo. Se l'attività non è una ripetizione da fare, non cambia
-   * niente (`previous` e `date` null).
+   * l'attività di prima (per «Annulla»), `date` il giorno nuovo. Se la regola finisce prima di un altro giorno, era l'ultima
+   * volta (P-021, passo 21.2): l'attività esce, `date` è null e c'è anche `index`, il posto in cui era. Se l'attività non è una
+   * ripetizione da fare, non cambia niente (`previous` e `date` null).
    */
   function skipOccurrence(tasks, id, today) {
     const task = tasks.find(t => t.id === id);
     if (!task || task.done || !task.repeat || !task.date) return { tasks, previous: null, date: null };
     const date = RP.afterSkip(task.repeat, task.date, today);
+    if (!date) {
+      const { tasks: left, index } = removeTask(tasks, id);
+      return { tasks: left, previous: task, date: null, index };
+    }
     // I passi ripartono da capo, tutti da fare (P-009, passo 9.1), e una vacanza la guarda di nuovo (Aura.vacation.settle): quel
     // giorno viene dalla regola, non l'ha scelto chi usa Aura
-    const next = ST.withSteps({ ...task, date }, ST.reset(task.steps));
+    const next = ST.withSteps({ ...task, date, repeat: RP.anchored(task.repeat, date) }, ST.reset(task.steps));
     delete next.pause;
     return { tasks: tasks.map(t => (t.id === id ? next : t)), previous: task, date };
   }

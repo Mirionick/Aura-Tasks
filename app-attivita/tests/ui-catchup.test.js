@@ -241,6 +241,17 @@
     assertEqual(page.state.tasks, before.tasks, 'tutte com\'erano');
   });
 
+  catchUpTest('l\'ultima volta di una ripetizione che finisce: saltata esce, resta in «Eliminate di recente» e «Indietro» la rimette', page => {
+    const before = page.state;
+    assertEqual([page.at(), page.text('catchup-repeat-text'), page.labels(page['catchup-none'])],
+      ['1 di 2 Antibiotico', 'Ogni giorno, fino al 16 dicembre', 'Salta questa volta / è l\'ultima volta']);
+    page.tap('catchup-none');
+    assertEqual([page.get('Antibiotico'), page.at(), page.text('catchup-last')], [undefined, '2 di 2 Pacco', 'Saltata, era l\'ultima volta · Antibiotico']);
+    assertEqual(page.calls.filter(call => /^eliminate/.test(call)), ['eliminate Antibiotico 0']);
+    page.tap('catchup-back');
+    assertEqual([page.state.tasks, page.at()], [before.tasks, '1 di 2 Antibiotico']);
+  }, { tasks: () => [task('Antibiotico', '2026-12-15', { repeat: { every: 'day', until: '2026-12-16' }, seriesId: 'Antibiotico' }), task('Pacco', '2026-12-16')] });
+
   catchUpTest('«Indietro» lascia stare un\'attività cambiata nel frattempo', page => {
     page.tap(page.days[1]);
     page.state = { ...page.state, tasks: page.state.tasks.filter(t => t.id !== 'Idraulico') }; // eliminata da un altro dispositivo

@@ -76,7 +76,7 @@
   const END = '(?=$|[\\s;!?)\\]"»”…' + HOLE + ']|[,.:](?!\\d))';
 
   // «Fino alle 18», «fino a venerdì»: dicono quando finisce, non quando è. Il sale fino e lo zucchero fino sono cose
-  const LIMIT = /(?:^|\s)(sale\s+|zucchero\s+)?fino(?:\s+(?:a|ad|al|alla|alle|allo)(?:\s+(?:il|la|ore))?|\s+all')?\s*$/;
+  const LIMIT = /(?:^|\s)(sale\s+|zucchero\s+)?[fs]ino(?:\s+(?:a|ad|al|alla|alle|allo)(?:\s+(?:il|la|ore))?|\s+all')?\s*$/;
   const isLimit = left => {
     const match = LIMIT.exec(left);
     return Boolean(match) && !match[1];
@@ -139,6 +139,8 @@
         claim(piece, piece.end, piece.end + match[0].length, piece.kept);
         return match[1] || match[0];
       },
+      /** Allunga un pezzo già preso di `length` caratteri. */
+      stretch: (piece, length) => claim(piece, piece.end, piece.end + length, piece.kept),
       /** Quello che viene subito prima («la mattina» + «del 23»). `start` è vuoto per un segno («alle 15. Avvisami…»). */
       before(piece, pattern, start = START) {
         const match = regexOf(start + pattern + '\\s+$').exec(work.slice(0, piece.start));
@@ -753,6 +755,10 @@
   const POINT = '(?:(?:' + DAY + ' )?\\d{1,2}(?:/\\d{1,2}(?:/(?:\\d{4}|\\d{2}))?|[°º]?(?: ' + MONTH_FULL + '(?: 20\\d\\d)?)?)' + NOT_THINGS + '|' +
     DAY + '|oggi|domani|dopodomani)';
 
+  /** «Dal 3 al 10 febbraio», «da domani a venerdì», e «da 1 a 10», che sono numeri. */
+  const RANGE = '(?:da|dal|dalla|dall\')\\s*(' + POINT + ') (?:fino )?(?:a|al|alla|all\')\\s*(' + POINT + ')';
+  const NUMBERS_ONLY = /^da\s+\d+\s+a\s+\d+$/;
+
   /** Il giorno d'inizio di un intervallo: «lunedì», «15 gennaio», «15» (con il mese della fine, se c'è). */
   function startDay(from, to, today) {
     const day = findDay(scanner(/^\d{1,2}$/.test(from) ? 'il ' + from : from), utils.parseISODate(today));
@@ -776,8 +782,7 @@
    * il primo, e la frase resta intera nel titolo.
    */
   function findSpan(scan, today) {
-    const range = scan.find('(?:da|dal|dalla|dall\')\\s*(' + POINT + ') (?:fino )?(?:a|al|alla|all\')\\s*(' + POINT + ')',
-      piece => !/^da\s+\d+\s+a\s+\d+$/.test(piece.text)) || // «esercizi da 1 a 10»
+    const range = scan.find(RANGE, piece => !NUMBERS_ONLY.test(piece.text)) || // «esercizi da 1 a 10»
       scan.find('(\\d{1,2})\\s*[-–]\\s*(\\d{1,2} ' + MONTH_FULL + ')');
     if (range) {
       const date = startDay(range.groups[0], range.groups[1], today);
@@ -841,7 +846,7 @@
     ['dal(?:la)? (' + DAY + ') al(?:la)? (' + DAY + ')', ([from, to]) => {
       const first = weekdayNumber(from);
       const count = (weekdayNumber(to) - first + 7) % 7 + 1;
-      return { kind: 'week', days: EVERY_DAY.slice(0, count).map(day => (first + day - 2) % 7 + 1) };
+      return { kind: 'week', days: EVERY_DAY.slice(0, count).map(day => (first + day - 2) % 7 + 1), range: true };
     }],
     ['(?:nei|i|tutti i|ogni|durante i) giorn[oi] (?:ferial[ei]|lavorativ[oi])', () => ({ kind: 'week', days: [1, 2, 3, 4, 5] })],
     // «ogni giorno», «ogni mattina», «tutte le sere tranne il sabato»
@@ -855,6 +860,9 @@
     // «ogni lunedì e giovedì», «tutte le domeniche», «ogni weekend»
     ['(?:ogni|tutt[ie] (?:i|le)) (' + DAY_LIST + ')', ([list]) => ({ kind: 'week', days: daysIn(list) })],
     ['(?:ogni|tutti i|nei) ' + WEEKEND, () => ({ kind: 'week', days: [6, 7] })],
+    // «per 4 lunedì», «per i prossimi tre sabati»: finisce da sola (P-021, passo 21.2)
+    ['per (?:i |le )?(?:prossim[ie] )?(' + COUNT + ') (' + DAY_FULL + '|sabati|domeniche)', ([count, word]) =>
+      (toNumber(count) > 1 && toNumber(count) <= RP.TIMES_MAX ? { kind: 'week', days: daysIn(word), times: toNumber(count) } : null)],
     // «il martedì e il giovedì», «di sabato e di domenica», «il lunedì alle 18»
     ['(?:(?:il|la) ' + DAY_FULL + '(?:(?:\\s*,\\s*(?:e )?| e )(?:(?:il|la) )?' + DAY_FULL + ')+|di ' + DAY_FULL + '(?:(?:\\s*,\\s*(?:e )?| e )di ' + DAY_FULL + ')+)',
       (groups, piece) => ({ kind: 'week', days: daysIn(piece.text) })],
@@ -902,8 +910,11 @@
     return null;
   }
 
-  /** La ripetizione della frase, oppure null. Va cercata prima del giorno e dell'ora: «lunedì» da solo è un giorno. */
-  function findRepeat(scan) {
+  /**
+   * La ripetizione della frase, oppure null. Va cercata prima del giorno e dell'ora: «lunedì» da solo è un giorno. `care`: è una
+   * medicina, e «ogni giorno da lunedì a venerdì» sono cinque giorni, non tutte le settimane.
+   */
+  function findRepeat(scan, care = false) {
     REPEAT_HELD.forEach(pattern => {
       const piece = scan.find(pattern);
       if (piece) piece.keep();
@@ -916,6 +927,12 @@
     }
     const rule = readRepeat(scan);
     if (!rule) return null;
+    // «Ogni mattina dal lunedì al venerdì», «ogni giorno da lunedì a venerdì»
+    if (rule.range) return { ...rule, part: (readRepeat(scan, found => found.kind === 'day' && !found.count) || rule).part || rule.part };
+    if (rule.kind === 'day' && !rule.count && !care) {
+      const week = scan.find('da lunedi a (venerdi|sabato)(?! (?:\\d|prossim))');
+      if (week) return { kind: 'week', days: EVERY_DAY.slice(0, weekdayNumber(week.take().groups[0])), part: rule.part };
+    }
     if (rule.kind === 'month' && !rule.day) {
       // «ogni due mesi a fine mese», «ogni mese l'ultimo giorno»; «il 15» lo legge la regola dei giorni
       const last = scan.find('(?:(?:a|alla|la) fine(?: del)? mese|(?:(?:il|al) |l\'\\s*|all\'\\s*)?ultimo giorno(?: del mese)?)');
@@ -930,6 +947,136 @@
     const list = !rule.days && scan.find('(?:di )?(' + DAY_FULL + '(?:(?:\\s*,\\s*(?:e )?| e | )(?:di )?' + DAY_FULL + ')+)');
     if (list) list.take();
     return list ? { ...rule, days: daysIn(list.groups[0]) } : rule;
+  }
+
+  /* ---------- La fine di una ripetizione, e da quando si conta (P-021, passo 21.2) ---------- */
+
+  // Quello che si fa una volta per volta: «per 8 volte», «per 10 sedute», «per 24 rate»…
+  const TURNS = '(?:volt[ae]|sedut[ae]|rat[ae]|dos[ei]|session[ei]|incontr[io]|mensilita)';
+  // … e quello che si conta così solo accanto alla ripetizione: «ogni martedì alle 19 per 12 lezioni», ma «ogni sera i fogli per 12 lezioni»
+  const LESSONS = '(?:lezion[ei]|allenament[io]|appuntament[io]|puntat[ae])';
+  const SOME_TURNS = 'per (?:un totale di |altr[ie] )?(?:(?:i|gli|le) )?(?:prossim[ie] )?(' + COUNT + ') ';
+  const IN_ALL = '(?:in (?:tutto|totale))';
+  /** «10 flessioni per 3 volte»: le volte sono delle flessioni. Non «alle 17 per 10 sedute», né «2 ore per 8 volte». */
+  const OF_THINGS = START + '(?:' + COUNT + ') (?!(?:or[ae]|giorn[io]|settiman[ae]|mes[ei]|ann[io]|' + MONTH + ')(?![a-z]))[a-z]{3,}\\s+$';
+  /** Tra la ripetizione, già letta, e un pezzo accanto ci possono essere la sua ora e il suo inizio: «ogni martedì alle 19 per 12 lezioni». */
+  const BETWEEN = '(?:[\\s,]+(?:alle|dalle|ore|di|del|della|la|e|un|mezz[ao]|quarto|mattina|pomeriggio|sera|notte|presto|tardi|da|dal|dalla|oggi|domani|dopodomani|' +
+    DAY + '|' + MONTH + '|' + CLOCK + '))*[\\s,]*';
+
+  // «Per 10 giorni», «per le prossime due settimane», «per 7 giorni dopo pranzo»; non «per 10 giorni al mese», né «per due giorni prima di Natale»
+  const AT_TABLE = '(?:(?:i|il|la|di|aver|ogni) )*(?:past[oi]|pranz|cen[ae]|colazion|merend|dormire|coricarsi|andare a|letto|mangia|svegli|doccia)';
+  const SO_LONG = '(?:per|nei|nelle) (?:(?:i|gli|le) )?(?:prossim[ie] )?(' + COUNT + ') (giorn[io]|settiman[ae]|mes[ei]|ann[io])' +
+    '(?: (?:di (?:fila|seguito)|consecutiv[ei]|inter[oaie]))?(?! (?:(?:al (?:giorno|mese)|all\'\\s*anno|a(?:lla)? settimana|ogni|fa)(?![a-z])|(?:prima|dopo)(?! ' + AT_TABLE + ')))';
+
+  /** L'ultimo giorno di `count` giorni, settimane, mesi o anni che cominciano il giorno `from`. */
+  function lastOfSpan(from, count, unit) {
+    if (/^[gs]/.test(unit)) return utils.addDays(from, count * (/^s/.test(unit) ? 7 : 1) - 1);
+    return utils.addDays(addMonths(from, count * (/^a/.test(unit) ? 12 : 1)), -1);
+  }
+
+  /**
+   * Il giorno detto subito dopo un pezzo, letto come se cominciasse con «entro», perché di un periodo vale l'ultimo: «fino» + «a giugno»
+   * è il 30. Restituisce { length, on }: quanto è lungo, e il giorno visto da un altro. null se lì non c'è un giorno.
+   */
+  function limitAfter(scan, piece, now) {
+    const said = 'entro' + scan.right(piece);
+    const read = (text, at) => findDay(scanner(text), at, found => found.start === 0);
+    const day = read(said, now);
+    if (!day) return null;
+    const words = said.slice(0, day.piece.end);
+    // «Da lunedì fino a venerdì», detto di giovedì: il venerdì dopo quel lunedì
+    const again = from => (/(?:^| )(?:oggi|domani|dopo ?domani)$/.test(words.replace(/\s+/g, ' ')) ? null : read(words, utils.parseISODate(from)));
+    return { length: day.piece.end - 'entro'.length, on: from => (day.date >= from ? day.date : (again(from) || {}).date || null) };
+  }
+
+  /** «Da ottobre a maggio»: { start, until }. Se è già cominciato, da oggi. */
+  function monthRange([first, firstYear, last, lastYear], today) {
+    const [from, to, now] = [monthNumber(first), monthNumber(last), Number(today.slice(5, 7))];
+    const begun = !firstYear && (now - from + 12) % 12 <= (to - from + 12) % 12;
+    const start = begun ? today : withYear(1, from, firstYear, today);
+    return { start, until: monthAt(withYear(1, to, lastYear, start.slice(0, 8) + '01'))[1] };
+  }
+
+  /**
+   * Quando finisce una ripetizione, se la frase lo dice: { piece, times }, «per 8 volte»; oppure { piece, until }, dove `until(from)` è
+   * l'ultimo giorno buono se la prima volta è il giorno `from`. `lasting`: si conta da lì, «per 10 giorni». `start`: la frase dice
+   * anche quando comincia, «dal 3 al 10 febbraio», «a gennaio». null se non lo dice, o se Aura non lo capisce: «fino all'esame».
+   */
+  function findEnding(scan, now, { kind, count = 1, times: own }) {
+    const today = utils.todayISO(now);
+    if (own) return { piece: {}, times: own };
+    const beside = piece => regexOf(HOLE + BETWEEN + '$').test(scan.left(piece)) || regexOf('^' + BETWEEN + HOLE).test(scan.right(piece));
+    const atEdge = piece => beside(piece) || EDGE_LEFT.test(scan.left(piece)) || regexOf('^' + BETWEEN + '(?:$|[;:.!?])').test(scan.right(piece));
+    // «Ogni sera ripetere per 3 volte la poesia», «ogni giorno per 3 volte»: quante volte al giorno, non quanti giorni
+    const many = piece => toNumber(piece.groups[0]) <= RP.TIMES_MAX && (kind !== 'day' || count > 1 || (toNumber(piece.groups[0]) > 4 && beside(piece)));
+    const times = scan.find(SOME_TURNS + TURNS + '(?: ' + IN_ALL + ')?', piece => many(piece) && atEdge(piece) && !regexOf(OF_THINGS).test(scan.left(piece))) ||
+      scan.find(SOME_TURNS + '(?:' + LESSONS + '|' + DAY_WORD + ')(?: ' + IN_ALL + ')?', piece => many(piece) && beside(piece)) ||
+      scan.find('(' + COUNT + ') (?:' + TURNS + '|' + LESSONS + ') ' + IN_ALL) || scan.find(IN_ALL + ' (' + COUNT + ') (?:' + TURNS + '|' + LESSONS + ')');
+    if (times) return { piece: times.take(), times: toNumber(times.groups[0]) };
+
+    // «Lasciare per 2 giorni i ceci in ammollo ogni sera» no, «per 7 giorni dopo i pasti» sì
+    const span = scan.find(SO_LONG, piece => atEdge(piece) || /^\s+(?:prima|dopo|a|ad|ai|al|alla|con|durante|in)\s/.test(scan.right(piece)));
+    if (span) return { piece: span.take(), lasting: true, until: from => lastOfSpan(from, toNumber(span.groups[0]), span.groups[1]) };
+
+    let limit = null;
+    const said = scan.find('(?:(?:e )?[fs]ino|(?:per|durante) tutt[oa])(?= )', piece => {
+      limit = limitAfter(scan, piece, now);
+      return Boolean(limit);
+    });
+    if (said) {
+      const whole = /tutt[oa]$/.test(said.text) && findDay(scanner('a' + scan.right(said)), now, found => found.start === 0); // «per tutto gennaio»
+      const piece = scan.stretch(said.take(), limit.length);
+      if (whole && whole.date > today) return { piece, start: whole.date, until: limit.on, loose: true };
+      if (scan.after(piece, 'esclus[oa]')) return { piece, until: from => utils.addDays(limit.on(from), -1) };
+      scan.after(piece, '(?:compres[oa]|inclus[oa])');
+      return { piece, until: limit.on };
+    }
+
+    const range = scan.find(RANGE, piece => !NUMBERS_ONLY.test(piece.text) && Boolean(startDay(piece.groups[0], piece.groups[1], today)));
+    if (range) {
+      const start = startDay(range.groups[0], range.groups[1], today);
+      const last = findDay(scanner(/^\d{1,2}$/.test(range.groups[1]) ? 'il ' + range.groups[1] : range.groups[1]), utils.parseISODate(start));
+      return { piece: range.take(), start, until: () => last && last.date };
+    }
+    const months = scan.find('(?:da|dal mese di) (' + MONTH_FULL + ')' + YEAR + ' (?:a|ad|al mese di) (' + MONTH_FULL + ')' + YEAR);
+    if (months) {
+      const { start, until } = monthRange(months.groups, today);
+      return { piece: months.take(), start, until: () => until };
+    }
+    // «Ogni lunedì di gennaio», «ogni giorno a gennaio»: solo in quel mese. «Ogni anno a gennaio» dice quando
+    const month = /^(?:day|week)$/.test(kind) && scan.find('(di|a|ad|in|nel mese di|durante|durante il mese di) (' + MONTH_FULL + ')' + YEAR,
+      piece => piece.groups[0] !== 'di' || regexOf(HOLE + '\\s*$').test(scan.left(piece)));
+    if (!month) return null;
+    const [start, last] = namedMonth(monthNumber(month.groups[1]), month.groups[2], today, null);
+    return { piece: month.take(), start, until: () => last, loose: true };
+  }
+
+  // «Antibiotico per 7 giorni», «prendere lo sciroppo fino a venerdì»: una medicina si prende ogni giorno, anche se non è detto
+  const TAKE = '^(?:(?:prender[ei]|prendi|dar[ei]|metter[ei]|assumere|continuare|far[ei]|finire|iniziare|cominciare) )?' +
+    '(?:(?:il|lo|la|i|gli|le|un|uno|una|mezza|' + COUNT + ') |l\'\\s*|un\'\\s*)?(?!terapi|farmaci[ae]|farmacist)([a-z]+)';
+  const startsWithCare = title => RP.isCare((regexOf(TAKE).exec(fold(title)) || [])[1] || '');
+
+  const DONE_IT = '(?:(?:lo|la|li|le) (?:[a-z]+o|fai)|l\'\\s*ho [a-z]+[ts][oaie]|(?:li|le) ho [a-z]+[ts][ie])';
+  /** Da quando la si fa: «da quando lo faccio», «da quando la fai» (come lo scrive Aura), «dall'ultima volta», «dopo averle cambiate», «dopo che l'ho fatto». */
+  const SINCE_DONE = '(?:(?:contando|a partire|partendo|a contare) )?(?:da quando (?:' + DONE_IT + '|finisco)|dall\'\\s*ultima volta(?: che ' + DONE_IT + ')?|' +
+    'dopo (?:aver(?:lo|la|li|le) [a-z]+[ts][oaie]|che ' + DONE_IT + '))';
+
+  /**
+   * La ripetizione si conta da quando la si fa? Il pezzo che lo dice, o null. Con un giorno scelto («ogni lunedì», «il 5 di ogni
+   * mese») e con «ogni giorno» no: la frase resta nel titolo.
+   */
+  function findSinceDone(scan, { kind, days, day, count = 1 }) {
+    const said = !days && !day && (kind !== 'day' || count > 1) ? scan.find(SINCE_DONE) : null;
+    return said && said.take();
+  }
+
+  /** La regola con la fine detta, se dopo la prima volta, del giorno `date`, ce n'è almeno un'altra; se no quelle parole restano nel titolo. */
+  function endedBy(rule, ending, date) {
+    const until = ending.until ? ending.until(date) : null;
+    const ended = RP.withEnd(rule, ending.until ? { until } : ending);
+    if ((ending.times || until) && (ending.times || 2) > 1 && RP.nextAfter(ended, date)) return ended;
+    ending.piece.kept = !ending.loose;
+    return rule;
   }
 
   /* ---------- Avvisi (P-011, passo 11.3) ---------- */
@@ -1447,19 +1594,27 @@
    * giovedì alle 18» è la prima volta il primo dei due giorni, oggi compreso se le 18 non sono passate.
    * `chosen` è il giorno che nel foglio è già scelto: se viene dopo oggi vale per una frase che dice l'ora, una parte del
    * giorno o una ripetizione, ma non il giorno («cena alle 20», scritto in Agenda sul 24, è il 24).
-   * `lists` sono le liste che ci sono ([{ id, name }]), le sole che una frase può dire.
+   * `lists` sono le liste che ci sono ([{ id, name }]), le sole che una frase può dire. `course`: la chiama lei stessa, per una
+   * medicina («antibiotico per 7 giorni»).
    */
-  function parseDetails(text, now, { chosen = null, lists = [] } = {}) {
+  function parseDetails(text, now, { chosen = null, lists = [], course = false } = {}) {
     const today = utils.todayISO(now);
     const scan = scanner(sourceOf(text));
 
     // L'ordine conta: ogni regola toglie il suo pezzo, e quelle dopo non lo leggono più
     const listSaid = findList(scan, lists);
     const alertSaid = findAlert(scan, now);
-    const repeatSaid = findRepeat(scan);
+    const care = RP.isCare(text);
+    const repeatSaid = findRepeat(scan, care);
+    if (care && !course && !repeatSaid) {
+      const daily = parseDetails('ogni giorno ' + text, now, { chosen, lists, course: true });
+      if (daily.repeat && daily.repeat.until && startsWithCare(daily.title)) return daily;
+    }
+    const sinceDone = repeatSaid && findSinceDone(scan, repeatSaid);
+    const ending = repeatSaid && findEnding(scan, now, course ? { kind: 'course' } : repeatSaid);
     const range = findRange(scan);
     hold(scan);
-    const span = findSpan(scan, today);
+    const span = ending && ending.start ? { date: ending.start, vague: Boolean(ending.loose), part: null, piece: ending.piece } : findSpan(scan, today);
     const moment = range ? null : findMoment(scan, now);
     const clock = range || (moment ? null : findClock(scan, Boolean(alertSaid)));
     let duration = range ? null : findDuration(scan);
@@ -1491,17 +1646,21 @@
       if (days) repeat = RP.withCount(RP.clean({ every: 'week', days: days.map(d => (when.shift ? d % 7 + 1 : d)) }), count);
       else repeat = monthDay ? RP.withCount({ every: 'month', day: monthDay }, count) : RP.fromKind(repeatSaid.kind, from, count);
       date = RP.onOrAfter(repeat, from);
+      if (sinceDone) repeat = RP.withFromDone(repeat, true);
+      if (ending) repeat = endedBy(repeat, ending, date);
     }
     let title = titleNow();
     if (listSaid && isOpener(title)) {
       listSaid.piece.kept = listSaid.how === 'bare'; // «lista della spesa», e basta: è lei la cosa da fare
       title = listSaid.piece.kept ? titleNow() : '';
     }
+    const lasting = Boolean(ending && ending.lasting && repeat.until);
     return {
       title, duration, energy, date,
       time: when.minutes === null ? null : clockOf(when.minutes),
       dateSaid: Boolean(moment || (day && !day.vague)), timeSaid: Boolean(moment || clock), repeat, deadline: due ? due.date : null,
-      alert: alert ? { lead: alert.lead, alerts: alert.alerts } : null, list: listSaid ? listSaid.id : null
+      alert: alert ? { lead: alert.lead, alerts: alert.alerts } : null, list: listSaid ? listSaid.id : null,
+      ...(lasting ? { lasting } : {})
     };
   }
 
@@ -1510,7 +1669,8 @@
    * Restituisce { title, duration, energy, date, time, repeat, deadline, alert, list }: un campo non riconosciuto vale null (il
    * titolo vale '' se non resta niente). `deadline` è il giorno entro cui va fatta, e senza un'ora non dice anche `date`;
    * `alert` è { lead, alerts }: i minuti prima e quante volte, null quello che la frase non dice; `list` l'id di una delle
-   * `lists`. `options` come in parseDetails().
+   * `lists`. Con «per 10 giorni» c'è anche `lasting`: l'ultimo giorno della ripetizione si conta dal primo (P-021, passo 21.2).
+   * `options` come in parseDetails().
    */
   function parseTaskText(text, now, options) {
     const { dateSaid, timeSaid, ...fields } = parseDetails(text, now, options);

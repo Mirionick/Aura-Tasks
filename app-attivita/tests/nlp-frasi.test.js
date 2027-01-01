@@ -362,7 +362,7 @@
     ['ogni tre giorni da domani antibiotico', 'Antibiotico', '30/10', 'Ogni 3 giorni'],
     ['prendere 2 pastiglie ogni 3 giorni', 'Prendere 2 pastiglie', '29/10', 'Ogni 3 giorni'],
     ['fare benzina ogni 2 settimane circa', 'Fare benzina', '29/10', 'Ogni 2 settimane, il giovedì'],
-    ['ogni giorno per 7 giorni antibiotico', 'Per 7 giorni antibiotico', '29/10', 'Ogni giorno'],
+    ['ogni giorno per 7 giorni antibiotico', 'Antibiotico', '29/10', 'Ogni giorno, fino al 4 novembre'], // P-021: tests/nlp-fine.test.js
     ['da lunedì per due settimane ferie', 'Per due settimane ferie', '02/11'],
   ]);
 

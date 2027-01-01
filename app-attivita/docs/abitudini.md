@@ -15,13 +15,14 @@ Regole pure in `js/habits.js` (`Aura.habits`), con i test in `tests/habits.test.
 ## Che cosa è un'abitudine
 Un'attività che si ripete **almeno una volta al mese** e ha la sua volta da fare: ogni giorno, dal lunedì al venerdì, ogni settimana, ogni due settimane, ogni mese. «Ogni tre mesi» e «Ogni anno» sono scadenze: restano in Agenda, perché quattordici pallini racconterebbero anni.
 
-Una ripetizione eliminata, o a cui si toglie la regola, esce dall'elenco. I suoi completamenti restano nella storia, come tutti.
+Una ripetizione eliminata, o a cui si toglie la regola, esce dall'elenco. I suoi completamenti restano nella storia, come tutti. Lo stesso una che finisce ([ripetizioni.md](ripetizioni.md), passo 21.2), dopo l'ultima volta; finché dura, la riga dice a che punto è: «Ogni lunedì · 18:00 · 3ª di 10».
 
 ## Quando una volta è fatta, mancata o da fare
 - **Fatta in ritardo**: vale, finché non arriva quella dopo. La palestra del lunedì fatta di mercoledì è un pallino pieno; fatta il lunedì dopo, il primo lunedì è mancato e il secondo è fatto. È la stessa regola con cui nasce la volta dopo ([ripetizioni.md](ripetizioni.md)).
 - **Fatta in anticipo**: vale per il suo giorno.
 - **Da fare**: quella di oggi, o una rimasta indietro finché non arriva la prossima. È al più una, sempre l'ultima, e non interrompe niente.
 - **Saltata** («Salta questa volta») o **spostata a mano**: il giorno da cui se ne va non ha nessun pallino, né pieno né vuoto. L'ha deciso chi la usa. Conta il giorno nuovo.
+- **Di una che si conta da quando la si fa** ([ripetizioni.md](ripetizioni.md), passo 21.2) nessuna volta è mancata: finché non è fatta, quella dopo non comincia.
 - **In vacanza** ([vacanza.md](vacanza.md)): i giorni in cui la serie si è fermata non hanno nessun pallino, come una volta saltata.
 - **Mancata**: tutte le altre. Le volte prima della prima non ci sono.
 - **Cambiando ogni quanto**, i pallini fatti restano. I mancati si ricavano dalla regola di adesso, e solo se torna con il giorno in cui è nata la volta dopo: se non torna, la regola di allora era un'altra, e Aura non inventa mancanze. Nel dubbio una volta non è mancata.

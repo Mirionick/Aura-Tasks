@@ -11,6 +11,7 @@
    * aggiunge qui la sua riga. Una versione che non ha niente da raccontare non c'è, e allora l'avviso non compare.
    */
   const NEWS = [
+    [96, 'finisce'],
     [95, 'scadenza'],
     [94, 'ordine'],
     [93, 'insieme'],

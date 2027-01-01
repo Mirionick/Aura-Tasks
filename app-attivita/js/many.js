@@ -368,7 +368,7 @@
       when: onlyDue ? utils.capitalize(due) + hour : date ? utils.formatDateLabel(date, today) + hour : 'Senza data',
       more: [
         !onlyDue && due,
-        repeat && RP.label(repeat).toLowerCase(),
+        repeat && RP.label(repeat, today).toLowerCase(),
         utils.formatDuration(duration),
         energy !== T.DEFAULTS.energy && 'energia ' + T.ENERGY[energy].label.toLowerCase(),
         (lead !== null || alerts > 1) && Aura.reminders.alertText({ lead, alerts }),
